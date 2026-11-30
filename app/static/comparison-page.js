@@ -6,6 +6,8 @@
 // stepped with the arrows, and a press on a paragraph's box lighting the
 // findings that rest on it. A moment against an incident plays every camera
 // of the incident at the time of day in the Preview's all-cameras shape.
+// Against the whole case (v1.249.0) the rows are the report's claims, one
+// each, and the page follows the claim pressed or opened the same way.
 
 (function () {
   "use strict";
@@ -112,6 +114,12 @@
     title: page.dataset.title
   };
   window.REPORT_PANEL.drawComparison(box, urls, null, {
+    // A claim opened or folded (v1.249.0): the page beside follows it, its
+    // paragraph lit, as it follows a finding pressed.
+    claimOpened: function (row) {
+      Array.prototype.forEach.call(box.querySelectorAll("tr.lit"), function (r) { if (r !== row) { r.classList.remove("lit"); } });
+      if (row.dataset.page) { showPage(parseInt(row.dataset.page, 10), parseInt(row.dataset.n, 10)); }
+    },
     // The quote (v1.220.0): the passage window, the report's pages in one
     // scroll opened at the cited paragraph; the row lights, and a press on
     // a paragraph in the window lights the findings that rest on it.

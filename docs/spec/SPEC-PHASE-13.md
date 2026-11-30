@@ -15,6 +15,7 @@ Nothing in this document is office-specific. One column on the person's account 
 1. Home as the desk
 2. The recording page, redrawn
 3. Usage
+4. The Comparison against the whole case, one row per claim
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -326,3 +327,84 @@ On 2026-11-13 the maintainer asked what would make the app better, chose two of 
 - The six Recording types shown before the fold, the four languages named, the thirty-six months a first count reaches, and the six months under which the disk's room turns amber.
 
 Sources: the maintainer's ask and choice of 2026-11-13; the drawing `.claude/tools/preview/usage-figures.html` (local); Phase 1's audit log and Panel chapters; Phase 2's Retention policy.
+
+## 4. The Comparison against the whole case, one row per claim (v1.249.0)
+
+On 2026-11-30 the maintainer said of a comparison they were testing that it was "finding a lot of trivial examples and because there are so many recordings it's crossing the comparison against recordings that aren't relevant to the actual document". With their leave the test comparison was read on the office's server, counts only and nothing written: a six-page report against 27 recordings of one afternoon gave 194 findings, of which 166 were Not on camera, and those 166 were 21 different claims said over and over, once for each recording that was pointed somewhere else and worded afresh each time. Of its 21 Differs, about 14 rested on a recording that showed another moment or another person. The cause was the shape of the run and not the wording: since v1.170.0 (Phase 10 chapter 4) the whole case was read one recording at a time, each as though it were the only recording the report could be about, and what came back was stacked. A drawing was made the same day (a local page: today, the joined page, a claim opened, the three readings, the days, five choices) and the maintainer answered "It stands, build it", the five choices as drawn.
+
+This chapter changes the Comparison against the whole Case and nothing else. A Comparison against an Incident or against one camera reads one record and is as it was.
+
+### Principles
+
+- **A claim is read once and is one row.** The report's claims are read off it once and kept; every recording is asked about the same list. The same sentence is never worded three ways, and a claim is one row however many recordings the case holds.
+- **A recording that was not there adds nothing.** Most recordings hold a small part of what happened. A recording that does not hold a claim's moment says so by adding no row; Not on camera is said once, of the claim, and only when no recording shows it.
+- **Another moment is not a difference.** A recording that shows a later scene, or another person, does not speak against a claim. Each recording is told so when it is asked, and a claim some recording spoke against is read once more with every recording's lines together before the difference stands.
+- **Nothing is hidden.** A reading that was set aside stays under its claim with the reason, and a person can put it back. A person can set a reading aside too.
+- **General questions only.** The readings ask what any report and any recording can be asked: does it show this, does it say otherwise, is it the same moment and the same person. No word from any case is in the wording, and none is added to tune it.
+
+### Words
+
+- **Claim** is new: one thing the Document says was done, said, seen, found or happened, that a Recording could hold. Comparison and Comparison page are amended. The glossary has all three.
+- A recording **shows** a claim, **says otherwise**, or was **not there**. A reading is **set aside** when it holds another moment or another person, or was set aside by a person.
+
+### The three readings
+
+1. **The claims, once.** The report is read alone, in windows of pages (one window when the whole fits), and its claims are listed, each with the page and the paragraph it stands on, in the report's own order. A claim on no paragraph of the report is dropped, and a claim said twice of one paragraph is kept once. The same reading gives the day or days on which the report says the events happened. At most 120 claims are kept from one report; the state line says when a report gave more. A run whose claims cannot be read fails with the engine's bad-output reason and asks no recording anything.
+2. **Each recording, asked about the list.** One reading a recording, as before: the recording's lines and its Digest beside the numbered claims and the paragraphs they come from. The office's Comparison template still says what agrees and what differs; the answer has a format of its own: an entry for each claim the recording shows or says otherwise on, with the moment, what it rests on, what it turns on and why, and no entry for a claim it does not hold. (Asked for an entry for every claim, the engine wrote out its reasoning in place of an answer and ran past the answer cap: the first trial's finding, below.) The app keeps a row for a claim the recording shows (Agrees), says otherwise on (Differs), or holds only in an officer's words (Not on camera, with the say-so quoted, as since v1.90.1); it keeps nothing for a claim the recording does not hold. A difference that turns only on a colour, a size, a make, a count or the wording is dropped and counted, as before, and so is a row without a time the recording has. The check against the record's own lines (v1.104.0) then runs on the recording's Agrees and Differs rows as it does for every comparison; a row the check finds the record lacks is no row at all, since the recording was not there. Each row kept carries the record's lines within fifteen seconds of its moment, twelve at most.
+3. **A claim spoken against, read together.** For each claim that some recording says otherwise on, one short reading is given the claim, its paragraph, and every recording's row on it with that recording's lines, and answers for each row whether it holds the very moment and the person or thing the claim describes, and whether its lines show the thing, say otherwise or lack it. Each such claim is read twice. Where both readings say a Differs row holds another moment or another person, or that its lines lack the thing, the app sets the row aside with that reason; where the two readings differ the row stands and is counted. A reading that fails changes nothing.
+
+Then the join. A claim is **Differs** where a standing reading says otherwise, whatever else shows it (both sides are in the row); else **Agrees** where a standing reading shows it; else **Not on camera**. Not in the report is not a mark of a whole-case comparison: there is no chronology of a whole case to read the report against.
+
+### Which recordings are read
+
+- Every recording of the case that has a Transcript, as before, unless the run is narrowed.
+- **Narrowed by the report.** Where the report writes its day, and the case has recordings on that day by the case's clock and recordings on other days, the run reads the recordings of the report's day or days and those with no day on the clock (nothing says they are another day's), and leaves the others out.
+- **Narrowed by a person.** The page lists the case's days with how many recordings each holds; a person ticks the days to read and presses Compare again with these. Every day ticked reads everything, whatever the report writes.
+- The page says which: "Read on 12 of 41 recordings: those of 6 November 2026, the day the report writes; 29 from other days left out", with **Change**. A recording of a day that was left out is not one that "landed since".
+
+### The page
+
+- **By claim** is the order a whole-case comparison opens in: one row per claim in the report's own order. The mark; the page and paragraph (a press turns the page beside, as before); the claim; a strip of squares, one for each recording read in the case's order (shows it, says otherwise, set aside, not there; an officer's say-so alone draws as not there, and the words say it); the words ("2 recordings say otherwise, none shows it, 2 set aside, 8 were not there"); and the one reading most worth playing, its moment a press that plays in the Preview. The best reading is one that rests on the picture or a civilian's words before one that rests on an officer's, then the earliest.
+- **A claim opened** (a press on the claim, or Every recording on this claim) shows, in place: the paragraph's words (a press opens the passage window); then the readings in groups, Says otherwise, Shows it, An officer says so, Set aside, each reading with its moment, its recording, why, and the record's lines either side of the moment; then the recordings that were not there, by name. On a reading: **Make it a note** (the note is on that recording at that moment, as before), **Open the recording here**, and **Set aside**, or for one set aside the reason and **It is the same moment: put it back**. On the claim: **Note on the claim**, **Dismiss the claim** (it leaves the counts and stays, struck through), **Fold**.
+- **By day and time** and **By recording** list the readings one a row, each naming its claim and its claim's mark. The claims with no moment on any recording are counted under the list and found By claim.
+- The marks filter as before and count claims. The state line says what was done: the pages, the claims read, the recordings asked, the claims read again and the readings set aside, when it was written, and any answer cut short or unreadable.
+- The Documents tab's shelf counts claims for such a comparison ("9 claims: 4 agree, 2 differ, 3 not on camera"). **Comparison to Word** is one row per claim: the mark, the paragraph, the claim, the recordings in words, each reading with its recording, moment and why (a reading set aside marked so with its reason), and the note.
+- A comparison made before v1.249.0 is drawn and exported as it was until its Compare again.
+
+### Where this differs from the drawing
+
+- The drawing said "cameras" throughout; the page says **recordings**, since a case's recordings may be calls and interviews. The mark keeps its name, Not on camera.
+- The drawing's days menu had the recordings with no day on the clock unticked. They are read when the report narrows the run: an unrelated recording now adds nothing but its reading time, and leaving out a recording nobody has dated could lose a difference.
+- **Set aside** on a standing reading was not drawn. It is the other half of putting a reading back, and it takes the place of Dismiss on a finding, which a person had before.
+- The claims no recording shows carry no Make it a note: there is no recording and no moment to put it on. A reading in an officer's words has both, and carries it.
+
+### Audit rows
+
+- "AI assistant call" (feature compare_report) gains a detail, `reading`: claims, recording or together. The first and the last carry no size, so the time expectation still reads its pace from the recordings' readings alone.
+- "Comparison run" for the whole case gains `by_claim`, `claims`, `left_out` and `set_aside`. Counts only, as before.
+
+### Settings
+
+None. The Comparison answer cap and the Comparison time limit apply to each of the readings.
+
+### Left to the build
+
+- The most claims kept from a report (120), the most one call asks a recording about when the whole list does not fit beside its record (30), the lines kept beside a row (twelve, within fifteen seconds), the times a claim is read together (twice), and the most recordings' rows one such reading is given (twelve, and every row that says otherwise whatever their number).
+- Database: four columns on the comparison (migration 0117): whether it was read by claim, the claims, which recordings were read, and what the last reading did.
+
+### Tried before the Release
+
+By the rule of the Comparison since v1.103.1, the readings were run from the engine's worker on two reports of the office's server on 2026-11-30, as unsaved rows: no comparison and no audit row was written, and only counts are kept here.
+
+- **The report that began this**, six pages against 27 recordings of one afternoon: 10 claims (3 Agrees, 2 Differs, 5 Not on camera) resting on 34 readings, in 2.6 minutes and 50 calls. The same report the old way: 194 findings (7, 21, 166) in 11 minutes. The nine differences on one claim from recordings that showed people near a vehicle afterwards did not come back. Of the two Differs, one is an officer's words against the report and one is weak (a thing seen that does not deny the claim); the last reading left both standing.
+- **A second report**, seven pages against 13 recordings: 18 claims (2 Agrees, 3 Differs, 13 Not on camera) resting on 31 readings, in 2.2 minutes and 32 calls; the old shape would have listed at least 234 rows. All four readings that say otherwise are a person's or an officer's own words against the report. Its recordings were of one day and two had none, so nothing was narrowed.
+- **What the first run changed.** Asked for an entry for every claim, the engine answered one recording with 19,000 characters of reasoning and no JSON, cut at the cap. The question now asks for the claims a recording holds and nothing for the rest, and the first reading's rule became one claim for one event (what a thing looked like or had attached stays in its one claim): the second report went from 43 claims to 18.
+- **What was not seen.** No reading was set aside by the last reading on either report (six claims read again, none moved), so its setting aside is proven by the tests and not yet by a real run. Neither case spanned days with a dated report on one of them, so the narrowing is proven by the tests alone.
+
+### Carried
+
+- The fixed list of claims could serve a Comparison against an Incident or one camera, which would then open By claim too. Not built.
+- The last reading acts on rows that say otherwise. A recording said to show a claim while holding another moment is left as it is.
+- A difference that rests on a thing merely seen, which does not deny the claim, can still stand (the weak one above). A person sets it aside; the wording was not tuned on one example.
+
+Sources: the maintainer's ask and "It stands, build it" of 2026-11-30; the counts read on the office's server that day (no words kept); the drawing `.claude/tools/preview/comparison-by-claim.html` (local); Phase 8 chapter 4 (the Comparison), Phase 10 chapter 4 (the whole case), Phase 12 chapter 11 (the Comparison page); the check of v1.104.0.

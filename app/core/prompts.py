@@ -1191,6 +1191,107 @@ COMPARISON_CHECK_FORMAT = (
     '"count" or "spelling" or "wording", "because": "a few words"}]}. '
     "One entry for every finding given, by its number. No other text."
 )
+# The comparison against the whole case, by claim (Phase 13 chapter 4,
+# v1.249.0). Three readings where there was one a recording: the claims are
+# read off the report once; each recording is asked about that fixed list;
+# a claim a recording spoke against is read once more with every recording's
+# lines together. The first and the last are fixed wording, as the check's
+# is: the app acts on the answers, so the words and the rules go together.
+# The middle reading keeps the office's Comparison template, which says what
+# agrees and what differs, and takes a format of its own. Nothing here names
+# a word from any case: the questions are general ones.
+COMPARISON_CLAIMS = (
+    "You read a police report for the office that defends the accused, and "
+    "list what it claims happened, so that each claim can be asked of the "
+    "case's recordings one by one. A claim is one thing the report says was "
+    "done, said, seen, found or happened, that a recording could hold: a "
+    "camera showing it or a microphone hearing it. Who did or said what and "
+    "to whom, in what order and when, where a person or a thing was, what "
+    "was found and where, force, an injury, a warning of rights, consent, a "
+    "command, a refusal, a denial, an admission. One claim for one event: a "
+    "sentence that tells two events gives two claims; what a thing looked "
+    "like, what was attached to it and how many there were stay inside the "
+    "one claim about that thing; and a thing the report says twice gives "
+    "one claim, at the paragraph that says it most fully. "
+    "Write each claim as one short plain sentence in the report's own terms, "
+    "naming the person or the thing as the report names it, so that it can "
+    "be understood without the report beside it. Leave out headings, form "
+    "fields, names and addresses that are only listed, charges and statutes, "
+    "what the officer concluded or believed, and anything about how the "
+    "report was made. Copy the page and the paragraph number from the line "
+    "the claim appears on. Then give the day or days on which the report "
+    "says these things happened, never the day the report was written, "
+    "printed or approved."
+)
+COMPARISON_CLAIMS_FORMAT = (
+    'Answer with JSON only: {"claims": [{"page": 4, "paragraph": 2, "claim": '
+    '"one short sentence"}], "days": ["2026-01-31"]}. The claims in the '
+    "report's own order. Each day as year-month-day; an empty list when the "
+    "report gives no day. No other text."
+)
+COMPARISON_ASK_FORMAT = (
+    'Answer with JSON only, beginning with the brace: {"answers": [{"n": 1, '
+    '"answer": "shows" or "otherwise", "at": "hh:mm:ss", "basis": "picture" '
+    'or "person" or "officer" or "none", "kind": "who" or "words" or "act" '
+    'or "order" or "time" or "place" or "thing" or "force" or "injury" or '
+    '"rights" or "colour" or "size" or "make" or "count" or "wording", '
+    '"why": "one sentence"}]}. The claims of the report are given as a '
+    "numbered list, already drawn from its paragraphs, and the record is one "
+    "recording of the case among others: one camera or one call, which holds "
+    "part of what happened and often a small part. Give an entry only for a "
+    "claim this recording shows or says otherwise on, by the claim's number; "
+    "leave every other claim out, and give an empty list when the recording "
+    "holds none of them. Shows: this recording's words or picture show the "
+    "thing the claim says. Otherwise: this recording holds the very moment "
+    "the claim describes, with the same person or thing, and shows or says "
+    "something else in its place. A claim is left out when this recording "
+    "does not hold that moment, or neither shows nor says the thing: most "
+    "claims are left out on most recordings, and where the instructions "
+    "above speak of a claim not on camera, that is a claim left out here. "
+    "Another moment, another person, a later scene, or a view from which the "
+    "thing could not be seen is left out and never otherwise: what another "
+    "recording may show is not this recording's to deny. The basis is what "
+    "this recording holds the claim on: picture, the camera showing the "
+    "thing; person, the words of the person stopped or another civilian; "
+    "officer, an officer's words alone; none, nothing. The kind is what the "
+    "answer turns on: who did or said it; the words said; an act; the order "
+    "of things; the time; the place; a thing found or carried; force; an "
+    "injury; rights or consent; or, when it turns on that alone, colour, "
+    "size, make (a make or model), count, or wording (the same thing in "
+    "other words). The time copied from the record, at the moment that "
+    "shows or says it. The why quotes the words or names the line and its "
+    "time. No other text, and no reasoning before or after the JSON."
+)
+COMPARISON_TOGETHER = (
+    "You check one claim of a police report against what several recordings "
+    "of the same case were found to hold, for the office that defends the "
+    "accused. Each recording is one camera or one call: it holds part of "
+    "what happened, from one place, and often a different moment from "
+    "another recording's. You are given the claim, the paragraph of the "
+    "report it comes from, and for each recording a reading: whether it was "
+    "found to show the claim or to say otherwise, the reason written, and "
+    "the lines of that recording at the moment cited: words said, each with "
+    "its time, and lines beginning Camera, which describe the picture. Judge "
+    "on those lines alone; never suppose what is not in them. Read the "
+    "recordings beside each other first: where several hold the moment the "
+    "claim describes, they tell you which moment, which person and which "
+    "thing the claim is about. Then for each reading answer two things. "
+    "Same: yes, when its lines hold the very moment the claim describes, "
+    "with the person or the thing the claim is about; another_moment, when "
+    "they hold an earlier or a later moment, or a scene the claim does not "
+    "describe; another_person, when they hold a different person or a "
+    "different thing from the one the claim is about. Record: shows, when "
+    "the lines show or say the thing the claim says; otherwise, when they "
+    "show or say something else in its place; lacks, when they neither show "
+    "nor say it (a thing not mentioned, not visible or not covered is "
+    "lacking, not otherwise)."
+)
+COMPARISON_TOGETHER_FORMAT = (
+    'Answer with JSON only: {"readings": [{"n": 1, "same": "yes" or '
+    '"another_moment" or "another_person", "record": "shows" or "otherwise" '
+    'or "lacks", "because": "a few words"}]}. One entry for every reading '
+    "given, by its number. No other text."
+)
 # A memo cut at the cap is continued (v1.90.1): the model is shown what it
 # wrote and told to go on from there.
 CONTINUE_MEMO = (
@@ -1973,6 +2074,80 @@ def comparison_check_input(rows: list[dict]) -> str:
             )
         )
     return "\n\n".join(blocks) + "\n\nCheck each finding on its lines alone."
+
+
+def comparison_claims_input(paragraphs: str, *, first: int, last: int) -> str:
+    """The report's pages, for the claims to be read off them (v1.249.0)."""
+    return "\n\n".join(
+        [
+            f"The report, pages {first} to {last} (each paragraph on its own "
+            "line, with its page and paragraph number in front):\n" + paragraphs,
+            "List the claims these pages make, each with its page and "
+            "paragraph, and the day or days the report says they happened. "
+            "Answer with the JSON alone.",
+        ]
+    )
+
+
+def comparison_ask_input(head: str, record: str, claims: list[dict]) -> str:
+    """One recording asked about the report's claims (v1.249.0): the
+    paragraphs the claims come from once, then the claims by number."""
+    seen: set = set()
+    paragraphs = []
+    for one in claims:
+        key = (one["page"], one["n"])
+        if key not in seen:
+            seen.add(key)
+            paragraphs.append(
+                f"[Report, page {one['page']}, paragraph {one['n']}] {one['paragraph']}"
+            )
+    listed = "\n".join(
+        f"{number}. (page {one['page']}, paragraph {one['n']}) {one['claim']}"
+        for number, one in enumerate(claims, start=1)
+    )
+    return "\n\n".join(
+        [
+            head,
+            "The record (one recording of the case):\n" + record,
+            "The paragraphs of the report the claims come from:\n"
+            + "\n".join(paragraphs),
+            "The report's claims, numbered:\n" + listed,
+            "Which of these claims does this recording show, and on which "
+            "does it say otherwise at the very moment the claim describes? "
+            "Entries for those alone, by number; leave out the claims it does "
+            "not hold; no otherwise on a colour, a make, a size, a distance "
+            "or the wording alone. Answer with the JSON alone.",
+        ]
+    )
+
+
+def comparison_together_input(claim: dict, readings: list[dict]) -> str:
+    """One claim with every recording's reading of it, each beside its own
+    lines at the moment it cites (v1.249.0)."""
+    blocks = [
+        f"The report's claim: {claim['claim']}\n"
+        f"The paragraph it comes from (page {claim['page']}, paragraph "
+        f"{claim['n']}): {claim['paragraph']}"
+    ]
+    for number, row in enumerate(readings, start=1):
+        lines = row["lines"]
+        blocks.append(
+            f"Reading {number}\n"
+            f"Recording: {row['recording']}\n"
+            f"Found: {row['found']}\n"
+            + (f"Its moment: {row['moment']}\n" if row.get("moment") else "")
+            + f"The reason written: {row['why']}\n"
+            "This recording at the moment cited:\n"
+            + (
+                "\n".join(lines)
+                if lines
+                else "(no lines of the recording at that moment)"
+            )
+        )
+    return (
+        "\n\n".join(blocks)
+        + "\n\nAnswer for each reading on its lines alone, with the JSON alone."
+    )
 
 
 def incident_memo_input(

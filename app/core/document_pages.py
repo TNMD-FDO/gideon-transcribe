@@ -242,7 +242,11 @@ def compare(request: HttpRequest, case_id, document_id) -> HttpResponse:
 
     document = _their_document(request, case_id, document_id)
     home = _compare_home(request, document, request.POST)
-    made = comparison.ask_for(document, home, by=request.user)
+    # Against the case a person may say which days' recordings to read
+    # (v1.249.0); without that the report's own days decide.
+    made = comparison.ask_for(
+        document, home, by=request.user, days=request.POST.get("days", "")
+    )
     # From the shelf's Compare against menu (v1.213.0), a plain form: the
     # person lands on the Comparison page, which shows the run going.
     to_page = request.POST.get("next") == "page"
@@ -279,6 +283,18 @@ def comparison_act(request: HttpRequest, case_id, document_id) -> HttpResponse:
         ok = comparison.set_dismissed(made, finding, False)
     elif action == "note":
         ok = comparison.set_note(made, finding, request.POST.get("note", ""))
+    # By claim (v1.249.0): a claim dismissed or noted, and a reading that
+    # was set aside put back.
+    elif action == "dismiss_claim":
+        ok = comparison.set_claim_dismissed(made, request.POST.get("claim", ""), True)
+    elif action == "undismiss_claim":
+        ok = comparison.set_claim_dismissed(made, request.POST.get("claim", ""), False)
+    elif action == "note_claim":
+        ok = comparison.set_claim_note(
+            made, request.POST.get("claim", ""), request.POST.get("note", "")
+        )
+    elif action == "put_back":
+        ok = comparison.put_back(made, finding)
     elif action == "make_note":
         at = request.POST.get("at", "")
         moment = chronology.a_moment(at) if at not in ("", None) else None

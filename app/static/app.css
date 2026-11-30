@@ -5018,3 +5018,40 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .desk-panel .sit i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--ok); }
 .desk-panel .sit.over i { background: var(--danger); }
 .desk-panel .sit.near i, .desk-panel .sit.nearly i { background: var(--warn); }
+/* The whole-case Comparison by claim (Phase 13 chapter 4, v1.249.0): one row
+   per claim; a square for every recording read (shows it, says otherwise,
+   set aside, not there); a recording's reading with its moment, and, opened,
+   the record's lines beside it; the days that were read. */
+.claim-rows .claim-press { display: block; font: inherit; font-size: var(--t-body); font-weight: 600; color: inherit; background: none; border: 0; padding: 0; margin: 0 0 3px; text-align: left; white-space: normal; cursor: pointer; border-radius: 0; }
+.claim-rows .claim-press:hover, .claim-rows .claim-press:focus-visible { text-decoration: underline dotted; background: none; }
+.claim-rows tr.dismissed .claim-press { text-decoration: line-through; }
+.claim-rows .sum { margin: 2px 0; line-height: 1.5; color: var(--muted); }
+.claim-rows .sum b { color: var(--text); font-weight: 600; }
+.cams { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: -1px; margin-right: 8px; max-width: 100%; }
+.cams i, .cams-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line); background: var(--surface); box-sizing: border-box; }
+.cams i.shows, .cams-key i.shows { background: var(--ok); border-color: var(--ok); }
+.cams i.otherwise, .cams-key i.otherwise { background: var(--warn); border-color: var(--warn); }
+.cams i.aside, .cams-key i.aside { background: repeating-linear-gradient(135deg, var(--surface) 0 2px, var(--muted) 2px 4px); border-color: var(--muted); }
+.cams-key { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; vertical-align: -1px; }
+.claim-rows td.t .cite { font-family: var(--sans); }
+.cams-key span { display: inline-flex; gap: 4px; align-items: center; }
+.compare-rows .ev { margin-top: 5px; padding: 5px 8px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 4px 4px 0; }
+.compare-rows .ev.shows { border-left-color: var(--ok); }
+.compare-rows .ev.otherwise { border-left-color: var(--warn); }
+.compare-rows .ev.aside { border-left-color: var(--muted); }
+.compare-rows tr.lit .ev { background: var(--surface); }
+.compare-rows .ev .hd { display: flex; gap: 4px 8px; align-items: baseline; flex-wrap: wrap; }
+.compare-rows .ev .hd .said { flex: 1 1 16rem; min-width: 0; }
+.compare-rows .cite.play .i { width: 0.8em; height: 0.8em; vertical-align: -1px; }
+.compare-rows .ev .acts { margin-top: 5px; }
+.ev-lines { list-style: none; margin: 5px 0 0; padding: 0; }
+.ev-lines li { display: grid; grid-template-columns: 4.6rem minmax(4rem, 8rem) minmax(0, 1fr); gap: 8px; padding: 1px 0; color: var(--muted); }
+.ev-lines li.hit { color: var(--text); }
+.ev-lines .tm { font-family: var(--mono); font-size: var(--t-label); padding-top: 2px; }
+.ev-lines .who { overflow-wrap: anywhere; }
+.ev-group { margin-top: 10px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.ev-names { margin: 3px 0 0; line-height: 1.5; }
+.cmp-scope { gap: 8px; align-items: center; flex-wrap: wrap; margin: -2px 0 8px; }
+.cmp-scope details.menu.cmp-days .menu-body { left: 0; right: auto; min-width: 20rem; max-width: min(30rem, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 4px; }
+.cmp-scope details.menu.cmp-days label.row { gap: 8px; align-items: center; color: var(--text); cursor: pointer; }
+.cmp-filters { align-items: center; }

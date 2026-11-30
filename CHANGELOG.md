@@ -17,6 +17,45 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.249.0, 2026-11-30
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A Comparison against the whole case is one row per claim.
+
+- **Why.** A whole-case comparison read the report against each recording
+  alone and stacked what came back. On a case of 27 recordings that gave 194
+  findings, 166 of them Not on camera: 21 claims said over and over, once for
+  every recording that was pointed somewhere else. And a recording that
+  showed another moment was read as a difference.
+- **The claims are read off the report once**, and every recording is asked
+  about the same list: it shows a claim, says otherwise, or was not there.
+  A recording that was not there adds nothing.
+- **A claim a recording speaks against is read once more** with every
+  recording's lines together. A reading that holds another moment or another
+  person is set aside; it stays under the claim with the reason, and a
+  person can put it back, or set one aside themselves.
+- **The Comparison page opens By claim**: the mark, the claim, a square for
+  each recording read (shows it, says otherwise, set aside, not there), the
+  one moment most worth playing, and, opened, each recording's moment with
+  the record's lines beside it. By day and time and By recording list the
+  same readings one a row. The shelf and Comparison to Word count and list
+  claims.
+- **Recordings of other days are left out** where the report writes its day
+  and the case holds recordings on that day and on others; the page says so,
+  and Change lists the case's days to tick. Recordings with no day on the
+  clock are still read.
+- A comparison made before this Release is drawn as it was until its
+  Compare again. Comparisons against an incident or one camera are
+  unchanged.
+- Database: migration 0117 adds four columns to the comparison. Nothing is
+  rewritten.
+- Specification: Phase 13 chapter 4. Glossary: **Claim** added; Comparison
+  and Comparison page amended.
+
 ## v1.248.0, 2026-11-18
 
 ```

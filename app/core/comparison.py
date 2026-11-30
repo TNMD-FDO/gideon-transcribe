@@ -141,6 +141,23 @@ class Comparison(models.Model):
     # one written before a camera's file was added, replaced or removed says
     # so. "" for a row from before this was kept, judged by the files' dates.
     paths_signature = models.CharField(max_length=32, blank=True, default="")
+    # The whole case, by claim (Phase 13 chapter 4, v1.249.0). `by_claim`
+    # says the row was read the new way: the claims read off the report once
+    # and kept here on the parent, each recording asked about that list (a
+    # child's findings each carry `claim_id`), and the claims a recording
+    # spoke against read again with every recording's lines together. A row
+    # from before is drawn as it was until its Compare again.
+    by_claim = models.BooleanField(default=False)
+    # [{"id", "page", "n", "paragraph", "claim", "dismissed", "note"}], and
+    # once joined each with its mark, counts, strip, words and best row.
+    claims = models.JSONField(default=list, blank=True)
+    # Which recordings were read: {"by": "report" | "person" | "", "days":
+    # [the day keys read], "report_days": [the days the report writes],
+    # "chosen": [the day keys a person asked for]}.
+    scope = models.JSONField(default=dict, blank=True)
+    # The last reading: {"claims", "rows", "aside", "apart", "unread",
+    # "calls"}; and "left", the claims over the most a report may give.
+    together = models.JSONField(default=dict, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     written_at = models.DateTimeField(null=True, blank=True)
 
@@ -155,6 +172,12 @@ class Comparison(models.Model):
 
     def counts(self) -> dict:
         out = {mark: 0 for mark in MARKS}
+        if self.by_claim and self.case_id:
+            # By claim (v1.249.0): what is counted is the claims.
+            for one in self.claims:
+                if not one.get("dismissed") and one.get("mark") in out:
+                    out[one["mark"]] += 1
+            return out
         for one in self.findings:
             if not one.get("dismissed"):
                 out[one["mark"]] = out.get(one["mark"], 0) + 1
@@ -228,9 +251,11 @@ def of(document: Document, home) -> Comparison | None:
     return document.comparisons.filter(recording=home).first()
 
 
-def ask_for(document: Document, home, *, by) -> Comparison | None:
+def ask_for(document: Document, home, *, by, days=None) -> Comparison | None:
     """Compare with the report: one comparison per document and home,
-    replaced by Compare again; the call runs on the llm queue."""
+    replaced by Compare again; the call runs on the llm queue. Against the
+    case, `days` are the day keys a person asked to have read (v1.249.0);
+    without them the report's own days decide."""
     can, _ = possible(document, home)
     if not can:
         return None
@@ -254,10 +279,15 @@ def ask_for(document: Document, home, *, by) -> Comparison | None:
         fields = {"case": home}
     else:
         fields = {"recording": home}
+    chosen = _day_keys_asked(home, days) if _is_case(home) else None
+    if chosen is not None:
+        fields["scope"] = {"chosen": chosen}
     comparison = Comparison.objects.create(
         document=document,
         asked_by=by,
-        expectation=expectation.note("compare_report", _size_of(document, home)),
+        expectation=expectation.note(
+            "compare_report", _size_of(document, home, days=chosen)
+        ),
         **fields,
     )
     from core import tasks
@@ -272,15 +302,20 @@ def ask_for(document: Document, home, *, by) -> Comparison | None:
 # The reading --------------------------------------------------------------------------
 
 
-def _size_of(document: Document, home) -> int:
+def _size_of(document: Document, home, days=None) -> int:
     """What the comparison is given, in tokens (v1.95.0): the record once per
     window of pages, and the pages themselves."""
     from core import sitting
 
     windows = _paragraph_windows(document)
     if _is_case(home):
-        # Every recording read in turn (v1.170.0): the sum of their readings.
-        return sum(_size_of(document, one) for one in _readable(home))
+        # Every recording read in turn (v1.170.0): the sum of their readings;
+        # those of the days asked for, when a person chose (v1.249.0).
+        return sum(
+            _size_of(document, one)
+            for one in _readable(home)
+            if days is None or day_key(one) in days
+        )
     if isinstance(home, incidents.Incident):
         record = sitting.record_tokens(home)
     else:
@@ -1080,15 +1115,105 @@ def compare(comparison_id, attempt: int = 1) -> None:
         )
 
 
-# The case as the home (Phase 10 chapter 4, v1.170.0) -----------------------------
+# The case as the home (Phase 10 chapter 4, v1.170.0), by claim (Phase 13
+# chapter 4, v1.249.0) ---------------------------------------------------------------
+
+# A recording with no day on the case's clock, and every day, as the page's
+# day keys say them.
+NO_DAY = "none"
+ALL_DAYS = "all"
+_LINE_LEAD = re.compile(r"^(?:\[\d+\]\s*)?(?:\[\d{1,2}:\d{2}:\d{2}\]\s*)?")
+_LINE_WHO = re.compile(r"^([^:\[\]]{1,40}):\s+(.+)$")
+
+
+def day_key(recording) -> str:
+    """The day a recording sits on by the case's clock, as "2026-01-31", or
+    "none" for one with no day."""
+    from core import case_chronology
+
+    date, _, _ = case_chronology.clock_of(recording)
+    return date.isoformat() if date is not None else NO_DAY
+
+
+def day_words(key: str) -> str:
+    """ "Friday 6 November 2026", or the words for a recording with no day."""
+    if key == NO_DAY:
+        return "No day on the clock"
+    date = dt.date.fromisoformat(key)
+    return f"{date:%A} {date.day} {date:%B %Y}"
+
+
+def _day_keys_asked(case, days) -> list[str] | None:
+    """The day keys a person asked to have read, as the case has them: None
+    when nothing was asked (the report's own days decide), ["all"] for every
+    recording."""
+    if not days:
+        return None
+    asked = days.split(",") if isinstance(days, str) else list(days)
+    asked = [str(one).strip() for one in asked if str(one).strip()]
+    if ALL_DAYS in asked:
+        return [ALL_DAYS]
+    have = {day_key(one) for one in _readable(case)}
+    return sorted(one for one in set(asked) if one in have) or None
+
+
+def scope_for(recordings: list, report_days: list[str], chosen) -> dict:
+    """Which of the case's recordings a run reads (v1.249.0). The days a
+    person asked for, when they asked. Otherwise, where the report writes
+    its day and the case has recordings on that day and on others, those of
+    the report's days, with the recordings that have no day (nothing says
+    they are another day's). Otherwise every recording."""
+    keys = sorted({day_key(one) for one in recordings})
+    base = {"report_days": list(report_days), "chosen": list(chosen or [])}
+    if chosen and ALL_DAYS not in chosen:
+        days = [key for key in keys if key in chosen]
+        if days:
+            return {**base, "by": "person", "days": days, "narrowed": days != keys}
+    if chosen:
+        return {**base, "by": "person", "days": keys, "narrowed": False}
+    on_days = [key for key in keys if key in report_days]
+    elsewhere = [key for key in keys if key not in report_days and key != NO_DAY]
+    if on_days and elsewhere:
+        days = [key for key in keys if key in report_days or key == NO_DAY]
+        return {**base, "by": "report", "days": days, "narrowed": True}
+    return {**base, "by": "", "days": keys, "narrowed": False}
+
+
+def _in_scope(parent: Comparison, recordings: list) -> list:
+    """The recordings a by-claim run reads or read: all of them, or those of
+    the days it was narrowed to."""
+    scope = parent.scope or {}
+    if not scope.get("narrowed"):
+        return recordings
+    days = set(scope.get("days") or [])
+    if scope.get("by") == "report":
+        # A recording that lands later on the report's day, or with no day,
+        # is in scope though its key was not among the keys of the run.
+        days |= set(scope.get("report_days") or []) | {NO_DAY}
+    return [one for one in recordings if day_key(one) in days]
+
+
+def _case_failed(parent: Comparison, reason: str) -> None:
+    if not Comparison.objects.filter(pk=parent.pk).exists():
+        return
+    parent.state = FAILED
+    parent.stage = ""
+    parent.reason_class = reason
+    parent.save(update_fields=["state", "stage", "reason_class"])
 
 
 def compare_for_case(comparison_id, attempt: int = 1) -> None:
-    """One run per recording, in turn: each a child comparison of the parent
-    row, read as a recording's comparison reads a transcript and its Digest,
-    since one record of a whole case does not fit a call. The parent says
-    how far it has got, and when every child is done holds their findings
-    merged, each naming its recording, by day and time on the case's clock."""
+    """The whole case, by claim (v1.249.0). Three readings: the claims are
+    read off the report once and kept on the parent row; each recording in
+    scope is asked about that fixed list, a child row each, since one record
+    of a whole case does not fit a call; and each claim a recording spoke
+    against is read once more with every recording's lines together, a
+    reading that holds another moment or another person set aside. The
+    parent says how far it has got, and when it is done holds the rows
+    merged by day and time on the case's clock and the claims joined, one
+    row each."""
+    from core import claims as claims_of
+
     parent = (
         Comparison.objects.filter(pk=comparison_id, case__isnull=False)
         .select_related("document", "document__case", "case", "asked_by")
@@ -1097,14 +1222,79 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
     if parent is None or parent.state not in (QUEUED, RUNNING):
         return
     document = parent.document
-    recordings = _readable(parent.case)
+    started = time.monotonic()
+    ground = PromptTemplate.named(PromptTemplate.GROUND_RULES)
+    template = PromptTemplate.named(PromptTemplate.COMPARISON)
+    templates_line = f"ground-rules v{ground.version}; Comparison v{template.version}"
     parent.state = RUNNING
-    parent.stage = f"Reading recording 1 of {len(recordings)}"
+    parent.stage = "Reading the report's claims"
+    parent.by_claim = True
+    parent.template_version = template.version
+    parent.ground_rules_version = ground.version
     parent.expectation = expectation.started(parent.expectation)
-    parent.save(update_fields=["state", "stage", "expectation"])
-    read = 0
+    parent.save(
+        update_fields=[
+            "state",
+            "stage",
+            "by_claim",
+            "template_version",
+            "ground_rules_version",
+            "expectation",
+        ]
+    )
+    usage: dict = {"input_tokens": 0, "output_tokens": 0}
+    cap = assistant.cap(answer_cap())
+    # The first reading: the claims, once.
+    try:
+        problem = assistant._unreachable()
+        if problem:
+            raise problem
+        read = claims_of.read_claims(document, ground.text, cap, usage)
+        if not read["claims"] and read["unreadable"]:
+            raise engine.Problem(engine.BAD_OUTPUT, "the claims could not be read")
+    except engine.Problem as problem:
+        _case_failed(
+            parent,
+            assistant.THOUGHT_AWAY
+            if isinstance(problem, assistant.ThoughtItAway)
+            else problem.reason,
+        )
+        _audit(
+            parent,
+            templates_line,
+            usage,
+            started,
+            problem.reason,
+            reason=problem.reason,
+            reading="claims",
+        )
+        return
+    if not Comparison.objects.filter(pk=parent.pk).exists():
+        return
+    parent.model = read["model"]
+    _audit(
+        parent,
+        templates_line,
+        usage,
+        started,
+        "ok",
+        calls=read["calls"],
+        reading="claims",
+        claims=len(read["claims"]),
+    )
+    everything = _readable(parent.case)
+    parent.scope = scope_for(
+        everything, read["days"], (parent.scope or {}).get("chosen")
+    )
+    recordings = _in_scope(parent, everything)
+    parent.claims = read["claims"]
+    parent.windows = read["windows"]
+    parent.stage = f"Asking recording 1 of {len(recordings)}"
+    parent.save(update_fields=["model", "scope", "claims", "windows", "stage"])
+    # The second reading: each recording, asked about the list.
+    asked = 0
     failed = ""
-    for number, recording in enumerate(recordings, 1):
+    for number, recording in enumerate(recordings if read["claims"] else [], 1):
         if not Comparison.objects.filter(pk=parent.pk).exists():
             return
         child = Comparison.objects.create(
@@ -1112,36 +1302,77 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
             recording=recording,
             parent=parent,
             asked_by=parent.asked_by,
+            by_claim=True,
             expectation=expectation.note(
                 "compare_report", _size_of(document, recording)
             ),
         )
-        compare(child.pk)
+        _ask_child(child, read["claims"], ground, template, templates_line, cap)
         child.refresh_from_db()
         if child.state == DONE:
-            read += 1
+            asked += 1
         else:
             failed = child.reason_class or failed
         Comparison.objects.filter(pk=parent.pk).update(
-            stage=f"Read {number} of {len(recordings)} recordings"
+            stage=f"Asked {number} of {len(recordings)} recordings"
         )
+    if not Comparison.objects.filter(pk=parent.pk).exists():
+        return
     parent.refresh_from_db()
-    if not read:
-        parent.state = FAILED
-        parent.stage = ""
-        parent.reason_class = failed or engine.ERROR
-        parent.save(update_fields=["state", "stage", "reason_class"])
+    if read["claims"] and not asked:
+        _case_failed(parent, failed or engine.ERROR)
+        return
+    # The last reading: the claims a recording spoke against, every
+    # recording's lines together. The rows are merged first, so each names
+    # its recording and its moment on the case's clock.
+    _merge(parent)
+    parent.stage = "Reading the claims a recording spoke against"
+    parent.save(update_fields=["stage"])
+    usage = {"input_tokens": 0, "output_tokens": 0}
+    began = time.monotonic()
+    aside, together = claims_of.read_together(
+        parent.claims, parent.findings, ground.text, cap, usage
+    )
+    if together["calls"]:
+        _audit(
+            parent,
+            templates_line,
+            usage,
+            began,
+            "ok",
+            calls=together["calls"],
+            reading="together",
+            claims=together["claims"],
+            set_aside=together["aside"],
+        )
+    children = list(parent.children.all())
+    for child in children:
+        changed = False
+        for one in child.findings:
+            why = aside.get(f"{child.pk}:{one['id']}")
+            if why:
+                one["aside"] = why
+                changed = True
+        if changed:
+            child.save(update_fields=["findings"])
+    if not Comparison.objects.filter(pk=parent.pk).exists():
         return
     _merge(parent)
+    parent.together = {**together, "left": read["left"]}
     parent.cameras_used = [
         _recording_words(child.recording)
         for child in parent.children.filter(state=DONE)
         .order_by("created")
         .select_related("recording")
     ]
-    parent.windows = max((child.windows for child in parent.children.all()), default=0)
-    parent.cut_short = sum(child.cut_short for child in parent.children.all())
-    parent.record_lines = sum(child.record_lines for child in parent.children.all())
+    parent.cut_short = read["cut"] + sum(child.cut_short for child in children)
+    parent.unreadable = read["unreadable"] + sum(child.unreadable for child in children)
+    dropped: dict = {}
+    for child in children:
+        for why, count in (child.dropped or {}).items():
+            dropped[why] = dropped.get(why, 0) + count
+    parent.dropped = dropped
+    parent.record_lines = sum(child.record_lines for child in children)
     parent.stage = ""
     parent.state = DONE
     parent.reason_class = ""
@@ -1162,30 +1393,169 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
         object_id=document.pk,
         object_label=document.title,
         whole_case=True,
+        by_claim=True,
         recordings=len(recordings),
-        read=read,
+        left_out=len(everything) - len(recordings),
+        read=asked,
+        claims=len(parent.claims),
         findings=len(parent.findings),
+        set_aside=together["aside"],
         **{mark: counts[mark] for mark in MARKS},
     )
+
+
+def _ask_child(
+    child: Comparison, claim_list: list[dict], ground, template, templates_line, cap
+) -> None:
+    """One recording asked about the claims: a run of its own, with its own
+    audit rows, that fails alone."""
+    from core import claims as claims_of
+
+    document = child.document
+    started = time.monotonic()
+    child.state = RUNNING
+    child.stage = "Reading the record"
+    child.template_version = template.version
+    child.ground_rules_version = ground.version
+    child.expectation = expectation.started(child.expectation)
+    child.save(
+        update_fields=[
+            "state",
+            "stage",
+            "template_version",
+            "ground_rules_version",
+            "expectation",
+        ]
+    )
+    usage: dict = {"input_tokens": 0, "output_tokens": 0}
+    try:
+        can, why = possible(document, child.recording)
+        if not can:
+            raise engine.Problem(engine.ERROR, why or "the comparison cannot run")
+        against = _record_for(child)
+        if not against["record"].strip():
+            raise engine.Problem(engine.ERROR, "nothing to compare against")
+        dropped: dict = {}
+
+        def drop(why: str) -> None:
+            dropped[why] = dropped.get(why, 0) + 1
+
+        got = claims_of.ask_recording(
+            child, claim_list, against, ground.text, template.text, cap, usage, drop
+        )
+        if not Comparison.objects.filter(pk=child.pk).exists():
+            return
+        second_look = got["second_look"]
+        child.findings = got["rows"]
+        child.windows = 1
+        child.cut_short = got["cut"]
+        child.unreadable = got["unreadable"]
+        child.dropped = dropped
+        child.second_look = second_look
+        child.model = got["model"]
+        child.cameras_used = against["cameras"]
+        child.record_lines = against["lines"]
+        child.stage = ""
+        child.state = DONE
+        child.reason_class = ""
+        child.written_at = timezone.now()
+        child.save()
+        _audit(
+            child,
+            templates_line,
+            usage,
+            started,
+            "ok",
+            calls=got["calls"],
+            reading="recording",
+            checked=second_look["rows"],
+            moved=second_look["moved"],
+            **expectation.for_audit(child.expectation),
+        )
+        counts = child.counts()
+        audit.write(
+            audit.Category.CASES,
+            "Comparison run",
+            actor=child.asked_by,
+            affected_user=(
+                document.case.owner
+                if child.asked_by is not None
+                and document.case.owner_id != child.asked_by.pk
+                else None
+            ),
+            object_type="document",
+            object_id=document.pk,
+            object_label=document.title,
+            windows=1,
+            findings=len(got["rows"]),
+            unreadable=got["unreadable"],
+            dropped=sum(dropped.values()),
+            **{mark: counts[mark] for mark in MARKS},
+        )
+    except engine.Problem as problem:
+        if not Comparison.objects.filter(pk=child.pk).exists():
+            return
+        child.state = FAILED
+        child.stage = ""
+        child.reason_class = (
+            assistant.THOUGHT_AWAY
+            if isinstance(problem, assistant.ThoughtItAway)
+            else problem.reason
+        )
+        child.save(update_fields=["state", "stage", "reason_class"])
+        _audit(
+            child,
+            templates_line,
+            usage,
+            started,
+            problem.reason,
+            reason=problem.reason,
+            reading="recording",
+            **expectation.for_audit(child.expectation),
+        )
 
 
 def _recording_words(recording) -> str:
     return str((recording.stamp or {}).get("camera") or recording.title)
 
 
+def _line_for_page(line: dict, start) -> dict:
+    """One of the record's lines as the page draws it under a row: the time
+    (on the case's clock when the recording has one), who, and the words."""
+    from core import case_chronology, exports
+
+    text = _LINE_LEAD.sub("", str(line.get("text") or "")).strip()
+    who = ""
+    found = _LINE_WHO.match(text)
+    if found:
+        who, text = found.group(1).strip(), found.group(2).strip()
+    at = float(line.get("at") or 0)
+    return {
+        "at": at,
+        "clock": (
+            case_chronology.hms(start + at) if start is not None else exports.clock(at)
+        ),
+        "who": who,
+        "text": text,
+    }
+
+
 def _merge(parent: Comparison) -> None:
     """The children's findings as one list on the parent: each id the
     child's and the finding's joined, the recording named, the moment as
     the case's clock has it, in day and time order with the recordings' own
-    order inside a moment; a Not on camera finding first on its recording."""
+    order inside a moment; a Not on camera finding first on its recording.
+    By claim (v1.249.0) the claims are then joined to the rows, one row per
+    claim."""
     from core import case_chronology, exports
 
     rows = []
-    for child in (
+    children = list(
         parent.children.filter(state=DONE)
         .order_by("created")
         .select_related("recording")
-    ):
+    )
+    for child in children:
         recording = child.recording
         name = _recording_words(recording)
         date, start, how = case_chronology.clock_of(recording)
@@ -1213,22 +1583,36 @@ def _merge(parent: Comparison) -> None:
             else:
                 key = (day, float(at), 0, name)
                 clock = f"{exports.clock(float(at))} into {name}"
-            rows.append(
-                (
-                    key,
-                    {
-                        **one,
-                        "id": f"{child.pk}:{one['id']}",
-                        "recording": name,
-                        "recording_id": str(recording.pk),
-                        "child": str(child.pk),
-                        "clock_words": clock,
-                    },
-                )
-            )
+            merged = {
+                **one,
+                "id": f"{child.pk}:{one['id']}",
+                "recording": name,
+                "recording_id": str(recording.pk),
+                "child": str(child.pk),
+                "clock_words": clock,
+            }
+            if "lines" in one:
+                merged["lines"] = [
+                    {**_line_for_page(line, start), "raw": line.get("text", "")}
+                    for line in one["lines"]
+                ]
+            rows.append((key, merged))
     rows.sort(key=lambda row: row[0])
-    parent.findings = [row[1] for row in rows]
-    parent.save(update_fields=["findings"])
+    parent.findings = [{**row[1], "order": order} for order, row in enumerate(rows)]
+    if not parent.by_claim:
+        parent.save(update_fields=["findings"])
+        return
+    from core import claims as claims_of
+
+    parent.claims = claims_of.join(
+        parent.claims,
+        parent.findings,
+        [
+            {"id": str(child.recording_id), "name": _recording_words(child.recording)}
+            for child in children
+        ],
+    )
+    parent.save(update_fields=["findings", "claims"])
 
 
 def _resolve(parent: Comparison, finding_id: str):
@@ -1249,7 +1633,11 @@ def not_yet_compared(parent: Comparison) -> int:
     if not parent.case_id:
         return 0
     read = set(parent.children.values_list("recording_id", flat=True))
-    return sum(1 for one in _readable(parent.case) if one.pk not in read)
+    # By claim (v1.249.0) a run may have been narrowed to some days: a
+    # recording of a day it left out did not land since.
+    return sum(
+        1 for one in _in_scope(parent, _readable(parent.case)) if one.pk not in read
+    )
 
 
 def sitting_read_words(comparison: Comparison) -> str:
@@ -1304,6 +1692,124 @@ def counts_words(counts: dict) -> str:
         f"{counts[DIFFERS]} differ, {counts[NOT_ON_CAMERA]} not on camera, "
         f"{counts[NOT_IN_REPORT]} not in the report"
     )
+
+
+def claims_words(counts: dict) -> str:
+    """ "9 claims: 4 agree, 2 differ, 3 not on camera" (v1.249.0)."""
+    total = counts[AGREES] + counts[DIFFERS] + counts[NOT_ON_CAMERA]
+    return (
+        f"{total} claim{'' if total == 1 else 's'}: {counts[AGREES]} agree, "
+        f"{counts[DIFFERS]} differ, {counts[NOT_ON_CAMERA]} not on camera"
+    )
+
+
+def by_claim_words(comparison: Comparison, document: Document) -> str:
+    """The state line of a whole-case comparison read by claim (v1.249.0):
+    what was read, what the last reading did, and when."""
+    read = len(comparison.cameras_used)
+    claims = len(comparison.claims)
+    words = (
+        f"{document.pages} page{'' if document.pages == 1 else 's'}; "
+        f"{claims} claim{'' if claims == 1 else 's'} read from the report, each "
+        f"asked of {read} recording{'' if read == 1 else 's'}"
+    )
+    look = comparison.together or {}
+    again = int(look.get("claims") or 0)
+    if again:
+        words += (
+            f"; {again} claim{'' if again == 1 else 's'} read again with every "
+            "recording's lines together"
+        )
+        aside = int(look.get("aside") or 0)
+        if aside:
+            words += (
+                f", {aside} reading{'' if aside == 1 else 's'} set aside as "
+                "another moment or another person"
+            )
+        apart = int(look.get("apart") or 0)
+        if apart:
+            words += f"; {apart} left standing where the two readings differed"
+    left = int(look.get("left") or 0)
+    if left:
+        words += (
+            f"; the report gave {left} more claim{'' if left == 1 else 's'} than "
+            "one comparison keeps"
+        )
+    if comparison.written_at:
+        words += f"; written at {timezone.localtime(comparison.written_at):%H:%M}"
+    if comparison.cut_short:
+        words += (
+            f"; {comparison.cut_short} answer"
+            f"{'' if comparison.cut_short == 1 else 's'} cut short, "
+            "raise the Comparison answer cap"
+        )
+    unread = int(comparison.unreadable or 0)
+    if unread:
+        words += f"; {unread} answer{'' if unread == 1 else 's'} could not be read"
+    return words
+
+
+def scope_json(comparison: Comparison | None, case) -> dict:
+    """Which recordings a whole-case comparison reads, for the page: the
+    case's days with how many recordings each holds and whether it was read,
+    and the words when the run was narrowed."""
+    recordings = _readable(case)
+    by_day: dict[str, int] = {}
+    for one in recordings:
+        key = day_key(one)
+        by_day[key] = by_day.get(key, 0) + 1
+    scope = (comparison.scope or {}) if comparison is not None else {}
+    narrowed = bool(scope.get("narrowed")) and comparison.by_claim
+    if narrowed:
+        on = {day_key(one) for one in _in_scope(comparison, recordings)}
+    else:
+        on = set(by_day)
+    words = ""
+    if narrowed and comparison.state == DONE:
+        inside = sum(count for key, count in by_day.items() if key in on)
+        left = len(recordings) - inside
+        named = [
+            key
+            for key in sorted(on)
+            if key != NO_DAY
+            and (scope.get("by") != "report" or key in scope.get("report_days", []))
+        ]
+        days = " and ".join(day_words(key).split(" ", 1)[1] for key in named)
+        if scope.get("by") == "report":
+            which = (
+                f"those of {days}, the day{'' if len(named) == 1 else 's'} the "
+                "report writes"
+            )
+        else:
+            which = f"those of {days}" if days else "those with no day on the clock"
+        words = (
+            f"read on {inside} of {len(recordings)} recordings: {which}; "
+            f"{left} from other days left out"
+        )
+    return {
+        "narrowed": narrowed,
+        "by": scope.get("by", "") if narrowed else "",
+        "words": words,
+        "can_change": len(by_day) > 1,
+        "days": [
+            {
+                "key": key,
+                "words": day_words(key),
+                "count": by_day[key],
+                "on": key in on,
+            }
+            for key in sorted(by_day, key=lambda key: (key == NO_DAY, key))
+        ],
+    }
+
+
+# A row's part in its claim, as the page says it (v1.249.0).
+STATE_WORDS = {
+    "shows": "Shows it",
+    "otherwise": "Says otherwise",
+    "officer": "An officer says so",
+    "aside": "Set aside",
+}
 
 
 def dropped_words(comparison: Comparison) -> str:
@@ -1385,8 +1891,11 @@ def clock_words(comparison: Comparison, at) -> str:
     return prompts.clock(float(at)).strip("[]")
 
 
-def as_json(comparison: Comparison | None, document: Document, home) -> dict:
-    """The comparison as the layer draws it."""
+def as_json(
+    comparison: Comparison | None, document: Document, home, *, light: bool = False
+) -> dict:
+    """The comparison as the page draws it; `light` for the shelf, which
+    needs the counts and the words and not the days of the case."""
     can, why = possible(document, home)
     base = {
         "on": on(),
@@ -1411,6 +1920,8 @@ def as_json(comparison: Comparison | None, document: Document, home) -> dict:
         "can_make_note": True,
         "marks": [{"key": mark, "words": MARK_WORDS[mark]} for mark in MARKS],
     }
+    if _is_case(home) and not light:
+        base["scope"] = scope_json(None, home)
     if comparison is None:
         return {
             **base,
@@ -1424,6 +1935,8 @@ def as_json(comparison: Comparison | None, document: Document, home) -> dict:
         words = "Waiting for the engine..."
     elif comparison.state == RUNNING:
         words = comparison.stage or "Reading..."
+    elif comparison.state == DONE and comparison.case_id and comparison.by_claim:
+        words = by_claim_words(comparison, document)
     elif comparison.state == DONE and comparison.case_id:
         counts = comparison.counts()
         when = (
@@ -1480,6 +1993,29 @@ def as_json(comparison: Comparison | None, document: Document, home) -> dict:
             + dropped_words(comparison)
             + second_look_words(comparison)
         )
+    joined = bool(comparison.case_id and comparison.by_claim)
+    if joined:
+        from core import claims as claims_of
+
+        base = {
+            **base,
+            "by_claim": True,
+            "scope": {} if light else scope_json(comparison, home),
+            "recordings": list(comparison.cameras_used),
+            "claims": [
+                {
+                    **one,
+                    "mark_words": MARK_WORDS.get(one.get("mark", ""), ""),
+                    "paragraph_url": (
+                        f"{document.url()}?page={one['page']}&para={one['n']}"
+                    ),
+                }
+                for one in comparison.claims
+                if one.get("mark")
+            ]
+            if comparison.state == DONE
+            else [],
+        }
     return {
         **base,
         "id": str(comparison.pk),
@@ -1505,6 +2041,18 @@ def as_json(comparison: Comparison | None, document: Document, home) -> dict:
                     f"{document.url()}?page={one['page']}&para={one['n']}"
                     if one.get("page")
                     else ""
+                ),
+                **(
+                    {
+                        "state": claims_of.state_of(one),
+                        "state_words": STATE_WORDS[claims_of.state_of(one)],
+                        "aside_why": claims_of.aside_of(one),
+                        "aside_words": claims_of.ASIDE_WORDS.get(
+                            claims_of.aside_of(one), ""
+                        ),
+                    }
+                    if joined
+                    else {}
                 ),
             }
             for one in comparison.findings
@@ -1577,14 +2125,17 @@ def _bar(counts: dict) -> list[dict]:
 def shelf_row(comparison: Comparison, document: Document) -> dict:
     """One comparison as the shelf lists it under its report."""
     home = comparison.home()
-    told = as_json(comparison, document, home)
+    told = as_json(comparison, document, home, light=True)
     counts = told.get("counts") or {}
     total = sum(counts.values())
     written = (
         timezone.localtime(comparison.written_at) if comparison.written_at else None
     )
     when = f"{written.day} {written:%b %H:%M}" if written else ""
-    if comparison.state == DONE:
+    by_claim = bool(comparison.case_id and comparison.by_claim)
+    if comparison.state == DONE and by_claim:
+        words = claims_words({mark: counts.get(mark, 0) for mark in MARKS})
+    elif comparison.state == DONE:
         words = (
             f"{total} finding{'' if total == 1 else 's'}: "
             f"{counts.get(AGREES, 0)} agree, {counts.get(DIFFERS, 0)} differ, "
@@ -1607,6 +2158,7 @@ def shelf_row(comparison: Comparison, document: Document) -> dict:
         "stale": told.get("stale") or "",
         "counts": counts,
         "total": total,
+        "unit": "claim" if by_claim else "finding",
         "bar": _bar(counts),
         "url": page_url(document, home),
         "export_url": told.get("export_url", "") if comparison.state == DONE else "",
@@ -1760,6 +2312,49 @@ def set_note(comparison: Comparison, finding_id: str, note: str) -> bool:
     return True
 
 
+def _claim(comparison: Comparison, claim_id: str) -> dict | None:
+    return next((one for one in comparison.claims if one["id"] == claim_id), None)
+
+
+def set_claim_dismissed(comparison: Comparison, claim_id: str, dismissed: bool) -> bool:
+    """Dismiss a claim, or undo it (v1.249.0): the claim leaves the counts
+    and stays on the page, struck through."""
+    one = _claim(comparison, claim_id) if comparison.by_claim else None
+    if one is None:
+        return False
+    one["dismissed"] = dismissed
+    comparison.save(update_fields=["claims"])
+    return True
+
+
+def set_claim_note(comparison: Comparison, claim_id: str, note: str) -> bool:
+    one = _claim(comparison, claim_id) if comparison.by_claim else None
+    if one is None:
+        return False
+    one["note"] = " ".join(str(note or "").split())[:2000]
+    comparison.save(update_fields=["claims"])
+    return True
+
+
+def put_back(comparison: Comparison, finding_id: str) -> bool:
+    """A reading that was set aside, by the last reading or by a person,
+    counts again (v1.249.0): the claim's mark follows."""
+    if not (comparison.case_id and comparison.by_claim):
+        return False
+
+    def act(child: Comparison, own: str) -> bool:
+        one = _finding(child, own)
+        if one is None:
+            return False
+        one["aside"] = ""
+        one["dismissed"] = False
+        one["put_back"] = True
+        child.save(update_fields=["findings"])
+        return True
+
+    return bool(_on_child(comparison, finding_id, act))
+
+
 def make_note(comparison: Comparison, finding_id: str, *, at=None, by, request=None):
     """Make it a note (Phase 10 chapter 4, v1.168.0): the claim becomes a note
     on the recording at the moment, in the person's name, saying it came
@@ -1843,8 +2438,112 @@ def make_note(comparison: Comparison, finding_id: str, *, at=None, by, request=N
 # The export ---------------------------------------------------------------------------
 
 
+def _word_by_claim(comparison: Comparison, exported_by: str) -> bytes:
+    """Comparison to Word for a whole case read by claim (v1.249.0): the
+    cover, then one row per claim with what each recording made of it."""
+    import io
+
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Inches, Pt
+
+    from core import claims as claims_of
+    from core import exports
+
+    document = comparison.document
+    case = comparison.case
+    doc = exports._open_record_document()
+    exports._office_head(doc)
+    heading = doc.add_paragraph(f"Comparison: {document.title}")
+    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    heading.runs[0].bold = True
+    heading.runs[0].font.size = Pt(20)
+    scope = scope_json(comparison, case)
+    look = comparison.together or {}
+    facts = [
+        (
+            "Against",
+            f"the case {case.name}, "
+            + (scope["words"] or "every recording with a transcript"),
+        ),
+        ("Recordings", ", ".join(comparison.cameras_used) or "none"),
+        ("Report", f"{document.title}, {document.pages_line()}"),
+        ("Claims", claims_words(comparison.counts())),
+    ]
+    if look.get("claims"):
+        facts.append(
+            (
+                "Read again",
+                f"{look['claims']} claim{'' if look['claims'] == 1 else 's'} a "
+                "recording spoke against, with every recording's lines together; "
+                f"{int(look.get('aside') or 0)} reading"
+                f"{'' if int(look.get('aside') or 0) == 1 else 's'} set aside",
+            )
+        )
+    facts += [
+        (
+            "Written",
+            f"{timezone.localtime(comparison.written_at):%d %B %Y %H:%M}"
+            if comparison.written_at
+            else "",
+        ),
+        ("Exported", f"{timezone.localtime():%d %B %Y %H:%M} by {exported_by}"),
+    ]
+    exports._facts(doc, facts, Inches)
+    doc.add_paragraph()
+    notice = doc.add_paragraph(
+        "The report is the officer's account and the recordings are the record; "
+        "a description of the picture is a description. Each claim was read "
+        "off the report once and asked of every recording; a recording that "
+        "holds another moment was not there. A person marks the claims. Not a "
+        "legal conclusion."
+    )
+    notice.runs[0].italic = True
+    table = doc.add_table(rows=1, cols=6)
+    table.style = "Light Grid Accent 1"
+    titles = ("Mark", "Paragraph", "Claim", "The recordings", "Moments", "Note")
+    for cell, title in zip(table.rows[0].cells, titles, strict=True):
+        cell.text = title
+    for claim in comparison.claims:
+        if not claim.get("mark"):
+            continue
+        rows = [
+            one for one in comparison.findings if one.get("claim_id") == claim["id"]
+        ]
+        cells = table.add_row().cells
+        cells[0].text = MARK_WORDS.get(claim["mark"], claim["mark"]) + (
+            " (dismissed)" if claim.get("dismissed") else ""
+        )
+        cells[
+            1
+        ].text = f"Page {claim['page']}, paragraph {claim['n']}: {claim['paragraph']}"
+        cells[2].text = claim["claim"]
+        cells[3].text = "; ".join([claim.get("lead", ""), *claim.get("rest", [])])
+        moments = []
+        for one in rows:
+            state = claims_of.state_of(one)
+            said = STATE_WORDS[state]
+            if state == claims_of.STATE_ASIDE:
+                said += f" ({claims_of.aside_of(one)})"
+            moments.append(
+                f"{said}: {one.get('recording', '')}"
+                + (f", {one['clock_words']}" if one.get("clock_words") else "")
+                + (f". {one['why']}" if one.get("why") else "")
+                + (f" Note: {one['note']}" if one.get("note") else "")
+            )
+        cells[4].text = "\n".join(moments)
+        cells[5].text = claim.get("note", "")
+    exports.stamp_pages(
+        doc, f"{document.title}, {case.name}", "Comparison", document.title
+    )
+    holder = io.BytesIO()
+    doc.save(holder)
+    return holder.getvalue()
+
+
 def word(comparison: Comparison, exported_by: str) -> bytes:
     """Comparison to Word: the cover, then one table of the findings."""
+    if comparison.case_id and comparison.by_claim:
+        return _word_by_claim(comparison, exported_by)
     import io
 
     from docx.enum.text import WD_ALIGN_PARAGRAPH

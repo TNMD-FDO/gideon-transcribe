@@ -12,6 +12,8 @@
     the records not yet compared); the findings fill the wide column, drawn
     by report-panel.js as the layers were; the report's page stands beside
     them following the pressed finding; the moment plays in the Preview.
+    Against the whole case the rows are the report's claims, one each
+    (Phase 13 chapter 4, v1.249.0; the drawing is a local page).
   {% endcomment %}
   <div class="page roomy cmp-page" id="comparison"
        data-case="{{ case.pk }}" data-document="{{ document.pk }}"
@@ -28,7 +30,7 @@
             <summary class="btn small" title="This report's other comparisons, and the records it has not been compared against yet">{{ against_words|capfirst }} {% icon "chevron-down" %}</summary>
             <ul>
               {% for other in others %}
-                <li><a href="{{ other.url }}">{{ other.against_words|capfirst }} <span class="muted small">{% if other.state == "done" %}{{ other.total }} finding{{ other.total|pluralize }}{% elif other.state == "failed" %}did not finish{% else %}running{% endif %}</span></a></li>
+                <li><a href="{{ other.url }}">{{ other.against_words|capfirst }} <span class="muted small">{% if other.state == "done" %}{{ other.total }} {{ other.unit }}{{ other.total|pluralize }}{% elif other.state == "failed" %}did not finish{% else %}running{% endif %}</span></a></li>
               {% endfor %}
               {% if others and targets %}<li class="sep"></li>{% endif %}
               {% for target in targets %}
@@ -64,7 +66,7 @@
           <button type="button" class="tiny" data-page-step="1" title="The page after">&rsaquo;</button>
         </div>
         <figure class="report-sheet cmp-sheet" id="cmp-sheet"><img id="cmp-sheet-img" alt="The report's page"></figure>
-        <p class="muted small m0">The page follows the finding pressed, its paragraph lit; press a paragraph on the page to find the findings that rest on it.</p>
+        <p class="muted small m0">The page follows the row pressed, its paragraph lit; press a paragraph on the page to find the rows that rest on it.</p>
       </aside>
     </div>
   </div>

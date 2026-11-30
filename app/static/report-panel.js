@@ -9,6 +9,13 @@
 // order (by time, by recording on a case comparison, by page), one row per
 // finding with the paragraph and the moment as citations, and on each row
 // Make it a note, a note and Dismiss. A moment plays in the Preview window.
+//
+// Against the whole case (Phase 13 chapter 4, v1.249.0) the drawing is by
+// claim: one row per claim of the report with a square for every recording
+// read, opening in place to each recording's moment and the lines beside
+// it; the same readings by day and time or by recording; and which days'
+// recordings were read, with the days to tick. A comparison made before
+// v1.249.0 keeps the older drawing until its Compare again.
 
 (function () {
   "use strict";
@@ -73,6 +80,182 @@
       return rows;
     }
 
+    // By claim (Phase 13 chapter 4, v1.249.0): the whole case read as one row
+    // per claim. The claims were read off the report once and every
+    // recording asked about them; a row says which recordings show the claim,
+    // which say otherwise, which were set aside and how many were not there,
+    // and opens in place to each recording's moment with the lines beside it.
+    var STATE_MARK = { shows: "agrees", otherwise: "differs", officer: "not_on_camera", aside: "" };
+    var STRIP_WORDS = { shows: "shows it", otherwise: "says otherwise", aside: "set aside", officer: "an officer says so", none: "not there" };
+    var GROUPS = [
+      { state: "otherwise", one: "Says otherwise", unit: ["recording", "recordings"] },
+      { state: "shows", one: "Shows it", unit: ["recording", "recordings"] },
+      { state: "officer", one: "An officer says so", unit: ["recording", "recordings"] },
+      { state: "aside", one: "Set aside", unit: ["reading", "readings"] }
+    ];
+    function icon(name) { return "<svg class='i' aria-hidden='true'><use href='#i-" + name + "'></use></svg>"; }
+    function plural(n, units) { return n + " " + units[n === 1 ? 0 : 1]; }
+    function rowsOf(C, claim) { return (C.findings || []).filter(function (one) { return one.claim_id === claim.id; }); }
+    function claimOf(C, id) { return (C.claims || []).filter(function (one) { return one.id === id; })[0] || null; }
+
+    function stripHtml(C, claim) {
+      var names = C.recordings || [];
+      return "<span class='cams' role='img' aria-label='" + escape(claim.lead + (claim.rest && claim.rest.length ? ", " + claim.rest.join(", ") : "")) + "'>" +
+        (claim.strip || []).map(function (state, at) {
+          return "<i class='" + escape(state) + "' title='" + escape((names[at] || "") + ": " + (STRIP_WORDS[state] || "")) + "'></i>";
+        }).join("") + "</span>";
+    }
+
+    function playHtml(one) {
+      return "<a class='cite play' href='#' data-at='" + one.at + "' data-recording='" + escape(one.recording_id) + "' title='Play this moment here'>" + icon("play") + " " + escape(one.clock || "") + "</a>";
+    }
+
+    // One recording's reading of a claim: its moment, the recording, why; and,
+    // opened, the record's lines either side and what can be done with it.
+    function evidenceHtml(C, one, opened) {
+      var html = "<div class='ev " + escape(one.state) + "' data-row='" + escape(one.id) + "'>" +
+        "<div class='hd'>" + playHtml(one) + (String(one.clock || "").indexOf(one.recording) < 0 ? "<span class='cam muted'>" + escape(one.recording) + "</span>" : "") +
+        "<span class='said'>" + escape(one.why || "") + "</span></div>";
+      if (one.state === "aside" && one.aside_words) { html += "<div class='muted small'>" + escape(one.aside_words) + "</div>"; }
+      if (!opened) { return html + "</div>"; }
+      if (one.lines && one.lines.length && one.state !== "aside") {
+        html += "<ul class='ev-lines'>" + one.lines.map(function (line) {
+          var near = Math.abs((line.at || 0) - (one.at || 0)) <= 6;
+          return "<li" + (near ? " class='hit'" : "") + "><span class='tm'>" + escape(line.clock) + "</span><span class='who'>" + escape(line.who) + "</span><span>" + escape(line.text) + "</span></li>";
+        }).join("") + "</ul>";
+      }
+      if (one.note_id) { html += "<div class='muted small'>a note on " + escape(one.note_on || "the recording") + "</div>"; }
+      html += "<div class='acts'>" +
+        (one.state !== "aside" && C.can_make_note && !one.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(one.id) + "'>Make it a note</button> " : "") +
+        "<a class='btn tiny ghost' href='/recording/" + escape(one.recording_id) + "?t=" + Math.max(0, Math.floor(one.at || 0)) + "' title='The recording&#39;s own page, at this moment'>Open the recording here</a> " +
+        (one.state === "aside"
+          ? "<button type='button' class='tiny ghost' data-put-back='" + escape(one.id) + "' title='Count this reading again; the claim&#39;s mark follows'>It is the same moment: put it back</button>"
+          : "<button type='button' class='tiny ghost' data-dismiss='" + escape(one.id) + "' title='This reading is of another moment or another person: stop counting it'>Set aside</button>") +
+        "</div>";
+      return html + "</div>";
+    }
+
+    function claimRow(C, claim) {
+      var rows = rowsOf(C, claim);
+      var opened = !!(kept.open && kept.open[claim.id]);
+      var best = rows.filter(function (one) { return one.id === claim.best; })[0];
+      var html = "<tr data-finding='" + escape(claim.id) + "' data-page='" + claim.page + "' data-n='" + claim.n + "' class='claim-row" + (claim.dismissed ? " dismissed" : "") + (opened ? " open" : "") + "'>" +
+        "<td class='t'><span class='pill small mark " + escape(claim.mark) + "'>" + escape(claim.mark_words) + "</span>" +
+        "<div><a class='cite' href='" + escape(claim.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + claim.page + "' data-para='" + claim.n + "' data-title='" + escape(C.document || "") + "'>page " + claim.page + ", para " + claim.n + "</a></div></td>" +
+        "<td><button type='button' class='claim claim-press' data-open='" + escape(claim.id) + "' aria-expanded='" + (opened ? "true" : "false") + "' title='" + (opened ? "Fold this claim" : "Every recording on this claim") + "'>" + escape(claim.claim) + "</button>";
+      if (opened) {
+        html += "<div class='small rests'><button type='button' class='quote-press' data-passage='1' data-page='" + claim.page + "' data-para='" + claim.n + "' data-finding='" + escape(claim.id) + "' title='" + quoted(claim.paragraph) + "'>" + escape(shorten(claim.paragraph, 320)) + "</button>" +
+          "<a class='cite' hidden href='" + escape(claim.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + claim.page + "' data-para='" + claim.n + "' data-title='" + escape(C.document || "") + "'></a></div>";
+      }
+      html += "<div class='sum'>" + stripHtml(C, claim) + "<b>" + escape(claim.lead) + "</b>" + (claim.rest || []).map(function (part) { return " &middot; " + escape(part); }).join("") + "</div>";
+      if (claim.note) { html += "<div class='small note'><b>Note:</b> " + escape(claim.note) + "</div>"; }
+      if (!opened) {
+        if (best) { html += evidenceHtml(C, best, false); }
+        html += "<div class='acts'>" +
+          (best && best.state !== "officer" && C.can_make_note && !best.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(best.id) + "'>Make it a note</button> " : "") +
+          "<button type='button' class='tiny ghost' data-open='" + escape(claim.id) + "'>Every recording on this claim</button> " +
+          (claim.dismissed ? "<button type='button' class='tiny ghost' data-undismiss-claim='" + escape(claim.id) + "'>Undo</button>" : "<button type='button' class='tiny ghost' data-dismiss-claim='" + escape(claim.id) + "'>Dismiss</button>") +
+          "</div>";
+        return html + "</td></tr>";
+      }
+      GROUPS.forEach(function (group) {
+        var mine = rows.filter(function (one) { return one.state === group.state; });
+        if (!mine.length) { return; }
+        html += "<div class='ev-group'>" + escape(group.one) + " &middot; " + plural(mine.length, group.unit) + "</div>" +
+          mine.map(function (one) { return evidenceHtml(C, one, true); }).join("");
+      });
+      var names = (C.recordings || []).filter(function (name, at) { return (claim.strip || [])[at] === "none"; });
+      if (names.length) {
+        html += "<div class='ev-group'>Not there &middot; " + plural(names.length, ["recording", "recordings"]) + "</div>" +
+          "<p class='muted small ev-names'>" + names.map(escape).join(" &middot; ") + "</p>";
+      }
+      html += "<div class='acts'>" +
+        "<button type='button' class='tiny ghost' data-note-claim='" + escape(claim.id) + "'>Note on the claim</button> " +
+        (claim.dismissed ? "<button type='button' class='tiny ghost' data-undismiss-claim='" + escape(claim.id) + "'>Undo</button>" : "<button type='button' class='tiny ghost' data-dismiss-claim='" + escape(claim.id) + "'>Dismiss the claim</button>") +
+        " <button type='button' class='tiny ghost' data-open='" + escape(claim.id) + "'>Fold</button></div>";
+      return html + "</td></tr>";
+    }
+
+    // By day and time, or by recording: the recordings' readings one a row,
+    // each naming its claim; the claims no recording shows have no moment
+    // and are counted under the list.
+    function readingRow(C, one) {
+      var claim = claimOf(C, one.claim_id) || {};
+      return "<tr data-finding='" + escape(one.id) + "' data-page='" + one.page + "' data-n='" + one.n + "' class='" + (one.state === "aside" || claim.dismissed ? "dismissed" : "") + "'>" +
+        "<td class='t'><span class='pill small mark " + (STATE_MARK[one.state] || "") + "'>" + escape(one.state_words) + "</span>" +
+        "<div>" + playHtml(one) + "</div>" + (String(one.clock || "").indexOf(one.recording) < 0 ? "<div class='muted small'>" + escape(one.recording) + "</div>" : "") +
+        (one.note_id ? "<div class='muted small'>a note on " + escape(one.note_on || "the recording") + "</div>" : "") + "</td>" +
+        "<td><div class='claim'>" + escape(one.claim) + "</div>" +
+        "<div class='small rests'><a class='cite' href='" + escape(one.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + one.page + "' data-para='" + one.n + "' data-title='" + escape(C.document || "") + "'>page " + one.page + ", para " + one.n + "</a>" +
+        " <span class='muted'>the claim: " + escape(claim.mark_words || "") + "</span></div>" +
+        (one.why ? "<div class='small why'>" + escape(one.why) + "</div>" : "") +
+        (one.state === "aside" && one.aside_words ? "<div class='muted small'>" + escape(one.aside_words) + "</div>" : "") +
+        "<div class='acts'>" +
+        (one.state !== "aside" && C.can_make_note && !one.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(one.id) + "'>Make it a note</button> " : "") +
+        (one.state === "aside"
+          ? "<button type='button' class='tiny ghost' data-put-back='" + escape(one.id) + "'>Put it back</button>"
+          : "<button type='button' class='tiny ghost' data-dismiss='" + escape(one.id) + "'>Set aside</button>") +
+        "</div></td></tr>";
+    }
+
+    // Which recordings were read (v1.249.0): said when the run was narrowed
+    // to some days, with the days to tick and Compare again with these.
+    function scopeHtml(C) {
+      var scope = C.scope || {};
+      if (C.home !== "case" || C.busy || (!scope.words && !scope.can_change)) { return ""; }
+      var html = "<div class='row cmp-scope muted small'><span>" +
+        (scope.words ? escape(scope.words.charAt(0).toUpperCase() + scope.words.slice(1)) : "Every recording of the case that has a transcript is read") + "</span>";
+      if (scope.can_change) {
+        html += "<details class='menu cmp-days'><summary class='btn tiny ghost' title='Choose which days&#39; recordings are read'>Change " + icon("chevron-down") + "</summary><div class='menu-body'>" +
+          (scope.days || []).map(function (day) {
+            return "<label class='row small'><input type='checkbox' data-day='" + escape(day.key) + "'" + (day.on ? " checked" : "") + "> <span class='grow'>" + escape(day.words) + "</span><span class='muted'>" + plural(day.count, ["recording", "recordings"]) + "</span></label>";
+          }).join("") +
+          "<div class='sep'></div><button type='button' class='small primary' data-run-days" + (C.possible ? "" : " disabled") + ">" + (C.state ? "Compare again with these" : "Compare with these") + "</button></div></details>";
+      }
+      return html + "</div>";
+    }
+
+    function renderClaims(C) {
+      var counts = C.counts || {};
+      var marks = (C.marks || []).filter(function (mark) { return mark.key !== "not_in_report"; });
+      var order = kept.claimOrder || "claim";
+      var total = marks.reduce(function (n, mark) { return n + (counts[mark.key] || 0); }, 0);
+      var html = "<div class='row search-kinds cmp-filters' style='margin-bottom: 8px'>" +
+        "<button type='button' class='pill small" + (!kept.filter ? " on" : "") + "' data-filter=''>All (" + total + ")</button>" +
+        marks.map(function (mark) {
+          return "<button type='button' class='pill small " + mark.key + (kept.filter === mark.key ? " on" : "") + "' data-filter='" + mark.key + "'>" + escape(mark.words) + " (" + (counts[mark.key] || 0) + ")</button>";
+        }).join("") +
+        "<span class='grow'></span>" +
+        "<span class='toggle order' role='group' aria-label='The order'>" +
+        "<button type='button' class='small" + (order === "claim" ? " on" : "") + "' data-claim-order='claim' title='One row per claim, in the report&#39;s own order'>By claim</button>" +
+        "<button type='button' class='small" + (order === "time" ? " on" : "") + "' data-claim-order='time'>By day and time</button>" +
+        "<button type='button' class='small" + (order === "recording" ? " on" : "") + "' data-claim-order='recording'>By recording</button>" +
+        "</span></div>";
+      var claims = (C.claims || []).filter(function (one) { return !kept.filter || one.mark === kept.filter; });
+      if (!(C.claims || []).length) {
+        return html + "<p class='muted'>No claims: the report gave the assistant nothing a recording could show.</p>";
+      }
+      if (order === "claim") {
+        if (!claims.length) { return html + "<p class='muted'>No claim with that mark.</p>"; }
+        return html + "<p class='muted small cmp-hint'>One row per claim of the report, and a square for each recording read: " +
+          "<span class='cams-key' aria-hidden='true'><span><i class='shows'></i>shows it</span><span><i class='otherwise'></i>says otherwise</span><span><i class='aside'></i>set aside</span><span><i class='none'></i>not there</span></span>. " +
+          "Press a claim to see each recording&#39;s moment and the lines beside it. A person marks the claims; nothing joins a recording until you make it a note.</p>" +
+          "<table class='inc-events compare-rows claim-rows'><tbody>" + claims.map(function (claim) { return claimRow(C, claim); }).join("") + "</tbody></table>";
+      }
+      var keep = {};
+      claims.forEach(function (claim) { keep[claim.id] = true; });
+      var rows = (C.findings || []).filter(function (one) { return keep[one.claim_id]; });
+      if (order === "recording") {
+        rows = rows.slice().sort(function (a, b) { return (a.recording || "").localeCompare(b.recording || "") || ((a.at || 0) - (b.at || 0)); });
+      }
+      var bare = claims.filter(function (claim) { return !rowsOf(C, claim).length; }).length;
+      html += rows.length
+        ? "<table class='inc-events compare-rows'><tbody>" + rows.map(function (one) { return readingRow(C, one); }).join("") + "</tbody></table>"
+        : "<p class='muted'>No recording has a moment for these claims.</p>";
+      if (bare) { html += "<p class='muted small'>" + plural(bare, ["claim has", "claims have"]) + " no moment on any recording, and " + (bare === 1 ? "is" : "are") + " listed By claim.</p>"; }
+      return html;
+    }
+
     function render() {
       var C = kept.state;
       var counts = C.counts || {};
@@ -85,7 +268,10 @@
           ? window.Expectation.html({ step: (C.words || "").replace(/\.\.\.$/, ""), state: C.state, expectation: C.expectation, inline: true, leaveable: true })
           : escape(C.words || (C.possible ? "" : C.why || "")) + (C.stale ? "; " + escape(C.stale) + ", Compare again to refresh" : "")) +
         "</div></div>";
-      if (C.state === "done") {
+      html += scopeHtml(C);
+      if (C.state === "done" && C.by_claim) {
+        html += renderClaims(C);
+      } else if (C.state === "done") {
         html += "<div class='row search-kinds' style='margin-bottom: 8px'>" +
           "<button type='button' class='pill small" + (!kept.filter ? " on" : "") + "' data-filter=''>All (" + Object.keys(counts).reduce(function (n, k) { return n + counts[k]; }, 0) + ")</button>" +
           (C.marks || []).map(function (mark) {
@@ -167,6 +353,48 @@
           });
           return;
         }
+        // By claim (v1.249.0): the days to read, the order, a claim opened or
+        // folded, a claim dismissed or noted, a reading put back.
+        var days = event.target.closest("[data-run-days]");
+        if (days) {
+          var ticks = box.querySelectorAll(".cmp-days input[data-day]");
+          var chosen = Array.prototype.filter.call(ticks, function (tick) { return tick.checked; }).map(function (tick) { return tick.dataset.day; });
+          if (!chosen.length) { UI.alert({ title: "No day is ticked", body: "Tick at least one day to read." }); return; }
+          days.disabled = true;
+          var asked = { days: chosen.length === ticks.length ? "all" : chosen.join(",") };
+          asked[urls.home] = urls.homeId;
+          post(urls.compare, asked).then(function (got) {
+            if (!got.ok) { UI.alert({ title: "The comparison did not start", body: (got.said && got.said.error) || "Try again." }); days.disabled = false; return; }
+            kept.state = got.said;
+            render();
+            kept.timer = window.setTimeout(load, 3000);
+          });
+          return;
+        }
+        var claimOrder = event.target.closest("[data-claim-order]");
+        if (claimOrder) { kept.claimOrder = claimOrder.dataset.claimOrder; render(); return; }
+        var open = event.target.closest("[data-open]");
+        if (open) {
+          kept.open = kept.open || {};
+          kept.open[open.dataset.open] = !kept.open[open.dataset.open];
+          render();
+          var again = box.querySelector("tr[data-finding='" + open.dataset.open + "']");
+          if (again) { again.classList.add("lit"); if (hooks.claimOpened) { hooks.claimOpened(again); } }
+          return;
+        }
+        var dismissClaim = event.target.closest("[data-dismiss-claim]");
+        if (dismissClaim) { act({ action: "dismiss_claim", claim: dismissClaim.dataset.dismissClaim }); return; }
+        var undoClaim = event.target.closest("[data-undismiss-claim]");
+        if (undoClaim) { act({ action: "undismiss_claim", claim: undoClaim.dataset.undismissClaim }); return; }
+        var noteClaim = event.target.closest("[data-note-claim]");
+        if (noteClaim) {
+          var noted = claimOf(kept.state, noteClaim.dataset.noteClaim);
+          UI.prompt({ title: "A note on this claim", body: "The office's own words; printed with the comparison.", value: noted ? noted.note : "", ok: "Save" })
+            .then(function (text) { if (text !== null) { act({ action: "note_claim", claim: noteClaim.dataset.noteClaim, note: text }); } });
+          return;
+        }
+        var back = event.target.closest("[data-put-back]");
+        if (back) { act({ action: "put_back", finding: back.dataset.putBack }); return; }
         var filter = event.target.closest("[data-filter]");
         if (filter) { kept.filter = filter.dataset.filter; render(); return; }
         var order = event.target.closest("[data-order]");
