@@ -10,7 +10,8 @@ left out and said so, and a person can choose the days; the acts reach the
 claim or the child's row; Make it a note writes the note on the right
 recording; the Word export is by claim; a comparison made before v1.249.0 is
 drawn as it was; a recording landed since is said; the home is refused for a
-document of another case.
+document of another case. Comparison to Word for such a run reads down the
+page with stills (Phase 13 chapter 5, v1.250.0).
 """
 
 from __future__ import annotations
@@ -24,8 +25,10 @@ from core import (
     case_chronology,
     claims,
     comparison,
+    comparison_word,
     documents,
     engine,
+    media,
     settings_store,
     tasks,
 )
@@ -37,6 +40,7 @@ from core.models import User
 from core.recordings import Batch, MediaState, Recording
 from tests.helpers import signed_in, stamp
 from tests.test_documents import REPORT, make_pdf
+from tests.test_names_and_notes import PNG
 
 PASSWORD = "a-long-enough-password"
 
@@ -90,6 +94,20 @@ def video(person, case, title, *, stamp=None, lines=()):
                 speaker_label="OFFICER_HALE",
             )
     return recording
+
+
+def word_of(content: bytes) -> tuple[str, int]:
+    """A Word file's words, the tables' cells among them in their place, and
+    how many pictures it carries."""
+    from docx import Document as Docx
+
+    doc = Docx(io.BytesIO(content))
+    said = [
+        "".join(node.text or "" for node in paragraph.iter() if node.tag.endswith("}t"))
+        for paragraph in doc.element.body.iter()
+        if paragraph.tag.endswith("}p")
+    ]
+    return "\n".join(said), len(doc.inline_shapes)
 
 
 def a_report(person, case, home):
@@ -424,21 +442,102 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
         ).status_code
         == 404
     )
-    # The export: one row per claim, the recordings and the moments named.
+    # The export reads down the page (v1.250.0): what to look at first, the
+    # claim a recording says otherwise on in full with a still of its moment,
+    # the claim the recordings agree on with one, the claim on no recording,
+    # and how it was read. No table of six columns.
+    taken = []
+
+    def grab(source, folder, times, *, height, timeout=0, up=False):
+        taken.append((source.parent.name, [round(t, 1) for t in times], height))
+        target = folder / "frame-1.png"
+        target.write_bytes(PNG)
+        return [target]
+
+    monkeypatch.setattr(media, "grab_frames", grab)
     word = client.get(f"{base}/comparison/export?case={a_case.pk}")
     assert word.status_code == 200
-    from docx import Document as Docx
-
-    doc = Docx(io.BytesIO(word.content))
-    cells = [
-        cell.text for table in doc.tables for row in table.rows for cell in row.cells
-    ]
-    assert "The recordings" in cells and "Moments" in cells
-    assert "3 claims: 1 agree, 1 differ, 1 not on camera" in cells
-    assert any("Says otherwise: BWC2-1, 7 Jun 2025" in cell for cell in cells)
-    assert any("1 recording shows it; 2 were not there" in cell for cell in cells)
-    assert any(
-        cell.startswith("the case Traffic stop, read on 3 of 4") for cell in cells
+    text, pictures = word_of(word.content)
+    assert "Moments" not in text and "Light Grid" not in text
+    parts = (
+        "In short",
+        "Where the recordings say otherwise",
+        "Where the recordings agree",
+        "On no recording",
+        "How this was read",
+    )
+    assert [text.index(part) for part in parts] == sorted(
+        text.index(part) for part in parts
+    )
+    assert "3 claims were read off the report: 1 differs, 1 agrees, 1 is on no" in text
+    assert "3 claims: 1 agree, 1 differ, 1 not on camera" in text
+    assert "Read on 3 of 4 recordings" in text
+    # The claim that differs: the report's words, the reading with its clock
+    # and how far in, what it rests on, the record's line, the reading set
+    # aside with its reason, and the person's note.
+    assert "To look at first:" in text and "Play BWC2-1, 7 Jun 2025" in text
+    assert "The report, page 1, paragraph 3" in text
+    assert "BWC2-1, 7 Jun 2025" in text and "(1:00 in)" in text
+    assert "Officer Hale: That bag is not mine." in text
+    # (The other reading on this claim was set aside by a person above.)
+    assert (
+        "Set aside, 1 reading: BWC2-2, 7 Jun 2025 21:58:08 (0:10 in) (by a person)."
+    ) in text
+    # An officer's say-so on the claim that agrees is under it, in his words.
+    assert "BWC2-2, 7 Jun 2025 21:58:18 (0:20 in). An officer's words alone" in text
+    assert "Note: Check it." in text
+    # A still for the reading that says otherwise and one for the claim the
+    # recordings agree on, each from its recording's playback copy at the
+    # moment; none for the reading set aside or the officer's say-so.
+    assert len(taken) == 2 and pictures == 2
+    assert {one[0] for one in taken} == {str(first.pk), str(call.pk)}
+    assert all(one[2] == comparison_word.STILL_HEIGHT for one in taken)
+    assert "Stills: 2, each one frame of its recording at the moment named." in text
+    assert "A still is one frame of the recording at the moment named" in text
+    assert "Dismissed by a person and left out above: none." in text
+    # The office's limit: past it a reading prints without one, and it says so.
+    settings_store.set_to("documents_compare_stills_most", 1)
+    taken.clear()
+    text, pictures = word_of(
+        client.get(f"{base}/comparison/export?case={a_case.pk}").content
+    )
+    assert len(taken) == 1 and pictures == 1
+    assert (
+        "Stills: 1, each one frame of its recording at the moment named; 1 more "
+        "reading is without one, since the document carries at most 1."
+    ) in text
+    # Off: the words alone, and nothing is cut.
+    settings_store.set_to("documents_compare_stills", False)
+    taken.clear()
+    text, pictures = word_of(
+        client.get(f"{base}/comparison/export?case={a_case.pk}").content
+    )
+    assert taken == [] and pictures == 0
+    assert "Stills:" not in text and "A still is one frame" not in text
+    assert "BWC2-1, 7 Jun 2025" in text and "That bag is not mine." in text
+    settings_store.set_to("documents_compare_stills", True)
+    settings_store.set_to("documents_compare_stills_most", 60)
+    # A still that cannot be cut leaves its reading without one; it prints.
+    monkeypatch.setattr(media, "grab_frames", lambda *a, **k: 1 / 0)
+    text, pictures = word_of(
+        client.get(f"{base}/comparison/export?case={a_case.pk}").content
+    )
+    assert pictures == 0 and "That bag is not mine." in text
+    monkeypatch.setattr(media, "grab_frames", grab)
+    # A claim a person dismissed leaves the body and is named at the end.
+    client.post(
+        act, {"case": str(a_case.pk), "action": "dismiss_claim", "claim": bag["id"]}
+    )
+    text, pictures = word_of(
+        client.get(f"{base}/comparison/export?case={a_case.pk}").content
+    )
+    assert "Where the recordings say otherwise" not in text
+    assert "2 claims were read off the report: 0 differ, 1 agrees" in text
+    assert "1 claim a person dismissed is left out and named at the end." in text
+    assert f"left out above: {bag['claim']} (page 1, paragraph 3)." in text
+    assert pictures == 1
+    client.post(
+        act, {"case": str(a_case.pk), "action": "undismiss_claim", "claim": bag["id"]}
     )
     # A recording landed since on the report's day is said; one landed on
     # another day is not; Compare again replaces the run.
@@ -755,3 +854,24 @@ def test_the_page_draws_by_claim_and_keeps_the_older_drawing(person, a_case, cli
     )
     assert page.status_code == 200
     assert "press a paragraph on the page to find the rows" in page.content.decode()
+
+
+def test_the_words_of_a_moment_and_of_the_opening_line():
+    # Comparison to Word (v1.250.0): a moment is the recording, its clock and
+    # how far in, so the file alone finds it; a recording with no clock says
+    # how far in alone.
+    assert comparison_word.into(204.0) == "3:24"
+    assert comparison_word.into(3725) == "1:02:05"
+    clocked = {"recording": "BWC-1", "clock_words": "6 Nov 2025 20:28:34", "at": 204.0}
+    assert comparison_word.where(clocked) == "BWC-1, 6 Nov 2025 20:28:34 (3:24 in)"
+    call = {"recording": "Call", "clock_words": "00:00:20 into Call", "at": 20.0}
+    assert comparison_word.where(call) == "Call, 0:20 in"
+    assert "".join(comparison_word.in_short(0, 0, 1)) == (
+        "1 claim was read off the report: 0 differ, 0 agree, 1 is on no recording."
+    )
+    # The two settings, on the Documents page under the comparison.
+    stills = settings_store.definition("documents_compare_stills")
+    most = settings_store.definition("documents_compare_stills_most")
+    assert stills.default is True and stills.needs == "documents_compare"
+    assert most.default == 60 and most.needs == "documents_compare_stills"
+    assert stills.page == most.page == settings_store.definition("documents").page

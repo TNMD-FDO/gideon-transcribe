@@ -606,7 +606,7 @@ From v1.199.0 the Same day is read in the Reader's day reading, with Make an inc
 _Avoid_: same-date incident, group
 
 **Still**:
-One frame of a video at a moment, cut on request from its playback copy by the app's grabber and never kept: in the notes export and the timeline report at a note's or an event's moment (Phase 9 chapter 4, Phase 8 chapter 12), and on the Incidents tab's forming and day cards and the picker's rows (Phase 10 chapter 5, v1.185.0), the same moment from every camera, so a person can see which cameras belong together. Served as content, private and never stored on the machine that looked, to whoever may open the recording.
+One frame of a video at a moment, cut on request from its playback copy by the app's grabber and never kept: in the notes export and the timeline report at a note's or an event's moment (Phase 9 chapter 4, Phase 8 chapter 12), in Comparison to Word for a whole case at a reading's moment (Phase 13 chapter 5, v1.250.0), and on the Incidents tab's forming and day cards and the picker's rows (Phase 10 chapter 5, v1.185.0), the same moment from every camera, so a person can see which cameras belong together. Served as content, private and never stored on the machine that looked, to whoever may open the recording.
 _Avoid_: screenshot, thumbnail, frame grab, snapshot (that is a night's Backup)
 
 **Event**:

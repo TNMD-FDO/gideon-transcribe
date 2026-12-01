@@ -257,6 +257,8 @@ The Documents page of the Settings group, built in v1.71.0 (part 1). Every row b
 | Omissions at most | findings, 5 to 100 | 15 | 8 (v1.91.0) | How many events the report leaves out one comparison may list, the ones that matter most first. | The next comparison. |
 | Comparison answer cap | tokens, 500 to 16,000 | 6,000 (3,000 until v1.90.1) | 8 | The most one window's findings may run to; a cap hit is counted on the state line. | The next comparison. |
 | Comparison time limit | seconds, 30 to 3,600 | 600 | 8 | How long one window's call may take; doubled while Let the model think is On. Plus one second for every 500 tokens the call sends (v1.87.0). | The next comparison. |
+| Stills in Comparison to Word | On or Off; greyed while Compare with the report is Off | On | 13 (chapter 5) | In Comparison to Word for a whole case, a still from the recording at the moment beside each reading that says otherwise, and one beside each claim the recordings agree on. Off prints the words alone. | The next Comparison to Word. |
+| Most stills in Comparison to Word | 0 to 300; greyed while Stills in Comparison to Word is Off | 60 | 13 (chapter 5) | The document is made while the person waits and each still is cut from its video, so past this many readings the rest print without one, and the document says how many. | The next Comparison to Word. |
 
 ## Phase 3: Live recording
 

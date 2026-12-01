@@ -17,6 +17,40 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.250.0, 2026-12-01
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Comparison to Word for a whole case reads down the page, with stills.
+
+- **Why.** The export was a table of six columns on an upright page, three of
+  them long, so every row was a tall stack of narrow cells and the claims
+  that matter looked like the ones that do not.
+- **Now it reads down the page.** It opens with **In short**: the counts,
+  and the claims that differ with the one moment to play first. Then the
+  claims a recording says otherwise on, each in full: the report's own words
+  with page and paragraph, each reading with why and the transcript's lines
+  beside it. Then the claims the recordings agree on, a line a reading; the
+  claims on no recording, a line each; and how it was read, last.
+- **Every moment says how far into the recording it is** as well as its
+  clock time ("6 Nov 2025 20:28:34 (3:24 in)"), so the video file alone is
+  enough to find it.
+- **Stills.** A still from the recording at the moment sits beside each
+  reading that says otherwise, and one beside each claim the recordings
+  agree on, cut as the notes export and the Timeline report cut theirs. A
+  still is one frame and may not hold the whole of an act; the document says
+  so. A call has none.
+- **A claim you dismissed is left out** of the body and named at the end. It
+  used to stay in the table marked "(dismissed)".
+- **Two settings** on the Documents page: Stills in Comparison to Word (On)
+  and Most stills in Comparison to Word (60). Past the limit the rest print
+  without one and the document says how many.
+- A comparison against an incident or one camera, and one made before
+  v1.249.0, exports its table as before.
+
 ## v1.249.1, 2026-12-01
 
 ```

@@ -417,6 +417,38 @@ def _rows() -> list[Definition]:
             when_changed="The next comparison.",
         ),
         Definition(
+            key="documents_compare_stills",
+            page=DOCUMENTS,
+            name="Stills in Comparison to Word",
+            kind=TOGGLE,
+            default=True,
+            needs="documents_compare",
+            what_it_does=(
+                "In Comparison to Word for a whole case, a still from the "
+                "recording at the moment beside each reading that says otherwise, "
+                "and one beside each claim the recordings agree on. Off prints "
+                "the words alone (v1.250.0)."
+            ),
+            when_changed="The next Comparison to Word.",
+        ),
+        Definition(
+            key="documents_compare_stills_most",
+            page=DOCUMENTS,
+            name="Most stills in Comparison to Word",
+            kind=NUMBER,
+            default=60,
+            least=0,
+            most=300,
+            unit="stills",
+            needs="documents_compare_stills",
+            what_it_does=(
+                "The document is made while you wait and each still is cut from "
+                "its video, so past this many readings the rest print without "
+                "one, and the document says how many."
+            ),
+            when_changed="The next Comparison to Word.",
+        ),
+        Definition(
             key="reports",
             page=FEATURES,
             name="Reports",

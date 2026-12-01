@@ -2439,109 +2439,16 @@ def make_note(comparison: Comparison, finding_id: str, *, at=None, by, request=N
 
 
 def _word_by_claim(comparison: Comparison, exported_by: str) -> bytes:
-    """Comparison to Word for a whole case read by claim (v1.249.0): the
-    cover, then one row per claim with what each recording made of it."""
-    import io
+    """Comparison to Word for a whole case read by claim: the document that
+    reads down the page, with stills (v1.250.0; a table in v1.249.0)."""
+    from core import comparison_word
 
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.shared import Inches, Pt
-
-    from core import claims as claims_of
-    from core import exports
-
-    document = comparison.document
-    case = comparison.case
-    doc = exports._open_record_document()
-    exports._office_head(doc)
-    heading = doc.add_paragraph(f"Comparison: {document.title}")
-    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    heading.runs[0].bold = True
-    heading.runs[0].font.size = Pt(20)
-    scope = scope_json(comparison, case)
-    look = comparison.together or {}
-    facts = [
-        (
-            "Against",
-            f"the case {case.name}, "
-            + (scope["words"] or "every recording with a transcript"),
-        ),
-        ("Recordings", ", ".join(comparison.cameras_used) or "none"),
-        ("Report", f"{document.title}, {document.pages_line()}"),
-        ("Claims", claims_words(comparison.counts())),
-    ]
-    if look.get("claims"):
-        facts.append(
-            (
-                "Read again",
-                f"{look['claims']} claim{'' if look['claims'] == 1 else 's'} a "
-                "recording spoke against, with every recording's lines together; "
-                f"{int(look.get('aside') or 0)} reading"
-                f"{'' if int(look.get('aside') or 0) == 1 else 's'} set aside",
-            )
-        )
-    facts += [
-        (
-            "Written",
-            f"{timezone.localtime(comparison.written_at):%d %B %Y %H:%M}"
-            if comparison.written_at
-            else "",
-        ),
-        ("Exported", f"{timezone.localtime():%d %B %Y %H:%M} by {exported_by}"),
-    ]
-    exports._facts(doc, facts, Inches)
-    doc.add_paragraph()
-    notice = doc.add_paragraph(
-        "The report is the officer's account and the recordings are the record; "
-        "a description of the picture is a description. Each claim was read "
-        "off the report once and asked of every recording; a recording that "
-        "holds another moment was not there. A person marks the claims. Not a "
-        "legal conclusion."
-    )
-    notice.runs[0].italic = True
-    table = doc.add_table(rows=1, cols=6)
-    table.style = "Light Grid Accent 1"
-    titles = ("Mark", "Paragraph", "Claim", "The recordings", "Moments", "Note")
-    for cell, title in zip(table.rows[0].cells, titles, strict=True):
-        cell.text = title
-    for claim in comparison.claims:
-        if not claim.get("mark"):
-            continue
-        rows = [
-            one for one in comparison.findings if one.get("claim_id") == claim["id"]
-        ]
-        cells = table.add_row().cells
-        cells[0].text = MARK_WORDS.get(claim["mark"], claim["mark"]) + (
-            " (dismissed)" if claim.get("dismissed") else ""
-        )
-        cells[
-            1
-        ].text = f"Page {claim['page']}, paragraph {claim['n']}: {claim['paragraph']}"
-        cells[2].text = claim["claim"]
-        cells[3].text = "; ".join([claim.get("lead", ""), *claim.get("rest", [])])
-        moments = []
-        for one in rows:
-            state = claims_of.state_of(one)
-            said = STATE_WORDS[state]
-            if state == claims_of.STATE_ASIDE:
-                said += f" ({claims_of.aside_of(one)})"
-            moments.append(
-                f"{said}: {one.get('recording', '')}"
-                + (f", {one['clock_words']}" if one.get("clock_words") else "")
-                + (f". {one['why']}" if one.get("why") else "")
-                + (f" Note: {one['note']}" if one.get("note") else "")
-            )
-        cells[4].text = "\n".join(moments)
-        cells[5].text = claim.get("note", "")
-    exports.stamp_pages(
-        doc, f"{document.title}, {case.name}", "Comparison", document.title
-    )
-    holder = io.BytesIO()
-    doc.save(holder)
-    return holder.getvalue()
+    return comparison_word.word(comparison, exported_by)
 
 
 def word(comparison: Comparison, exported_by: str) -> bytes:
-    """Comparison to Word: the cover, then one table of the findings."""
+    """Comparison to Word: the cover, then one table of the findings; a whole
+    case read by claim reads down the page instead (comparison_word)."""
     if comparison.case_id and comparison.by_claim:
         return _word_by_claim(comparison, exported_by)
     import io

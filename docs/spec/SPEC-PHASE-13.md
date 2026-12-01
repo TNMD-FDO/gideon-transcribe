@@ -16,6 +16,7 @@ Nothing in this document is office-specific. One column on the person's account 
 2. The recording page, redrawn
 3. Usage
 4. The Comparison against the whole case, one row per claim
+5. Comparison to Word, down the page with stills
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -368,7 +369,7 @@ Then the join. A claim is **Differs** where a standing reading says otherwise, w
 - **A claim opened** (a press on the claim, or Every recording on this claim) shows, in place: the paragraph's words (a press opens the passage window); then the readings in groups, Says otherwise, Shows it, An officer says so, Set aside, each reading with its moment, its recording, why, and the record's lines either side of the moment; then the recordings that were not there, by name. On a reading: **Make it a note** (the note is on that recording at that moment, as before), **Open the recording here**, and **Set aside**, or for one set aside the reason and **It is the same moment: put it back**. On the claim: **Note on the claim**, **Dismiss the claim** (it leaves the counts and stays, struck through), **Fold**.
 - **By day and time** and **By recording** list the readings one a row, each naming its claim and its claim's mark. The claims with no moment on any recording are counted under the list and found By claim.
 - The marks filter as before and count claims. The state line says what was done: the pages, the claims read, the recordings asked, the claims read again and the readings set aside, when it was written, and any answer cut short or unreadable.
-- The Documents tab's shelf counts claims for such a comparison ("9 claims: 4 agree, 2 differ, 3 not on camera"). **Comparison to Word** is one row per claim: the mark, the paragraph, the claim, the recordings in words, each reading with its recording, moment and why (a reading set aside marked so with its reason), and the note.
+- The Documents tab's shelf counts claims for such a comparison ("9 claims: 4 agree, 2 differ, 3 not on camera"). **Comparison to Word** is one row per claim: the mark, the paragraph, the claim, the recordings in words, each reading with its recording, moment and why (a reading set aside marked so with its reason), and the note. (Amended by chapter 5, v1.250.0: the document reads down the page, with stills, and is no longer a table.)
 - A comparison made before v1.249.0 is drawn and exported as it was until its Compare again.
 
 ### Where this differs from the drawing
@@ -408,3 +409,69 @@ By the rule of the Comparison since v1.103.1, the readings were run from the eng
 - A difference that rests on a thing merely seen, which does not deny the claim, can still stand (the weak one above). A person sets it aside; the wording was not tuned on one example.
 
 Sources: the maintainer's ask and "It stands, build it" of 2026-11-30; the counts read on the office's server that day (no words kept); the drawing `.claude/tools/preview/comparison-by-claim.html` (local); Phase 8 chapter 4 (the Comparison), Phase 10 chapter 4 (the whole case), Phase 12 chapter 11 (the Comparison page); the check of v1.104.0.
+
+## 5. Comparison to Word, down the page with stills (v1.250.0)
+
+On 2026-12-01, the day after chapter 4 went to the server, the maintainer said: "the comparison to word doesn't look that great as a table, how else can we make this document more useful?" A rough draft was shown, then at "show me a mockup of it" a real Word file made on the fictional practice case with the app's own page head and foot, its pages as pictures. They asked: "we have included screenshots of videos where applicable on other document exports, could we find a way do that here?" A second mock-up carried a still beside each moment, cut as the notes export and the Timeline report cut theirs, and the maintainer answered "Build it".
+
+The table of v1.249.0 had six columns on an upright page, three of them long (the report's paragraph, the claim, the moments), so every row was a tall stack of narrow cells and the claims that matter looked like the ones that do not.
+
+This chapter changes Comparison to Word for a Comparison against the whole Case read by claim, and nothing else. A Comparison against an Incident or one camera, and one made before v1.249.0, exports its table as before.
+
+### Principles
+
+- **What matters first.** The document opens with what to look at; the claims a recording says otherwise on come before the ones the recordings agree on, and those before the ones on no recording. The housekeeping is last.
+- **Enough to find the moment with the file alone.** Every reading names its recording, the clock time where the recording has one, and how far into the recording it is.
+- **A still is a pointer, not proof.** It is one frame at the moment the reading named. The document says so, and the words and the record's lines stand without it.
+- **The words matter more than the picture.** A still that cannot be cut, or that Word will not take, leaves its reading without one, and the document still prints.
+
+### The document
+
+1. **The head.** The office's head and "Comparison: <the report's title>", then the facts: the Case, the Report with its pages, the Recordings (the scope's own words: "Read on 4 of 5 recordings: those of 6 November 2025, the day the report writes; 1 from other days left out"), the Claims with their counts, Written, Exported and by whom.
+2. **In short.** One sentence of counts ("9 claims were read off the report: 2 differ, 4 agree, 3 are on no recording."), a second where a person dismissed any ("1 claim a person dismissed is left out and named at the end."), then **To look at first**: each claim that differs with its number, the row's own words ("2 recordings say otherwise") and "Play <recording>, <moment>", the reading the page shows as most worth playing, or the first standing reading that says otherwise when that one was set aside.
+3. **Where the recordings say otherwise.** Each claim that differs, numbered: the claim; "The report, page 1, paragraph 3" and the paragraph's words in quotation marks; then **The recordings**, each standing reading in turn (those that say otherwise, then those that show it, then an officer's say-so): the recording and the moment in bold, what it rests on (from the picture, from what a person says, an officer's words), why, and the record's lines either side of the moment, each with its clock and who, beside a rule. With a still, the still is at the left and the words at the right, kept on one page. Under the readings: the readings set aside in one small line, each with its reason (another moment, another person, nothing there says otherwise, or by a person); a person's note on a reading; and the person's note on the claim.
+4. **Where the recordings agree.** Each such claim, numbered on from the last: the claim with its page and paragraph beside it, a line for each reading that shows it (the recording and the moment in bold, then why), one still at the left where a reading has one, an officer's say-so and the readings set aside in small lines, and the note.
+5. **On no recording.** One sentence ("The report says these; no recording that was read shows them or says otherwise."), then each such claim on a line with its page and paragraph; an officer's say-so under its claim in the officer's words, and the note.
+6. **How this was read.** The recordings read, by name; the scope's words; the claims read again and the readings set aside; the stills and how many readings went without one for the limit; the claims a person dismissed, by name with page and paragraph, or "none"; then the notice of chapter 4's export, with one sentence more when the document carries a still: "A still is one frame of the recording at the moment named and may not hold the whole of an act."
+
+A moment is written "<recording>, 6 Nov 2025 20:28:34 (3:24 in)" where the recording has a place on the case's clock, and "<recording>, 0:20 in" where it has none. A part with no claim is left out with its heading. A dismissed claim is in no part and in no count; it is named in the last part. The claims are numbered in the order printed.
+
+### The stills
+
+- A Still (the glossary's word) is cut from the recording's playback copy at the reading's moment, 360 pixels high, on request and never kept, as the notes export and the Timeline report cut theirs.
+- **Which readings.** In the order the limit is spent: each standing reading that says otherwise or shows a claim that differs, claim by claim; then, for each claim the recordings agree on, the first reading that shows it. Never a reading set aside, never an officer's say-so alone, never a claim on no recording, and never a recording without a picture (a call, an interview's sound).
+- Beside a reading that says otherwise the still is 2.3 inches wide; beside a claim that agrees, 1.6. There is no caption: the bold line beside it names the recording and the moment.
+- Past the office's limit the rest print without one, and the last part says how many. A recording removed from the case since the comparison was written has no still.
+
+### Where this differs from the mock-up
+
+- The facts keep a **Claims** row with the counts, as the export had; the mock-up left it to In short.
+- An officer's say-so on a claim the recordings agree on is printed under it; the mock-up's practice case had none there, and the first draft of the build dropped it.
+- A reading set aside by a person says "by a person"; the page's own phrase for it is "set aside here", which reads oddly on paper.
+- The notice gains the sentence on what a still is, and the last part gains the Stills line.
+
+### Audit rows
+
+Unchanged: "comparison exported", as before. Cutting a still writes nothing.
+
+### Settings
+
+Two, on the Documents page under the comparison's own:
+
+| Setting | Default | What it does | When a change applies |
+| --- | --- | --- | --- |
+| Stills in Comparison to Word | On; greyed while Compare with the report is Off | A still beside each reading that says otherwise and one beside each claim the recordings agree on. Off prints the words alone. | The next Comparison to Word. |
+| Most stills in Comparison to Word | 60 (0 to 300); greyed while the one above is Off | Past this many readings the rest print without one, and the document says how many. | The next Comparison to Word. |
+
+### Left to the build
+
+- The still's height (360 pixels, as the notes export's) and its two widths; four stills cut at a time; the colours of the rules under the parts' headings.
+- A module of its own, `core/comparison_word.py`; `comparison.word` hands a whole-case Comparison read by claim to it. No migration.
+
+### Carried
+
+- The time the document takes on the office's server with many stills was not measured before the Release; on the practice case seven stills were cut in a little over a second. The limit is the guard.
+- A Comparison against an Incident or one camera keeps its table. The same shape would suit it once it reads by claim (chapter 4's first carried line).
+- The foot of every export's page prints the first twelve characters of the label it is given, which for this document is the report's title cut short. It is the shared page stamp's doing and is as it was.
+
+Sources: the maintainer's words of 2026-12-01 quoted above; the rough draft `.claude/tools/preview/comparison-to-word-draft.md` and the two mock-ups made by `.claude/tools/trials/word_memo_mock.py` and `word_memo_mock_pictures.py` (local, on the fictional practice case); chapter 4; Phase 9 chapter 4 (the notes export's stills) and Phase 8 chapter 14 (the Timeline report's).
