@@ -81,6 +81,16 @@ def sign_in(request: HttpRequest) -> HttpResponse:
     if not _inside(wanted):
         wanted = ""
 
+    # While a Maintenance window is open (Phase 13 chapter 6) this address
+    # shows the Maintenance page, and the form is one press behind it, under
+    # Admin sign-in: the app cannot tell an Admin from anyone else until the
+    # password is checked, so the form has to be reachable.
+    from core import maintenance, maintenance_pages
+
+    window = maintenance.open_now()
+    if window is not None and request.method != "POST" and "admin" not in request.GET:
+        return maintenance_pages.page(request)
+
     if request.method == "POST":
         username = request.POST.get("username", "")
         password = request.POST.get("password", "")
@@ -91,6 +101,9 @@ def sign_in(request: HttpRequest) -> HttpResponse:
             ended_user = request.session.get("ended_user", "")
             try:
                 user = signin.sign_in(request, username, password)
+            except signin.TurnedAway:
+                # The password was right and the person is not an Admin.
+                return maintenance_pages.page(request, turned_away=True)
             except signin.Refused as refusal:
                 problem = refusal.message
             else:
@@ -109,6 +122,10 @@ def sign_in(request: HttpRequest) -> HttpResponse:
             # An office's own line under the form: an authorised-use notice,
             # or where to ring for help. Empty hides it.
             "notice": settings_store.get("sign_in_notice"),
+            # The form reached through Admin sign-in while a window is open,
+            # and the Maintenance warning before one.
+            "maintenance_until": maintenance.clock(window.ends) if window else "",
+            "maintenance_warning": "" if window else maintenance.sign_in_line(),
             **_face(),
         },
         status=400 if problem else 200,

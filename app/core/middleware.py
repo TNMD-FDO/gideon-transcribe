@@ -6,7 +6,7 @@ import logging
 from datetime import timedelta
 
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -112,6 +112,11 @@ class LoginSessionMiddleware:
             ended__isnull=True,
         ).first()
 
+        if session is not None:
+            # The person is already in hand, so the session need not fetch
+            # them again to ask whether a Maintenance window held them.
+            session.user = request.user
+
         if session is None:
             # The browser still has a cookie, but the Login session behind it
             # has ended. The commonest reason is a newer sign-in somewhere
@@ -184,6 +189,65 @@ class LoginSessionMiddleware:
             },
             status=401,
         )
+
+
+# Maintenance windows (Phase 13 chapter 6) ----------------------------------------
+
+# What still answers while a window holds a person. The health check and the
+# sidecar's hook belong to no person; the logo is drawn on the Maintenance
+# page; sign-in is how an Admin gets in, and its view decides what to show;
+# sign-out stays a held person's right; and the state is what the page asks
+# to learn that the site is back.
+OPEN_DURING_MAINTENANCE = (
+    "/healthz",
+    "/upload-hook/",
+    "/branding/logo",
+    "/sign-in",
+    "/sign-out",
+    "/maintenance/state",
+)
+
+
+ASKED_BY_CADDY = ("/media-auth", "/maps-auth")
+
+
+class MaintenanceMiddleware:
+    """While a Maintenance window is open, anyone who is not an Admin is
+    answered with the Maintenance page at every address.
+
+    It sits above the Login session's own middleware and returns before it,
+    on purpose: a held person's session is neither ended nor moved on. Their
+    Workspace hangs off that session, so ending it would discard their work,
+    and the clock it carries stands still for the window (LoginSession's
+    idle_for). A page's script is answered plainly, as it is when a session
+    has ended, so a page left open can cover itself where it stands.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path in OPEN_DURING_MAINTENANCE:
+            return self.get_response(request)
+
+        from core import maintenance
+
+        window = maintenance.holds(request.user)
+        if window is None:
+            return self.get_response(request)
+
+        from core import maintenance_pages
+
+        # A Live recording under way is let finish: the Record page's own
+        # questions and its end are answered until it has ended.
+        if maintenance_pages.recording_live(request):
+            return self.get_response(request)
+        if request.path in ASKED_BY_CADDY:
+            # Caddy's question before it serves a file: a status and no page.
+            return HttpResponse(status=503)
+        if from_a_script(request):
+            return maintenance_pages.held_json(request)
+        return maintenance_pages.page(request)
 
 
 # What a browser may keep --------------------------------------------------------

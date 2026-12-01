@@ -692,6 +692,11 @@
     window.addEventListener("beforeunload", function (event) {
       if (done < files.length) { event.preventDefault(); event.returnValue = ""; }
     });
+    // A Maintenance window covers this page and the uploads carry on under
+    // it; the page is not loaded again while any is unfinished.
+    if (window.SESSION && window.SESSION.working) {
+      window.SESSION.working(function () { return done < files.length; });
+    }
 
     next();
   }

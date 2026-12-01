@@ -1065,5 +1065,21 @@ _Avoid_: version (that is the number), build, deploy
 Moving an installed app from one Release to a newer one with the helper script: a database dump and a copy of the configuration first, then the new Release's code and images, then the database changes. Never touches the office's settings, secrets, or certificate.
 _Avoid_: update, deploy, sync
 
+**Maintenance window**:
+A span of time, with a start and an end in the office's time, that an Admin schedules on the Admin panel's Maintenance page so the app can be upgraded or tested. While one is open only Admins use the app and everyone else is shown the Maintenance page. It ends nobody's Login session and discards no Workspace, the idle clock of a person it holds stands still for its length, and work already in the Queue carries on. It opens and closes at its times without anyone pressing anything; an Admin may change it, cancel it before it opens, or end it early. Several may be scheduled and no two overlap. Phase 13 chapter 6.
+_Avoid_: downtime, outage, maintenance mode, lockout, window on its own (there are others: the Engine window, the passage window, GIDEON's quiet window)
+
+**Maintenance page**:
+The page a person who is not an Admin is shown at every address while a Maintenance window is open: that the site is under maintenance, when it will be back, and the Admin's message. A person who was signed in stays signed in behind it and is returned to where they were when the window closes.
+_Avoid_: holding page, splash, lockout page, banner
+
+**Maintenance warning**:
+The one line across every page, and on the sign-in page, that says a Maintenance window is coming, shown from a set number of hours before it opens. A person may hide it until the last hour, when it returns and stays.
+_Avoid_: banner, alert (that is mail to the Operator address), notice (that is wording printed on exports), announcement (the box ledger's word for a message between the two operators)
+
+**Stand-in page**:
+The plain fixed page the app's own Caddy serves while the app itself does not answer, as in the last minute of an Upgrade: it says the site is being worked on and tries again by itself. It knows nothing of a Maintenance window and shows no time.
+_Avoid_: error page, maintenance page (that is the app's own, with the window's end), splash
+
 **Roll back**:
 Returning an upgraded app to the Release it ran before, restoring the pre-upgrade dump when the database changes cannot be reversed.

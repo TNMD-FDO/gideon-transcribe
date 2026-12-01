@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <!-- The Stand-in page: served by Caddy while the app itself does not
+       answer, as in the last minute of an upgrade. One fixed file with
+       nothing fetched from anywhere, because nothing else is up to serve
+       it. It asks for the same address again every thirty seconds. -->
+  <meta http-equiv="refresh" content="30">
+  <title>Gideon Transcribe is being worked on</title>
+  <style>
+    html { height: 100%; }
+    body {
+      margin: 0; min-height: 100%; display: grid; place-items: center;
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif; line-height: 1.5;
+      background: #f4f6f8; color: #171b21;
+    }
+    main { max-width: 34rem; padding: 32px 24px; text-align: center; }
+    h1 { font-size: 1.6rem; font-weight: 500; margin: 0 0 10px; }
+    p { margin: 4px 0; color: #5b6673; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #12171c; color: #e6eaee; }
+      p { color: #9aa6b2; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gideon Transcribe is being worked on</h1>
+    <p>It will be back shortly, usually within a few minutes.</p>
+    <p>This page tries again every 30 seconds. Nothing of yours is lost.</p>
+  </main>
+</body>
+</html>

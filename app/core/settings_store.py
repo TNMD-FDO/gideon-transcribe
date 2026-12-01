@@ -3243,6 +3243,28 @@ def _rows() -> list[Definition]:
                 "warning stands."
             ),
         ),
+        # Maintenance windows (Phase 13 chapter 6): how long before a window
+        # the Maintenance warning begins.
+        Definition(
+            key="maintenance_warning_hours",
+            page=SIGN_IN,
+            name="Maintenance warning",
+            kind=NUMBER,
+            default=24,
+            least=1,
+            most=168,
+            unit="hours",
+            what_it_does=(
+                "How long before a Maintenance window opens the warning line "
+                "appears on every page and on the sign-in page. A person may "
+                "hide it until the window's last hour. Windows are scheduled "
+                "on the Maintenance page, under Server."
+            ),
+            when_changed=(
+                "The next page anybody opens; a window already scheduled is "
+                "warned of by the new figure."
+            ),
+        ),
         # The unit's voice book (Phase 5 chapter 2, v1.146.0): the units,
         # each with the directory folder its accounts sit under.
         Definition(

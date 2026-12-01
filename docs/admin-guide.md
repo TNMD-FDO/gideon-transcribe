@@ -437,6 +437,32 @@ What this server is, read from its environment and shown so that an Admin can ch
 
 **Secrets** are shown as set or missing, never as values. **How this office gets releases** names the repository and says, in one sentence, that the app never checks for updates: a person subscribes to the repository's Releases on GitHub and runs the upgrade by hand.
 
+## The Maintenance page
+
+For closing the site to everyone but Admins for a set time, to upgrade it or to test (v1.251.0). It is in the Panel's rail under Server. Everything on it applies when its button is pressed, outside the tray, and each act writes its own row in the audit log.
+
+**To schedule a Maintenance window**, give a start, an end and, if you like, a message of up to 200 characters, then press **Schedule**. The times are the office's own, on the 24-hour clock in the lists; the fields themselves are drawn by your browser, which may show am and pm. The message is your words to the office: what is being done, and who to ring meanwhile. A window runs for 24 hours at most, cannot start in the past and cannot overlap another; a refusal says which.
+
+**What people see beforehand.** From 24 hours before the start, one line across every page and on the sign-in page names the day and the hours. A person may hide it; in the last hour it comes back and stays. The 24 is the setting **Maintenance warning**, on the Sign-in and directory page. The app sends no mail about a window.
+
+**What happens while it is open.** Check each of these the first time you hold one:
+
+- Anyone who is not an Admin sees the **Maintenance page** at every address: that the site is under maintenance, when it is back, and your message.
+- **Nobody is signed out.** A person who was signed in stays signed in behind the page and is taken back to where they were when the window closes. Their recordings and transcripts are kept, and the time the window was open does not count towards the idle timeout.
+- **Work already started carries on:** a Job running or waiting in the Queue, a summary or comparison being written, an upload or a Live recording already under way. Nothing new can be started by anyone who is not an Admin.
+- **Admins use the whole site.** A line across every page says a window is open and until when. To sign in during a window, open the site and press **Admin sign-in** on the Maintenance page. A Local admin works as always.
+- A person who signs in and is not an Admin is shown the Maintenance page, and the audit log records a sign-in turned away for maintenance.
+
+**While it is open, the page shows** how many people are signed in and held, how many sign-ins were turned away, and the Jobs still running or queued, with a link to the Queue. `./transcribe upgrade` waits for running work, so this is where to look before you start one. **Change the end** moves the end, and everyone's page follows within a minute. **End now** closes the window at once.
+
+**The window closes by itself at its end.** If the work is not finished, move the end before it arrives; in the last ten minutes the line across your pages turns amber to remind you.
+
+**Change** and **Cancel** are on each window still to come. The last ten that are over are listed with how each ended.
+
+An upgrade does not need a window: `./transcribe upgrade` works as it always has. A window is how you tell the office beforehand and keep the site quiet while you test afterwards. On a server shared with another project, telling its operator is still a message from you, a working day ahead; the app tells only its own people.
+
+**The last minute of an upgrade** is the one time the app cannot show its own page, because it is being replaced. For that minute the front door shows a plain page saying Gideon Transcribe is being worked on, which tries again by itself every 30 seconds. It shows whether or not a window is open.
+
 ## On the server
 
 Everything an Admin does on the server itself is one script, `./transcribe`, run from the install folder. Run it with no arguments to see its subcommands. The ones for day to day:
@@ -494,4 +520,4 @@ Upgrades come as Releases on GitHub, and the app never checks for them. Subscrib
 ./transcribe upgrade <tag>
 ```
 
-reads them out before it does anything. After an upgrade, ask people to reload any page of the app they have kept open: a page left open from before the upgrade still runs the old scripts and looks broken until it is reloaded. When it pulls the images rather than building them, it checks that what arrived is what the Release was built as, and stops if not. The install guide has the whole procedure, and the roll-back. **Nothing is ever pushed from a workstation to the server or copied over the install folder**: code reaches the server only through that command.
+reads them out before it does anything. To warn the office first and keep the site quiet while you test, schedule a Maintenance window (the Maintenance page, above). After an upgrade, ask people to reload any page of the app they have kept open: a page left open from before the upgrade still runs the old scripts and looks broken until it is reloaded. When it pulls the images rather than building them, it checks that what arrived is what the Release was built as, and stops if not. The install guide has the whole procedure, and the roll-back. **Nothing is ever pushed from a workstation to the server or copied over the install folder**: code reaches the server only through that command.

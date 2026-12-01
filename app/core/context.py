@@ -11,6 +11,17 @@ def _voice_book(user) -> dict:
     return voice_book.rail(user)
 
 
+def maintenance_line(request) -> dict:
+    """The one line about a Maintenance window (Phase 13 chapter 6): the
+    Maintenance warning before one, and for an Admin while one is open, that
+    it is open and until when. Nothing while there is nothing to say."""
+    if not request.user.is_authenticated:
+        return {}
+    from core import maintenance
+
+    return {"maintenance_line": maintenance.line_for(request.user)}
+
+
 def workspace(request) -> dict:
     """The idle timeout, which the countdown on every page is worked out from.
 

@@ -104,6 +104,10 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Maintenance windows (Phase 13 chapter 6): while one is open, anyone who
+    # is not an Admin is shown the Maintenance page. Above the Login session's
+    # middleware so that a held person's session is neither ended nor moved.
+    "core.middleware.MaintenanceMiddleware",
     # After authentication, because it works on the signed-in person: it ends
     # a session that has sat idle, tells somebody who signed in elsewhere, and
     # otherwise moves their idle clock on.
@@ -124,6 +128,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context.workspace",
+                "core.context.maintenance_line",
             ],
         },
     },

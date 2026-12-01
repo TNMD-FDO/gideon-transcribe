@@ -1,0 +1,158 @@
+{% extends "panel/base.html" %}
+{% block title %}Maintenance{% endblock %}
+
+{% block panel %}
+  {% comment %}
+    The Admin panel's Maintenance page (Phase 13 chapter 6): the window open
+    now at the top, with who is held and what is still running; then the
+    form, the windows to come, and the last few that are over. Every button
+    applies at once, outside the tray, with its own audit row.
+  {% endcomment %}
+  <h1>Maintenance</h1>
+  <p class="lead">
+    Close the site to everyone but Admins for a set time, to upgrade it or to
+    test. People are warned from {{ warning_hours }} hour{{ warning_hours|pluralize }} before, nobody is signed
+    out, and work already in the Queue carries on. Times are in the office's
+    time zone, {{ time_zone }}.
+  </p>
+
+  <div class="maintenance-stack">
+  {% if opened %}
+    <div class="card maintenance-open">
+      <h2>Open now <span class="pill warn">closes at {{ opened.until }}, in {{ opened.left }}</span></h2>
+      <dl class="kv">
+        <dt>Window</dt><dd>{{ opened.long_when }}</dd>
+        <dt>Message</dt><dd>{% if opened.message %}{{ opened.message }}{% else %}<span class="muted">No message</span>{% endif %}</dd>
+        <dt>People held</dt>
+        <dd>
+          {% if opened.people %}{{ opened.people }} {{ opened.people|pluralize:"person is,people are" }} signed in and {{ opened.people|pluralize:"sees,see" }} the Maintenance page.{% else %}Nobody else is signed in.{% endif %}
+          {% if opened.turned_away %}{{ opened.turned_away }} sign-in{{ opened.turned_away|pluralize }} {{ opened.turned_away|pluralize:"has,have" }} been turned away.{% endif %}
+        </dd>
+        <dt>Still running</dt>
+        <dd>
+          {% if opened.busy %}
+            <b>{{ opened.running }} Job{{ opened.running|pluralize }} running, {{ opened.queued }} queued.</b>
+            An upgrade waits until nothing is running.
+          {% else %}
+            No Job is running or queued.
+          {% endif %}
+          <a href="{% url 'panel-queue' %}">Open the Queue</a>
+        </dd>
+      </dl>
+      <div class="row maintenance-acts">
+        <form method="post" action="{% url 'panel-maintenance' %}" class="row">
+          {% csrf_token %}
+          <input type="hidden" name="window" value="{{ opened.id }}">
+          <label for="open-ends-day" class="small">Ends</label>
+          <input type="date" id="open-ends-day" name="ends_day" value="{{ opened.ends_day }}" required aria-label="The day it ends">
+          <input type="time" id="open-ends-time" name="ends_time" value="{{ opened.ends_time }}" required aria-label="The time it ends">
+          <button type="submit" name="action" value="end-time">Change the end</button>
+        </form>
+        <form method="post" action="{% url 'panel-maintenance' %}"
+              data-confirm-title="End the Maintenance window now?"
+              data-confirm="Everyone can use the site again at once, and the people held at the Maintenance page are taken back to where they were."
+              data-confirm-ok="End now" data-danger>
+          {% csrf_token %}
+          <input type="hidden" name="window" value="{{ opened.id }}">
+          <button type="submit" name="action" value="end" class="danger">End now</button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>{% if changing %}Change the window of {{ changing.when }}{% else %}Schedule a Maintenance window{% endif %}</h2>
+    {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+    <form method="post" action="{% url 'panel-maintenance' %}" class="maintenance-form">
+      {% csrf_token %}
+      {% if changing %}<input type="hidden" name="window" value="{{ changing.id }}">{% endif %}
+      <div class="maintenance-fields">
+        <div class="field">
+          <label for="starts-day">Starts</label>
+          <div class="row">
+            <input type="date" id="starts-day" name="starts_day" value="{{ form.starts_day }}" min="{{ today }}" required aria-label="The day it starts">
+            <input type="time" id="starts-time" name="starts_time" value="{{ form.starts_time }}" required aria-label="The time it starts">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ends-day">Ends</label>
+          <div class="row">
+            <input type="date" id="ends-day" name="ends_day" value="{{ form.ends_day }}" min="{{ today }}" required aria-label="The day it ends">
+            <input type="time" id="ends-time" name="ends_time" value="{{ form.ends_time }}" required aria-label="The time it ends">
+          </div>
+        </div>
+        <div class="field wide">
+          <label for="maintenance-message">Message to the office <span class="muted">&middot; optional, up to {{ message_most }} characters, shown on the Maintenance page</span></label>
+          <input type="text" id="maintenance-message" name="message" value="{{ form.message }}" maxlength="{{ message_most }}"
+                 placeholder="What is being done, and who to ring meanwhile">
+        </div>
+      </div>
+      <div class="row">
+        {% if changing %}
+          <button type="submit" name="action" value="change" class="primary">Save the change</button>
+          <a href="{% url 'panel-maintenance' %}" class="btn ghost">Leave it as it was</a>
+        {% else %}
+          <button type="submit" name="action" value="schedule" class="primary">Schedule</button>
+        {% endif %}
+        <span class="muted small">A window runs for 24 hours at most and may not overlap another.</span>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Scheduled</h2>
+    {% if coming %}
+      <div class="tbl-wrap">
+        <table class="tbl maintenance-rows">
+          <thead><tr><th>When</th><th>Message</th><th>Scheduled by</th><th></th></tr></thead>
+          <tbody>
+            {% for one in coming %}
+              <tr>
+                <td class="when">{{ one.when }}</td>
+                <td>{% if one.message %}{{ one.message }}{% else %}<span class="muted">No message</span>{% endif %}</td>
+                <td class="small">{{ one.by }}, {{ one.at }}</td>
+                <td class="acts">
+                  <a href="{% url 'panel-maintenance' %}?change={{ one.id }}" class="btn small">Change</a>
+                  <form method="post" action="{% url 'panel-maintenance' %}" class="inline-form"
+                        data-confirm-title="Cancel the Maintenance window of {{ one.when }}?"
+                        data-confirm="The warning goes from every page, and the site stays open at that time."
+                        data-confirm-ok="Cancel the window" data-confirm-cancel="Keep it" data-danger>
+                    {% csrf_token %}
+                    <input type="hidden" name="window" value="{{ one.id }}">
+                    <button type="submit" name="action" value="cancel" class="small danger">Cancel</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted m0">Nothing is scheduled.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Past</h2>
+    {% if past %}
+      <div class="tbl-wrap">
+        <table class="tbl maintenance-rows">
+          <thead><tr><th>When</th><th>Message</th><th>How it ended</th></tr></thead>
+          <tbody>
+            {% for one in past %}
+              <tr>
+                <td class="when">{{ one.when }}</td>
+                <td>{% if one.message %}{{ one.message }}{% else %}<span class="muted">No message</span>{% endif %}</td>
+                <td class="small">{{ one.ended }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small maintenance-foot">The last ten. The audit log keeps every one.</p>
+    {% else %}
+      <p class="muted m0">No window has been held yet.</p>
+    {% endif %}
+  </div>
+  </div>
+{% endblock %}

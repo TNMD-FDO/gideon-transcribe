@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Under maintenance{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  {% comment %}
+    The Maintenance page (Phase 13 chapter 6): what anyone who is not an
+    Admin is shown at every address while a Maintenance window is open. The
+    sign-in page's own card, so it reads as the same front door: the office's
+    face, that the site is under maintenance, when it is back, and the
+    Admin's message. Three closing lines, by who is looking.
+  {% endcomment %}
+  <div class="gate">
+    <div class="card door closed-door{% if has_logo %} with-logo{% endif %}" id="maintenance-page"
+         data-ask-every="{{ ask_every }}" data-go="{{ go }}">
+      <div class="face">
+        {% if has_logo %}
+          <img src="{% url 'logo' %}" alt="" class="office-logo">
+        {% else %}
+          <svg class="mark big" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="2.1" stroke-linecap="round"><circle cx="16" cy="16" r="13.25"/><path d="M7.6 13.6v4.8M11 11.2v9.6M14.4 9v14M17.8 8v16M21.2 11v10M24.6 13.4v5.2"/></g></svg>
+        {% endif %}
+        {% if office_name %}
+          <p class="office">{{ office_name }}</p>
+          <p class="app-name">Gideon Transcribe</p>
+        {% else %}
+          <p class="office">Gideon Transcribe</p>
+        {% endif %}
+      </div>
+
+      <h1 class="closed-title">The site is under maintenance</h1>
+      <p class="closed-until">Back at <b id="maintenance-back">{{ back }}</b>, <span id="maintenance-day">{{ day }}</span>.</p>
+
+      {% if message %}
+        <div class="said"><span class="from">From IT</span>{{ message }}</div>
+      {% endif %}
+
+      {% if signed_in %}
+        <p class="kept"><b>You are still signed in and your work is kept.</b> Anything already in the Queue carries on. This page checks every minute and takes you back to where you were.</p>
+        <p class="muted small foot"><a href="{% url 'sign-out' %}">Sign out</a></p>
+      {% elif turned_away %}
+        <p class="muted small foot">Only Admins can sign in until then. This page checks every minute and opens the sign-in page when the site is back.</p>
+      {% else %}
+        <p class="muted small foot">This page checks every minute and opens the sign-in page when the site is back.<br><a href="{% url 'sign-in' %}?admin=1">Admin sign-in</a></p>
+      {% endif %}
+    </div>
+  </div>
+  <script src="{% static 'maintenance-page.js' %}"></script>
+{% endblock %}

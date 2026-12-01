@@ -256,7 +256,9 @@ def test_an_admin_reads_the_admin_guide(client):
     assert "Back to the app" in page
 
 
-def test_a_stranger_is_sent_to_sign_in(client):
+def test_a_stranger_is_sent_to_sign_in(client, db):
+    # With the database (v1.251.0): every request now asks whether a
+    # Maintenance window is open, a stranger's included.
     assert client.get(reverse("help")).status_code == 302
 
 

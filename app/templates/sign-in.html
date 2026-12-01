@@ -10,7 +10,7 @@
     one button. Nothing else, so the first thing anyone sees is calm.
   {% endcomment %}
   <div class="gate">
-    <form method="post" action="{% url 'sign-in' %}" autocomplete="off" class="card door{% if has_logo %} with-logo{% endif %}">
+    <form method="post" action="{% url 'sign-in' %}{% if maintenance_until %}?admin=1{% endif %}" autocomplete="off" class="card door{% if has_logo %} with-logo{% endif %}">
       {% csrf_token %}
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <div class="face">
@@ -28,6 +28,13 @@
           <p class="app-name">Transcription, translation and speakers told apart, on this office's own server.</p>
         {% endif %}
       </div>
+
+      {% comment %}Phase 13 chapter 6: the form reached through Admin sign-in while a Maintenance window is open, and the Maintenance warning before one.{% endcomment %}
+      {% if maintenance_until %}
+        <p class="closed-note"><b>A Maintenance window is open until {{ maintenance_until }}.</b> Only Admins can sign in.</p>
+      {% elif maintenance_warning %}
+        <p class="closed-note">{{ maintenance_warning }}</p>
+      {% endif %}
 
       <label for="username">Username</label>
       <input type="text" id="username" name="username" value="{{ username }}"

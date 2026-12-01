@@ -24,7 +24,7 @@
     makes and stops the page, once, when the session has ended. Then the
     dialogs, toasts and hints every page script leans on.
   {% endcomment %}
-  {% if user.is_authenticated %}<script src="{% static 'session.js' %}"></script>{% endif %}
+  {% if user.is_authenticated and not bare %}<script src="{% static 'session.js' %}"></script>{% endif %}
   <script src="{% static 'ui.js' %}"></script>
   <nav class="nav">
     {% comment %}The brand (v1.173.0): six bars of a voice in a ring, the Sixth Amendment counted rather than drawn, and the name in two weights. The favicon and the sign-in card draw the same mark.{% endcomment %}
@@ -38,7 +38,12 @@
     {% endif %}
   </nav>
 
-  {% if user.is_authenticated %}
+  {% comment %}
+    A bare page (the Maintenance page, Phase 13 chapter 6) is drawn for a
+    signed-in person without the rail, the idle warning or the guide: every
+    place in the rail leads back to it, and the idle clock stands still.
+  {% endcomment %}
+  {% if user.is_authenticated and not bare %}
     <div id="idle-warning" class="banner" hidden>
       <span id="idle-words">You will be signed out in 15 minutes and your recordings and transcripts removed.</span>
       <button type="button" class="tiny" id="stay">Stay signed in</button>
@@ -48,6 +53,20 @@
       window.IDLE_SECONDS = {{ idle_timeout_seconds|default:0 }};
     </script>
     <script src="{% static 'idle.js' %}"></script>
+    {% if maintenance_line %}
+      {% comment %}
+        The one line about a Maintenance window (Phase 13 chapter 6): the
+        Maintenance warning before one, with Hide until its last hour; and
+        for an Admin while one is open, that it is open and until when.
+      {% endcomment %}
+      <div id="maintenance-line" class="banner maintenance{% if maintenance_line.kind == 'open' and not maintenance_line.soon %} calm{% endif %}"
+           data-key="{{ maintenance_line.key }}" data-starts="{{ maintenance_line.starts }}" data-last="{{ maintenance_line.last }}">
+        <span class="grow"><b>{{ maintenance_line.strong }}</b> {{ maintenance_line.rest }}</span>
+        {% if maintenance_line.admin %}<a class="btn small" href="{% url 'panel-maintenance' %}">Maintenance</a>{% endif %}
+        {% if maintenance_line.hide %}<button type="button" class="tiny" id="maintenance-hide" title="Put this away until the last hour before it starts">Hide</button>{% endif %}
+      </div>
+      <script src="{% static 'maintenance.js' %}"></script>
+    {% endif %}
   {% endif %}
 
   {% comment %}
@@ -57,8 +76,8 @@
     and, when it is open, the guide beside it. An action is not a place and
     lights nothing; the place the person is on carries aria-current.
   {% endcomment %}
-  <div class="frame{% if not user.is_authenticated %} no-rail{% endif %}">
-    {% if user.is_authenticated %}
+  <div class="frame{% if not user.is_authenticated or bare %} no-rail{% endif %}">
+    {% if user.is_authenticated and not bare %}
       <nav class="rail" aria-label="Main">
         <div class="do">
           <a class="btn primary" href="{% url 'upload' %}{% if here_case %}?case={{ here_case.pk }}{% endif %}" title="Upload files{% if here_case %} into {{ here_case.name }}{% endif %}">{% icon "upload" %}<span>Upload files</span></a>
@@ -145,7 +164,7 @@
         {% endcomment %}
         {% block foot %}{% endblock %}
       </main>
-      {% if user.is_authenticated %}
+      {% if user.is_authenticated and not bare %}
         <aside id="help-pane" class="help-pane" hidden aria-label="The guide">
           <div class="help-head">
             <b class="grow">Guide</b>
@@ -162,8 +181,8 @@
     </div>
   </div>
 
-  {% if user.is_authenticated and reports_on %}{% include "report-box.html" %}<script src="{% static 'report.js' %}"></script>{% endif %}
+  {% if user.is_authenticated and reports_on and not bare %}{% include "report-box.html" %}<script src="{% static 'report.js' %}"></script>{% endif %}
   <script src="{% static 'theme.js' %}"></script>
-  {% if user.is_authenticated %}<script src="{% static 'guide-find.js' %}"></script><script src="{% static 'help-pane.js' %}"></script>{% endif %}
+  {% if user.is_authenticated and not bare %}<script src="{% static 'guide-find.js' %}"></script><script src="{% static 'help-pane.js' %}"></script>{% endif %}
 </body>
 </html>

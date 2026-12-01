@@ -381,11 +381,17 @@ def end_idle_sessions() -> int:
     matters: their Workspace cannot be discarded while their session is
     counted as open.
     """
-    too_old = timezone.now() - settings_store.idle_timeout()
+    timeout = settings_store.idle_timeout()
+    too_old = timezone.now() - timeout
     ended = 0
     for session in LoginSession.objects.filter(
         ended__isnull=True, last_request__lt=too_old
     ).select_related("user"):
+        # The clock of a person a Maintenance window held out stood still
+        # for it (Phase 13 chapter 6), so the question is asked of the
+        # session, which knows; the filter above only narrows who is asked.
+        if session.idle_for() <= timeout:
+            continue
         session.end(LoginSession.IDLE)
         audit.write(
             audit.Category.SIGN_IN,

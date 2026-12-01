@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance windows: the Admin's page, the warning, sign-in, and the Maintenance page</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #2f7d4f; --ok-soft: #e2f1e7; --warn: #9a5b06; --warn-soft: #fbefd9; --danger: #b3261e;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .tiny { font-size: var(--t-label); }
+.wrap { max-width: 1700px; margin: 0 auto; padding: 28px 20px 80px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .fig .why { margin: 6px 0; color: var(--muted); max-width: 105ch; }
+.brief { margin: 14px 0 0; padding: 12px 16px; border: 1px dashed var(--line); border-radius: var(--radius-lg); background: var(--surface); max-width: 115ch; }
+.brief b { display: block; margin-bottom: 4px; }
+.brief ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: var(--t-small); }
+.brief li { margin-bottom: 4px; } .brief li b { display: inline; color: var(--text); }
+.fig { margin-top: 44px; }
+.fig h2 { font-size: var(--t-heading); margin: 0 0 4px; }
+.fig .why { margin-bottom: 12px; }
+.frame { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); overflow: hidden; }
+.frame + .cap, .pair + .cap { margin-top: 22px; }
+.cap { font-size: var(--t-small); margin: 0 0 6px; } .cap b { display: block; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 115ch; }
+.note b { color: var(--text); }
+
+/* The app's own furniture, drawn small. */
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); }
+.top .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--t-body); }
+.top .brand svg { width: 22px; height: 22px; }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--text); }
+.top .who { margin-left: auto; color: var(--muted); }
+.band { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--warn-soft); border-bottom: 1px solid var(--warn); font-size: var(--t-body); }
+.band .grow { flex: 1 1 30ch; }
+.band.admin { background: var(--accent-soft); border-bottom-color: var(--accent); }
+.btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; white-space: nowrap; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.big { height: 36px; width: 100%; justify-content: center; font-size: var(--t-body); }
+.btn.ghost { border-color: transparent; background: none; color: var(--accent); }
+.btn.danger { color: var(--danger); }
+.shell { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 420px; }
+.rail { background: var(--surface); border-right: 1px solid var(--line); padding: 12px 0; font-size: var(--t-small); }
+.rail .grp { padding: 10px 16px 4px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.rail a { display: block; padding: 5px 16px; color: var(--text); text-decoration: none; }
+.rail a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.rail a.new::after { content: "new"; margin-left: 8px; font-size: var(--t-label); color: var(--ok); font-weight: 600; }
+.pp { padding: 18px 24px 26px; min-width: 0; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pp h1 { font-size: var(--t-title); margin: 2px 0 6px; }
+.pp .lead { color: var(--muted); margin: 0 0 16px; max-width: 95ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 18px; }
+.card + .card { margin-top: 14px; }
+.card h2 { font-size: var(--t-heading); margin: 0 0 8px; }
+.card.open { border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)) ; gap: 12px 24px; }
+.field span { display: block; font-size: var(--t-small); font-weight: 500; margin-bottom: 4px; }
+.field .row { display: flex; gap: 8px; }
+.inp { display: flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-body); }
+.inp.d { width: 172px; } .inp.t { width: 84px; } .inp.wide { width: 100%; max-width: 760px; }
+.field.full { grid-column: 1 / -1; }
+.acts { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+table.t { border-collapse: collapse; width: 100%; font-size: var(--t-small); }
+table.t th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+table.t td.when { white-space: nowrap; font-weight: 500; }
+table.t td.do { white-space: nowrap; text-align: right; }
+.pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--surface-2); font-size: var(--t-label); white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.warn { background: var(--warn-soft); color: var(--warn); }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0; font-size: var(--t-small); }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; }
+.ghostpage { padding: 18px 24px; color: var(--muted); }
+.ghostpage h1 { font-size: var(--t-title); color: var(--text); margin: 0 0 10px; }
+.ghostpage .bar { height: 12px; border-radius: 6px; background: var(--surface-2); margin: 8px 0; }
+
+/* The front door and the Maintenance page. */
+.gate { display: grid; place-items: center; padding: 28px 16px; }
+.door { width: min(26rem, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 26px 30px 22px; box-shadow: 0 2px 10px rgba(0,0,0,.07); }
+.door.wide { width: min(34rem, 100%); }
+.face { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; margin-bottom: 18px; }
+.face svg { width: 48px; height: 48px; margin-bottom: 6px; }
+.face h3 { font-size: var(--t-title); margin: 0; } .face p { margin: 0; color: var(--muted); font-size: var(--t-small); }
+.door label { display: block; font-size: var(--t-small); font-weight: 500; margin: 12px 0 4px; }
+.door .inp { width: 100%; }
+.door .foot { text-align: center; margin: 14px 0 0; color: var(--muted); font-size: var(--t-small); }
+.closed { border: 1px solid var(--warn); background: var(--warn-soft); border-radius: var(--radius); padding: 10px 14px; }
+.closed b { display: block; }
+.said { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 var(--radius) var(--radius) 0; }
+.said .from { display: block; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+.rule { display: flex; align-items: center; gap: 10px; margin: 18px 0 2px; color: var(--muted); font-size: var(--t-small); }
+.rule::before, .rule::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.door a, .card a { color: var(--accent); text-decoration: underline; font-weight: 500; }
+.mh { font-size: 26px; line-height: 1.2; margin: 0 0 6px; text-align: center; }
+.until { text-align: center; font-size: var(--t-heading); margin: 0 0 4px; }
+.kept { margin: 14px 0 0; padding: 10px 14px; background: var(--ok-soft); border-radius: var(--radius); font-size: var(--t-small); }
+.plain { font-family: system-ui, "Segoe UI", sans-serif; text-align: center; padding: 56px 20px; background: #fff; }
+.plain h3 { font-size: 24px; margin: 0 0 8px; } .plain p { margin: 4px 0; color: #444; }
+
+table.picks { border-collapse: collapse; width: 100%; max-width: 1500px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: var(--t-small); }
+table.picks th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+table.picks td { padding: 10px 12px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+table.picks td:first-child { font-weight: 600; width: 20%; } table.picks td:nth-child(2) { width: 42%; }
+.rec { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-label); font-weight: 600; }
+@media (max-width: 1100px) { .pair { grid-template-columns: 1fr; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 32 32"><g fill="none" stroke="#0f5e86" stroke-width="2.1" stroke-linecap="round"><circle cx="16" cy="16" r="13.25"/><path d="M7.6 13.6v4.8M11 11.2v9.6M14.4 9v14M17.8 8v16M21.2 11v10M24.6 13.4v5.2"/></g></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Maintenance windows</h1>
+    <p>Your ask, 1 December 2026: "admins will need to be able to schedule maintenance to perform updates and test at certain times. I want the admin to be able to schedule this from the admin panel, when users attempt to log in during the maintenance window, they should be presented with a page that details the site is under maintenance."</p>
+    <p>Six figures: the Admin's page, the warning beforehand, sign-in during a window, the Maintenance page, what an Admin sees meanwhile, and the plain page for the minute the app itself is down. Every name, date and message here is made up.</p>
+    <div class="brief">
+      <b>What a Maintenance window does, as you agreed it</b>
+      <ul>
+        <li><b>It opens and closes by itself</b> at the times the Admin gave. The Admin can move its end or end it early.</li>
+        <li><b>Admins use the whole site</b> while it is open, Local admins included. Everybody else sees the Maintenance page.</li>
+        <li><b>Nobody is signed out.</b> A person already signed in is held at the Maintenance page and carries on when it closes; their work is kept, and the idle clock stands still for the length of the window.</li>
+        <li><b>Work already started carries on:</b> Jobs running or queued, a Summary or Comparison being written, an upload or Live recording under way. No new upload starts.</li>
+        <li><b>A warning line</b> shows on every page and on the sign-in page from 24 hours before. No mail in this release.</li>
+        <li><b>Several windows</b> may be scheduled; they may not overlap.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure A: the Admin's page</h2>
+    <p class="why">A new page in the Admin panel, under Server beside Installation. Scheduling takes effect when the button is pressed, with its audit row; it does not wait in the settings tray, because a window is an event and not a setting.</p>
+
+    <p class="cap"><b>A1. With one window scheduled</b>The usual sight. The form is always open at the top; Change puts a row's values into the same form.</p>
+    <div class="frame">
+      <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><span>Home</span><span>Cases</span><span>Bulk transcription</span><b>Panel</b></span><span class="who">r.castillo · Admin</span></div>
+      <div class="shell">
+        <nav class="rail">
+          <div class="grp">Overview</div><a>Status</a><a>Reports</a><a>Queue</a><a>Usage</a><a>Users</a><a>Audit log</a>
+          <div class="grp">Settings</div><a>Features</a><a>Limits</a><a class="muted">and the rest</a>
+          <div class="grp">Server</div><a>Installation</a><a class="on new">Maintenance</a>
+        </nav>
+        <section class="pp">
+          <span class="eyebrow">Panel</span>
+          <h1>Maintenance</h1>
+          <p class="lead">Close the site to everyone but Admins for a set time, to upgrade it or to test. People are warned from 24 hours before, nobody is signed out, and work already in the Queue carries on. Times are in the office's time zone, as set at install.</p>
+
+          <div class="card">
+            <h2>Schedule a Maintenance window</h2>
+            <div class="fields">
+              <div class="field"><span>Starts</span><div class="row"><span class="inp d">Sat 5 Dec 2026</span><span class="inp t">18:00</span></div></div>
+              <div class="field"><span>Ends</span><div class="row"><span class="inp d">Sat 5 Dec 2026</span><span class="inp t">21:00</span></div></div>
+              <div class="field full"><span>Message to the office <span class="muted" style="display:inline;font-weight:400">· optional, up to 200 characters, shown on the Maintenance page and the warning</span></span><span class="inp wide">Upgrading to a new release and testing it. Ring the IT desk if you need a recording tonight.</span></div>
+            </div>
+            <div class="acts"><span class="btn primary">Schedule</span><span class="muted small">Three hours. The warning starts on Friday 4 December at 18:00.</span></div>
+          </div>
+
+          <div class="card">
+            <h2>Scheduled</h2>
+            <table class="t">
+              <tr><th>When</th><th>Message</th><th>Scheduled by</th><th></th></tr>
+              <tr><td class="when">Sat 19 Dec, 18:00 to 20:00</td><td>The server's monthly restart.</td><td>r.castillo, 1 Dec 14:02</td><td class="do"><span class="btn">Change</span> <span class="btn danger">Cancel</span></td></tr>
+            </table>
+          </div>
+
+          <div class="card">
+            <h2>Past</h2>
+            <table class="t">
+              <tr><th>When</th><th>Message</th><th>How it ended</th></tr>
+              <tr><td class="when">Sat 21 Nov, 18:00 to 21:00</td><td>Upgrading and testing.</td><td>Ended early at 20:12 by r.castillo</td></tr>
+              <tr><td class="when">Sat 7 Nov, 18:00 to 19:00</td><td class="muted">No message</td><td>Ran to its end</td></tr>
+              <tr><td class="when">Sat 31 Oct, 18:00 to 20:00</td><td>Certificate renewal.</td><td>Cancelled on 30 Oct by m.oduya</td></tr>
+            </table>
+            <p class="muted small" style="margin:8px 0 0">The last ten. The audit log keeps every one.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <p class="cap"><b>A2. While a window is open</b>The open window sits at the top with what the Admin needs for an upgrade: who is held, and what is still running, since <code>./transcribe upgrade</code> waits for running work.</p>
+    <div class="frame">
+      <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><span>Home</span><span>Cases</span><span>Bulk transcription</span><b>Panel</b></span><span class="who">r.castillo · Admin</span></div>
+      <div class="band admin"><span class="grow"><b>A Maintenance window is open until 21:00.</b> Only Admins can use the site.</span><span class="btn">Maintenance</span></div>
+      <div class="shell" style="min-height:0">
+        <nav class="rail">
+          <div class="grp">Overview</div><a>Status</a><a>Queue</a><a class="muted">and the rest</a>
+          <div class="grp">Server</div><a>Installation</a><a class="on">Maintenance</a>
+        </nav>
+        <section class="pp">
+          <span class="eyebrow">Panel</span>
+          <h1>Maintenance</h1>
+          <div class="card open">
+            <h2>Open now <span class="pill warn">closes at 21:00, in 2 hours 14 minutes</span></h2>
+            <dl class="kv">
+              <dt>Window</dt><dd>Saturday 5 December, 18:00 to 21:00</dd>
+              <dt>Message</dt><dd>Upgrading to a new release and testing it. Ring the IT desk if you need a recording tonight.</dd>
+              <dt>People held</dt><dd>4 people are signed in and see the Maintenance page. 2 sign-ins have been turned away.</dd>
+              <dt>Still running</dt><dd><b>1 Job running, 3 queued</b> (a Batch of 4 by j.moreno). An upgrade waits until nothing is running. <a>Open the Queue</a></dd>
+            </dl>
+            <div class="acts"><span class="field" style="display:flex;align-items:center;gap:8px"><span style="margin:0">Ends</span><span class="inp d">Sat 5 Dec 2026</span><span class="inp t">21:00</span></span><span class="btn">Change the end</span><span class="btn danger">End now</span></div>
+          </div>
+          <div class="card"><h2>Schedule a Maintenance window</h2><p class="muted small" style="margin:0">The form, the Scheduled list and the Past list follow, as in A1.</p></div>
+        </section>
+      </div>
+    </div>
+    <div class="note"><b>Guards on the form:</b> the end must be after the start, the start may not be in the past (a start within the next few minutes is allowed, for an urgent one), a window may not overlap another, and none may run longer than 24 hours. Each refusal says which rule in plain words beside the form.</div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure B: the warning beforehand</h2>
+    <p class="why">From 24 hours before the start (a setting, 1 to 168 hours), a line across every page a signed-in person opens, and the same words on the sign-in page.</p>
+    <p class="cap"><b>B1. On every page</b>Drawn here on Home. Hide puts it away until the last hour, when it comes back and stays.</p>
+    <div class="frame">
+      <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><b>Home</b><span>Cases</span><span>Bulk transcription</span></span><span class="who">j.moreno</span></div>
+      <div class="band"><span class="grow"><b>Maintenance on Saturday 5 December, 18:00 to 21:00.</b> The site is closed for that time. Work already in the Queue carries on; finish uploading before it starts.</span><span class="btn">Hide</span></div>
+      <div class="ghostpage"><h1>Home</h1><div class="bar" style="width:46%"></div><div class="bar" style="width:62%"></div><div class="bar" style="width:38%"></div></div>
+    </div>
+    <p class="cap"><b>B2. In the last hour</b>The same line with the time left, and no Hide.</p>
+    <div class="frame">
+      <div class="band"><span class="grow"><b>Maintenance starts at 18:00, in 25 minutes,</b> and runs until 21:00. Finish uploading now; you will not be signed out and your work is kept.</span></div>
+    </div>
+    <div class="note"><b>The Admin's message is not in the line</b>, to keep it to one row at laptop width. It is on the Maintenance page and on the sign-in page.</div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure C: sign-in during a window</h2>
+    <p class="why">The app cannot tell an Admin from anyone else until the password is checked, so the form has to be reachable. Two ways to draw that; this is pick 1.</p>
+    <div class="pair">
+      <div>
+        <p class="cap"><b>C1. The form kept, under the words</b>One page. A person who signs in anyway and is not an Admin gets Figure D.</p>
+        <div class="frame"><div class="gate">
+          <div class="door">
+            <div class="face"><svg><use href="#mark"/></svg><h3>The Office's Name</h3><p>Gideon Transcribe</p></div>
+            <div class="closed"><b>The site is under maintenance until 21:00 today.</b>Upgrading to a new release and testing it. Ring the IT desk if you need a recording tonight.</div>
+            <div class="rule">Admins may still sign in</div>
+            <label>Username</label><span class="inp"></span>
+            <label>Password</label><span class="inp"></span>
+            <span class="btn primary big" style="margin-top:16px">Sign in</span>
+          </div>
+        </div></div>
+      </div>
+      <div>
+        <p class="cap"><b>C2. The Maintenance page, with a door for Admins</b>What anyone opening the site sees. Admin sign-in opens the ordinary form.</p>
+        <div class="frame"><div class="gate">
+          <div class="door wide">
+            <div class="face"><svg><use href="#mark"/></svg><h3>The Office's Name</h3><p>Gideon Transcribe</p></div>
+            <p class="mh">The site is under maintenance</p>
+            <p class="until">Back at <b>21:00 today</b>, Saturday 5 December.</p>
+            <div class="said"><span class="from">From IT</span>Upgrading to a new release and testing it. Ring the IT desk if you need a recording tonight.</div>
+            <p class="foot">This page checks every minute and opens the sign-in page when the site is back.<br><a>Admin sign-in</a></p>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure D: the Maintenance page</h2>
+    <p class="why">One page, two sets of closing words, by whether the person has a session. It answers every address in the app for anyone who is not an Admin while a window is open.</p>
+    <div class="pair">
+      <div>
+        <p class="cap"><b>D1. A sign-in turned away</b>The password was right, the person is not an Admin. No session is begun, and the audit log gets a row.</p>
+        <div class="frame"><div class="gate">
+          <div class="door wide">
+            <div class="face"><svg><use href="#mark"/></svg><h3>The Office's Name</h3><p>Gideon Transcribe</p></div>
+            <p class="mh">The site is under maintenance</p>
+            <p class="until">Back at <b>21:00 today</b>, Saturday 5 December.</p>
+            <div class="said"><span class="from">From IT</span>Upgrading to a new release and testing it. Ring the IT desk if you need a recording tonight.</div>
+            <p class="foot">Only Admins can sign in until then. This page checks every minute and opens the sign-in page when the site is back.</p>
+          </div>
+        </div></div>
+      </div>
+      <div>
+        <p class="cap"><b>D2. A person who was already signed in</b>Held, not signed out. When the window closes the page they were on comes back by itself.</p>
+        <div class="frame"><div class="gate">
+          <div class="door wide">
+            <div class="face"><svg><use href="#mark"/></svg><h3>The Office's Name</h3><p>Gideon Transcribe</p></div>
+            <p class="mh">The site is under maintenance</p>
+            <p class="until">Back at <b>21:00 today</b>, Saturday 5 December.</p>
+            <div class="said"><span class="from">From IT</span>Upgrading to a new release and testing it. Ring the IT desk if you need a recording tonight.</div>
+            <div class="kept"><b>You are still signed in and your work is kept.</b> Anything already in the Queue carries on. This page checks every minute and takes you back to where you were.</div>
+            <p class="foot"><a>Sign out</a></p>
+          </div>
+        </div></div>
+      </div>
+    </div>
+    <div class="note"><b>A page left open when the window starts</b> is covered by the same words where it stands; the browser is not sent elsewhere, so an upload or a Live recording under way on that page finishes. <b>With no message</b> from the Admin the "From IT" block is simply absent. <b>If the Admin moves the end</b>, the time on the page follows at its next check.</div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure E: what an Admin sees meanwhile</h2>
+    <p class="why">The whole site as usual, with one line across every page so an Admin testing does not forget the office is waiting.</p>
+    <div class="frame">
+      <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><b>Home</b><span>Cases</span><span>Bulk transcription</span><span>Panel</span></span><span class="who">r.castillo · Admin</span></div>
+      <div class="band admin"><span class="grow"><b>A Maintenance window is open until 21:00.</b> Only Admins can use the site.</span><span class="btn">Maintenance</span></div>
+      <div class="ghostpage"><h1>Home</h1><div class="bar" style="width:46%"></div><div class="bar" style="width:62%"></div></div>
+    </div>
+    <div class="note"><b>In the ten minutes before the end</b> the line says "closes at 21:00, in 8 minutes" in the warning colour, so an upgrade still under way is not surprised by the office coming back; the Admin moves the end on the Maintenance page.</div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure F: the minute the app itself is down</h2>
+    <p class="why">At the end of an upgrade the app's container is replaced, and for about a minute nothing in Django can answer. Today that minute shows a bare browser error. This page comes from Caddy, the front door, which stays up.</p>
+    <div class="frame"><div class="plain">
+      <h3>Gideon Transcribe is being worked on</h3>
+      <p>It will be back shortly, usually within a few minutes.</p>
+      <p>This page tries again every 30 seconds. Nothing of yours is lost.</p>
+    </div></div>
+    <div class="note"><b>Deliberately plain:</b> no logo, no office name and no times, because Caddy holds one fixed file and cannot ask the app anything while the app is down. It shows whenever the app does not answer, inside a window or not. For the second in which Caddy itself restarts, nothing can be shown; that is unchanged.</div>
+  </div>
+
+  <div class="fig">
+    <h2>The picks</h2>
+    <p class="why">Two small ones the drawing turned up; my recommendation is marked.</p>
+    <table class="picks">
+      <tr><th>Pick</th><th>The choices</th><th>Why I recommend it</th></tr>
+      <tr><td>1. Sign-in during a window</td><td><b>1a</b> The form kept under the words, C1<br><b>1b</b> The Maintenance page, with an Admin sign-in link, C2 <span class="rec">recommended</span></td><td>I recommended 1a before drawing it. Drawn side by side, 1b is closer to your own sentence: a person who comes to sign in is shown a page about the maintenance and nothing to type into. It costs an Admin one extra press.</td></tr>
+      <tr><td>2. The warning line</td><td><b>2a</b> A person may Hide it until the last hour, B1 <span class="rec">recommended</span><br><b>2b</b> It stays on every page for the whole 24 hours</td><td>A line nobody can put away for a day is read once and then resented. It comes back for the hour that matters.</td></tr>
+    </table>
+    <div class="note"><b>Said so it is not a surprise:</b> the release adds one table to the database, so it migrates. Times are shown on the 24-hour clock, as everywhere else in the app. The audit log gains rows for scheduled, changed, cancelled and ended early, and a new reason, maintenance, on a sign-in turned away. The fixed rule that the Queue is never paused stands. <code>./transcribe upgrade</code> itself is unchanged: it does not need a window and still refuses while a Job runs. Nothing shared with GIDEON changes; telling the other operator a working day ahead stays a message between operators, as the ledger has it.</div>
+  </div>
+</div>
+</html>

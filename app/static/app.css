@@ -5072,3 +5072,45 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .cmp-scope details.menu.cmp-days .menu-body { left: 0; right: auto; min-width: 20rem; max-width: min(30rem, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 4px; }
 .cmp-scope details.menu.cmp-days label.row { gap: 8px; align-items: center; color: var(--text); cursor: pointer; }
 .cmp-filters { align-items: center; }
+
+/* Maintenance windows (Phase 13 chapter 6) -------------------------------------
+   The one line across a page: the Maintenance warning in the warning colour,
+   and an Admin's "a window is open" in the calm one until it is about to
+   close. The words take the room and the buttons sit at the right. */
+.banner.maintenance { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.banner.maintenance[hidden] { display: none; }
+.banner.maintenance .grow { flex: 1 1 30ch; min-width: 0; }
+.banner.calm { background: var(--accent-soft); border-bottom-color: var(--accent); }
+
+/* The Maintenance page: the sign-in card, wider, with the title where the
+   fields would be. */
+.gate .card.closed-door { width: min(34rem, 100%); }
+.gate p.office { font-size: var(--t-title); font-weight: 600; margin: 0; }
+.closed-title { font-size: var(--t-display); line-height: 1.2; font-weight: 500; text-align: center; margin: 0 0 6px; }
+.closed-until { font-size: var(--t-heading); text-align: center; margin: 0 0 4px; }
+.closed-door .said { margin: 14px 0 0; padding: 10px 14px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 var(--radius) var(--radius) 0; overflow-wrap: anywhere; }
+.closed-door .said .from { display: block; font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 2px; }
+.closed-door .kept { margin: 14px 0 0; padding: 10px 14px; background: var(--ok-soft); border-radius: var(--radius); font-size: var(--t-small); }
+/* On the sign-in card: the warning before a window, and the line over the
+   form reached through Admin sign-in. */
+.gate .closed-note { margin: 0 0 4px; padding: 8px 12px; border: 1px solid var(--warn); background: var(--warn-soft); border-radius: var(--radius); font-size: var(--t-small); }
+
+/* A page left open when a window starts is covered where it stands, by the
+   same card; nothing under it is stopped. */
+.maintenance-cover { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 24px 16px; overflow: auto; background: color-mix(in srgb, var(--bg) 90%, transparent); }
+.maintenance-cover .card { width: min(34rem, 100%); padding: 28px 30px 24px; box-shadow: var(--shadow); }
+.maintenance-cover .foot { text-align: center; margin: 14px 0 0; }
+
+/* The Admin panel's Maintenance page. */
+.maintenance-stack > .card + .card { margin-top: 14px; }
+.maintenance-stack > .card > h2 { margin: 0 0 10px; }
+.maintenance-open { border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.maintenance-open h2 .pill { vertical-align: 2px; margin-left: 6px; }
+.maintenance-acts { margin-top: 12px; gap: 8px 12px; }
+.maintenance-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 20rem)); gap: 4px 24px; }
+.maintenance-fields .field.wide { grid-column: 1 / -1; max-width: 48rem; }
+.maintenance-fields .field.wide input { width: 100%; }
+.maintenance-rows td.when { white-space: nowrap; font-weight: 500; }
+.maintenance-rows td.acts { white-space: nowrap; text-align: right; }
+.maintenance-rows td.acts form { display: inline; }
+.maintenance-foot { margin: 8px 0 0; }

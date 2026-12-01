@@ -17,6 +17,7 @@ Nothing in this document is office-specific. One column on the person's account 
 3. Usage
 4. The Comparison against the whole case, one row per claim
 5. Comparison to Word, down the page with stills
+6. Maintenance windows
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -475,3 +476,95 @@ Two, on the Documents page under the comparison's own:
 - The foot of every export's page prints the first twelve characters of the label it is given, which for this document is the report's title cut short. It is the shared page stamp's doing and is as it was.
 
 Sources: the maintainer's words of 2026-12-01 quoted above; the rough draft `.claude/tools/preview/comparison-to-word-draft.md` and the two mock-ups made by `.claude/tools/trials/word_memo_mock.py` and `word_memo_mock_pictures.py` (local, on the fictional practice case); chapter 4; Phase 9 chapter 4 (the notes export's stills) and Phase 8 chapter 14 (the Timeline report's).
+
+## 6. Maintenance windows (v1.251.0)
+
+On 2026-12-01 the maintainer asked: "admins will need to be able to schedule maintenance to perform updates and test at certain times. I want the admin to be able to schedule this from the admin panel, when users attempt to log in during the maintenance window, they should be presented with a page that details the site is under maintenance." Nine questions were put with a recommendation each and agreed in one word ("Yes, draw it"); the pages were drawn in `docs/spec/mockups/phase-13-maintenance-window.html` with two further picks, and the maintainer said "Yes, build it" to the drawing with picks 1b and 2a.
+
+### Principles
+
+- **Nobody is signed out, and nothing is deleted.** A Workspace is discarded when its Login session ends (Phase 1). A window that ended sessions to keep people out would delete their work. So a person is held at a page with their session as it was, and comes back to it.
+- **The window keeps its word.** It opens and closes at the times the office was told, without anyone pressing anything. A forgotten window cannot keep the office out past its end; an Admin who needs longer moves the end, and everyone is told the new hour.
+- **Work already started is not stopped.** The fixed rule that the Queue has no Pause (Phase 1) stands. What a window stops is new work by people who are not Admins.
+- **An Admin is never kept out.** Every Admin, a Local admin included, signs in and uses the whole app while a window is open, because that is what the window is for.
+
+### Words
+
+`CONTEXT.md` gains **Maintenance window**, **Maintenance page**, **Maintenance warning** and **Stand-in page**. "Window" on its own is avoided: the app has others.
+
+### The window
+
+- A start, an end, and an optional message of up to 200 characters, the Admin's own words to the office. Times are typed and shown in the office's time zone, as set at install, on the 24-hour clock.
+- It is **open** from its start until its end, or until an Admin presses End now. It is **coming** before its start. Several may be scheduled; no two overlap.
+- **The guards**, each refused beside the form in one sentence: the end is after the start; the start is not in the past (a start within the last five minutes is taken as now, and the window opens at once); the end is not in the past; it runs for 24 hours at most; it overlaps no other window that is open or coming; the message is no longer than 200 characters.
+- **Change** moves a coming window's start and end and rewords it. A window that is open keeps its start: its end and its message can change, and Change the end on the open window's card is the same act. **Cancel** withdraws a window that has not opened. **End now** closes one that is open; the end it was given is kept, so the record says both.
+
+### Who is held
+
+- While a window is open, every address of the app answers anyone who is not an Admin with the **Maintenance page**, sent with the status 503 and a Retry-After. A page's script is answered with a small JSON body in its place (`maintenance: true`, the hour the site is back, the day, the message), and Caddy's question before it serves a recording or the street map is answered with the bare status.
+- **What still answers:** the health check; the upload sidecar's hook, which belongs to no person; the office logo, which the page draws; the sign-in and sign-out addresses; and `/maintenance/state`, which says whether a window is open, whether it holds whoever asks, the hour the site is back and the message, and nothing else.
+- **A person who was signed in** stays signed in. Their Login session is not ended and their idle clock is not moved by anything they ask for while held. **The idle clock stands still for the window:** the time a window was open is not counted as idleness for anyone but an Admin, worked out when the clock is read and never stored, because the worker that would keep a tally is itself stopped during an Upgrade. A person held for three hours of a nine-hour absence has been idle for six. An Admin is never held, so an Admin's clock runs on.
+- **A page left open when the window starts** is covered where it stands by the Maintenance page's words. Nothing under the cover is stopped, so an upload under way carries on; the browser is not sent elsewhere. A Live recording under way is not covered until it has ended, and the Record page's own requests are answered until then, because only the person at the page can stop it and it cannot be made again. When the window closes the page is loaded again, or, where an upload is still running on it, the cover is only lifted.
+- **Work in flight:** a Job running or queued carries on, and so does a Summary, a Comparison or any other writing the Queue holds. An upload whose Batch was begun before the window finishes, each file of it. Nobody who is not an Admin can begin a Batch, a Live recording or anything else, since every address that would begin one is held.
+
+### Sign-in during a window
+
+- The sign-in address shows the Maintenance page, with one link, **Admin sign-in**, to the ordinary form (`/sign-in?admin=1`). The form says a window is open, until when, and that only Admins can sign in. The form has to be reachable because the app cannot tell an Admin from anyone else until the password is checked.
+- A sign-in whose password is right and whose person is not an Admin is **turned away**: the Maintenance page, no Login session, and one audit row. Who is an Admin is the directory's answer at that sign-in (the Admin group), the flag an Admin set by hand, or a Local admin account. The question is asked before any account is made or changed, so a person's first sign-in that is turned away makes no account. A wrong password, a blocked account and the throttle read as they always do.
+
+### The Maintenance page
+
+The sign-in page's own card: the office's logo and name, **The site is under maintenance**, **Back at 21:00 today, Saturday 5 December**, and the Admin's message under "From IT" when there is one. Then one of three closings: to a person who is signed in, that they are still signed in, that their work is kept and that the page takes them back, with Sign out; to a sign-in just turned away, that only Admins can sign in until then; to anyone else, the Admin sign-in link. The page asks once a minute whether the site is back, follows a moved end, and returns the person by itself. For a signed-in person it is drawn without the rail, the idle warning and the guide: every place in the rail leads back to it.
+
+### The Maintenance warning
+
+- One line across every page a signed-in person opens, and the same words on the sign-in page, from a set number of hours before the start: the setting **Maintenance warning**, 1 to 168 hours, default 24, on the Sign-in and directory page.
+- The line names the day and the hours, and says the site is closed for that time, that work in the Queue carries on, and to finish uploading first. **Hide** puts it away, remembered in that browser against that window and its start, so a window that is moved is told again. In the **last hour** the line returns, says the minutes left and that nobody will be signed out, and cannot be hidden. The Admin's message is not in the line, which is kept to one row at laptop width.
+- **No mail.** A Notification is mail about a person's own Cases, Shares and Batches; a message to the whole office is a different thing, and mail may not be configured. Carried.
+
+### What an Admin sees
+
+- **While a window is open**, one line across every page: that a Maintenance window is open, until when, and that only Admins can use the site, with a link to the Maintenance page. In its last ten minutes the line turns to the warning colour and says when it closes and to move the end if more time is needed.
+- **The Admin panel's Maintenance page**, under Server after Installation. At the top, while a window is open: the window, its message, how many people are signed in and held, how many sign-ins it has turned away, the Jobs running and queued (the upgrade command waits for running work) with a link to the Queue, Change the end, and End now. Then the form; the windows to come, each with who scheduled it, Change and Cancel; and the last ten that are over or were cancelled, each with how it ended. Cancel and End now ask first.
+- Every act on the page applies at once, **outside the settings tray**, as the Users page's do: a window is an event and not a setting.
+
+### The Stand-in page
+
+In the last minute of an Upgrade the app's container is replaced and nothing in the app can answer; a browser was shown a bare error. The app's own Caddy now answers a browser asking for a page with one fixed file that says the site is being worked on and asks again every thirty seconds. It is served only when the app does not answer at all (502, 503 and 504 from the proxy), to a request for a page and never to a script, an upload or a recording, and it keeps the error's status. It carries no logo, no office name and no time, because Caddy can ask the app nothing while the app is down; it shows whether or not a window is open. An answer the app itself gives passes through whatever its status, so the app's own Maintenance page is never replaced by it. For the second in which Caddy itself restarts, nothing can be shown, as before.
+
+### What it changes in the chapters in force
+
+- Phase 1's sign-in chapter gains one refusal: a sign-in turned away by a Maintenance window, reason `maintenance`. Its idle timeout is unchanged in every respect but one: time inside a Maintenance window is not counted for a person the window held.
+- Phase 1's Admin panel chapter gains a page in the rail's Server group. Its rule that an Admin panel page writes no audit row when it is opened holds for this one.
+- Phase 8 chapter 7 (the pages that fail well): a script may now be answered 503 with `maintenance: true`, beside the 401 it already knows.
+- The upgrade command is unchanged. It needs no window, and it still refuses to begin while a Job is running.
+
+### Audit rows
+
+Category admin, each with the Admin, the window's id and its span as words: **Maintenance window scheduled** (start, end, message); **Maintenance window changed** (what it was and what it is now, for the span and the message); **Maintenance window cancelled**; **Maintenance window ended early** (the end it had been given). Category sign-in: **sign-in failed** with the reason `maintenance` for each sign-in turned away, with the name that was typed. No row is written for a page a held person asks for, which would bury the log, nor for a window opening or closing by the clock, which the scheduled row already says.
+
+### Settings
+
+One: **Maintenance warning** (hours, 1 to 168, default 24), in `ADMIN-SETTINGS-CATALOGUE.md` under Sign-in and directory.
+
+### Where this differs from the drawing
+
+- The Admin's line during a window also shows before one, to an Admin, as the warning with a link to the Maintenance page beside Hide.
+- The open window's card says "Nobody else is signed in" and "No Job is running or queued" where the drawing only showed the busy case.
+- The Past list says who cancelled or ended a window by their username.
+- The Maintenance page's link back for a held person whose request had sent a form goes to Home when the site returns, and for a sign-in turned away to the sign-in page, so no form is sent twice.
+
+### Carried
+
+- A mail to the office when a window is scheduled, if an office asks for it.
+- Named accounts that are not Admins let in during a window, for testing as a User. The maintainer did not ask for it.
+- Holding the Queue at a window's start, which would change the fixed rule. Not asked for.
+- One window shown by both this app and GIDEON on the shared server. Each project tells its own people today, and the two operators tell each other a working day ahead, as the box ledger's section 8 has it.
+
+### Left to the build
+
+- The five minutes within which a start just gone is taken as now; the last hour of the warning and the last ten minutes of the Admin's line; the ten windows the Past list shows; the minute between a held page's questions and the thirty seconds of the Stand-in page's; the five minutes of idleness under which the idle clock does not ask whether a window fell inside it (the timeout is an hour at the least).
+- Where the hidden warning is remembered: the browser's own storage, so it is per browser and not per person.
+- How often the app asks its database whether a window is open: once for each request, the answer shared by the holding, the line and the page; a window that is saved is seen by the next request.
+
+Sources: the maintainer's words of 2026-12-01 quoted above and their two answers; the drawing `docs/spec/mockups/phase-13-maintenance-window.html`; Phase 1's sign-in, Workspace, Queue and Admin panel chapters; Phase 8 chapter 7; `docs/box-ledger.md` sections 7 and 8.

@@ -464,6 +464,17 @@ A **Find in the guide** box sits above the contents, on this page and in the pan
 
 On a wide monitor, **? Guide beside** at the foot of the rail opens this guide in a column on the right, at the part about the page you are on, and the page moves over to make room. It stays open as you move between pages, each time at that page's part, until you close it. On a laptop, **Help** opens the guide as a page instead.
 
+## When the site is under maintenance
+
+Now and then your Admins close the site for a set time to upgrade it. You are told beforehand: from about a day before, a line across the top of every page names the day and the hours. **Hide** puts it away until the last hour, when it comes back.
+
+- **Finish uploading before it starts.** Anything already being transcribed carries on while the site is closed, and so does an upload that is already under way.
+- **You are not signed out, and nothing of yours is removed.** If you have a page open when it starts, the page is covered by a message saying when the site is back. Leave it open, or close it; either way your recordings and transcripts are kept, and the time the site was closed does not count towards being signed out for a long wait.
+- **If you open the site while it is closed** you see the same message: that the site is under maintenance, when it is back, and a note from IT if they left one. The page checks every minute and takes you back by itself.
+- **A recording you are in the middle of making** is not interrupted. The message waits until you have stopped it.
+
+For a minute or so during an upgrade you may instead see a plain page saying Gideon Transcribe is being worked on. It tries again by itself; nothing of yours is lost.
+
 ## When something goes wrong
 
 - **Refused.** The file was over a limit, the app has already got an identical copy of it (the reason names that recording, as a link), or the file itself is unusable. Nothing else in the batch is affected. "This file is incomplete" means a video whose index was never written, which happens when an export from a camera or a surveillance system is copied before it has finished: play it on your own computer, and if it will not play there either, export it again and wait for the export to finish.

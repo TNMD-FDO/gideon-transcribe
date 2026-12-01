@@ -52,7 +52,14 @@ RAIL = [
         [(name, key) for key, name in settings_store.PAGES]
         + [("Templates", "panel-templates")],
     ),
-    ("Server", [("Installation", "panel-installation")]),
+    (
+        "Server",
+        [
+            ("Installation", "panel-installation"),
+            # Maintenance windows (Phase 13 chapter 6).
+            ("Maintenance", "panel-maintenance"),
+        ],
+    ),
 ]
 
 

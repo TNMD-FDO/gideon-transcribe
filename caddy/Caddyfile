@@ -179,6 +179,36 @@ https://{$APP_HOSTNAME}:443 {
 		respond 404
 	}
 
+	# The Stand-in page (v1.251.0). In the last minute of an upgrade the app's
+	# container is replaced and nothing behind this door answers; a browser
+	# was shown a bare error. Caddy stays up through that minute, so it says
+	# in plain words that the site is being worked on, and the page asks
+	# again by itself.
+	#
+	# Only when the app does not answer at all (502, 503 and 504 are Caddy's
+	# own words for that), and only to a browser asking for a page: a script,
+	# an upload and a video keep the bare status they have always had. An
+	# answer the app itself gives is never an error here, whatever its
+	# status, so the app's own Maintenance page, which is sent with 503, goes
+	# through untouched.
+	#
+	# One fixed file, with no office's name and no times: Caddy cannot ask
+	# the app anything while the app is down. The status stays the error's.
+	handle_errors {
+		@down {
+			expression `{err.status_code} in [502, 503, 504]`
+			method GET HEAD
+			header Accept *text/html*
+		}
+		handle @down {
+			root * /srv/stand-in
+			rewrite * /stand-in.html
+			header Cache-Control "no-store"
+			header Retry-After "30"
+			file_server
+		}
+	}
+
 	handle {
 		request_body {
 			max_size 64MB

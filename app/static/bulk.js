@@ -355,6 +355,11 @@
     window.addEventListener("beforeunload", function (event) {
       if (done < files.length) { event.preventDefault(); event.returnValue = ""; }
     });
+    // As on the Upload page: a Maintenance window covers the page and the
+    // uploads carry on under it.
+    if (window.SESSION && window.SESSION.working) {
+      window.SESSION.working(function () { return done < files.length; });
+    }
     next();
   }
 

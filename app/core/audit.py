@@ -97,6 +97,8 @@ class Reason:
     BLOCKED = "blocked"
     DIRECTORY_UNREACHABLE = "directory_unreachable"
     THROTTLED = "throttled"
+    # A sign-in turned away by a Maintenance window (Phase 13 chapter 6).
+    MAINTENANCE = "maintenance"
     # The AI assistant's seven, from the chapter's table (the seventh, an
     # engine that takes no video, from the Moments chapter). The engine module
     # names the same strings; they are listed here so the catalogue is one.

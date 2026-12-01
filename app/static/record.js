@@ -663,6 +663,11 @@
   window.addEventListener("beforeunload", function (event) {
     if (recorder && !ended) { event.preventDefault(); event.returnValue = ""; }
   });
+  // A Maintenance window that opens during a recording does not cover this
+  // page until the recording has ended: only the person here can stop it.
+  if (window.SESSION && window.SESSION.working) {
+    window.SESSION.working(function () { return !!(recorder && !ended); }, true);
+  }
 
   // After: the queue line, until the transcript opens ----------------------------
 

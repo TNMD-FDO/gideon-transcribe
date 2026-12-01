@@ -178,6 +178,11 @@ class User(AbstractBaseUser):
         return self.display_name or self.username
 
 
+# Below this an idle wait is never near the timeout (an hour at the least),
+# so nothing is gained by asking whether a Maintenance window fell inside it.
+IDLE_WORTH_ASKING = timedelta(minutes=5)
+
+
 class LoginSession(models.Model):
     """One person's session, of which they have exactly one at a time.
 
@@ -226,7 +231,21 @@ class LoginSession(models.Model):
         return self.ended is None
 
     def idle_for(self) -> timedelta:
-        return timezone.now() - self.last_request
+        """How long since this person last asked for anything.
+
+        Time a Maintenance window held them out is not counted (Phase 13
+        chapter 6): they could not have come back, so their idle clock stands
+        still for it. An Admin is never held, so an Admin's clock runs on.
+        The windows are asked only once the wait is long enough to matter,
+        because this is read on every request.
+        """
+        now = timezone.now()
+        idle = now - self.last_request
+        if idle > IDLE_WORTH_ASKING and not self.user.is_admin:
+            from core import maintenance
+
+            idle -= maintenance.held_between(self.last_request, now)
+        return idle
 
     def end(self, reason: str) -> None:
         if self.ended is not None:
@@ -313,6 +332,7 @@ from core.incident_assistant import IncidentMemo  # noqa: E402, F401
 from core.incidents import Incident, IncidentCamera  # noqa: E402, F401
 from core.jobs import Job, Run, Segment, Transcript  # noqa: E402, F401
 from core.mail import MailStatus  # noqa: E402, F401
+from core.maintenance import MaintenanceWindow  # noqa: E402, F401
 from core.notes import MomentNote  # noqa: E402, F401
 from core.people import Person  # noqa: E402, F401
 from core.preservation import ArchivedCopy, PreservationCopy  # noqa: E402, F401

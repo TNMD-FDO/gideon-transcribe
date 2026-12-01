@@ -17,6 +17,47 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.251.0, 2026-12-01
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Maintenance windows: an Admin closes the site for a set time, and everyone
+else is told.
+
+- **Why.** An upgrade, and the testing after it, had no way of telling the
+  office beforehand or of keeping the site quiet meanwhile. Whoever opened
+  the app in the last minute of an upgrade saw a bare browser error.
+- **A Maintenance page in the Admin panel**, under Server. Give a start, an
+  end and a short message, and press Schedule. Windows still to come can be
+  changed or cancelled; one that is open can have its end moved or be ended
+  at once. Each act is in the audit log.
+- **While a window is open only Admins use the site.** Everyone else sees a
+  page saying the site is under maintenance, when it is back, and the
+  Admin's message. To sign in as an Admin, press Admin sign-in on that page.
+- **Nobody is signed out and nothing is removed.** A person who was signed
+  in is held at the page and taken back to where they were when the window
+  closes. The time the window was open does not count towards the idle
+  timeout, so nobody loses their recordings for having been kept out.
+- **Work already started carries on:** Jobs in the Queue, a summary being
+  written, an upload or a Live recording under way. A page left open is
+  covered where it stands, and a Live recording is not covered until it has
+  been stopped.
+- **People are warned first.** From 24 hours before, a line across every
+  page and on the sign-in page names the day and the hours. It can be hidden
+  until the last hour. The 24 is a new setting, Maintenance warning, on the
+  Sign-in and directory page. No mail is sent.
+- **The window closes by itself at its end**, so a forgotten one cannot keep
+  the office out. Move the end if you need longer.
+- **A plain page for the minute the app is down.** At the end of an upgrade
+  the front door now says Gideon Transcribe is being worked on, and tries
+  again by itself, where it used to show a bare error. This changes the
+  Caddy configuration and adds one folder Caddy reads from the checkout.
+- `./transcribe upgrade` itself is unchanged: it needs no window and still
+  waits for running work.
+
 ## v1.250.0, 2026-12-01
 
 ```

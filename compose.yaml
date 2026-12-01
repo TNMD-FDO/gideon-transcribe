@@ -53,6 +53,9 @@ services:
       - "${APP_DATA_DIR}/cases:/srv/cases:ro"
       # The street map the Admin placed (Phase 12 chapter 1), one file.
       - "${APP_DATA_DIR}/maps:/srv/maps:ro"
+      # The Stand-in page (v1.251.0): one fixed file from the checkout, shown
+      # while the app itself does not answer.
+      - ./caddy/stand-in:/srv/stand-in:ro
       # Caddy keeps nothing that matters, but it wants somewhere to write.
       - caddy-data:/data
       - caddy-config:/config

@@ -15,7 +15,7 @@ from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
 from django.utils import timezone
 
-from core import audit, directory, settings_store, units
+from core import audit, directory, maintenance, settings_store, units
 from core.models import LoginSession, SignInAttempt, User, normalise_username
 
 log = logging.getLogger("transcribe.signin")
@@ -34,6 +34,15 @@ class Refused(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+
+
+class TurnedAway(Refused):
+    """A sign-in that was right and still does not happen, because a
+    Maintenance window is open and the person is not an Admin (Phase 13
+    chapter 6). The view answers it with the Maintenance page."""
+
+    def __init__(self) -> None:
+        super().__init__("The site is under maintenance. Only Admins can sign in.")
 
 
 def address_of(request) -> str | None:
@@ -150,6 +159,19 @@ def _from_the_directory(request, username: str, password: str, address) -> User:
     if known is not None and known.blocked_at is not None:
         audit.sign_in_failed(username, audit.Reason.BLOCKED, request, actor=known)
         raise Refused(NOT_ALLOWED)
+
+    # A Maintenance window lets Admins in and nobody else (Phase 13 chapter
+    # 6). Asked here, after the password is known to be right and before any
+    # account is made or changed: who is an Admin is the directory's answer
+    # of this moment or the flag an Admin set by hand, and a first sign-in
+    # that is turned away makes no account.
+    is_admin = bool(answer["in_admin_group"]) or (
+        known is not None and known.admin_flag
+    )
+    if not is_admin and maintenance.open_now() is not None:
+        audit.sign_in_failed(username, audit.Reason.MAINTENANCE, request, actor=known)
+        log.info("sign-in turned away by a Maintenance window")
+        raise TurnedAway
 
     user = User.objects.from_directory(
         answer["username"],

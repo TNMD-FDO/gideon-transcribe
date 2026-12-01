@@ -19,6 +19,7 @@ from core import (
     incident_clips,
     incident_pages,
     live_pages,
+    maintenance_pages,
     media_access,
     notes_page,
     pages,
@@ -920,6 +921,10 @@ urlpatterns = [
     ),
     path("panel/cancel", panel.cancel_all, name="panel-cancel"),
     path("session", views.session_state, name="session-state"),
+    # Maintenance windows (Phase 13 chapter 6): what the Maintenance page and
+    # a covered page ask once a minute, and the Admin panel's page.
+    path("maintenance/state", maintenance_pages.state, name="maintenance-state"),
+    path("panel/maintenance", maintenance_pages.panel_page, name="panel-maintenance"),
     path("sign-in", views.sign_in, name="sign-in"),
     path("sign-out", views.sign_out, name="sign-out"),
 ]
