@@ -439,9 +439,18 @@ What this server is, read from its environment and shown so that an Admin can ch
 
 ## The Maintenance page
 
-For closing the site to everyone but Admins for a set time, to upgrade it or to test (v1.251.0). It is in the Panel's rail under Server. Everything on it applies when its button is pressed, outside the tray, and each act writes its own row in the audit log.
+For closing the site to everyone but Admins for a set time, to upgrade it or to test (v1.251.0; redrawn in v1.252.0). It is in the Panel's rail under Server. Everything on it applies when its button is pressed, outside the tray, and each act writes its own row in the audit log.
 
-**To schedule a Maintenance window**, give a start, an end and, if you like, a message of up to 200 characters, then press **Schedule**. The times are the office's own, on the 24-hour clock in the lists; the fields themselves are drawn by your browser, which may show am and pm. The message is your words to the office: what is being done, and who to ring meanwhile. A window runs for 24 hours at most, cannot start in the past and cannot overlap another; a refusal says which.
+**To start maintenance now**, use the first card. Choose how long it runs (1 hour unless you press another, or **Until a set time**) and press **Start now**. The page asks first and tells you how many people are signed in, because a window started at once gives them no warning. **Give them 5 minutes** starts it five minutes on instead: everyone signed in sees a line counting the minutes down, which is time to save what they are typing. A window started now always has an end and closes by itself.
+
+**To schedule one for later**, use the second card:
+
+1. **Press the day in the calendar.** Press as many days as you want, and press a day again to take it off. Hold Shift and press to take every day in between. A dot under a day means a window is already scheduled on it.
+2. **Scroll to the time it starts and the time it ends.** Each is two columns, hours and minutes; turn the mouse wheel over a column, or press a number. The minutes go in fives. Or press a length, such as **2 hours**, and the end moves for you. An end earlier than the start means the next morning.
+3. **Read the sentence under them.** It says exactly what will be made, for example "3 windows: Sat 5, Sat 12 and Sat 19 December. Each 18:00 to 20:00, 2 hours." If something is wrong it says what, and the button waits.
+4. Add a message of up to 200 characters if you like, and press **Schedule**.
+
+Several days make one window on each day, at the same hours; each can be changed or cancelled without the others, and either all of them are made or none. The times are the office's own, on the 24-hour clock. The message is your words to the office: what is being done, and who to ring meanwhile. A window runs for 24 hours at most, cannot start in the past and cannot overlap another; a refusal says which.
 
 **What people see beforehand.** From 24 hours before the start, one line across every page and on the sign-in page names the day and the hours. A person may hide it; in the last hour it comes back and stays. The 24 is the setting **Maintenance warning**, on the Sign-in and directory page. The app sends no mail about a window.
 
@@ -453,9 +462,9 @@ For closing the site to everyone but Admins for a set time, to upgrade it or to 
 - **Admins use the whole site.** A line across every page says a window is open and until when. To sign in during a window, open the site and press **Admin sign-in** on the Maintenance page. A Local admin works as always.
 - A person who signs in and is not an Admin is shown the Maintenance page, and the audit log records a sign-in turned away for maintenance.
 
-**While it is open, the page shows** how many people are signed in and held, how many sign-ins were turned away, and the Jobs still running or queued, with a link to the Queue. `./transcribe upgrade` waits for running work, so this is where to look before you start one. **Change the end** moves the end, and everyone's page follows within a minute. **End now** closes the window at once.
+**While it is open, the page shows** how many people are signed in and held, how many sign-ins were turned away, and the Jobs still running or queued, with a link to the Queue. `./transcribe upgrade` waits for running work, so this is where to look before you start one. **Add time** moves the end later by 15 minutes, 30 minutes or 1 hour in one press, **End at a set time** sets it to an hour you scroll to, and everyone's page follows within a minute. **End now** closes the window at once.
 
-**The window closes by itself at its end.** If the work is not finished, move the end before it arrives; in the last ten minutes the line across your pages turns amber to remind you.
+**The window closes by itself at its end.** If the work is not finished, press Add time before it arrives; in the last ten minutes the line across your pages turns amber to remind you.
 
 **Change** and **Cancel** are on each window still to come. The last ten that are over are listed with how each ended.
 

@@ -18,6 +18,7 @@ Nothing in this document is office-specific. One column on the person's account 
 4. The Comparison against the whole case, one row per claim
 5. Comparison to Word, down the page with stills
 6. Maintenance windows
+7. Maintenance: Start now, and a calendar to press
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -568,3 +569,73 @@ One: **Maintenance warning** (hours, 1 to 168, default 24), in `ADMIN-SETTINGS-C
 - How often the app asks its database whether a window is open: once for each request, the answer shared by the holding, the line and the page; a window that is saved is seen by the next request.
 
 Sources: the maintainer's words of 2026-12-01 quoted above and their two answers; the drawing `docs/spec/mockups/phase-13-maintenance-window.html`; Phase 1's sign-in, Workspace, Queue and Admin panel chapters; Phase 8 chapter 7; `docs/box-ledger.md` sections 7 and 8.
+
+Amendments: chapter 7 (v1.252.0) redrew the Admin panel's Maintenance page. The start and the end are pressed in a calendar and scrolled to, where they were typed as a day and a time each; several days pressed make a window on each; a window can be started at once; and Change the end became Add time and End at a set time.
+
+## 7. Maintenance: Start now, and a calendar to press (v1.252.0)
+
+On 2026-12-01, having tried v1.251.0 on the server, the maintainer said: "Looks good but I want it to be as easy as possible, with an option turn maintenance on immediately. For the date and time chooser I want convenient and easy ways to pick the dates/times". A first drawing offered rows of buttons for a week of days and six common hours; the maintainer answered: "come on now, make this better, I want to easily scroll through minutes and hours and I want a clickable calendar view so I can select as much days as I want." The second drawing, `docs/spec/mockups/phase-13-maintenance-quick.html`, works where the first stood still: its calendar is pressed and its times are scrolled. The maintainer said "Yes, build it", with a window on each day pressed (pick 5a) and a length always (pick 3a).
+
+This chapter redraws the Admin panel's Maintenance page and nothing else. Who is held, the Maintenance page, the Maintenance warning, sign-in during a window, the idle clock and the Stand-in page are as chapter 6 has them.
+
+### Principles
+
+- **Pressed and scrolled, not typed.** Scheduling asked for a day and a time typed twice into fields the browser draws its own way. A day is now pressed in a calendar and a time is scrolled to; the message is the only thing typed, and it is optional.
+- **The page says what will happen before the button is pressed.** One sentence under the choices names the days, the hours and the length, and a choice the guards would refuse is said there first, with the button waiting.
+- **A window started at once still keeps its word.** It has an end, as every window has, so the Maintenance page can tell the office the hour the site is back and a forgotten window closes by itself. There is no "until I end it" (pick 3a).
+- **The page works as it stands.** The days are tick boxes and the times are lists, sent as an ordinary form. The page's script adds the ease: the columns that scroll, the sentence, the question before Start now. The server decides everything again when the form arrives.
+
+### Start maintenance now
+
+- The first card on the page, in place of the open window's card, which is drawn there while a window is open.
+- **Starts:** Now, In 5 minutes, or In 15 minutes. **For:** 30 minutes, 1 hour (lit to begin with), 2 hours, 4 hours, or Until a set time, which shows an hour column and a minute column and means the next time the office's clock reads so. An optional message.
+- It makes an ordinary Maintenance window whose start is this minute (or five or fifteen minutes on), under every guard of chapter 6. It is refused while a window is open, and when it would run into a window already scheduled.
+- **The question before it starts.** A window started at once is the one kind that gives no warning, so the page asks first: the hour it closes, and how many people who are not Admins are signed in, that they see the Maintenance page at once, stay signed in and keep their work, that an upload or a Live recording under way finishes, and that anything half typed and not yet saved may be lost when their page comes back. Three answers: **Not yet**, **Give them 5 minutes**, **Start now**. Give them 5 minutes starts the window five minutes on instead. When nobody else is signed in, or the start is already five or fifteen minutes on, the question is shorter and has two answers.
+- **In 5 or 15 minutes** is how a window at short notice still warns: everyone signed in sees the Maintenance warning's last-hour line at once, counting the minutes down, which cannot be hidden.
+
+### Schedule for later
+
+- **A calendar.** Twelve months from this one, two shown at a time with a button to each side. Every day is a button: press it to take it, press again to leave it. Any number of days may be taken, and Shift with a press takes every day between it and the last one pressed. Clear the days empties it. A day that is over cannot be pressed; today is ringed; a day on which a window already stands carries a dot, with its hours when the pointer rests on it. Weeks begin on Sunday.
+- **Two times,** Starts at and Ends at, each an hour column and a minute column that are scrolled: the mouse wheel moves one number, a number pressed is taken, and the arrow keys, Page Up, Page Down, Home and End work when a column has the focus. The hours are the 24; the minutes go in fives. They read 18:00 and 20:00 until moved.
+- **The length** may be pressed in place of scrolling the end: 30 minutes, 1, 2, 3, 4 or 8 hours. Moving the start keeps the length and moves the end with it; moving the end changes the length.
+- **An end that is not after the start on the clock is the next morning's.** 22:00 to 02:30 runs past midnight, and the sentence says so. An end the same as the start is refused.
+- **Several days make a window on each** (pick 5a), at the same hours, with the same message. Each is an ordinary window with its own Maintenance warning, its own row in the Scheduled list, where it is changed or cancelled without the others, and its own audit row. **All of them are made or none:** a day the guards refuse stops the lot, and the refusal names the day. One press makes a hundred at the most.
+- **The sentence.** For one day: the day, the hours, the length, and when people begin to be warned. For several: how many windows, the days (three or more in a row said as a run, "Mon 21 to Thu 24 December"), the hours and the length. When the choices would be refused it says which, in the warning colour, and the button waits: no day pressed, the end the same as the start, a start already gone, or a clash with a window that stands, named by its day and hours.
+- **Change** on a scheduled row opens that one window in the same calendar and times. The calendar then takes one day, since a window that is changed stays one window, and a minute that is not a five is kept in its column.
+
+### While a window is open
+
+- **Add time:** 15 minutes, 30 minutes or 1 hour, each one press that moves the end later at once. **End at a set time** opens an hour column and a minute column; the end becomes the next time the office's clock reads so. Both are chapter 6's change of an open window's end, with its guards and its audit row, and the Maintenance page follows the new hour within a minute as before. They take the place of chapter 6's Change the end, which asked for a day and a time typed.
+- End now is unchanged, and still asks first.
+
+### Guards and audit rows
+
+Chapter 6's guards hold for every window however it is made. Added: Start now's three starts and its lengths are the only ones taken; Add time's three lengths are the only ones taken; at least one day is pressed and at most a hundred; a window that is changed is given one day. A window started from the first card writes chapter 6's **Maintenance window scheduled** row with one more detail, how it was started (at once, or in so many minutes). Add time and End at a set time write **Maintenance window changed**. No new event and no new reason.
+
+### What it changes in the chapters in force
+
+- Chapter 6's "The window": the start and the end are no longer typed as a day and a time each. Its "What an Admin sees": the form is this chapter's two cards, and Change the end is Add time and End at a set time.
+- The app's dialog may carry a third button between the safe choice and the action, for a gentler way to do the same thing. Every other question the app asks is as it was.
+
+### Where this differs from the drawing
+
+- The columns of Until a set time and End at a set time are three numbers tall where Schedule for later's are five, since they sit in a row of buttons.
+- Start now's button reads "Start in 5 minutes" when that is chosen, and its sentence then says that people see the minutes counting down.
+- When Start now would run into a window already scheduled, its sentence says so and the button waits; the first drawing greyed the lengths one by one.
+- For one day the sentence names the day and hour the warning starts, where the drawing said "24 hours before".
+- When changing a window the calendar takes one day and Clear the days is not drawn.
+- A refusal of Start now that arrives when a window has meanwhile opened is said on the open window's card, since the first card is not drawn then.
+
+### Carried
+
+- One unbroken window across several days (pick 5b). It would lift the rule that a window runs for 24 hours at most; the maintainer chose a window on each day.
+- "Until I end it" on Start now (pick 3b).
+- A window that repeats by rule (every Saturday until told otherwise). The calendar's several days do the work for now.
+
+### Left to the build
+
+- The starts and lengths Start now offers; the lengths Add time and Schedule for later offer; the five-minute step of the minutes; the twelve months of the calendar and the two shown; the hundred days at one press; the 18:00 and 20:00 the times read to begin with; Sunday as the first day of the week.
+- How a column is scrolled without the script: it is the browser's own list.
+- The page's script reckons the office's clock readings as plain minutes with no time zone, from the hour the server gave when the page was drawn, so the zone of the Admin's own computer cannot move a day or an hour.
+
+Sources: the maintainer's words of 2026-12-01 quoted above; the drawing `docs/spec/mockups/phase-13-maintenance-quick.html`; chapter 6.

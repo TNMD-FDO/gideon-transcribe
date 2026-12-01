@@ -1,0 +1,10 @@
+{% comment %}One clock of the Maintenance page: two lists, hours and minutes. The page's script makes each a column that scrolls.{% endcomment %}
+<span class="mclock">
+  <select name="{{ name }}_hour" data-reel aria-label="The hour {{ label }}">
+    {% for one in clock.hours %}<option value="{{ one.value }}"{% if one.on %} selected{% endif %}>{{ one.words }}</option>{% endfor %}
+  </select>
+  <span class="colon" aria-hidden="true">:</span>
+  <select name="{{ name }}_minute" data-reel aria-label="The minute {{ label }}">
+    {% for one in clock.minutes %}<option value="{{ one.value }}"{% if one.on %} selected{% endif %}>{{ one.words }}</option>{% endfor %}
+  </select>
+</span>

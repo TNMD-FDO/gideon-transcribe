@@ -472,6 +472,7 @@ Now and then your Admins close the site for a set time to upgrade it. You are to
 - **You are not signed out, and nothing of yours is removed.** If you have a page open when it starts, the page is covered by a message saying when the site is back. Leave it open, or close it; either way your recordings and transcripts are kept, and the time the site was closed does not count towards being signed out for a long wait.
 - **If you open the site while it is closed** you see the same message: that the site is under maintenance, when it is back, and a note from IT if they left one. The page checks every minute and takes you back by itself.
 - **A recording you are in the middle of making** is not interrupted. The message waits until you have stopped it.
+- **Now and then it is at short notice.** A line across the page counts down the last few minutes; save what you are typing when you see it. Once in a while the site may close with no warning at all. You are still not signed out and your recordings and transcripts are kept, but something half typed and not yet saved may be lost.
 
 For a minute or so during an upgrade you may instead see a plain page saying Gideon Transcribe is being worked on. It tries again by itself; nothing of yours is lost.
 

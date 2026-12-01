@@ -42,6 +42,17 @@ LAST_STRETCH = timedelta(hours=1)
 CLOSING_SOON = timedelta(minutes=10)
 PAST_SHOWN = 10
 
+# The Admin's page as redrawn (Phase 13 chapter 7). Start maintenance now:
+# how many minutes ahead it may begin, and the lengths it offers. Add time on
+# an open window. The step of the minutes the clocks scroll through, the
+# months the calendar reaches, and the most days one press may schedule.
+START_IN = (0, 5, 15)
+START_FOR = (30, 60, 120, 240)
+ADD_TIME = (15, 30, 60)
+MINUTE_STEP = 5
+MONTHS_AHEAD = 12
+DAYS_MOST = 100
+
 REASON = "maintenance"
 
 SCHEDULED = "Maintenance window scheduled"
@@ -433,6 +444,7 @@ def schedule(
     message: str = "",
     request=None,
     now: dt.datetime | None = None,
+    **detail,
 ) -> MaintenanceWindow:
     now = now or timezone.now()
     message = _tidy(message)
@@ -456,9 +468,254 @@ def schedule(
         starts=starts.isoformat(),
         ends=ends.isoformat(),
         message=message,
+        **detail,
     )
     log.info("%s scheduled a Maintenance window: %s", by.username, window)
     return window
+
+
+# The calendar and the clocks (Phase 13 chapter 7) -------------------------------
+
+
+def time_from(hour: str, minute: str) -> dt.time:
+    """An hour and a minute as the page's two columns send them."""
+    try:
+        return dt.time(int(str(hour).strip()), int(str(minute).strip()))
+    except (TypeError, ValueError):
+        raise Refused(
+            "Give an hour and a minute for both the start and the end."
+        ) from None
+
+
+def _on(day: dt.date, at: dt.time) -> dt.datetime:
+    return timezone.make_aware(dt.datetime.combine(day, at))
+
+
+def next_at(after: dt.datetime, at: dt.time) -> dt.datetime:
+    """The first time the office's clock reads `at` after a moment: later the
+    same day, or the next day."""
+    day = _local(after).date()
+    first = _on(day, at)
+    return first if first > after else _on(day + timedelta(days=1), at)
+
+
+def spans_for(
+    days: list[str], starts_at: dt.time, ends_at: dt.time
+) -> list[tuple[dt.datetime, dt.datetime]]:
+    """One span for each day pressed in the calendar, at the same hours. An
+    end that is not after the start on the clock is the next day's."""
+    if starts_at == ends_at:
+        raise Refused(
+            "The end is the same as the start. Scroll the end to a later time."
+        )
+    seen = set()
+    for word in days:
+        try:
+            seen.add(dt.date.fromisoformat(str(word).strip()))
+        except ValueError:
+            raise Refused("Press the day in the calendar.") from None
+    if not seen:
+        raise Refused("Press at least one day in the calendar.")
+    if len(seen) > DAYS_MOST:
+        raise Refused(
+            f"That is {len(seen)} days; the most at one press is {DAYS_MOST}. "
+            "Schedule them in two goes."
+        )
+    spans = []
+    for day in sorted(seen):
+        starts = _on(day, starts_at)
+        ends = _on(day if ends_at > starts_at else day + timedelta(days=1), ends_at)
+        spans.append((starts, ends))
+    return spans
+
+
+def schedule_many(
+    by,
+    spans: list[tuple[dt.datetime, dt.datetime]],
+    message: str = "",
+    request=None,
+    now: dt.datetime | None = None,
+) -> list[MaintenanceWindow]:
+    """A window for each span, all of them or none: a day the guards refuse
+    stops the lot, and the refusal names the day."""
+    from django.db import transaction
+
+    now = now or timezone.now()
+    made = []
+    with transaction.atomic():
+        for starts, ends in spans:
+            try:
+                made.append(
+                    schedule(by, starts, ends, message, request=request, now=now)
+                )
+            except Refused as refusal:
+                if len(spans) == 1:
+                    raise
+                raise Refused(
+                    f"{short_day(starts)}: {refusal} Nothing was scheduled."
+                ) from None
+    return made
+
+
+def start_now(
+    by,
+    in_minutes: int = 0,
+    minutes: int | None = None,
+    until: dt.time | None = None,
+    message: str = "",
+    request=None,
+    now: dt.datetime | None = None,
+) -> MaintenanceWindow:
+    """Start maintenance now, or a few minutes from now so that people see
+    the countdown first. It is an ordinary window whose start is this minute:
+    it has an end, as every window has, so it closes by itself."""
+    now = now or timezone.now()
+    if in_minutes not in START_IN:
+        raise Refused("Choose Now, In 5 minutes or In 15 minutes.")
+    if open_now(now) is not None:
+        raise Refused(
+            "A Maintenance window is already open. Add time to it, or end it."
+        )
+    starts = now.replace(second=0, microsecond=0) + timedelta(minutes=in_minutes)
+    if until is not None:
+        ends = next_at(starts, until)
+    elif minutes in START_FOR:
+        ends = starts + timedelta(minutes=minutes)
+    else:
+        raise Refused("Choose how long it runs.")
+    return schedule(
+        by,
+        starts,
+        ends,
+        message,
+        request=request,
+        now=now,
+        how="started at once" if not in_minutes else f"started in {in_minutes} minutes",
+    )
+
+
+def add_time(
+    window: MaintenanceWindow,
+    by,
+    minutes: int,
+    request=None,
+    now: dt.datetime | None = None,
+) -> MaintenanceWindow:
+    """Move an open window's end later by one press."""
+    now = now or timezone.now()
+    if minutes not in ADD_TIME:
+        raise Refused("Choose 15 minutes, 30 minutes or 1 hour.")
+    if not window.is_open(now):
+        raise Refused("That window is not open.")
+    return change(
+        window,
+        by,
+        window.starts,
+        window.ends + timedelta(minutes=minutes),
+        window.message,
+        request=request,
+        now=now,
+    )
+
+
+def end_at(
+    window: MaintenanceWindow,
+    by,
+    at: dt.time,
+    request=None,
+    now: dt.datetime | None = None,
+) -> MaintenanceWindow:
+    """Give an open window a new end by the clock: the next time it reads so."""
+    now = now or timezone.now()
+    if not window.is_open(now):
+        raise Refused("That window is not open.")
+    return change(
+        window,
+        by,
+        window.starts,
+        next_at(now, at),
+        window.message,
+        request=request,
+        now=now,
+    )
+
+
+def minute_choices(*also: int) -> list[int]:
+    """The minutes a clock scrolls through, with any odd minute a window
+    already has, so that changing it does not move it."""
+    return sorted({*range(0, 60, MINUTE_STEP), *(m for m in also if 0 <= m < 60)})
+
+
+def calendar(
+    now: dt.datetime | None = None,
+    picked: set[str] | None = None,
+    but: MaintenanceWindow | None = None,
+) -> list[dict]:
+    """The months the page draws, each day with what the page needs: whether
+    it is over, whether it is today, whether it is pressed, and the window
+    already standing on it."""
+    import calendar as months
+
+    now = now or timezone.now()
+    today = _local(now).date()
+    picked = picked or set()
+    standing: dict[dt.date, str] = {}
+    for window in _standing().filter(closed_at__isnull=True, ends__gt=now):
+        if but is not None and window.pk == but.pk:
+            continue
+        day = _local(window.starts).date()
+        words = f"{clock(window.starts)} to {clock(window.ends)}"
+        standing[day] = f"{standing[day]}, {words}" if day in standing else words
+    out = []
+    year, month = today.year, today.month
+    for _ in range(MONTHS_AHEAD):
+        first = dt.date(year, month, 1)
+        days = []
+        for n in range(1, months.monthrange(year, month)[1] + 1):
+            day = dt.date(year, month, n)
+            key = day.isoformat()
+            days.append(
+                {
+                    "key": key,
+                    "n": n,
+                    "gone": day < today,
+                    "today": day == today,
+                    "on": key in picked and day >= today,
+                    "has": standing.get(day, ""),
+                    "words": f"{day:%A} {n} {day:%B}",
+                }
+            )
+        out.append(
+            {
+                "name": f"{first:%B} {year}",
+                # The week begins on Sunday; Monday is weekday 0 to Python.
+                "blanks": range((first.weekday() + 1) % 7),
+                "days": days,
+            }
+        )
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return out
+
+
+def standing_spans(
+    now: dt.datetime | None = None, but: MaintenanceWindow | None = None
+) -> list[dict]:
+    """The windows open or coming, as the page's script needs them to say a
+    clash before the button is pressed: the office's own clock readings, with
+    no time zone, so the browser's zone cannot move them."""
+    now = now or timezone.now()
+    out = []
+    for window in _standing().filter(closed_at__isnull=True, ends__gt=now):
+        if but is not None and window.pk == but.pk:
+            continue
+        out.append(
+            {
+                "starts": f"{_local(window.starts):%Y-%m-%dT%H:%M}",
+                "ends": f"{_local(window.ends):%Y-%m-%dT%H:%M}",
+                "words": short_span(window.starts, window.ends),
+            }
+        )
+    return out
 
 
 def change(

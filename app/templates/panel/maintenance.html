@@ -1,25 +1,29 @@
 {% extends "panel/base.html" %}
+{% load static icons %}
 {% block title %}Maintenance{% endblock %}
 
 {% block panel %}
   {% comment %}
-    The Admin panel's Maintenance page (Phase 13 chapter 6): the window open
-    now at the top, with who is held and what is still running; then the
-    form, the windows to come, and the last few that are over. Every button
-    applies at once, outside the tray, with its own audit row.
+    The Admin panel's Maintenance page (Phase 13 chapters 6 and 7). At the
+    top, the window open now, or the card that starts one at once. Then a
+    calendar in which any number of days is pressed and two clocks that are
+    scrolled, the windows to come, and the last few that are over. The days
+    are tick boxes and the clocks are lists, so the page works as it stands;
+    its script makes the lists scroll and says what will happen. Every
+    button applies at once, outside the tray, with its own audit row.
   {% endcomment %}
   <h1>Maintenance</h1>
   <p class="lead">
     Close the site to everyone but Admins for a set time, to upgrade it or to
-    test. People are warned from {{ warning_hours }} hour{{ warning_hours|pluralize }} before, nobody is signed
-    out, and work already in the Queue carries on. Times are in the office's
-    time zone, {{ time_zone }}.
+    test. Nobody is signed out, and work already in the Queue carries on.
+    Times are in the office's time zone, {{ time_zone }}.
   </p>
 
-  <div class="maintenance-stack">
+  <div class="maintenance-stack" id="maintenance-panel">
   {% if opened %}
     <div class="card maintenance-open">
       <h2>Open now <span class="pill warn">closes at {{ opened.until }}, in {{ opened.left }}</span></h2>
+      {% if problem and problem_at == "open" %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
       <dl class="kv">
         <dt>Window</dt><dd>{{ opened.long_when }}</dd>
         <dt>Message</dt><dd>{% if opened.message %}{{ opened.message }}{% else %}<span class="muted">No message</span>{% endif %}</dd>
@@ -43,11 +47,21 @@
         <form method="post" action="{% url 'panel-maintenance' %}" class="row">
           {% csrf_token %}
           <input type="hidden" name="window" value="{{ opened.id }}">
-          <label for="open-ends-day" class="small">Ends</label>
-          <input type="date" id="open-ends-day" name="ends_day" value="{{ opened.ends_day }}" required aria-label="The day it ends">
-          <input type="time" id="open-ends-time" name="ends_time" value="{{ opened.ends_time }}" required aria-label="The time it ends">
-          <button type="submit" name="action" value="end-time">Change the end</button>
+          <input type="hidden" name="action" value="add-time">
+          <b class="small">Add time</b>
+          {% for one in add_time %}<button type="submit" name="minutes" value="{{ one.minutes }}" class="mchip-btn">{{ one.words }}</button>{% endfor %}
         </form>
+        <details class="maintenance-end-at">
+          <summary class="mchip-btn more">End at a set time</summary>
+          <form method="post" action="{% url 'panel-maintenance' %}" class="row">
+            {% csrf_token %}
+            <input type="hidden" name="window" value="{{ opened.id }}">
+            {% include "panel/maintenance-clock.html" with clock=opened.clock name="ends" label="it ends" %}
+            <button type="submit" name="action" value="end-time">Set the end</button>
+            <span class="muted small">The next time the clock reads this.</span>
+          </form>
+        </details>
+        <span class="grow"></span>
         <form method="post" action="{% url 'panel-maintenance' %}"
               data-confirm-title="End the Maintenance window now?"
               data-confirm="Everyone can use the site again at once, and the people held at the Maintenance page are taken back to where they were."
@@ -58,43 +72,102 @@
         </form>
       </div>
     </div>
+  {% else %}
+    <div class="card">
+      <h2>Start maintenance now</h2>
+      {% if problem and problem_at == "now" %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+      <form method="post" action="{% url 'panel-maintenance' %}" id="maintenance-now" class="maintenance-now">
+        {% csrf_token %}
+        <div class="mrows">
+          <span class="mlab" id="now-in-label">Starts</span>
+          <div class="mchips" role="radiogroup" aria-labelledby="now-in-label">
+            {% for one in start_in %}<label class="mchip"><input type="radio" name="in" value="{{ one }}"{% if forloop.first %} checked{% endif %}><span>{% if one %}In {{ one }} minutes{% else %}Now{% endif %}</span></label>{% endfor %}
+          </div>
+          <span class="mlab" id="now-for-label">For</span>
+          <div class="mchips" role="radiogroup" aria-labelledby="now-for-label">
+            {% for one in start_for %}<label class="mchip"><input type="radio" name="for" value="{{ one.minutes }}"{% if one.minutes == 60 %} checked{% endif %}><span>{{ one.words }}</span></label>{% endfor %}
+            <label class="mchip more"><input type="radio" name="for" value="until"><span>Until a set time</span></label>
+            <span class="maintenance-until">{% include "panel/maintenance-clock.html" with clock=until name="until" label="it ends" %}</span>
+          </div>
+          <label class="mlab" for="now-message">Message</label>
+          <input type="text" id="now-message" name="message" maxlength="{{ message_most }}"
+                 placeholder="Optional: what is being done, and who to ring meanwhile">
+        </div>
+        <p class="maintenance-says now" id="now-says" aria-live="polite">
+          {% if people %}<b>{{ people }} {{ people|pluralize:"person is,people are" }} signed in</b> and will see the Maintenance page.{% else %}<b>Nobody else is signed in.</b>{% endif %}
+          {% if jobs_running or jobs_queued %}{{ jobs_running }} Job{{ jobs_running|pluralize }} running and {{ jobs_queued }} queued; they carry on.{% endif %}
+        </p>
+        <div class="row">
+          <button type="submit" name="action" value="start-now" class="primary">Start now</button>
+          <span class="muted small">It closes by itself. You can add time or end it sooner.</span>
+        </div>
+      </form>
+    </div>
   {% endif %}
 
   <div class="card">
-    <h2>{% if changing %}Change the window of {{ changing.when }}{% else %}Schedule a Maintenance window{% endif %}</h2>
-    {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
-    <form method="post" action="{% url 'panel-maintenance' %}" class="maintenance-form">
+    <h2>{% if changing %}Change the window of {{ changing.when }}{% else %}Schedule for later{% endif %}</h2>
+    {% if problem and problem_at != "now" and problem_at != "open" %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+    <form method="post" action="{% url 'panel-maintenance' %}" id="maintenance-plan" class="maintenance-plan"{% if changing %} data-changing{% endif %}>
       {% csrf_token %}
       {% if changing %}<input type="hidden" name="window" value="{{ changing.id }}">{% endif %}
-      <div class="maintenance-fields">
-        <div class="field">
-          <label for="starts-day">Starts</label>
-          <div class="row">
-            <input type="date" id="starts-day" name="starts_day" value="{{ form.starts_day }}" min="{{ today }}" required aria-label="The day it starts">
-            <input type="time" id="starts-time" name="starts_time" value="{{ form.starts_time }}" required aria-label="The time it starts">
+      <div class="mplan">
+        <div class="mcal" id="maintenance-calendar">
+          <p class="mlab">{% if changing %}Day{% else %}Days <span class="muted">&middot; press every day you want; press again to take one off</span>{% endif %}</p>
+          <div class="mcal-head row" hidden>
+            <button type="button" class="small mcal-back" aria-label="Earlier months">{% icon "chevron-down" %}</button>
+            <span class="grow"></span>
+            {% if not changing %}<button type="button" class="ghost small mcal-clear">Clear the days</button>{% endif %}
+            <span class="grow"></span>
+            <button type="button" class="small mcal-on" aria-label="Later months">{% icon "chevron-down" %}</button>
           </div>
-        </div>
-        <div class="field">
-          <label for="ends-day">Ends</label>
-          <div class="row">
-            <input type="date" id="ends-day" name="ends_day" value="{{ form.ends_day }}" min="{{ today }}" required aria-label="The day it ends">
-            <input type="time" id="ends-time" name="ends_time" value="{{ form.ends_time }}" required aria-label="The time it ends">
+          <div class="mcal-months">
+            {% for month in months %}
+              <fieldset class="mcal-month">
+                <legend>{{ month.name }}</legend>
+                <div class="mcal-grid">
+                  <span class="dow">Sun</span><span class="dow">Mon</span><span class="dow">Tue</span><span class="dow">Wed</span><span class="dow">Thu</span><span class="dow">Fri</span><span class="dow">Sat</span>
+                  {% for blank in month.blanks %}<span></span>{% endfor %}
+                  {% for day in month.days %}<label class="mday{% if day.gone %} gone{% endif %}{% if day.today %} today{% endif %}{% if day.has %} has{% endif %}"{% if day.has %} title="A window is already scheduled this day, {{ day.has }}"{% endif %}><input type="{% if changing %}radio{% else %}checkbox{% endif %}" name="days" value="{{ day.key }}" aria-label="{{ day.words }}"{% if day.on %} checked{% endif %}{% if day.gone %} disabled{% endif %}><span>{{ day.n }}</span></label>{% endfor %}
+                </div>
+              </fieldset>
+            {% endfor %}
           </div>
+          <p class="mcal-foot muted small"><span><span class="key"></span>a window is already scheduled that day</span>{% if not changing %}<span class="mcal-shift" hidden>Hold Shift and press to take every day in between.</span>{% endif %}</p>
         </div>
-        <div class="field wide">
-          <label for="maintenance-message">Message to the office <span class="muted">&middot; optional, up to {{ message_most }} characters, shown on the Maintenance page</span></label>
-          <input type="text" id="maintenance-message" name="message" value="{{ form.message }}" maxlength="{{ message_most }}"
-                 placeholder="What is being done, and who to ring meanwhile">
+        <div class="mtimes">
+          <div class="mclocks">
+            <div>
+              <p class="mlab">Starts at</p>
+              {% include "panel/maintenance-clock.html" with clock=starts name="starts" label="it starts" %}
+            </div>
+            <div>
+              <p class="mlab">Ends at</p>
+              {% include "panel/maintenance-clock.html" with clock=ends name="ends" label="it ends" %}
+            </div>
+          </div>
+          <div class="mlengths" hidden>
+            <p class="mlab">Or set the length <span class="muted">&middot; moves the end for you</span></p>
+            <div class="mchips">
+              {% for one in lengths %}<button type="button" class="mchip-btn" data-length="{{ one.minutes }}">{{ one.words }}</button>{% endfor %}
+            </div>
+          </div>
         </div>
       </div>
+      <div class="field maintenance-message">
+        <label for="maintenance-message">Message to the office <span class="muted">&middot; optional, up to {{ message_most }} characters, shown on the Maintenance page</span></label>
+        <input type="text" id="maintenance-message" name="message" value="{{ form.message }}" maxlength="{{ message_most }}"
+               placeholder="What is being done, and who to ring meanwhile">
+      </div>
+      <p class="maintenance-says" id="plan-says" aria-live="polite" hidden></p>
       <div class="row">
         {% if changing %}
           <button type="submit" name="action" value="change" class="primary">Save the change</button>
           <a href="{% url 'panel-maintenance' %}" class="btn ghost">Leave it as it was</a>
         {% else %}
-          <button type="submit" name="action" value="schedule" class="primary">Schedule</button>
+          <button type="submit" name="action" value="schedule" class="primary" id="plan-go">Schedule</button>
         {% endif %}
-        <span class="muted small">A window runs for 24 hours at most and may not overlap another.</span>
+        <span class="muted small">{% if changing %}The window keeps its one day.{% else %}One window is made on each day pressed, at these hours.{% endif %} A window runs for 24 hours at most and may not overlap another.</span>
       </div>
     </form>
   </div>
@@ -155,4 +228,6 @@
     {% endif %}
   </div>
   </div>
+  {{ page_data|json_script:"maintenance-data" }}
+  <script src="{% static 'maintenance-panel.js' %}"></script>
 {% endblock %}

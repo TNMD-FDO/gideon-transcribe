@@ -217,6 +217,8 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "taken on 2026-12-01 at this release, at 2026-12-01.1" in ours
     assert "at v1.250.0 (one release since the v1.249.1 entry" in ours
     assert "at v1.251.0 (one release since the v1.250.0 entry" in ours
+    assert "at v1.252.0 (one release since the v1.251.0 entry" in ours
+    assert "at v0.4.12 (ten landed tickets since v0.4.11" in ledger
     assert "at v1.248.0 (one release since the v1.247.0 entry" in ours
     assert "at v1.247.0 (one release since the v1.246.0 entry" in ours
     assert "at v0.3.199 (the batch release of six landed tickets" in ledger

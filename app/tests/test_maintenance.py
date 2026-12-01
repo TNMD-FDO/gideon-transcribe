@@ -1,4 +1,4 @@
-"""v1.251.0: Maintenance windows (Phase 13 chapter 6).
+"""v1.251.0 and v1.252.0: Maintenance windows (Phase 13 chapters 6 and 7).
 
 The rules checked here: a window opens and closes by the clock; its guards
 refuse an end before its start, a start in the past, a span over a day and an
@@ -13,10 +13,17 @@ person stands still for the window. The Maintenance warning shows from the
 set hours before, with Hide until the last hour. The Admin panel's page is
 the Admins' alone and opening it writes no audit row. The Stand-in page is
 one fixed file that Caddy serves only when the app does not answer.
+
+v1.252.0 redrew the Admin's page: Start maintenance now opens a window at
+once, or in five or fifteen minutes, and it always has an end; any number of
+days pressed in the calendar make a window each at the same hours, all of
+them or none; an end before the start on the clock is the next morning; Add
+time moves an open window's end by one press.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 from datetime import timedelta
@@ -554,29 +561,31 @@ def test_a_cancelled_window_is_warned_of_no_longer(client, person, admin):
 
 
 # The Admin panel's page -------------------------------------------------------------
+#
+# Redrawn in v1.252.0 (Phase 13 chapter 7): Start maintenance now, a calendar
+# in which any number of days is pressed, two clocks, and Add time.
 
 
-def day_and_time(moment):
-    local = timezone.localtime(moment)
-    return f"{local:%Y-%m-%d}", f"{local:%H:%M}"
+def evening(days_on=2, hour=18, minute=0):
+    """A moment on a day ahead, by the office's clock: clear of midnight and
+    of the small hours in which the clocks change."""
+    day = timezone.localdate() + timedelta(days=days_on)
+    return timezone.make_aware(dt.datetime.combine(day, dt.time(hour, minute)))
 
 
-def form_for(starts, ends, message="", **more):
-    starts_day, starts_time = day_and_time(starts)
-    ends_day, ends_time = day_and_time(ends)
+def form_for(starts, ends, message="", days=None, **more):
+    """The form as the page sends it: the days pressed and the two clocks."""
+    first = timezone.localtime(starts)
+    last = timezone.localtime(ends)
     return {
-        "starts_day": starts_day,
-        "starts_time": starts_time,
-        "ends_day": ends_day,
-        "ends_time": ends_time,
+        "days": days or [f"{first:%Y-%m-%d}"],
+        "starts_hour": first.hour,
+        "starts_minute": first.minute,
+        "ends_hour": last.hour,
+        "ends_minute": last.minute,
         "message": message,
         **more,
     }
-
-
-def whole_minutes(hours):
-    """A moment so many hours on, on the minute, as the form can say it."""
-    return (timezone.now() + timedelta(hours=hours)).replace(second=0, microsecond=0)
 
 
 def test_the_page_is_the_admins_alone_and_looking_writes_no_row(client, person, admin):
@@ -588,15 +597,45 @@ def test_the_page_is_the_admins_alone_and_looking_writes_no_row(client, person, 
     answer = client.get(reverse("panel-maintenance"))
     assert answer.status_code == 200
     page = answer.content.decode()
-    assert "Schedule a Maintenance window" in page
+    assert "Start maintenance now" in page and "Schedule for later" in page
     assert "Nothing is scheduled." in page and "No window has been held yet." in page
     assert f'href="{reverse("panel-maintenance")}" class="on"' in page, "in the rail"
     assert not Row.objects.filter(category=audit.Category.ADMIN).exists()
 
 
+def test_the_page_works_as_it_stands_and_its_script_adds_the_ease(client, admin):
+    """The days are tick boxes and the clocks are lists, so the form can be
+    sent with no script at all; the script is loaded to make them scroll."""
+    signed_in(client, admin)
+    page = client.get(reverse("panel-maintenance")).content.decode()
+    today = timezone.localdate()
+    assert f'type="checkbox" name="days" value="{today:%Y-%m-%d}"' in page
+    yesterday = today - timedelta(days=1)
+    if yesterday.month == today.month:
+        gone = page[page.index(f'value="{yesterday:%Y-%m-%d}"') :][:160]
+        assert " disabled" in gone, "a day that is over cannot be pressed"
+    assert page.count('<fieldset class="mcal-month">') == maintenance.MONTHS_AHEAD
+    for name in ("starts_hour", "starts_minute", "ends_hour", "ends_minute"):
+        assert f'<select name="{name}" data-reel' in page
+    assert '<option value="18" selected>18</option>' in page, "an evening to begin with"
+    assert '<option value="55">55</option>' in page
+    assert '<option value="7">07</option>' in page, "the hours are all there"
+    minutes = page.split('name="starts_minute"')[1].split("</select>")[0]
+    assert '<option value="7">07</option>' not in minutes, "the minutes go in fives"
+    assert "maintenance-panel.js" in page
+    assert 'id="maintenance-data" type="application/json"' in page
+
+    script = (ROOT / "app" / "static" / "maintenance-panel.js").read_text(
+        encoding="utf-8"
+    )
+    for part in ("wheel", "ArrowDown", "shiftKey", "Give them 5 minutes"):
+        assert part in script, part
+    assert chr(8212) not in script
+
+
 def test_scheduling_from_the_page(client, admin):
     signed_in(client, admin)
-    starts, ends = whole_minutes(30), whole_minutes(33)
+    starts, ends = evening(), evening(hour=21)
     answer = client.post(
         reverse("panel-maintenance"),
         form_for(starts, ends, "Upgrading.", action="schedule"),
@@ -610,44 +649,220 @@ def test_scheduling_from_the_page(client, admin):
     assert "The warning starts on" in page
     assert maintenance.short_span(starts, ends) in page
     assert f"?change={made.pk}" in page
+    assert "A window is already scheduled this day, 18:00 to 21:00" in page, (
+        "the calendar marks the day"
+    )
 
 
-def test_a_refused_form_says_why_and_keeps_what_was_typed(client, admin):
+def test_several_days_pressed_make_a_window_on_each(client, admin):
     signed_in(client, admin)
-    starts, ends = whole_minutes(30), whole_minutes(29)
+    days = [timezone.localdate() + timedelta(days=n) for n in (3, 10, 17)]
     answer = client.post(
         reverse("panel-maintenance"),
-        form_for(starts, ends, "Still here.", action="schedule"),
+        form_for(
+            evening(3),
+            evening(3, hour=20),
+            "Saturdays.",
+            days=[day.isoformat() for day in reversed(days)],
+            action="schedule",
+        ),
+        follow=True,
+    )
+    made = list(MaintenanceWindow.objects.order_by("starts"))
+    assert [timezone.localtime(one.starts).date() for one in made] == days
+    assert {maintenance.clock(one.starts) for one in made} == {"18:00"}
+    assert {maintenance.clock(one.ends) for one in made} == {"20:00"}
+    assert {one.message for one in made} == {"Saturdays."}
+    assert rows(maintenance.SCHEDULED).count() == 3, "a row for each"
+    page = answer.content.decode()
+    assert "Scheduled 3 windows:" in page and "each 18:00 to 20:00." in page
+
+
+def test_a_day_the_guards_refuse_stops_the_lot_and_is_named(client, admin):
+    signed_in(client, admin)
+    there = window(starts_in=0, lasts=1)
+    there.starts, there.ends = evening(5, hour=19), evening(5, hour=20)
+    there.save()
+    days = [(timezone.localdate() + timedelta(days=n)).isoformat() for n in (4, 5, 6)]
+    answer = client.post(
+        reverse("panel-maintenance"),
+        form_for(evening(4), evening(4, hour=21), days=days, action="schedule"),
+        follow=True,
+    )
+    assert MaintenanceWindow.objects.count() == 1, "all of them or none"
+    assert not rows(maintenance.SCHEDULED).exists()
+    page = answer.content.decode()
+    assert f"{maintenance.short_day(evening(5))}: That overlaps the window" in page
+    assert "Nothing was scheduled." in page
+    for day in days:
+        kept = page[page.index(f'name="days" value="{day}"') :][:120]
+        assert " checked" in kept, "the days pressed are still pressed"
+
+
+def test_an_end_before_the_start_on_the_clock_is_the_next_morning(admin):
+    (span,) = maintenance.spans_for(
+        [evening().date().isoformat()], dt.time(22, 0), dt.time(2, 30)
+    )
+    assert span == (evening(hour=22), evening(3, hour=2, minute=30))
+    with pytest.raises(maintenance.Refused, match="same as the start"):
+        maintenance.spans_for(["2031-01-04"], dt.time(18, 0), dt.time(18, 0))
+    with pytest.raises(maintenance.Refused, match="at least one day"):
+        maintenance.spans_for([], dt.time(18, 0), dt.time(19, 0))
+    with pytest.raises(maintenance.Refused, match="Press the day"):
+        maintenance.spans_for(["soon"], dt.time(18, 0), dt.time(19, 0))
+    many = [
+        (dt.date(2031, 1, 1) + timedelta(days=n)).isoformat()
+        for n in range(maintenance.DAYS_MOST + 1)
+    ]
+    with pytest.raises(maintenance.Refused, match="the most at one press"):
+        maintenance.spans_for(many, dt.time(18, 0), dt.time(19, 0))
+    with pytest.raises(maintenance.Refused, match="an hour and a minute"):
+        maintenance.time_from("six", "")
+    assert maintenance.minute_choices(42)[8:10] == [40, 42], "an odd minute is kept"
+
+
+def test_a_refused_form_says_why_and_keeps_what_was_chosen(client, admin):
+    signed_in(client, admin)
+    starts = evening()
+    answer = client.post(
+        reverse("panel-maintenance"),
+        form_for(starts, starts, "Still here.", action="schedule"),
         follow=True,
     )
     page = answer.content.decode()
-    assert "The end must be after the start." in page
+    assert "The end is the same as the start." in page
     assert 'value="Still here."' in page
     assert not MaintenanceWindow.objects.exists()
 
     answer = client.post(
         reverse("panel-maintenance"),
-        {"action": "schedule", "starts_day": "soon", "starts_time": ""},
+        {"action": "schedule", "starts_hour": "18", "starts_minute": "0"},
         follow=True,
     )
-    assert "Give a day and a time" in answer.content.decode()
+    assert "Give an hour and a minute" in answer.content.decode()
+    answer = client.post(
+        reverse("panel-maintenance"),
+        form_for(starts, evening(hour=19), days=["never"], action="schedule"),
+        follow=True,
+    )
+    assert "Press the day in the calendar." in answer.content.decode()
+
+
+def test_start_maintenance_now_opens_a_window_that_closes_by_itself(
+    client, admin, person
+):
+    signed_in(client, admin)
+    before = timezone.now()
+    answer = client.post(
+        reverse("panel-maintenance"),
+        {"action": "start-now", "in": "0", "for": "60", "message": "A quick one."},
+        follow=True,
+    )
+    made = MaintenanceWindow.objects.get()
+    assert made.is_open() and made.message == "A quick one."
+    assert made.ends - made.starts == timedelta(hours=1)
+    assert before - timedelta(minutes=1) <= made.starts <= timezone.now()
+    row = rows(maintenance.SCHEDULED).get()
+    assert row.details["how"] == "started at once"
+    page = answer.content.decode()
+    assert "Maintenance has started. It closes by itself at" in page
+    assert "Open now" in page and "Start maintenance now" not in page
+
+    # Somebody who is not an Admin is held from that moment.
+    signed_in(client, person)
+    assert client.get(reverse("home")).status_code == 503
+
+    signed_in(client, admin)
+    answer = client.post(
+        reverse("panel-maintenance"),
+        {"action": "start-now", "in": "0", "for": "30"},
+        follow=True,
+    )
+    assert "A Maintenance window is already open." in answer.content.decode()
+    assert MaintenanceWindow.objects.count() == 1
+
+
+def test_start_in_five_minutes_warns_first(client, admin, person):
+    signed_in(client, admin)
+    answer = client.post(
+        reverse("panel-maintenance"),
+        {"action": "start-now", "in": "5", "for": "30"},
+        follow=True,
+    )
+    made = MaintenanceWindow.objects.get()
+    assert not made.is_open() and made.is_coming()
+    assert timedelta(minutes=4) <= made.starts - timezone.now() <= timedelta(minutes=5)
+    assert rows(maintenance.SCHEDULED).get().details["how"] == "started in 5 minutes"
+    assert "sees the minutes counting down" in answer.content.decode()
+
+    # Everyone signed in is told, in the line that cannot be put away.
+    signed_in(client, person)
+    page = client.get(reverse("home")).content.decode()
+    assert "Maintenance starts at" in page and 'id="maintenance-hide"' not in page
+
+
+def test_start_now_until_a_set_time_and_its_refusals(admin):
+    now = timezone.now()
+    at = timezone.localtime(now + timedelta(hours=2)).time().replace(second=0)
+    at = at.replace(microsecond=0)
+    made = maintenance.start_now(admin, 0, None, at, now=now)
+    assert maintenance.clock(made.ends) == f"{at:%H:%M}"
+    assert timedelta(hours=1, minutes=58) <= made.ends - now <= timedelta(hours=2)
+    maintenance.end_now(made, admin)
+
+    with pytest.raises(maintenance.Refused, match="Choose Now"):
+        maintenance.start_now(admin, 7, 60)
+    with pytest.raises(maintenance.Refused, match="how long"):
+        maintenance.start_now(admin, 0, 45)
+    # A window an hour off: two hours from now would run into it.
+    window(starts_in=1, lasts=1)
+    with pytest.raises(maintenance.Refused, match="overlaps"):
+        maintenance.start_now(admin, 0, 120)
+    assert maintenance.start_now(admin, 0, 30).is_open()
+
+    # The next time the clock reads so: later today, or tomorrow.
+    noon = evening(hour=12)
+    assert maintenance.next_at(noon, dt.time(15, 0)) == evening(hour=15)
+    assert maintenance.next_at(noon, dt.time(9, 0)) == evening(3, hour=9)
 
 
 def test_changing_cancelling_and_ending_from_the_page(client, admin, person):
     signed_in(client, admin)
     made = window(starts_in=30, lasts=2, message="First.")
+    made.starts, made.ends = evening(), evening(hour=20, minute=12)
+    made.save()
     page = client.get(
         f"{reverse('panel-maintenance')}?change={made.pk}"
     ).content.decode()
     assert "Save the change" in page and 'value="First."' in page
+    assert f'type="radio" name="days" value="{evening():%Y-%m-%d}"' in page, (
+        "a window that is changed keeps to one day"
+    )
+    assert '<option value="12" selected>12</option>' in page, "its odd minute is kept"
+    assert "A window is already scheduled this day" not in page, (
+        "it does not clash with itself"
+    )
 
-    starts, ends = whole_minutes(40), whole_minutes(41)
+    starts, ends = evening(4), evening(4, hour=19)
     client.post(
         reverse("panel-maintenance"),
         form_for(starts, ends, "Second.", action="change", window=made.pk),
     )
     made.refresh_from_db()
-    assert (made.starts, made.message) == (starts, "Second.")
+    assert (made.starts, made.ends, made.message) == (starts, ends, "Second.")
+
+    answer = client.post(
+        reverse("panel-maintenance"),
+        form_for(
+            starts,
+            ends,
+            days=[evening(4).date().isoformat(), evening(5).date().isoformat()],
+            action="change",
+            window=made.pk,
+        ),
+        follow=True,
+    )
+    assert "stays one window: press one day" in answer.content.decode()
 
     client.post(reverse("panel-maintenance"), {"action": "cancel", "window": made.pk})
     made.refresh_from_db()
@@ -660,15 +875,36 @@ def test_changing_cancelling_and_ending_from_the_page(client, admin, person):
     assert "1 person is signed in and sees the Maintenance page." in page
     assert "No Job is running or queued." in page
     assert "Cancelled on" in page, "the cancelled one is in the Past list"
+    assert 'name="minutes" value="15"' in page and "End at a set time" in page
 
-    later = whole_minutes(5)
-    day, time = day_and_time(later)
-    client.post(
+    was = opened.ends
+    answer = client.post(
         reverse("panel-maintenance"),
-        {"action": "end-time", "window": opened.pk, "ends_day": day, "ends_time": time},
+        {"action": "add-time", "window": opened.pk, "minutes": "30"},
+        follow=True,
     )
     opened.refresh_from_db()
-    assert opened.ends == later
+    assert opened.ends == was + timedelta(minutes=30)
+    assert "The window now ends at" in answer.content.decode()
+    answer = client.post(
+        reverse("panel-maintenance"),
+        {"action": "add-time", "window": opened.pk, "minutes": "600"},
+        follow=True,
+    )
+    assert "Choose 15 minutes, 30 minutes or 1 hour." in answer.content.decode()
+
+    later = timezone.localtime(timezone.now() + timedelta(minutes=50))
+    client.post(
+        reverse("panel-maintenance"),
+        {
+            "action": "end-time",
+            "window": opened.pk,
+            "ends_hour": later.hour,
+            "ends_minute": later.minute,
+        },
+    )
+    opened.refresh_from_db()
+    assert opened.ends == later.replace(second=0, microsecond=0)
 
     answer = client.post(
         reverse("panel-maintenance"),
@@ -686,7 +922,7 @@ def test_changing_cancelling_and_ending_from_the_page(client, admin, person):
             maintenance.CANCELLED,
             maintenance.ENDED_EARLY,
         )
-    ] == [2, 1, 1]
+    ] == [3, 1, 1]
 
 
 def test_the_open_card_counts_the_jobs_an_upgrade_waits_for(client, admin, person):
@@ -705,6 +941,16 @@ def test_the_open_card_counts_the_jobs_an_upgrade_waits_for(client, admin, perso
     page = client.get(reverse("panel-maintenance")).content.decode()
     assert "1 Job running, 2 queued." in page
     assert "An upgrade waits until nothing is running." in page
+
+
+def test_the_dialog_can_offer_a_middle_way():
+    """Start now's question has three answers; the app's own dialog gives the
+    third without changing what the other two have always answered."""
+    script = (ROOT / "app" / "static" / "ui.js").read_text(encoding="utf-8")
+    assert "class='ui-also' hidden" in script
+    assert 'dialog.returnValue === "also" ? "also" : dialog.returnValue === "ok"' in (
+        script
+    )
 
 
 # The setting, the order, and the Stand-in page ---------------------------------------
@@ -767,3 +1013,6 @@ def test_the_words_are_in_the_glossary_and_the_chapter():
         assert word in glossary, word
     chapter = (ROOT / "docs" / "spec" / "SPEC-PHASE-13.md").read_text(encoding="utf-8")
     assert "## 6. Maintenance windows (v1.251.0)" in chapter
+    assert "## 7. Maintenance: Start now, and a calendar to press (v1.252.0)" in (
+        chapter
+    )

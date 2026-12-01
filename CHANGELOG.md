@@ -17,6 +17,41 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.252.0, 2026-12-01
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Admin's Maintenance page, made easy: start maintenance now, press days
+in a calendar, scroll to the hours.
+
+- **Why.** Scheduling a window meant typing a day and a time twice into
+  fields each browser draws its own way, and there was no way to close the
+  site at once.
+- **Start maintenance now.** The first card on the page: choose how long,
+  press Start now. The page asks first and says how many people are signed
+  in, because a window started at once gives no warning. Give them 5 minutes
+  starts it five minutes on, with a line counting the minutes down on
+  everyone's page. A window started now always has an end and closes by
+  itself.
+- **A calendar you press.** Press every day you want; press again to take
+  one off; hold Shift for every day in between. Several days make one window
+  on each day at the same hours, each changed or cancelled on its own, and
+  all of them are made or none.
+- **Hours and minutes you scroll.** The start and the end are each two
+  columns: turn the mouse wheel over one, or press a number. The minutes go
+  in fives. Or press a length and the end moves for you. An end earlier than
+  the start means the next morning.
+- **A sentence says what will happen** before you press Schedule, and says
+  what is wrong (a clash with another window, a start already gone) while
+  the button waits.
+- **Add time while a window is open:** 15 minutes, 30 minutes or 1 hour in
+  one press, or End at a set time. These take the place of Change the end.
+- Nothing changes for anyone who is not an Admin: who is held, the
+  Maintenance page, the warning and sign-in are as v1.251.0 made them.
+
 ## v1.251.0, 2026-12-01
 
 ```

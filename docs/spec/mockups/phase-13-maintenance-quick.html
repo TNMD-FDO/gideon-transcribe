@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance: Start now, a calendar to press, and hours and minutes to scroll</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #2f7d4f; --ok-soft: #e2f1e7; --warn: #9a5b06; --warn-soft: #fbefd9; --danger: #b3261e;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+  --step: 34px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 20px 80px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .fig .why { margin: 6px 0; color: var(--muted); max-width: 105ch; }
+.live { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-small); font-weight: 600; }
+.fig { margin-top: 44px; }
+.fig h2 { font-size: var(--t-heading); margin: 0 0 4px; }
+.fig .why { margin-bottom: 12px; }
+.frame { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); overflow: hidden; }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 115ch; }
+.note b { color: var(--text); }
+
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); }
+.top .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--t-body); }
+.top .brand svg { width: 22px; height: 22px; }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--text); }
+.top .who { margin-left: auto; color: var(--muted); }
+.band { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--accent); }
+.band .grow { flex: 1; }
+.shell { display: grid; grid-template-columns: 190px minmax(0, 1fr); }
+.rail { background: var(--surface); border-right: 1px solid var(--line); padding: 12px 0; font-size: var(--t-small); }
+.rail .grp { padding: 10px 16px 4px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.rail a { display: block; padding: 5px 16px; color: var(--text); }
+.rail a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.pp { padding: 18px 24px 26px; min-width: 0; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pp h1 { font-size: var(--t-title); margin: 2px 0 6px; }
+.pp .lead { color: var(--muted); margin: 0 0 16px; max-width: 95ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 18px; }
+.card + .card { margin-top: 14px; }
+.card h2 { font-size: var(--t-heading); margin: 0 0 10px; }
+.card.open { border-color: var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.card a { color: var(--accent); text-decoration: underline; font-weight: 500; }
+.btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; white-space: nowrap; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.tall { height: 34px; padding: 0 16px; font-size: var(--t-body); }
+.btn.danger { color: var(--danger); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.inp { display: flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-body); width: 100%; max-width: 760px; color: var(--muted); }
+.pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: var(--t-label); white-space: nowrap; background: var(--warn-soft); color: var(--warn); font-weight: 400; }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0; font-size: var(--t-small); }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; }
+table.t { border-collapse: collapse; width: 100%; font-size: var(--t-small); }
+table.t th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--surface-2); }
+table.t td.when { white-space: nowrap; font-weight: 500; } table.t td.do { white-space: nowrap; text-align: right; }
+
+.lab { font-size: var(--t-small); font-weight: 600; margin: 0 0 6px; }
+.lab .muted { font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: var(--t-small); white-space: nowrap; }
+button.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.chip.more { border-style: dashed; color: var(--accent); }
+.says { margin: 14px 0 0; padding: 10px 14px; background: var(--accent-soft); border-radius: var(--radius); }
+.says b { font-size: var(--t-heading); }
+.says.now, .says.no { background: var(--warn-soft); }
+.acts { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.now-rows { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px 14px; align-items: center; }
+.now-rows .lab { margin: 0; }
+
+/* The calendar: every day is a button, and any number of them may be lit. */
+.plan { display: grid; grid-template-columns: max-content max-content; gap: 14px 40px; align-items: start; }
+.cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.cal-head .grow { flex: 1; }
+.nudge { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); display: inline-grid; place-items: center; }
+.nudge::before { content: ""; border: 5px solid transparent; }
+.nudge.back::before { border-right-color: var(--text); margin-right: 5px; }
+.nudge.on::before { border-left-color: var(--text); margin-left: 5px; }
+.months { display: flex; gap: 28px; }
+.month h3 { margin: 0 0 4px; font-size: var(--t-body); text-align: center; }
+.grid7 { display: grid; grid-template-columns: repeat(7, 40px); gap: 3px; }
+.grid7 .dow { font-size: var(--t-label); text-transform: uppercase; color: var(--muted); text-align: center; padding: 2px 0; }
+.day { position: relative; height: 36px; border: 1px solid transparent; border-radius: var(--radius); background: none; font-size: var(--t-body); }
+.day:hover { border-color: var(--accent); }
+.day.today { border-color: var(--line); font-weight: 700; }
+.day.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.day.gone { color: var(--line); cursor: default; border-color: transparent; }
+.day.has::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--warn); }
+.day.on.has::after { background: #fff; }
+.cal-foot { display: flex; gap: 14px; align-items: center; margin-top: 8px; font-size: var(--t-small); color: var(--muted); }
+.cal-foot .key { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 5px; }
+.linkish { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: var(--t-small); }
+
+/* The clocks: a column for the hours and one for the minutes, scrolled. */
+.clocks { display: flex; gap: 34px; }
+.clock { display: flex; align-items: center; gap: 4px; }
+.reel { position: relative; width: 62px; }
+.reel .list { height: calc(var(--step) * 5); overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; padding: calc(var(--step) * 2) 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); outline-offset: 2px;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.reel .list::-webkit-scrollbar { display: none; }
+.reel .list div { height: var(--step); line-height: var(--step); text-align: center; font-size: 17px; color: var(--muted); scroll-snap-align: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+.reel .list div.at { color: var(--text); font-weight: 700; font-size: 20px; }
+.reel .mid { position: absolute; left: 3px; right: 3px; top: calc(var(--step) * 2 + 1px); height: var(--step); background: var(--accent-soft); border-radius: var(--radius); pointer-events: none; z-index: -1; }
+.reel { z-index: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); } .reel .list { background: none; border: 0; }
+.colon { font-size: 22px; font-weight: 700; }
+.until { font-size: var(--t-heading); font-weight: 700; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+
+.dim { position: relative; }
+.dim::after { content: ""; position: absolute; inset: 0; background: rgba(23,27,33,.38); }
+.ask { position: absolute; z-index: 2; left: 50%; top: 86px; transform: translateX(-50%); width: min(33rem, 92%); background: var(--surface); border-radius: var(--radius-lg); padding: 18px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.ask h3 { margin: 0 0 8px; font-size: var(--t-heading); }
+.ask p { margin: 0 0 8px; }
+.ask .acts { justify-content: flex-end; }
+table.picks { border-collapse: collapse; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: var(--t-small); }
+table.picks th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+table.picks td { padding: 10px 12px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+table.picks td:first-child { font-weight: 600; width: 20%; } table.picks td:nth-child(2) { width: 42%; }
+.rec { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-label); font-weight: 600; }
+@media (max-width: 1250px) { .plan { grid-template-columns: 1fr; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 32 32"><g fill="none" stroke="#0f5e86" stroke-width="2.1" stroke-linecap="round"><circle cx="16" cy="16" r="13.25"/><path d="M7.6 13.6v4.8M11 11.2v9.6M14.4 9v14M17.8 8v16M21.2 11v10M24.6 13.4v5.2"/></g></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Maintenance: Start now, a calendar to press, and hours and minutes to scroll</h1>
+    <p>Your asks, 1 December 2026, after trying v1.251.0: "I want it to be as easy as possible, with an option turn maintenance on immediately", and then of the first drawing: "I want to easily scroll through minutes and hours and I want a clickable calendar view so I can select as much days as I want."</p>
+    <p><span class="live">Figure G works</span> Press days in the calendar, scroll the hours and the minutes with the mouse wheel (or press a number, or use the arrow keys), and watch the sentence under them. Nothing is saved; it is a drawing. It is drawn as on Tuesday 1 December 2026 at 14:42, and every name, date and message is made up.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Figure G: the Admin's page, redrawn</h2>
+    <p class="why">Start maintenance now is the first card. Under it, scheduling is a calendar and two clocks: press every day you want, scroll to the hour it starts and the hour it ends, and one window is made on each of those days.</p>
+    <div class="frame">
+      <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><span>Home</span><span>Cases</span><span>Bulk transcription</span><b>Panel</b></span><span class="who">r.castillo · Admin</span></div>
+      <div class="shell">
+        <nav class="rail">
+          <div class="grp">Overview</div><a>Status</a><a>Queue</a><a class="muted">and the rest</a>
+          <div class="grp">Server</div><a>Installation</a><a class="on">Maintenance</a>
+        </nav>
+        <section class="pp">
+          <span class="eyebrow">Panel</span>
+          <h1>Maintenance</h1>
+          <p class="lead">Close the site to everyone but Admins for a set time, to upgrade it or to test. Nobody is signed out, and work already in the Queue carries on. Times are in the office's time zone.</p>
+
+          <div class="card">
+            <h2>Start maintenance now</h2>
+            <div class="now-rows">
+              <span class="lab">Starts</span>
+              <div class="chips" id="now-starts"><button class="chip on" data-in="0">Now</button><button class="chip" data-in="5">In 5 minutes</button><button class="chip" data-in="15">In 15 minutes</button></div>
+              <span class="lab">For</span>
+              <div class="chips" id="now-for"><button class="chip" data-len="30">30 minutes</button><button class="chip on" data-len="60">1 hour</button><button class="chip" data-len="120">2 hours</button><button class="chip" data-len="240">4 hours</button><span class="chip more">Until a set time</span></div>
+              <span class="lab">Message</span>
+              <span class="inp">Optional: what is being done, and who to ring meanwhile</span>
+            </div>
+            <p class="says now" id="now-says"></p>
+            <div class="acts"><span class="btn primary tall">Start now</span><span class="muted small">It closes by itself. You can add time or end it sooner.</span></div>
+          </div>
+
+          <div class="card">
+            <h2>Schedule for later</h2>
+            <div class="plan">
+              <div>
+                <p class="lab">Days <span class="muted">· press every day you want; press again to take one off</span></p>
+                <div class="cal-head"><button class="nudge back" id="cal-back" aria-label="The month before"></button><span class="grow"></span><button class="linkish" id="cal-clear">Clear the days</button><span class="grow"></span><button class="nudge on" id="cal-on" aria-label="The month after"></button></div>
+                <div class="months" id="months"></div>
+                <div class="cal-foot"><span><span class="key"></span>a window is already scheduled that day</span><span>Hold Shift and press to take every day in between.</span></div>
+              </div>
+              <div>
+                <div class="clocks">
+                  <div>
+                    <p class="lab">Starts at</p>
+                    <div class="clock"><div class="reel"><div class="mid"></div><div class="list" id="sh" tabindex="0" aria-label="The hour it starts"></div></div><span class="colon">:</span><div class="reel"><div class="mid"></div><div class="list" id="sm" tabindex="0" aria-label="The minute it starts"></div></div></div>
+                  </div>
+                  <div>
+                    <p class="lab">Ends at</p>
+                    <div class="clock"><div class="reel"><div class="mid"></div><div class="list" id="eh" tabindex="0" aria-label="The hour it ends"></div></div><span class="colon">:</span><div class="reel"><div class="mid"></div><div class="list" id="em" tabindex="0" aria-label="The minute it ends"></div></div></div>
+                  </div>
+                </div>
+                <p class="lab" style="margin-top:14px">Or set the length <span class="muted">· moves the end for you</span></p>
+                <div class="chips" id="lens"><button class="chip" data-len="30">30 minutes</button><button class="chip" data-len="60">1 hour</button><button class="chip" data-len="120">2 hours</button><button class="chip" data-len="180">3 hours</button><button class="chip" data-len="240">4 hours</button><button class="chip" data-len="480">8 hours</button></div>
+              </div>
+            </div>
+            <p class="lab" style="margin-top:14px">Message <span class="muted">· optional, shown on the Maintenance page</span></p>
+            <span class="inp" style="color:var(--text)">Upgrading to a new release and testing it.</span>
+            <p class="says" id="says"></p>
+            <div class="acts"><button class="btn primary tall" id="go">Schedule</button></div>
+          </div>
+
+          <div class="card">
+            <h2>Scheduled</h2>
+            <table class="t">
+              <tr><th>When</th><th>Message</th><th>Scheduled by</th><th></th></tr>
+              <tr><td class="when">Sat 19 Dec, 18:00 to 19:00</td><td>The server's monthly restart.</td><td>r.castillo, 30 Nov 09:15</td><td class="do"><span class="btn">Change</span> <span class="btn danger">Cancel</span></td></tr>
+            </table>
+          </div>
+          <div class="card"><h2>Past</h2><p class="muted small" style="margin:0">As it is today.</p></div>
+        </section>
+      </div>
+    </div>
+    <div class="note"><b>Try this:</b> press Sat 19 December and scroll the start to 18:00. The sentence turns to the warning colour and names the window already there, and Schedule waits until the clash is gone. A day that is over cannot be pressed. An end earlier than the start means the next morning, and the sentence says so. <b>Change</b> on a scheduled row opens that one window in the same calendar and clocks.</div>
+    <div class="note"><b>The minutes go in fives</b> (00, 05, 10 and so on), which makes the column twelve numbers long and quick to scroll. Say if you want every minute.</div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure H: pressing Start now</h2>
+    <p class="why">The one thing a window started at once lacks is the warning. So the app asks once, and says who it will catch.</p>
+    <div class="frame" style="position:relative">
+      <div class="ask">
+        <h3>Start maintenance now?</h3>
+        <p>The site closes to everyone but Admins until <b>15:42</b>.</p>
+        <p><b>6 people are signed in.</b> They see the Maintenance page at once, with no warning. They stay signed in and their work is kept; an upload or a Live recording under way finishes. Anything half typed and not yet saved may be lost when their page comes back.</p>
+        <div class="acts"><span class="btn">Not yet</span><span class="btn">Give them 5 minutes</span><span class="btn primary">Start now</span></div>
+      </div>
+      <div class="dim">
+        <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><b>Panel</b></span><span class="who">r.castillo · Admin</span></div>
+        <div class="pp" style="min-height:330px"><h1>Maintenance</h1><div class="card"><h2>Start maintenance now</h2><p class="muted small" style="margin:0">As in figure G.</p></div></div>
+      </div>
+    </div>
+    <div class="note"><b>Give them 5 minutes</b> starts the window five minutes from now instead. Everyone signed in sees the line that is already built for a window's last hour, counting the minutes down and not hideable, which is time enough to save. When nobody else is signed in the question is one sentence and this button is not shown.</div>
+  </div>
+
+  <div class="fig">
+    <h2>Figure I: while it is open</h2>
+    <p class="why">An upgrade that runs long is the common case, so more time is one press. The end the office is shown moves with it.</p>
+    <div class="frame">
+      <div class="top"><span class="brand"><svg><use href="#mark"/></svg>Gideon Transcribe</span><span class="nav"><span>Home</span><span>Cases</span><span>Bulk transcription</span><b>Panel</b></span><span class="who">r.castillo · Admin</span></div>
+      <div class="band"><span class="grow"><b>A Maintenance window is open until 15:42.</b> Only Admins can use the site.</span><span class="btn">Maintenance</span></div>
+      <div class="pp">
+        <h1>Maintenance</h1>
+        <div class="card open">
+          <h2>Open now <span class="pill">closes at 15:42, in 51 minutes</span></h2>
+          <dl class="kv">
+            <dt>Window</dt><dd>Today, 14:42 to 15:42, started by r.castillo</dd>
+            <dt>Message</dt><dd class="muted">No message</dd>
+            <dt>People held</dt><dd>6 people are signed in and see the Maintenance page.</dd>
+            <dt>Still running</dt><dd><b>1 Job running, 3 queued.</b> An upgrade waits until nothing is running. <a>Open the Queue</a></dd>
+          </dl>
+          <div class="acts">
+            <span class="small" style="font-weight:600">Add time</span>
+            <span class="chip">15 minutes</span><span class="chip">30 minutes</span><span class="chip">1 hour</span><span class="chip more">End at a set time</span>
+            <span style="flex:1"></span>
+            <span class="btn danger tall">End now</span>
+          </div>
+        </div>
+        <div class="card"><h2>Schedule for later</h2><p class="muted small" style="margin:0">The calendar and clocks of figure G. Start maintenance now is not shown while a window is open.</p></div>
+      </div>
+    </div>
+    <div class="note"><b>Each Add time press applies at once</b> and writes the audit row a changed window already writes. <b>End at a set time</b> and <b>Until a set time</b> open the same two scrolling columns as figure G. End now still asks first.</div>
+  </div>
+
+  <div class="fig">
+    <h2>The picks</h2>
+    <p class="why">Two; my recommendation is marked.</p>
+    <table class="picks">
+      <tr><th>Pick</th><th>The choices</th><th>Why I recommend it</th></tr>
+      <tr><td>3. How long a window started now runs</td><td><b>3a</b> Always a length, 1 hour unless another is pressed, with Add time while it is open <span class="rec">recommended</span><br><b>3b</b> As 3a, with one more choice: Until I end it (in truth 24 hours, the longest the rules allow)</td><td>The Maintenance page tells the office the hour the site is back. With 3b it could only say "tomorrow", and a window somebody forgot would keep the office out for a day. Under 3a a forgotten window closes by itself, and more time is one press.</td></tr>
+      <tr><td>5. What several days pressed means</td><td><b>5a</b> One window on each day, at the same hours: three Saturdays pressed make three evening windows <span class="rec">recommended</span><br><b>5b</b> One window that runs without a break from the first day pressed to the last</td><td>5a is the usual need (the same evening for several weeks) and keeps every rule as it is. 5b closes the site for days on end, and would mean lifting the rule that a window runs 24 hours at most. If that is what you meant, say so and I will draw it.</td></tr>
+    </table>
+    <div class="note"><b>Said so it is not a surprise:</b> the database does not change, so this release does not migrate. Each day pressed makes an ordinary window with its own warning, its own row in the Scheduled list (so one can be changed or cancelled without the others) and its own audit row. All of them are made or none: a clash on one day is said before the press. Nothing shared with GIDEON changes.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // The drawing's own "now", so it reads the same whenever it is opened.
+  var TODAY = new Date(2026, 11, 1), NOW = 14 * 60 + 42;
+  var TAKEN = { "2026-12-19": [18 * 60, 19 * 60] };
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var STEP = 34, FIVES = 5;
+  var picked = { "2026-12-05": true, "2026-12-12": true };
+  var first = new Date(2026, 11, 1), lastPressed = null;
+  var start = 18 * 60, len = 120;
+
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function key(d) { return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); }
+  function fromKey(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function clock(m) { m = ((m % 1440) + 1440) % 1440; return two(Math.floor(m / 60)) + ":" + two(m % 60); }
+  function lengthWords(m) {
+    var h = Math.floor(m / 60), r = m % 60, out = [];
+    if (h) { out.push(h + (h === 1 ? " hour" : " hours")); }
+    if (r) { out.push(r + " minutes"); }
+    return out.join(" ");
+  }
+  function list(words) {
+    if (words.length < 2) { return words.join(""); }
+    return words.slice(0, -1).join(", ") + " and " + words[words.length - 1];
+  }
+
+  // ---- the calendar
+  function month(at) {
+    var y = at.getFullYear(), m = at.getMonth(), html = "<div class='month'><h3>" + MONTHS[m] + " " + y + "</h3><div class='grid7'>";
+    DAYS.forEach(function (d) { html += "<span class='dow'>" + d + "</span>"; });
+    for (var gap = new Date(y, m, 1).getDay(); gap > 0; gap -= 1) { html += "<span></span>"; }
+    for (var d = 1; d <= new Date(y, m + 1, 0).getDate(); d += 1) {
+      var day = new Date(y, m, d), k = key(day), cls = "day";
+      if (day < TODAY) { cls += " gone"; }
+      if (k === key(TODAY)) { cls += " today"; }
+      if (picked[k]) { cls += " on"; }
+      if (TAKEN[k]) { cls += " has"; }
+      html += "<button class='" + cls + "' data-key='" + k + "'" + (day < TODAY ? " disabled" : "") + (picked[k] ? " aria-pressed='true'" : "") + ">" + d + "</button>";
+    }
+    return html + "</div></div>";
+  }
+  function drawMonths() {
+    document.getElementById("months").innerHTML = month(first) + month(new Date(first.getFullYear(), first.getMonth() + 1, 1));
+    document.getElementById("cal-back").disabled = first <= TODAY;
+  }
+  document.getElementById("months").addEventListener("click", function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute("data-key");
+    if (!k || e.target.disabled) { return; }
+    if (e.shiftKey && lastPressed) {
+      var a = fromKey(lastPressed), b = fromKey(k), from = a < b ? a : b, to = a < b ? b : a;
+      for (var d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) { picked[key(d)] = true; }
+    } else if (picked[k]) { delete picked[k]; } else { picked[k] = true; }
+    lastPressed = k;
+    drawMonths(); say();
+  });
+  document.getElementById("cal-back").addEventListener("click", function () { first = new Date(first.getFullYear(), first.getMonth() - 1, 1); drawMonths(); });
+  document.getElementById("cal-on").addEventListener("click", function () { first = new Date(first.getFullYear(), first.getMonth() + 1, 1); drawMonths(); });
+  document.getElementById("cal-clear").addEventListener("click", function () { picked = {}; lastPressed = null; drawMonths(); say(); });
+
+  // ---- the scrolling columns
+  var hush = 0;
+  function reel(id, values, onMoved) {
+    var box = document.getElementById(id), at = 0;
+    box.innerHTML = values.map(function (v) { return "<div>" + two(v) + "</div>"; }).join("");
+    function mark(i) {
+      at = Math.max(0, Math.min(values.length - 1, i));
+      Array.prototype.forEach.call(box.children, function (c, n) { c.className = n === at ? "at" : ""; });
+    }
+    function go(i, quiet) {
+      mark(i);
+      if (quiet) { hush = Date.now() + 250; }
+      box.scrollTop = at * STEP;
+      if (!quiet) { onMoved(); }
+    }
+    box.addEventListener("scroll", function () {
+      var i = Math.round(box.scrollTop / STEP);
+      if (i !== at) { mark(i); if (Date.now() > hush) { onMoved(); } }
+    });
+    box.addEventListener("wheel", function (e) { e.preventDefault(); go(at + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
+    box.addEventListener("click", function (e) { var i = Array.prototype.indexOf.call(box.children, e.target); if (i >= 0) { go(i); } });
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); go(at + 1); }
+      if (e.key === "ArrowUp") { e.preventDefault(); go(at - 1); }
+    });
+    return { value: function () { return values[at]; }, set: function (v) { go(values.indexOf(v), true); } };
+  }
+  var hours = [], minutes = [], n;
+  for (n = 0; n < 24; n += 1) { hours.push(n); }
+  for (n = 0; n < 60; n += FIVES) { minutes.push(n); }
+  var sh = reel("sh", hours, startMoved), sm = reel("sm", minutes, startMoved);
+  var eh = reel("eh", hours, endMoved), em = reel("em", minutes, endMoved);
+  function showEnd() { var end = (start + len) % 1440; eh.set(Math.floor(end / 60)); em.set(end % 60); }
+  function startMoved() { start = sh.value() * 60 + sm.value(); showEnd(); say(); }
+  function endMoved() { len = ((eh.value() * 60 + em.value() - start) % 1440 + 1440) % 1440; say(); }
+  document.getElementById("lens").addEventListener("click", function (e) {
+    var l = e.target.getAttribute && e.target.getAttribute("data-len");
+    if (l) { len = +l; showEnd(); say(); }
+  });
+
+  // ---- the sentence
+  function say() {
+    var box = document.getElementById("says"), go = document.getElementById("go");
+    var days = Object.keys(picked).sort(), wrong = "";
+    Array.prototype.forEach.call(document.querySelectorAll("#lens .chip"), function (c) { c.classList.toggle("on", +c.getAttribute("data-len") === len); });
+    var span = clock(start) + " to " + clock(start + len) + (start + len > 1440 ? " the next morning" : "");
+    if (!days.length) { wrong = "<b>No day is pressed yet.</b> Press one or more days in the calendar."; }
+    else if (!len) { wrong = "<b>The end is the same as the start.</b> Scroll the end, or press a length."; }
+    else {
+      days.forEach(function (k) {
+        var t = TAKEN[k];
+        if (!wrong && k === key(TODAY) && start < NOW) { wrong = "<b>Today at " + clock(start) + " has already gone.</b> Scroll the start to a later hour, or use Start maintenance now."; }
+        if (!wrong && t && start < t[1] && start + len > t[0]) {
+          var d = fromKey(k);
+          wrong = "<b>" + DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " clashes.</b> A window is already scheduled that day from " + clock(t[0]) + " to " + clock(t[1]) + ". Take the day off, or move the hours.";
+        }
+      });
+    }
+    box.className = wrong ? "says no" : "says";
+    go.disabled = !!wrong;
+    go.textContent = days.length > 1 && !wrong ? "Schedule " + days.length + " windows" : "Schedule";
+    if (wrong) { box.innerHTML = wrong; return; }
+    // Three or more days in a row are said as one run, "Mon 21 to Thu 24 December".
+    var runs = [], names;
+    days.forEach(function (k) {
+      var d = fromKey(k), run = runs[runs.length - 1], after = run && new Date(run[run.length - 1]);
+      if (after) { after.setDate(after.getDate() + 1); }
+      if (after && key(after) === k) { run.push(d); } else { runs.push([d]); }
+    });
+    var parts = [];
+    runs.forEach(function (run) { if (run.length > 2) { parts.push(run); } else { run.forEach(function (d) { parts.push([d]); }); } });
+    function dayWords(d, withMonth) { return DAYS[d.getDay()] + " " + d.getDate() + (withMonth ? " " + MONTHS[d.getMonth()] : ""); }
+    names = parts.map(function (part, i) {
+      var last = part[part.length - 1], next = parts[i + 1] && parts[i + 1][0];
+      var monthSaid = !(next && next.getMonth() === last.getMonth() && next.getFullYear() === last.getFullYear());
+      if (part.length === 1) { return dayWords(last, monthSaid); }
+      return dayWords(part[0], part[0].getMonth() !== last.getMonth()) + " to " + dayWords(last, monthSaid);
+    });
+    box.innerHTML = days.length === 1
+      ? "<b>" + names[0] + ", " + span + ".</b> " + lengthWords(len) + ". People are warned from 24 hours before."
+      : "<b>" + days.length + " windows: " + list(names) + ".</b> Each " + span + ", " + lengthWords(len) + ". People are warned from 24 hours before each one.";
+  }
+
+  // ---- Start maintenance now
+  var nowIn = 0, nowLen = 60;
+  function sayNow() {
+    var from = NOW + nowIn;
+    document.getElementById("now-says").innerHTML = "<b>" + (nowIn ? clock(from) : "Now") + " until " + clock(from + nowLen) + ".</b> 6 people are signed in" +
+      (nowIn ? " and will see a countdown on every page for " + nowIn + " minutes, then the Maintenance page." : " and will see the Maintenance page at once, with no warning.") +
+      " 1 Job is running and 3 are queued; they carry on.";
+  }
+  function chipRow(id, attr, took) {
+    document.getElementById(id).addEventListener("click", function (e) {
+      var v = e.target.getAttribute && e.target.getAttribute(attr);
+      if (v === null || v === undefined) { return; }
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (c) { c.classList.toggle("on", c === e.target); });
+      took(+v); sayNow();
+    });
+  }
+  chipRow("now-starts", "data-in", function (v) { nowIn = v; });
+  chipRow("now-for", "data-len", function (v) { nowLen = v; });
+
+  drawMonths();
+  sh.set(18); sm.set(0); showEnd();
+  say(); sayNow();
+}());
+</script>
+</html>

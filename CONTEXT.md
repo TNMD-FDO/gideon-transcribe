@@ -1066,7 +1066,7 @@ Moving an installed app from one Release to a newer one with the helper script: 
 _Avoid_: update, deploy, sync
 
 **Maintenance window**:
-A span of time, with a start and an end in the office's time, that an Admin schedules on the Admin panel's Maintenance page so the app can be upgraded or tested. While one is open only Admins use the app and everyone else is shown the Maintenance page. It ends nobody's Login session and discards no Workspace, the idle clock of a person it holds stands still for its length, and work already in the Queue carries on. It opens and closes at its times without anyone pressing anything; an Admin may change it, cancel it before it opens, or end it early. Several may be scheduled and no two overlap. Phase 13 chapter 6.
+A span of time, with a start and an end in the office's time, that an Admin schedules, or starts at once, on the Admin panel's Maintenance page so the app can be upgraded or tested. While one is open only Admins use the app and everyone else is shown the Maintenance page. It ends nobody's Login session and discards no Workspace, the idle clock of a person it holds stands still for its length, and work already in the Queue carries on. It opens and closes at its times without anyone pressing anything; an Admin may change it, cancel it before it opens, or end it early. Several may be scheduled, one on each day pressed in the page's calendar, and no two overlap. Phase 13 chapters 6 and 7.
 _Avoid_: downtime, outage, maintenance mode, lockout, window on its own (there are others: the Engine window, the passage window, GIDEON's quiet window)
 
 **Maintenance page**:

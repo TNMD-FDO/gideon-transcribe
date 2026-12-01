@@ -40,18 +40,21 @@
         "<div class='ui-dialog-choices' hidden></div>" +
         "<div class='ui-dialog-buttons'>" +
           "<button type='button' class='ui-cancel'>Cancel</button>" +
+          "<button type='button' class='ui-also' hidden></button>" +
           "<button type='submit' class='primary ui-ok'>OK</button>" +
         "</div>" +
       "</form>";
     document.body.appendChild(dialog);
     var form = dialog.querySelector("form");
     dialog.querySelector(".ui-cancel").addEventListener("click", function () { dialog.close("cancel"); });
+    dialog.querySelector(".ui-also").addEventListener("click", function () { dialog.close("also"); });
     form.addEventListener("submit", function (event) { event.preventDefault(); dialog.close("ok"); });
     dialog.addEventListener("cancel", function (event) { event.preventDefault(); dialog.close("cancel"); });
     dialog.addEventListener("close", function () {
       var done = settle;
       settle = null;
-      if (done) { done(dialog.returnValue === "ok"); }
+      // A question with a middle way (options.also) answers "also" for it.
+      if (done) { done(dialog.returnValue === "also" ? "also" : dialog.returnValue === "ok"); }
     });
     return dialog;
   }
@@ -87,6 +90,11 @@
     ok.disabled = false;
     cancel.textContent = options.cancel || "Cancel";
     cancel.hidden = options.cancel === false;
+    // A third button between the two, for a gentler way to do the same thing
+    // (Start maintenance now's "Give them 5 minutes").
+    var also = box.querySelector(".ui-also");
+    also.hidden = !options.also;
+    also.textContent = options.also || "";
     ok.className = "ui-ok " + (options.danger ? "danger primary" : "primary");
     box.classList.toggle("danger", !!options.danger);
     // Tick boxes under the words (v1.157.0, the Admin's Keep for a unit):
