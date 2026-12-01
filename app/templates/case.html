@@ -192,10 +192,13 @@
                           {% endif %}
                         </td>
                         <td class="small nowrap">{% if one.added_by %}{{ one.added_by.shown_name }}<br>{% endif %}<span class="muted">{{ one.created|date:"j M Y H:i" }}</span></td>
-                        <td class="nowrap shelf-acts">
-                          <a class="btn small" href="{{ one.url }}">Open</a>
-                          <a class="btn small ghost" href="{{ row.download }}">{% icon "download" %} Download</a>
-                          {% if role %}{% include "document-more.html" with one=one row=row %}{% endif %}
+                        {% comment %}The buttons sit in a strip inside the cell, never the cell itself as the strip: a cell laid out as a strip stops being a cell, its rule line leaves the row's and More drops under the others (v1.249.1).{% endcomment %}
+                        <td class="nowrap shelf-acts-cell">
+                          <div class="shelf-acts">
+                            <a class="btn small" href="{{ one.url }}">Open</a>
+                            <a class="btn small ghost" href="{{ row.download }}">{% icon "download" %} Download</a>
+                            {% if role %}{% include "document-more.html" with one=one row=row %}{% endif %}
+                          </div>
                         </td>
                       </tr>
                       {% endwith %}

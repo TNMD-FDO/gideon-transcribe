@@ -248,3 +248,21 @@ def test_the_bulk_settings_stand_open_beside_the_drop():
     assert ".settings-fold" not in CSS
     bulk = (APP / "static" / "bulk.js").read_text(encoding="utf-8")
     assert "fold.open = true" not in bulk
+
+
+def test_a_reports_row_keeps_its_buttons_in_a_strip_inside_the_cell():
+    # v1.249.1: the last cell of a report's row was itself laid out as a
+    # strip, so it stopped being a cell: its rule line left the row's and
+    # More dropped under the other two. The strip is a block inside the cell
+    # now, on one line from 1440 wide, and a long about pill is cut sooner
+    # under 1600 so both fit a laptop scaled to 125%.
+    case = (TEMPLATES / "case.html").read_text(encoding="utf-8")
+    assert '<td class="nowrap shelf-acts">' not in case
+    assert case.count('<td class="nowrap shelf-acts-cell">') == 1
+    assert case.count('<div class="shelf-acts">') == 1
+    for rule in (
+        "#documents td.shelf-acts-cell .shelf-acts { flex-wrap: nowrap;",
+        "@media (max-width: 1439px) {\n  #documents td.shelf-acts-cell { width: auto;",
+        "#documents tr.document-row td .pill.inc { max-width: 17rem; }",
+    ):
+        assert rule in CSS, rule

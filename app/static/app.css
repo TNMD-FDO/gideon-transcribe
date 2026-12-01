@@ -4519,6 +4519,23 @@ button.link { background: none; border: 0; padding: 0; font: inherit; color: var
 .compare-against button[disabled] { opacity: 0.6; cursor: default; }
 .compare-against button[disabled] .muted { display: block; font-size: var(--t-label); }
 .shelf-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* A report's row keeps its buttons on one line, in a strip inside the
+   cell (v1.249.1): the cell stays a cell, so its rule line is the row's. */
+#documents td.shelf-acts-cell { width: 1%; }
+#documents td.shelf-acts-cell .shelf-acts { flex-wrap: nowrap; justify-content: flex-end; }
+/* Under 1440 wide the four columns' floors no longer fit beside the rail:
+   the strip may fold there, as it always could, so the card is not made to
+   scroll sideways for the sake of one line of buttons. */
+@media (max-width: 1439px) {
+  #documents td.shelf-acts-cell { width: auto; }
+  #documents td.shelf-acts-cell .shelf-acts { flex-wrap: wrap; }
+}
+/* Between there and 1600 a long about pill is cut sooner (17rem, where it
+   is 28rem on a wide screen), so the one line of buttons and a long
+   incident name both fit a laptop scaled to 125%. */
+@media (max-width: 1599px) {
+  #documents tr.document-row td .pill.inc { max-width: 17rem; }
+}
 .document-more .menu-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 18rem; }
 .document-more form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .document-more form label { display: flex; gap: 6px; align-items: center; color: var(--muted); }

@@ -17,6 +17,31 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.249.1, 2026-12-01
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A report's row on the Documents tab keeps its buttons in the row.
+
+- **What was wrong.** On a case's Documents tab the end of a report's row
+  looked broken up: the line under Open, Download and More sat higher than
+  the line under the rest of the row, and More dropped under the other two
+  even on a wide screen. The row's last cell was itself laid out as a strip
+  of buttons, and a cell laid out that way stops behaving as a cell of the
+  table.
+- **Now** the buttons sit in a strip inside the cell. The row has one line
+  under it, and Open, Download and More stay on one line from 1440 wide.
+  Under that they may fold, as they always could, so the table is not made to
+  scroll sideways for them.
+- **A long about pill is cut sooner on a mid-width screen** (under 1600
+  wide), so a report about an incident with a long name still fits a laptop
+  whose display is scaled to 125%. On a wide screen it is as long as before.
+- The box ledger is merged with GIDEON's copy at rules version 2026-12-01.1,
+  with our entry for this release.
+
 ## v1.249.0, 2026-11-30
 
 ```
