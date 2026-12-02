@@ -19,6 +19,7 @@ Nothing in this document is office-specific. One column on the person's account 
 5. Comparison to Word, down the page with stills
 6. Maintenance windows
 7. Maintenance: Start now, and a calendar to press
+8. The Comparison's marks say what was found
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -353,10 +354,10 @@ This chapter changes the Comparison against the whole Case and nothing else. A C
 ### The three readings
 
 1. **The claims, once.** The report is read alone, in windows of pages (one window when the whole fits), and its claims are listed, each with the page and the paragraph it stands on, in the report's own order. A claim on no paragraph of the report is dropped, and a claim said twice of one paragraph is kept once. The same reading gives the day or days on which the report says the events happened. At most 120 claims are kept from one report; the state line says when a report gave more. A run whose claims cannot be read fails with the engine's bad-output reason and asks no recording anything.
-2. **Each recording, asked about the list.** One reading a recording, as before: the recording's lines and its Digest beside the numbered claims and the paragraphs they come from. The office's Comparison template still says what agrees and what differs; the answer has a format of its own: an entry for each claim the recording shows or says otherwise on, with the moment, what it rests on, what it turns on and why, and no entry for a claim it does not hold. (Asked for an entry for every claim, the engine wrote out its reasoning in place of an answer and ran past the answer cap: the first trial's finding, below.) The app keeps a row for a claim the recording shows (Agrees), says otherwise on (Differs), or holds only in an officer's words (Not on camera, with the say-so quoted, as since v1.90.1); it keeps nothing for a claim the recording does not hold. A difference that turns only on a colour, a size, a make, a count or the wording is dropped and counted, as before, and so is a row without a time the recording has. The check against the record's own lines (v1.104.0) then runs on the recording's Agrees and Differs rows as it does for every comparison; a row the check finds the record lacks is no row at all, since the recording was not there. Each row kept carries the record's lines within fifteen seconds of its moment, twelve at most.
+2. **Each recording, asked about the list.** One reading a recording, as before: the recording's lines and its Digest beside the numbered claims and the paragraphs they come from. The office's Comparison template still says what agrees and what differs; the answer has a format of its own: an entry for each claim the recording shows or says otherwise on, with the moment, what it rests on, what it turns on and why, and no entry for a claim it does not hold. (Asked for an entry for every claim, the engine wrote out its reasoning in place of an answer and ran past the answer cap: the first trial's finding, below.) The app keeps a row for a claim the recording shows (Agrees), says otherwise on (Differs), or holds only in an officer's words (Not on camera, with the say-so quoted, as since v1.90.1); it keeps nothing for a claim the recording does not hold. A difference that turns only on a colour, a size, a make, a count or the wording is dropped and counted, as before, and so is a row without a time the recording has. (Amended by chapter 8, v1.253.0: such a difference is the same thing on the recording, so the row agrees and says what it is apart on; and an officer's own words show a claim that an officer said something.) The check against the record's own lines (v1.104.0) then runs on the recording's Agrees and Differs rows as it does for every comparison; a row the check finds the record lacks is no row at all, since the recording was not there. Each row kept carries the record's lines within fifteen seconds of its moment, twelve at most.
 3. **A claim spoken against, read together.** For each claim that some recording says otherwise on, one short reading is given the claim, its paragraph, and every recording's row on it with that recording's lines, and answers for each row whether it holds the very moment and the person or thing the claim describes, and whether its lines show the thing, say otherwise or lack it. Each such claim is read twice. Where both readings say a Differs row holds another moment or another person, or that its lines lack the thing, the app sets the row aside with that reason; where the two readings differ the row stands and is counted. A reading that fails changes nothing.
 
-Then the join. A claim is **Differs** where a standing reading says otherwise, whatever else shows it (both sides are in the row); else **Agrees** where a standing reading shows it; else **Not on camera**. Not in the report is not a mark of a whole-case comparison: there is no chronology of a whole case to read the report against.
+Then the join. A claim is **Differs** where a standing reading says otherwise, whatever else shows it (both sides are in the row); else **Agrees** where a standing reading shows it; else **Not on camera** (amended by chapter 8, v1.253.0: that last mark is two, Officer says so and Not found, and a claim nothing was found for is searched for again before Not found is said). Not in the report is not a mark of a whole-case comparison: there is no chronology of a whole case to read the report against.
 
 ### Which recordings are read
 
@@ -639,3 +640,123 @@ Chapter 6's guards hold for every window however it is made. Added: Start now's 
 - The page's script reckons the office's clock readings as plain minutes with no time zone, from the hour the server gave when the page was drawn, so the zone of the Admin's own computer cannot move a day or an hour.
 
 Sources: the maintainer's words of 2026-12-01 quoted above; the drawing `docs/spec/mockups/phase-13-maintenance-quick.html`; chapter 6.
+
+## 8. The Comparison's marks say what was found (v1.253.0)
+
+On 2026-12-02 the maintainer said of the Comparison: "It looks good, I'm getting confused why there's a not on camera identifier. But some of them may be misleading because the words may support the claim." And then: "there will be a lot of confusion on exact language. For example the report will say something like 'the satchel contained a substance or narcotics' that may disagree or not lineup, because what was said or seen was it was found in a bag."
+
+The code was read before anything was drawn, and Not on camera turned out to stand for three different things:
+
+1. **Nothing was found.** The app never proves that a thing is absent. A line the reading missed and a thing that never happened come back the same, under a name that says the second.
+2. **An officer tells it.** Since v1.90.1 an agreement that rests on an officer's words alone is not an agreement, on purpose. It was filed under the same mark as nothing at all, with the difference left to the small print.
+3. **A fault.** A recording's "shows" that rested on an officer's words was moved off Agrees even when the claim was that an officer said something, where the officer's own voice is the thing itself. And a recording's "says otherwise" that turned only on the wording, a colour, a size, a make or a count was dropped, so a claim that only that recording held fell to Not on camera though the recording showed it.
+
+A drawing was made the same day (a working page with made-up data, `docs/spec/mockups/phase-13-comparison-marks.html`) with three picks, and the maintainer answered "It stands, build it": the names as drawn, the app searching again by itself, and a hit a person can make a reading.
+
+### Principles
+
+- **A mark says what was found, never what is absent.** The app can say that it found nothing and what it searched for. It cannot say a thing is on no recording, and it stops saying so.
+- **An officer telling it is its own answer.** It is not the recording showing the thing and it is not nothing. A defence lawyer reads the two very differently, so they are two marks.
+- **What an officer said is shown by the officer saying it.** The rule of v1.90.1 stands for everything else: an officer's telling of what someone else said or did shows nothing but that the officer tells it.
+- **Another word for the same thing is the same thing.** A bag where the report says a satchel, a grey car where it says silver: the recording shows the claim, and the row prints both wordings so the person judges, not the app.
+- **A conclusion is not something a recording can show.** That a substance was narcotics, that a person resisted or was intoxicated, is the report's judgement. The recordings are asked what was done, said, seen or found, and the report's word stays on the row, in the open.
+- **Nothing found is searched for before it is said, and the person can search too.** By words and near spellings, said or seen, as the case's Search does: never by meaning, and the page says so.
+- **General questions only**, as chapter 4 has it. The examples in the wording (a satchel, narcotics) are the maintainer's own illustration and stand for a kind of thing, not for a case.
+
+### Words
+
+- **Officer says so** and **Not found** are new marks. **Not on camera** is no longer given: a Comparison made before v1.253.0 keeps it until its Compare again, and it stays the engine's own word in the office's Comparison template, which the app reads as one of the two.
+- **Search for it** is the button on a claim nothing was found for. The drawing called it Look for it; the glossary already gives **Look for** to the incident page's run, where the assistant reads each camera for what was typed, and this is a different thing (the case's Search, no reading by the assistant), so it has its own name.
+- Comparison and Claim are amended in the glossary.
+
+### The marks
+
+- **Against the whole case**, a claim is **Differs** where a standing reading says otherwise; else **Agrees** where a standing reading shows it; else **Officer says so** where on some recording an officer tells it and nothing else was found; else **Not found**. A claim that agrees or differs still says how many recordings hold it only in an officer's words.
+- **Against an incident or one camera**, a finding is Agrees, Differs, Officer says so, Not found or Not in the report. The office's Comparison template is not changed and still answers "not on camera"; the app reads that answer as Officer says so when it rests on an officer's words and as Not found otherwise.
+- The words under a claim: "An officer says so on 1 recording, no recording shows it"; "Nothing found on the 4 recordings read"; and for a claim shown only by the officer's own voice, "1 recording shows it, the officer's own words".
+
+### The readings, amended
+
+1. **The claims.** The first reading gives four more things for each claim. **Ask** and **conclusion**: where the claim's words carry a conclusion that no camera or microphone can show by itself, the ask is the same claim with that word taken out ("the satchel contained narcotics" becomes "something was found in the satchel") and the conclusion is the word or words taken out, as the report writes them; both are empty for every other claim, and the app keeps neither unless both came. **Officer said**: whether the claim is that an officer said something to someone (a command, a warning of rights, a question, a call on the radio). **Look**: up to eight words a person would search the recordings for, each one word or two: the report's own words for the thing, the act and the place, and the everyday words a speaker or a description of the picture might use instead; never a person's name, never a word every recording holds.
+2. **Each recording.** A claim is asked as its ask where it has one, marked as having had a conclusion left out, and a claim that an officer said something is marked so. A recording that holds the thing under another word, or apart only on a colour, a make, a size, a distance or a count by eye, answers that it shows the claim and says the two wordings in **apart**, the report's first. Where the answer still comes back as "says otherwise" on one of those kinds alone, the app reads it as shows, apart on that kind. A "shows" that rests on an officer's words is Agrees where the claim is that an officer said something (the row is marked as the officer's own words, and the check leaves it); for every other claim it is an Officer says so row, with the say-so quoted, as before.
+3. **The check against the record's lines** (v1.104.0), for every Comparison: a difference that both checks find to rest on spelling or wording, or on a colour, a make, a size or a count from the picture, is no longer dropped; the row agrees, apart on that thing. A row whose lines lack the thing becomes Not found, and one whose lines hold it only in an officer's words becomes Officer says so. The check is given the claim as it was asked.
+4. **Read together** (chapter 4's last reading) is given the claim as it was asked, the report's own sentence beside it, and whether it is what an officer said.
+
+### Searched again
+
+Before the join, each claim that no recording gave a row for is searched for in the recordings that were read:
+
+- **By what.** The first reading's words for it; where it gave none, the claim's own longer words (five letters and more, the common ones left out, four at most).
+- **How.** The case's Search (Phase 9 chapter 2, the close matches of v1.97.0) over those recordings alone: the lines said and what the cameras were seen to show, by the word, its other forms and near spellings. A line found by several of the words is one hit. Lines that hold a word itself come before near matches.
+- **What is read.** At most eight hits a claim, those found by the most words first and the word itself before a near match, one a moment of a recording. Each is a passage: that recording's own lines within fifteen seconds of the hit. One reading is given the claim and its passages and answers for each: shows, says otherwise, or neither, with what it rests on and what it is apart on. Its wording is fixed, as the check's is, and says that a word found is not the claim found, and that another moment or another person is neither.
+- **What is kept.** A passage that shows the claim or says otherwise becomes a row of its recording at its moment, one a recording, marked **found by searching again**, and is then checked against the record's lines like any other row. A claim with no hit, or whose passages all answer neither, stays Not found.
+- **What the claim remembers.** The words searched, how many lines held them, how many passages were read and how many readings were found. The page prints them under a Not found claim.
+- A reading that fails changes nothing and is counted. The state line says what was done: "2 claims with nothing found searched for again by their words, 1 reading found that way".
+
+### Search for it
+
+A Not found claim carries **Search for it**. A press runs the same Search with the claim's words, on the recordings the Comparison read, and lists up to forty hits under the claim: the moment (a press plays it in the Preview), the recording, Said or Seen, and the line with the words marked; a near match says so and comes after the lines that hold a word itself. The words are chips to press on and off, and a box adds another (eight on at most). Nothing is kept, nothing is asked of the assistant, and no audit row is written: it is a search, and the words typed are logged nowhere.
+
+On a hit, **This shows it** and **This says otherwise** make it a reading of the claim: a row of that recording at that moment, with the record's lines beside it and the line itself as its why, carrying the person's name ("found by" and the name). The claim's mark follows at once. Such a reading is the person's own judgement: the check does not read it, **Take it off** removes it, and it does not survive Compare again, which writes the Comparison afresh.
+
+### The page
+
+- The filters are All, Agrees, Differs, Officer says so, Not found, and **The report's words differ** (shown when there are any): the claims that carry a conclusion, or agree apart on something.
+- Under a claim, where they apply: **Asked of the recordings as** and the ask; **The report's conclusion**, the word, and that it is not something a recording can show, so whether it is so is the person's to judge; **In other words** with the two wordings ("toolbox in the report, a red box on the camera"), or **Apart only on the colour** (the size, the make, a count by eye, the wording) with the two; **The officer's own words**.
+- A reading says **found by searching again** or **found by** and a name where it was. The key gains a square for an officer's say-so, which the strip now draws.
+- A Not found claim shows the words searched when the comparison was made and what came of it, then Search for it.
+- The Documents tab's shelf counts the two marks and draws each in the bar ("12 claims: 7 agree, 2 differ, 1 officer says so, 2 not found").
+- The Preview window names a finding's mark in its strip.
+
+### Comparison to Word
+
+For a whole-case Comparison (chapter 5): In short counts the claims that rest on an officer's word alone and those nothing was found for. A claim prints what it was asked as, the report's conclusion and that no recording can show it, and what it is apart on; a reading says who or what found it. Chapter 5's last section but one, On no recording, is two: **An officer says so** ("The report says these, and the only thing on the recordings read is an officer telling it."), each claim with the officer's words, and **Not found** ("The report says these; nothing said or seen was found for them on the recordings read, by the words each names."), each claim with the words it was searched for by. How this was read says what the search did. A Comparison made before v1.253.0 prints On no recording as it did. The table export of an incident or camera Comparison names the new marks and says what a row is apart on.
+
+### Audit rows
+
+- "AI assistant call" (feature compare_report) has one more `reading`: search, written when the search read at least one passage. It carries no size.
+- "Comparison run" for the whole case gains `searched` (the claims searched again) and `found_by_search` (the readings found). The counts by mark use the keys `officer_says_so` and `not_found`.
+- Search for it, This shows it, This says otherwise and Take it off write no row, as Dismiss and Set aside write none.
+
+### Settings
+
+None. The Comparison answer cap and time limit apply to the search's reading as to the others.
+
+### Where this differs from the drawing
+
+- **Search for it**, not Look for it, for the reason under Words.
+- The drawing showed some words dashed, as suggestions to press on. The first reading's words are all searched at once; a person presses off the ones that bring noise.
+- "found by" and the person's name, where the drawing said "found by you": another person opens the same Comparison.
+- Near matches are listed after the lines that hold a word itself and say what they are. On the local walk a near spelling brought more noise than finds ("light" also found "eight" and "right").
+- Offered with the drawing and not built: a person counting a small difference as a real one. Set aside does not do that; a note on the claim does for now.
+
+### Incident and camera Comparisons
+
+They gain the two marks in place of Not on camera, and the mend to small differences: a difference on a colour, a size, a make, a count or the wording alone, which was dropped and counted, is now an Agrees row that says what it is apart on. They do not gain the officer's-own-words rule, the conclusion left out, the search or Search for it: those rest on the list of claims, which only the whole-case Comparison reads (chapter 4, Carried).
+
+### Left to the build
+
+- Eight words a claim, each forty letters at most; forty hits listed; eight passages read a claim; a conclusion kept to eighty letters and what a row is apart on to a hundred and twenty.
+- No database change: the claim's new parts, the rows' and what the search did live in the JSON the Comparison already keeps.
+- A hit's recording is posted under the name `on`, since `recording` already names the Comparison's home on that address.
+
+### Tried before the Release
+
+By the rule of the Comparison since v1.103.1, the readings were run from the engine's worker on the two reports of chapter 4's trial, on the office's server on 2026-12-02, as unsaved rows laid over the release the server ran: no comparison and no audit row was written, the output was counts alone (no claim, line, name or time was printed or read), and it was removed from the server afterwards.
+
+- **The first report**, six pages against 27 recordings: 10 claims, whose readings under the old three marks are 4 Agrees and 6 Not on camera. They are 4 Agrees, 5 Officer says so and 1 Not found: five of the six are an officer telling it. Two claims had a conclusion left out of what was asked (one came back Agrees, one Officer says so). One claim agrees on readings that hold the thing apart on its make, and its row says so (chapter 4's trial had 3 Agrees on this report). Two claims had nothing found and were searched for: 61 lines held their words, 16 passages were read, and one reading was found, an officer telling it. In 3.6 minutes and 52 calls (2.6 minutes and 50 calls in chapter 4's trial).
+- **The second report**, seven pages against 13 recordings: 23 claims, whose readings under the old three marks are 4 Agrees, 1 Differs and 18 Not on camera. They are 4 Agrees, 1 Differs, 9 Officer says so and 9 Not found. One claim was read as what an officer said and agrees by the officer's own voice on three recordings; the old rule would have moved it to Not on camera as well, the nineteenth. No claim had a conclusion left out and no row was apart on anything. Ten claims were searched for: 349 lines held their words, 80 passages were read, and one reading was found, an officer telling it. In 5.5 minutes and 38 calls (2.2 minutes and 32 calls in chapter 4's trial, which read 18 claims).
+- **What the search costs.** It is the slowest step: about 17 seconds a claim searched, so close to three minutes of the second report's five and a half. On these two reports it found one reading each. It is kept, as picked from the drawing, because a claim marked Not found now says what was searched and that the lines around it were read; whether it earns its minutes is for the maintainer to say after their own Compare again.
+- **Seen for the first time on a real run.** Chapter 4's last reading set three readings aside on the first report as another moment, and the one claim they spoke against stopped being a difference. Chapter 4's trial had seen no reading set aside.
+- **What was not seen.** The words themselves were not read, so whether each conclusion was rightly left out, and whether each "apart" names a small thing, rests on the tests and on the maintainer's reading of their own Comparison. The claims are read afresh each time and the count can move (18 claims, then 23, on the second report). No reading that says otherwise was found by the search. Search for it and the readings a person makes were walked on the local practice case and not on the server. An incident or camera Comparison was not run on the engine: its wording is unchanged and its marks are proven by the tests.
+
+### Carried
+
+- The search matches words and near spellings, not meaning. A claim told in words nobody thought of stays Not found, and the page says what was searched so a person can see the gap.
+- A person's readings do not survive Compare again.
+- The time a Comparison says it usually takes is read from the recordings' readings alone (chapter 4), so it does not count the search and will say less than a run with many claims to search for takes.
+- The search could be narrowed if it does not earn its minutes: fewer passages a claim, or only at a person's press (the drawing's other pick).
+- The office's Comparison template still says "not on camera" to the engine. It is the office's own text and is left alone; a new install's template could say the two marks.
+- The list of claims for an incident or camera Comparison (chapter 4, Carried) would bring them the rest of this chapter.
+
+Sources: the maintainer's words of 2026-12-02 quoted above and "It stands, build it" the same day; the drawing `docs/spec/mockups/phase-13-comparison-marks.html`; chapter 4 (the Comparison by claim) and chapter 5 (Comparison to Word); Phase 8 chapter 4 (the Comparison); the say-so rule of v1.90.1, the narrowing of v1.103.1 and the check of v1.104.0; Phase 9 chapter 2 and v1.97.0 (the case's Search and its close matches).

@@ -1219,13 +1219,38 @@ COMPARISON_CLAIMS = (
     "fields, names and addresses that are only listed, charges and statutes, "
     "what the officer concluded or believed, and anything about how the "
     "report was made. Copy the page and the paragraph number from the line "
-    "the claim appears on. Then give the day or days on which the report "
+    "the claim appears on. "
+    # v1.253.0 (Phase 13 chapter 8): what a recording can hold of a claim,
+    # whose voice shows it, and the words to search for it by.
+    "For each claim give four more things. Ask: where the claim's words "
+    "carry a conclusion, a word that says what a thing was or what an act "
+    "amounted to and that no camera or microphone can show by itself (that "
+    "a substance was narcotics, that a person resisted, fled, was "
+    "intoxicated or was aggressive, that a thing was stolen or was a "
+    "weapon), the ask is the same claim with that word taken out, saying "
+    "only what was done, said, seen or found (the satchel contained "
+    "narcotics becomes something was found in the satchel), and conclusion "
+    "is the word or words taken out, as the report writes them; a claim "
+    "with no such word has both empty. Officer said: true when the claim is "
+    "that an officer said something to someone (a command, a warning of "
+    "rights, a question, a request, a call on the radio), so that the "
+    "officer's own voice saying it is the thing itself; false for every "
+    "other claim, and false for what an officer reports that someone else "
+    "said or did. Look: up to eight words a person would search the "
+    "recordings for to find this claim, each one word or two: the report's "
+    "own words for the thing, the act and the place, and the everyday words "
+    "a speaker or a description of the picture might use for the same thing "
+    "instead (for a satchel: satchel, bag, backpack, purse); never a "
+    "person's name, and never a word so common that every recording holds "
+    "it. Then give the day or days on which the report "
     "says these things happened, never the day the report was written, "
     "printed or approved."
 )
 COMPARISON_CLAIMS_FORMAT = (
     'Answer with JSON only: {"claims": [{"page": 4, "paragraph": 2, "claim": '
-    '"one short sentence"}], "days": ["2026-01-31"]}. The claims in the '
+    '"one short sentence", "ask": "", "conclusion": "", "officer_said": '
+    'false, "look": ["word", "two words"]}], "days": ["2026-01-31"]}. The '
+    "claims in the "
     "report's own order. Each day as year-month-day; an empty list when the "
     "report gives no day. No other text."
 )
@@ -1235,7 +1260,8 @@ COMPARISON_ASK_FORMAT = (
     'or "person" or "officer" or "none", "kind": "who" or "words" or "act" '
     'or "order" or "time" or "place" or "thing" or "force" or "injury" or '
     '"rights" or "colour" or "size" or "make" or "count" or "wording", '
-    '"why": "one sentence"}]}. The claims of the report are given as a '
+    '"apart": "", "why": "one sentence"}]}. The claims of the report are '
+    "given as a "
     "numbered list, already drawn from its paragraphs, and the record is one "
     "recording of the case among others: one camera or one call, which holds "
     "part of what happened and often a small part. Give an entry only for a "
@@ -1250,7 +1276,23 @@ COMPARISON_ASK_FORMAT = (
     "above speak of a claim not on camera, that is a claim left out here. "
     "Another moment, another person, a later scene, or a view from which the "
     "thing could not be seen is left out and never otherwise: what another "
-    "recording may show is not this recording's to deny. The basis is what "
+    "recording may show is not this recording's to deny. "
+    # v1.253.0 (Phase 13 chapter 8): another word for the same thing is the
+    # thing; an officer's own words show what an officer said; a conclusion
+    # is not asked.
+    "A recording that shows the thing under another word for it (a bag "
+    "where the claim says a satchel), or that parts from the claim only "
+    "over a colour or a shade, a make or a model, a size or a distance, or "
+    "a count judged by eye, shows the claim: the answer is shows, never "
+    "otherwise and never left out; apart says the two in a few words, the "
+    "report's first (satchel in the report, bag on the recording), and the "
+    "kind is wording, colour, make, size or count. Apart is empty for every "
+    "other answer. A claim followed by [an officer said] is a claim that an "
+    "officer said something: that officer's own voice saying it on this "
+    "recording shows it, with the basis officer. A claim followed by "
+    "[conclusion left out] has had a word of the report's taken out of it, "
+    "which no recording can show: answer on what was done, said, seen or "
+    "found, and never on that word. The basis is what "
     "this recording holds the claim on: picture, the camera showing the "
     "thing; person, the words of the person stopped or another civilian; "
     "officer, an officer's words alone; none, nothing. The kind is what the "
@@ -1291,6 +1333,49 @@ COMPARISON_TOGETHER_FORMAT = (
     '"another_moment" or "another_person", "record": "shows" or "otherwise" '
     'or "lacks", "because": "a few words"}]}. One entry for every reading '
     "given, by its number. No other text."
+)
+# Searched again (Phase 13 chapter 8, v1.253.0): a claim nothing was found
+# for is searched for by its words in the recordings read, and what the
+# search finds is read here, a passage a hit. Fixed wording, as the check's
+# is: the app acts on the answers.
+COMPARISON_PASSAGES = (
+    "You check one claim of a police report against passages of the case's "
+    "recordings, for the office that defends the accused. Nothing was found "
+    "for this claim when each recording was read whole, so the recordings "
+    "were searched for the claim's words and for other words for the same "
+    "thing, and you are given what the search found: each passage is the "
+    "lines of one recording around one hit, words said, each with its time, "
+    "and lines beginning Camera, which describe the picture. A word found "
+    "is not the claim found: most passages hold the word and not the thing. "
+    "Judge each passage on its lines alone; never suppose what is not in "
+    "them. For each passage answer: shows, when its lines show or say the "
+    "thing the claim says, under the report's word or another word for the "
+    "same thing; otherwise, when its lines hold the very moment the claim "
+    "describes, with the same person or thing, and show or say something "
+    "else in its place; neither, when they do not hold that moment, or "
+    "neither show nor say the thing. Another moment, another person or a "
+    "later scene is neither, never otherwise. Lines that part from the "
+    "claim only over another word for the same thing, a colour or a shade, "
+    "a make or a model, a size or a distance, or a count judged by eye show "
+    "the claim, and apart says the two in a few words, the report's first. "
+    "The basis is what the lines hold the claim on: picture, a Camera line "
+    "showing the thing; person, the words of the person stopped or another "
+    "civilian; officer, an officer's words alone; none, nothing. Where the "
+    "claim is that an officer said something, that officer's own voice "
+    "saying it shows it, with the basis officer. Where a word of the "
+    "report's has been left out of the claim as a conclusion, answer on "
+    "what was done, said, seen or found, and never on that word."
+)
+COMPARISON_PASSAGES_FORMAT = (
+    'Answer with JSON only: {"passages": [{"n": 1, "answer": "shows" or '
+    '"otherwise" or "neither", "at": "hh:mm:ss", "basis": "picture" or '
+    '"person" or "officer" or "none", "kind": "who" or "words" or "act" or '
+    '"order" or "time" or "place" or "thing" or "force" or "injury" or '
+    '"rights" or "colour" or "size" or "make" or "count" or "wording", '
+    '"apart": "", "why": "one sentence"}]}. One entry for every passage '
+    "given, by its number. The time copied from the line that shows or says "
+    "it; the why quotes the words or names the line and its time. No other "
+    "text."
 )
 # A memo cut at the cap is continued (v1.90.1): the model is shown what it
 # wrote and told to go on from there.
@@ -2101,8 +2186,13 @@ def comparison_ask_input(head: str, record: str, claims: list[dict]) -> str:
             paragraphs.append(
                 f"[Report, page {one['page']}, paragraph {one['n']}] {one['paragraph']}"
             )
+    # v1.253.0: a claim is asked as a recording can hold it, and says when
+    # it is what an officer said or has had a conclusion left out.
     listed = "\n".join(
-        f"{number}. (page {one['page']}, paragraph {one['n']}) {one['claim']}"
+        f"{number}. (page {one['page']}, paragraph {one['n']}) "
+        f"{one.get('ask') or one['claim']}"
+        + (" [an officer said]" if one.get("officer_said") else "")
+        + (" [conclusion left out]" if one.get("ask") else "")
         for number, one in enumerate(claims, start=1)
     )
     return "\n\n".join(
@@ -2115,20 +2205,61 @@ def comparison_ask_input(head: str, record: str, claims: list[dict]) -> str:
             "Which of these claims does this recording show, and on which "
             "does it say otherwise at the very moment the claim describes? "
             "Entries for those alone, by number; leave out the claims it does "
-            "not hold; no otherwise on a colour, a make, a size, a distance "
-            "or the wording alone. Answer with the JSON alone.",
+            "not hold; a recording that holds the thing under another word, "
+            "or apart only on a colour, a make, a size, a distance or a "
+            "count by eye, shows it and says so in apart. Answer with the "
+            "JSON alone.",
         ]
+    )
+
+
+def _claim_block(claim: dict) -> str:
+    """One claim as a reading is given it: the claim, as a recording can
+    hold it when a conclusion was left out (v1.253.0), and its paragraph."""
+    if claim.get("ask"):
+        head = (
+            f"The claim, as a recording can hold it: {claim['ask']}\n"
+            f"The report's own sentence: {claim['claim']}\n"
+            "A word of that sentence"
+            + (f' ("{claim["conclusion"]}")' if claim.get("conclusion") else "")
+            + " is a conclusion no recording can show: judge what was done, "
+            "said, seen or found, never that word.\n"
+        )
+    else:
+        head = f"The report's claim: {claim['claim']}\n"
+    if claim.get("officer_said"):
+        head += (
+            "The claim is that an officer said something: the officer's own "
+            "voice saying it shows it.\n"
+        )
+    return (
+        head + f"The paragraph it comes from (page {claim['page']}, paragraph "
+        f"{claim['n']}): {claim['paragraph']}"
+    )
+
+
+def comparison_passages_input(claim: dict, passages: list[dict]) -> str:
+    """One claim nothing was found for, with what a search of the recordings
+    for its words found: a passage a hit, each the recording's own lines
+    around it (v1.253.0)."""
+    blocks = [_claim_block(claim)]
+    for number, row in enumerate(passages, start=1):
+        blocks.append(
+            f"Passage {number}\n"
+            f"Recording: {row['recording']}\n"
+            f"Found by the word: {row['word']}\n"
+            "Its lines:\n" + "\n".join(row["lines"])
+        )
+    return (
+        "\n\n".join(blocks)
+        + "\n\nAnswer for each passage on its lines alone, with the JSON alone."
     )
 
 
 def comparison_together_input(claim: dict, readings: list[dict]) -> str:
     """One claim with every recording's reading of it, each beside its own
     lines at the moment it cites (v1.249.0)."""
-    blocks = [
-        f"The report's claim: {claim['claim']}\n"
-        f"The paragraph it comes from (page {claim['page']}, paragraph "
-        f"{claim['n']}): {claim['paragraph']}"
-    ]
+    blocks = [_claim_block(claim)]
     for number, row in enumerate(readings, start=1):
         lines = row["lines"]
         blocks.append(

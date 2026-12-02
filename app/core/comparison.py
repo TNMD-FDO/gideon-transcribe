@@ -21,7 +21,8 @@ import uuid
 from urllib.parse import urlparse
 
 from django.conf import settings
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, models
 from django.urls import reverse
 from django.utils import timezone
 
@@ -44,12 +45,22 @@ log = logging.getLogger("transcribe.comparison")
 FEATURE = "compare_report"
 AGREES = "agrees"
 DIFFERS = "differs"
-NOT_ON_CAMERA = "not_on_camera"
 NOT_IN_REPORT = "not_in_report"
-MARKS = (AGREES, DIFFERS, NOT_ON_CAMERA, NOT_IN_REPORT)
+# From v1.253.0 (Phase 13 chapter 8) Not on camera is two marks, each named
+# for what was found: an officer telling it and nothing else, or nothing.
+OFFICER_SAYS = "officer_says_so"
+NOT_FOUND = "not_found"
+MARKS = (AGREES, DIFFERS, OFFICER_SAYS, NOT_FOUND, NOT_IN_REPORT)
+# The mark of a comparison made before v1.253.0, kept and drawn as it was
+# until its Compare again; and still the engine's own word in an answer
+# against an incident or a camera, which the app reads as one of the two.
+NOT_ON_CAMERA = "not_on_camera"
+OLD_MARKS = (AGREES, DIFFERS, NOT_ON_CAMERA, NOT_IN_REPORT)
 MARK_WORDS = {
     AGREES: "Agrees",
     DIFFERS: "Differs",
+    OFFICER_SAYS: "Officer says so",
+    NOT_FOUND: "Not found",
     NOT_ON_CAMERA: "Not on camera",
     NOT_IN_REPORT: "Not in the report",
 }
@@ -170,8 +181,20 @@ class Comparison(models.Model):
     def home(self):
         return self.incident or self.recording or self.case
 
+    def old_marks(self) -> bool:
+        """Made before v1.253.0: it carries Not on camera, and keeps it."""
+        rows = (
+            [*self.claims, *self.findings]
+            if (self.by_claim and self.case_id)
+            else self.findings
+        )
+        return any(one.get("mark") == NOT_ON_CAMERA for one in rows)
+
+    def marks(self) -> tuple:
+        return OLD_MARKS if self.old_marks() else MARKS
+
     def counts(self) -> dict:
-        out = {mark: 0 for mark in MARKS}
+        out = {mark: 0 for mark in self.marks()}
         if self.by_claim and self.case_id:
             # By claim (v1.249.0): what is counted is the claims.
             for one in self.claims:
@@ -460,29 +483,34 @@ def _keep_or_why(
     if not isinstance(item, dict):
         return None, NOT_A_FINDING
     mark = str(item.get("mark", "")).strip().lower().replace(" ", "_")
-    if mark not in MARKS:
+    if mark not in OLD_MARKS:
         return None, MARK_UNKNOWN
     basis = str(item.get("basis", "")).strip().lower()
     why = " ".join(str(item.get("why", "")).split())[:WHY_MOST]
+    # Not on camera is the engine's word still; the app reads it as one of
+    # the two marks that took its place (v1.253.0): an officer telling it
+    # and nothing else, or nothing found.
+    if mark == NOT_ON_CAMERA:
+        mark = OFFICER_SAYS if basis == OFFICER else NOT_FOUND
     # The record agrees only on the picture or a civilian's words (v1.90.1):
-    # an agrees the model rests on an officer's words alone, or on nothing,
-    # is not on camera, and the why says so.
-    if mark == AGREES and basis in ("officer", "none"):
-        mark = NOT_ON_CAMERA
-        said = (
-            "An officer's words alone: "
-            if basis == "officer"
-            else "Nothing on the record: "
-        )
+    # an agrees the model rests on an officer's words alone is the officer
+    # saying so, one on nothing is nothing found, and the why says which.
+    if mark == AGREES and basis in (OFFICER, "none"):
+        mark = OFFICER_SAYS if basis == OFFICER else NOT_FOUND
+        said = OFFICER_ALONE if basis == OFFICER else "Nothing on the record: "
         why = (said + why)[:WHY_MOST]
     shown = str(item.get("shown", "")).strip().lower()
     kind = str(item.get("kind", "")).strip().lower()
-    # Differences alone are narrowed (v1.103.1): a claim not on camera, an
-    # agreement and an omission are findings whatever they turn on.
+    apart = ""
+    # Differences alone are narrowed (v1.103.1). One that turns only on a
+    # colour, a size, a make, a count by eye or the wording is the same
+    # thing on the record: it agrees, and the row says what it is apart on
+    # (v1.253.0; until then it was dropped, and the claim with it).
     if mark == DIFFERS and kind in TRIVIAL_KINDS:
-        return None, f"on {kind} alone"
+        mark = AGREES
+        apart = kind
     if mark == DIFFERS and shown == SHOWN_NOTHING:
-        mark = NOT_ON_CAMERA
+        mark = NOT_FOUND
         why = ("Nothing on the record shows otherwise: " + why)[:WHY_MOST]
     page = item.get("page")
     n = item.get("paragraph")
@@ -521,6 +549,7 @@ def _keep_or_why(
         "at": at,
         "basis": basis,
         "kind": kind,
+        "apart": apart,
         "why": why,
         "dismissed": False,
         "note": "",
@@ -547,7 +576,20 @@ PICTURE_TRIVIA = ("colour", "make", "size", "count")
 ANY_TRIVIA = ("spelling", "wording")
 LACKS = "lacks"
 OFFICER = "officer"
-DROP = "drop:"
+# A difference that both checks find to rest on a small thing alone is not
+# dropped any more (v1.253.0): the row agrees, apart on that thing.
+APART = "apart:"
+# How a row that rests on an officer's words alone opens its why.
+OFFICER_ALONE = "An officer's words alone: "
+# What a row is apart on, as the page says it.
+APART_WORDS = {
+    "colour": "the colour",
+    "size": "the size",
+    "make": "the make",
+    "count": "a count by eye",
+    "wording": "the wording",
+    "spelling": "the spelling",
+}
 
 
 def _record_rows(against: dict) -> list[tuple[float, str]]:
@@ -592,14 +634,15 @@ def _check_lines(comparison: Comparison, rows: list, finding: dict) -> list[str]
 
 
 def _verdict(mark: str, check: dict) -> str:
-    """What one reading says to do with one finding: DROP and the reason,
-    LACKS or OFFICER to move it to not on camera, or nothing."""
+    """What one reading says to do with one finding: APART and the small
+    thing a difference rests on alone, LACKS to make it Not found, OFFICER
+    to make it Officer says so, or nothing."""
     record = check.get("record", "")
     source = check.get("source", "")
     but_for = check.get("but_for", "")
     if mark == DIFFERS:
         if but_for in ANY_TRIVIA or (but_for in PICTURE_TRIVIA and source == "picture"):
-            return f"{DROP}on {but_for} alone"
+            return f"{APART}{but_for}"
         return LACKS if record == LACKS else ""
     if record == LACKS:
         return LACKS
@@ -641,14 +684,16 @@ def _check(
 ) -> tuple[list[dict], dict]:
     """The Agrees and Differs rows read again beside the record's lines, twice;
     where both readings say the same, the app acts: a difference that rests
-    on trivia is dropped, a row whose lines lack the thing or hold it only
-    in an officer's words is not on camera. A reading that fails changes
-    nothing: the findings stand as written."""
+    on a small thing alone agrees, apart on that thing (v1.253.0; dropped
+    until then); a row whose lines lack the thing is Not found, and one
+    whose lines hold it only in an officer's words is Officer says so. A
+    reading that fails changes nothing: the findings stand as written."""
     judged = [one for one in findings if one["mark"] in (AGREES, DIFFERS)]
     summary = {
         "rows": len(judged),
         "moved": 0,
         "dropped": 0,
+        "small": 0,
         "apart": 0,
         "unread": 0,
         "calls": 0,
@@ -665,7 +710,9 @@ def _check(
         user = prompts.comparison_check_input(
             [
                 {
-                    "claim": one["claim"],
+                    # As a recording can hold it, where a conclusion was
+                    # left out of the question (v1.253.0).
+                    "claim": one.get("ask") or one["claim"],
                     "mark": one["mark"],
                     "why": one["why"],
                     "lines": _check_lines(comparison, rows, one),
@@ -724,24 +771,26 @@ def _check(
             kept.append(one)
             continue
         verdict = verdicts[0]
-        if verdict.startswith(DROP):
-            drop(verdict[len(DROP) :])
-            summary["dropped"] += 1
-            continue
-        if verdict == LACKS:
+        if verdict.startswith(APART):
+            # The same thing, apart on a small thing alone: it agrees.
+            one = {**one, "mark": AGREES, "apart": verdict[len(APART) :]}
+            summary["small"] += 1
+        elif verdict == LACKS:
             lead = (
                 "Nothing on the record shows otherwise: "
                 if one["mark"] == DIFFERS
                 else "Nothing on the record: "
             )
-            one = {**one, "mark": NOT_ON_CAMERA, "why": (lead + one["why"])[:WHY_MOST]}
+            one = {**one, "mark": NOT_FOUND, "why": (lead + one["why"])[:WHY_MOST]}
             summary["moved"] += 1
-        elif verdict == OFFICER:
+        elif verdict == OFFICER and not one.get("officer_own"):
+            # A claim that an officer said something is shown by the
+            # officer's own words (v1.253.0): such a row stays.
             one = {
                 **one,
-                "mark": NOT_ON_CAMERA,
+                "mark": OFFICER_SAYS,
                 "basis": OFFICER,
-                "why": ("An officer's words alone: " + one["why"])[:WHY_MOST],
+                "why": (OFFICER_ALONE + one["why"])[:WHY_MOST],
             }
             summary["moved"] += 1
         kept.append(one)
@@ -1091,7 +1140,7 @@ def compare(comparison_id, attempt: int = 1) -> None:
             findings=len(findings),
             unreadable=unreadable,
             dropped=sum(dropped.values()),
-            **{mark: counts[mark] for mark in MARKS},
+            **{mark: counts.get(mark, 0) for mark in MARKS},
         )
     except engine.Problem as problem:
         if not Comparison.objects.filter(pk=comparison.pk).exists():
@@ -1322,10 +1371,77 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
     if read["claims"] and not asked:
         _case_failed(parent, failed or engine.ERROR)
         return
-    # The last reading: the claims a recording spoke against, every
-    # recording's lines together. The rows are merged first, so each names
-    # its recording and its moment on the case's clock.
+    # The rows are merged first, so each names its recording and its moment
+    # on the case's clock.
     _merge(parent)
+    # Searched again (v1.253.0): a claim no recording gave a row for is
+    # searched for in the recordings read, by its words and by other words
+    # for the same thing, and what the search finds is read once more,
+    # before the page may say Not found.
+    parent.stage = "Searching again for the claims nothing was found for"
+    parent.save(update_fields=["stage"])
+    usage = {"input_tokens": 0, "output_tokens": 0}
+    began = time.monotonic()
+    searched_drops: dict = {}
+
+    def drop_searched(why: str) -> None:
+        searched_drops[why] = searched_drops.get(why, 0) + 1
+
+    read_children = list(
+        parent.children.filter(state=DONE)
+        .order_by("created")
+        .select_related("recording", "recording__transcript")
+    )
+    records: dict = {}
+
+    def against_of(child: Comparison) -> dict:
+        if child.pk not in records:
+            records[child.pk] = _record_for(child)
+        return records[child.pk]
+
+    found: dict = {}
+    searched = {"claims": 0, "hits": 0, "read": 0, "found": 0, "calls": 0, "unread": 0}
+    try:
+        found, searched = claims_of.search_again(
+            parent.claims,
+            parent.findings,
+            [child.recording for child in read_children],
+            {str(child.recording_id): child for child in read_children},
+            against_of,
+            ground.text,
+            cap,
+            usage,
+            drop_searched,
+        )
+    except DatabaseError:
+        # A search that fails changes nothing: the claims stand as read.
+        log.warning("comparison %s: the claims could not be searched again", parent.pk)
+    if not Comparison.objects.filter(pk=parent.pk).exists():
+        return
+    for child, new in found.items():
+        child.findings = sorted(
+            [*child.findings, *new],
+            key=lambda one: (one["page"], one["n"], one["at"] or 0),
+        )
+        child.save(update_fields=["findings"])
+    if searched["calls"]:
+        _audit(
+            parent,
+            templates_line,
+            usage,
+            began,
+            "ok",
+            calls=searched["calls"],
+            reading="search",
+            claims=searched["claims"],
+            found=searched["found"],
+        )
+    # The claims now say what each was searched for by.
+    parent.save(update_fields=["claims"])
+    if found:
+        _merge(parent)
+    # The last reading: the claims a recording spoke against, every
+    # recording's lines together.
     parent.stage = "Reading the claims a recording spoke against"
     parent.save(update_fields=["stage"])
     usage = {"input_tokens": 0, "output_tokens": 0}
@@ -1358,7 +1474,7 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
     if not Comparison.objects.filter(pk=parent.pk).exists():
         return
     _merge(parent)
-    parent.together = {**together, "left": read["left"]}
+    parent.together = {**together, "left": read["left"], "searched": searched}
     parent.cameras_used = [
         _recording_words(child.recording)
         for child in parent.children.filter(state=DONE)
@@ -1367,7 +1483,7 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
     ]
     parent.cut_short = read["cut"] + sum(child.cut_short for child in children)
     parent.unreadable = read["unreadable"] + sum(child.unreadable for child in children)
-    dropped: dict = {}
+    dropped: dict = dict(searched_drops)
     for child in children:
         for why, count in (child.dropped or {}).items():
             dropped[why] = dropped.get(why, 0) + count
@@ -1400,7 +1516,9 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
         claims=len(parent.claims),
         findings=len(parent.findings),
         set_aside=together["aside"],
-        **{mark: counts[mark] for mark in MARKS},
+        searched=searched["claims"],
+        found_by_search=searched["found"],
+        **{mark: counts.get(mark, 0) for mark in MARKS},
     )
 
 
@@ -1490,7 +1608,7 @@ def _ask_child(
             findings=len(got["rows"]),
             unreadable=got["unreadable"],
             dropped=sum(dropped.values()),
-            **{mark: counts[mark] for mark in MARKS},
+            **{mark: counts.get(mark, 0) for mark in MARKS},
         )
     except engine.Problem as problem:
         if not Comparison.objects.filter(pk=child.pk).exists():
@@ -1598,6 +1716,9 @@ def _merge(parent: Comparison) -> None:
                 ]
             rows.append((key, merged))
     rows.sort(key=lambda row: row[0])
+    # A comparison made before v1.253.0 is joined as it was then: said
+    # before the rows change, by the mark its claims carry.
+    old = parent.old_marks()
     parent.findings = [{**row[1], "order": order} for order, row in enumerate(rows)]
     if not parent.by_claim:
         parent.save(update_fields=["findings"])
@@ -1611,6 +1732,7 @@ def _merge(parent: Comparison) -> None:
             {"id": str(child.recording_id), "name": _recording_words(child.recording)}
             for child in children
         ],
+        old=old,
     )
     parent.save(update_fields=["findings", "claims"])
 
@@ -1684,22 +1806,37 @@ def _audit(
 # The page -----------------------------------------------------------------------------
 
 
+def _unshown_words(counts: dict) -> str:
+    """ "2 officer says so, 3 not found"; "5 not on camera" for a comparison
+    made before v1.253.0, which keeps its mark."""
+    if NOT_ON_CAMERA in counts:
+        return f"{counts[NOT_ON_CAMERA]} not on camera"
+    return (
+        f"{counts.get(OFFICER_SAYS, 0)} officer says so, "
+        f"{counts.get(NOT_FOUND, 0)} not found"
+    )
+
+
 def counts_words(counts: dict) -> str:
-    """ "31 findings: 12 agree, 6 differ, 9 not on camera, 4 not in the report"."""
+    """ "31 findings: 12 agree, 6 differ, 3 officer says so, 6 not found, 4
+    not in the report"."""
     total = sum(counts.values())
     return (
-        f"{total} finding{'' if total == 1 else 's'}: {counts[AGREES]} agree, "
-        f"{counts[DIFFERS]} differ, {counts[NOT_ON_CAMERA]} not on camera, "
-        f"{counts[NOT_IN_REPORT]} not in the report"
+        f"{total} finding{'' if total == 1 else 's'}: "
+        f"{counts.get(AGREES, 0)} agree, {counts.get(DIFFERS, 0)} differ, "
+        f"{_unshown_words(counts)}, "
+        f"{counts.get(NOT_IN_REPORT, 0)} not in the report"
     )
 
 
 def claims_words(counts: dict) -> str:
-    """ "9 claims: 4 agree, 2 differ, 3 not on camera" (v1.249.0)."""
-    total = counts[AGREES] + counts[DIFFERS] + counts[NOT_ON_CAMERA]
+    """ "9 claims: 4 agree, 2 differ, 1 officer says so, 2 not found"
+    (v1.249.0; the last two were one mark until v1.253.0)."""
+    total = sum(count for mark, count in counts.items() if mark != NOT_IN_REPORT)
     return (
-        f"{total} claim{'' if total == 1 else 's'}: {counts[AGREES]} agree, "
-        f"{counts[DIFFERS]} differ, {counts[NOT_ON_CAMERA]} not on camera"
+        f"{total} claim{'' if total == 1 else 's'}: "
+        f"{counts.get(AGREES, 0)} agree, {counts.get(DIFFERS, 0)} differ, "
+        f"{_unshown_words(counts)}"
     )
 
 
@@ -1714,6 +1851,16 @@ def by_claim_words(comparison: Comparison, document: Document) -> str:
         f"asked of {read} recording{'' if read == 1 else 's'}"
     )
     look = comparison.together or {}
+    searched = look.get("searched") or {}
+    sought = int(searched.get("claims") or 0)
+    if sought:
+        words += (
+            f"; {sought} claim{'' if sought == 1 else 's'} with nothing found "
+            f"searched for again by {'its' if sought == 1 else 'their'} words"
+        )
+        got = int(searched.get("found") or 0)
+        if got:
+            words += f", {got} reading{'' if got == 1 else 's'} found that way"
     again = int(look.get("claims") or 0)
     if again:
         words += (
@@ -1845,7 +1992,15 @@ def second_look_words(comparison: Comparison) -> str:
         f"; {rows} finding{'' if rows == 1 else 's'} checked against the record's lines"
     )
     if look.get("moved"):
-        words += f", {look['moved']} moved to not on camera"
+        # "not on camera" for a comparison made before v1.253.0.
+        where = (
+            "not on camera"
+            if comparison.old_marks()
+            else "officer says so or not found"
+        )
+        words += f", {look['moved']} moved to {where}"
+    if look.get("small"):
+        words += f", {look['small']} taken as agreeing but for a small difference"
     if look.get("dropped"):
         words += f", {look['dropped']} dropped"
     if look.get("apart"):
@@ -1918,7 +2073,10 @@ def as_json(
         "against_words": against_words(home),
         "page_url": page_url(document, home),
         "can_make_note": True,
-        "marks": [{"key": mark, "words": MARK_WORDS[mark]} for mark in MARKS],
+        "marks": [
+            {"key": mark, "words": MARK_WORDS[mark]}
+            for mark in (comparison.marks() if comparison is not None else MARKS)
+        ],
     }
     if _is_case(home) and not light:
         base["scope"] = scope_json(None, home)
@@ -1994,12 +2152,16 @@ def as_json(
             + second_look_words(comparison)
         )
     joined = bool(comparison.case_id and comparison.by_claim)
-    if joined:
-        from core import claims as claims_of
+    from core import claims as claims_of
 
+    if joined:
         base = {
             **base,
             "by_claim": True,
+            # Search for it (v1.253.0), on a claim nothing was found for.
+            "look_url": reverse(
+                "document-comparison-look", args=[document.case_id, document.pk]
+            ),
             "scope": {} if light else scope_json(comparison, home),
             "recordings": list(comparison.cameras_used),
             "claims": [
@@ -2042,6 +2204,8 @@ def as_json(
                     if one.get("page")
                     else ""
                 ),
+                # What a row that agrees is apart from the claim on.
+                "apart_said": claims_of.apart_of(one),
                 **(
                     {
                         "state": claims_of.state_of(one),
@@ -2117,7 +2281,7 @@ def _bar(counts: dict) -> list[dict]:
             "n": counts.get(mark, 0),
             "pct": round(100 * counts.get(mark, 0) / total, 1),
         }
-        for mark in MARKS
+        for mark in MARK_WORDS
         if counts.get(mark, 0)
     ]
 
@@ -2134,14 +2298,9 @@ def shelf_row(comparison: Comparison, document: Document) -> dict:
     when = f"{written.day} {written:%b %H:%M}" if written else ""
     by_claim = bool(comparison.case_id and comparison.by_claim)
     if comparison.state == DONE and by_claim:
-        words = claims_words({mark: counts.get(mark, 0) for mark in MARKS})
+        words = claims_words(counts)
     elif comparison.state == DONE:
-        words = (
-            f"{total} finding{'' if total == 1 else 's'}: "
-            f"{counts.get(AGREES, 0)} agree, {counts.get(DIFFERS, 0)} differ, "
-            f"{counts.get(NOT_ON_CAMERA, 0)} not on camera, "
-            f"{counts.get(NOT_IN_REPORT, 0)} not in the report"
-        )
+        words = counts_words(counts)
     elif comparison.state == FAILED:
         words = "did not finish"
     else:
@@ -2355,6 +2514,180 @@ def put_back(comparison: Comparison, finding_id: str) -> bool:
     return bool(_on_child(comparison, finding_id, act))
 
 
+def look_json(comparison: Comparison, claim_id: str, words) -> dict | None:
+    """Search for it (v1.253.0): what the case's Search finds of the words
+    in the recordings this comparison read, for a claim nothing was found
+    for. The words are the person's, or the claim's own when none are
+    given. Nothing is kept and nothing is asked of the engine."""
+    from core import case_chronology, exports
+    from core import claims as claims_of
+
+    if not (comparison.case_id and comparison.by_claim) or comparison.state != DONE:
+        return None
+    claim = _claim(comparison, claim_id)
+    if claim is None:
+        return None
+    children = list(
+        comparison.children.filter(state=DONE)
+        .order_by("created")
+        .select_related("recording")
+    )
+    starts = {
+        str(child.recording_id): case_chronology.clock_of(child.recording)[1]
+        for child in children
+    }
+    asked = claims_of.clean_words(words) or claims_of.look_words(claim)
+    got = claims_of.find_hits([child.recording for child in children], asked)
+    made = {
+        (one.get("recording_id"), round(float(one.get("at") or 0)))
+        for one in comparison.findings
+        if one.get("claim_id") == claim_id and one.get("by_hand")
+    }
+    hits = []
+    for hit in got["hits"]:
+        start = starts.get(hit["recording_id"])
+        hits.append(
+            {
+                "recording_id": hit["recording_id"],
+                "recording": hit["recording"],
+                "at": hit["at"],
+                "clock": (
+                    case_chronology.hms(start + hit["at"])
+                    if start is not None
+                    else exports.clock(hit["at"])
+                ),
+                "kind": hit["kind"],
+                "kind_words": "Seen" if hit["kind"] == claims_of.SEEN else "Said",
+                "who": hit["who"],
+                "html": hit["html"],
+                "close": hit["close"],
+                "added": (hit["recording_id"], round(hit["at"])) in made,
+            }
+        )
+    return {
+        "claim": claim_id,
+        "words": asked,
+        "hits": hits,
+        "more": got["more"],
+        "recordings": len(children),
+    }
+
+
+def _hit_words(recording, kind: str, at: float) -> str:
+    """The line said or the thing seen at a hit, as a reading's why."""
+    from core import claims as claims_of
+    from core.assistant import DONE as MOMENT_DONE
+    from core.assistant import Moment
+    from core.jobs import Segment
+
+    if kind == claims_of.SEEN:
+        seen = (
+            Moment.objects.filter(
+                transcript__recording=recording,
+                state=MOMENT_DONE,
+                at__gte=at - 0.1,
+                at__lte=at + 0.1,
+            )
+            .exclude(text="")
+            .first()
+        )
+        return f"Camera: {seen.text}" if seen is not None else ""
+    line = Segment.objects.filter(
+        transcript__recording=recording, start__gte=at - 0.1, start__lte=at + 0.1
+    ).first()
+    if line is None:
+        return ""
+    words = line.english or line.text
+    return f"{line.speaker}: {words}" if line.speaker else words
+
+
+def add_reading(
+    comparison: Comparison, claim_id: str, recording_id, at, says: str, kind: str, *, by
+) -> bool:
+    """A hit of Search for it made a reading by a person (v1.253.0): a row
+    of that recording at that moment which shows the claim or says
+    otherwise, carrying the person's name, with the record's lines beside
+    it. The claim's mark follows. It is the person's own judgement, so the
+    check does not read it; it is taken off again with `take_off`."""
+    from core import claims as claims_of
+
+    claim = _claim(comparison, claim_id) if comparison.by_claim else None
+    if claim is None or says not in (claims_of.SHOWS, claims_of.OTHERWISE):
+        return False
+    try:
+        at = round(float(at), 2)
+        child = (
+            comparison.children.filter(state=DONE, recording_id=recording_id)
+            .select_related("recording", "recording__transcript")
+            .first()
+        )
+    except (TypeError, ValueError, ValidationError):
+        return False
+    if child is None:
+        return False
+    length = float(child.recording.duration_seconds or 0)
+    if at < 0 or (length and at > length + 1):
+        return False
+    if any(
+        one.get("by_hand")
+        and one.get("claim_id") == claim_id
+        and abs(float(one.get("at") or 0) - at) < 1
+        for one in child.findings
+    ):
+        return True
+    row = {
+        "id": uuid.uuid4().hex[:12],
+        "claim_id": claim["id"],
+        "mark": AGREES if says == claims_of.SHOWS else DIFFERS,
+        "page": claim["page"],
+        "n": claim["n"],
+        "paragraph": claim["paragraph"],
+        "claim": claim["claim"],
+        "ask": claim.get("ask", ""),
+        "at": at,
+        "basis": "",
+        "kind": "",
+        "apart": "",
+        "officer_own": False,
+        "why": "",
+        "aside": "",
+        "dismissed": False,
+        "note": "",
+        "note_id": "",
+        "by_hand": by.shown_name,
+    }
+    row["lines"] = claims_of._lines_at(child, _record_rows(_record_for(child)), row)
+    why = _hit_words(child.recording, kind, at)
+    if not why and row["lines"]:
+        nearest = min(row["lines"], key=lambda line: abs(line["at"] - at))
+        why = _LINE_LEAD.sub("", nearest["text"]).strip()
+    row["why"] = " ".join(why.split())[:WHY_MOST]
+    child.findings = sorted(
+        [*child.findings, row],
+        key=lambda one: (one["page"], one["n"], one["at"] or 0),
+    )
+    child.save(update_fields=["findings"])
+    _merge(comparison)
+    return True
+
+
+def take_off(comparison: Comparison, finding_id: str) -> bool:
+    """A reading a person made is taken off again (v1.253.0): the claim's
+    mark follows. Only a reading made by a person can be taken off."""
+    if not (comparison.case_id and comparison.by_claim):
+        return False
+
+    def act(child: Comparison, own: str) -> bool:
+        one = _finding(child, own)
+        if one is None or not one.get("by_hand"):
+            return False
+        child.findings = [row for row in child.findings if row["id"] != own]
+        child.save(update_fields=["findings"])
+        return True
+
+    return bool(_on_child(comparison, finding_id, act))
+
+
 def make_note(comparison: Comparison, finding_id: str, *, at=None, by, request=None):
     """Make it a note (Phase 10 chapter 4, v1.168.0): the claim becomes a note
     on the recording at the moment, in the person's name, saying it came
@@ -2532,7 +2865,10 @@ def word(comparison: Comparison, exported_by: str) -> bytes:
             if whole
             else clock_words(comparison, one.get("at"))
         )
-        cells[4].text = one.get("why", "")
+        from core import claims as claims_of
+
+        apart = claims_of.apart_said(one)
+        cells[4].text = one.get("why", "") + (f" ({apart}.)" if apart else "")
         cells[5].text = one.get("note", "")
     exports.stamp_pages(
         doc, f"{document.title}, {home_name}", "Comparison", document.title

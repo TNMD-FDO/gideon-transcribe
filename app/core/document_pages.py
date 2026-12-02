@@ -295,6 +295,21 @@ def comparison_act(request: HttpRequest, case_id, document_id) -> HttpResponse:
         )
     elif action == "put_back":
         ok = comparison.put_back(made, finding)
+    # Search for it (v1.253.0): a hit made a reading by a person, and one
+    # taken off again.
+    elif action == "add_reading":
+        ok = comparison.add_reading(
+            made,
+            request.POST.get("claim", ""),
+            # Not "recording": that field names the comparison's own home.
+            request.POST.get("on", ""),
+            request.POST.get("at", ""),
+            request.POST.get("says", ""),
+            request.POST.get("kind", ""),
+            by=request.user,
+        )
+    elif action == "take_off":
+        ok = comparison.take_off(made, finding)
     elif action == "make_note":
         at = request.POST.get("at", "")
         moment = chronology.a_moment(at) if at not in ("", None) else None
@@ -320,6 +335,31 @@ def comparison_act(request: HttpRequest, case_id, document_id) -> HttpResponse:
     if not ok:
         raise Http404("no such finding")
     return JsonResponse(comparison.as_json(made, document, home))
+
+
+@login_required
+@require_POST
+def comparison_look(request: HttpRequest, case_id, document_id) -> HttpResponse:
+    """Search for it (Phase 13 chapter 8, v1.253.0): the case's Search over
+    the recordings a whole-case comparison read, for one claim's words or
+    the words a person gives. It answers with hits and keeps nothing."""
+    from django.http import JsonResponse
+
+    from core import comparison
+
+    document = _their_document(request, case_id, document_id)
+    home = _compare_home(request, document, request.POST)
+    made = comparison.of(document, home)
+    found = (
+        comparison.look_json(
+            made, request.POST.get("claim", ""), request.POST.get("words", "")
+        )
+        if made is not None
+        else None
+    )
+    if found is None:
+        raise Http404("no such claim")
+    return JsonResponse(found)
 
 
 def _moment_from_words(typed: str, home) -> float | None:

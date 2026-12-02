@@ -313,10 +313,22 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
     stay = by_words["The passenger was told to stay"]
     assert stay["mark"] == "agrees" and stay["strip"] == ["none", "shows", "officer"]
     assert stay["lead"] == "1 recording shows it"
-    assert stay["rest"] == ["2 were not there"]
+    assert stay["rest"] == ["an officer says so on 1", "1 was not there"]
+    # Nothing found (v1.253.0): the claim was searched for again by its own
+    # longer words, which no recording says, so nothing was read.
     reyes = by_words["Reyes stood at the passenger door"]
-    assert reyes["mark"] == "not_on_camera" and reyes["strip"] == ["none"] * 3
-    assert reyes["lead"] == "No recording shows it" and reyes["rest"] == []
+    assert reyes["mark"] == "not_found" and reyes["strip"] == ["none"] * 3
+    assert reyes["lead"] == "Nothing found on the 3 recordings read"
+    assert reyes["rest"] == []
+    assert reyes["looked"] == {
+        "words": ["passenger", "reyes", "stood"],
+        "hits": 0,
+        "read": 0,
+        "found": 0,
+    }
+    assert "looked" not in bag and "looked" not in stay
+    assert made.together["searched"]["claims"] == 1
+    assert made.together["searched"]["found"] == 0
     # The row most worth playing, and the record's lines beside it.
     best = next(one for one in made.findings if one["id"] == bag["best"])
     assert best["recording"] == "BWC2-1" and best["clock_words"].startswith("7 Jun")
@@ -328,12 +340,22 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
     assert told["counts"] == {
         "agrees": 1,
         "differs": 1,
-        "not_on_camera": 1,
+        "officer_says_so": 0,
+        "not_found": 1,
         "not_in_report": 0,
     }
+    assert [mark["words"] for mark in told["marks"]] == [
+        "Agrees",
+        "Differs",
+        "Officer says so",
+        "Not found",
+        "Not in the report",
+    ]
+    assert told["look_url"].endswith(f"/document/{report.pk}/comparison/look")
     assert told["recordings"] == ["BWC2-1", "Call", "BWC2-2"]
     assert (
         "3 claims read from the report, each asked of 3 recordings; 1 claim "
+        "with nothing found searched for again by its words; 1 claim "
         "read again with every recording's lines together, 1 reading set aside"
     ) in told["words"]
     states = {one["recording"] + one["mark"]: one["state"] for one in told["findings"]}
@@ -341,7 +363,7 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
         "Callagrees": "shows",
         "BWC2-1differs": "otherwise",
         "BWC2-2differs": "aside",
-        "BWC2-2not_on_camera": "officer",
+        "BWC2-2officer_says_so": "officer",
     }
     aside = next(one for one in told["findings"] if one["state"] == "aside")
     assert aside["aside_why"] == "another person"
@@ -362,6 +384,8 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
     whole = Row.objects.get(event="Comparison run", details__whole_case=True)
     assert whole.details["recordings"] == 3 and whole.details["read"] == 3
     assert whole.details["claims"] == 3 and whole.details["left_out"] == 1
+    assert whole.details["searched"] == 1 and whole.details["found_by_search"] == 0
+    assert whole.details["officer_says_so"] == 0 and whole.details["not_found"] == 1
     assert Row.objects.filter(event="Comparison run").count() == 4
     readings = [
         row.details.get("reading")
@@ -373,7 +397,7 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
     # The Documents tab counts the claims and opens the Comparison page.
     signed_in(client, person)
     page = client.get(f"/case/{a_case.pk}?tab=documents").content.decode()
-    assert "3 claims: 1 agree, 1 differ, 1 not on camera" in page
+    assert "3 claims: 1 agree, 1 differ, 0 officer says so, 1 not found" in page
     assert f"/document/{report.pk}/comparison/page?against=case" in page
     old = client.get(f"/case/{a_case.pk}?tab=documents&compare={report.pk}")
     assert old.status_code == 302 and old.url.endswith("/comparison/page?against=case")
@@ -386,15 +410,16 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
     bag = next(one for one in got["claims"] if one["id"] == bag["id"])
     assert bag["otherwise"] == 2 and bag["aside"] == 0
     # A person sets a reading aside (Dismiss on the row), and both: the
-    # claim falls to Not on camera, since nothing standing shows it.
+    # claim falls to Not found, since nothing standing shows it.
     for one in got["findings"]:
         if one["claim_id"] == bag["id"]:
             got2 = client.post(
                 act, {"case": str(a_case.pk), "action": "dismiss", "finding": one["id"]}
             ).json()
     bag = next(one for one in got2["claims"] if one["id"] == bag["id"])
-    assert bag["mark"] == "not_on_camera" and bag["aside"] == 2
-    assert got2["counts"]["differs"] == 0 and got2["counts"]["not_on_camera"] == 2
+    assert bag["mark"] == "not_found" and bag["aside"] == 2
+    assert bag["lead"] == "Nothing found on the 3 recordings read"
+    assert got2["counts"]["differs"] == 0 and got2["counts"]["not_found"] == 2
     hand = next(one for one in got2["findings"] if one["id"] == best["id"])
     assert hand["state"] == "aside" and hand["aside_why"] == "set aside here"
     client.post(
@@ -444,8 +469,9 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
     )
     # The export reads down the page (v1.250.0): what to look at first, the
     # claim a recording says otherwise on in full with a still of its moment,
-    # the claim the recordings agree on with one, the claim on no recording,
-    # and how it was read. No table of six columns.
+    # the claim the recordings agree on with one, the claim nothing was found
+    # for with the words it was searched by, and how it was read. No table
+    # of six columns.
     taken = []
 
     def grab(source, folder, times, *, height, timeout=0, up=False):
@@ -463,14 +489,25 @@ def test_the_case_run_reads_the_claims_once_and_joins_the_recordings(
         "In short",
         "Where the recordings say otherwise",
         "Where the recordings agree",
-        "On no recording",
+        "Not found",
         "How this was read",
     )
+    assert "On no recording" not in text and "An officer says so" not in text
     assert [text.index(part) for part in parts] == sorted(
         text.index(part) for part in parts
     )
-    assert "3 claims were read off the report: 1 differs, 1 agrees, 1 is on no" in text
-    assert "3 claims: 1 agree, 1 differ, 1 not on camera" in text
+    assert (
+        "3 claims were read off the report: 1 differs, 1 agrees, 0 rest on an "
+        "officer's word alone, and nothing was found for 1."
+    ) in text
+    assert "3 claims: 1 agree, 1 differ, 0 officer says so, 1 not found" in text
+    assert "nothing said or seen was found for them" in text
+    assert "Searched for: passenger, reyes, stood." in text
+    assert (
+        "Searched again: 1 claim with nothing found, by the claim's words and "
+        "other words for the same thing in the recordings read; 0 readings "
+        "found that way."
+    ) in text
     assert "Read on 3 of 4 recordings" in text
     # The claim that differs: the report's words, the reading with its clock
     # and how far in, what it rests on, the record's line, the reading set
@@ -639,14 +676,45 @@ def test_the_rows_a_recording_may_and_may_not_give(person, a_case):
     assert row(n=1, answer="shows", basis="none", at="00:00:05") == (None, "")
     # An officer's words alone: where the say-so is, never an agreement.
     one, _ = row(n=2, answer="shows", at="00:00:09", basis="officer", why="He says so.")
-    assert one["mark"] == "not_on_camera"
+    assert one["mark"] == "officer_says_so" and one["officer_own"] is False
     assert one["why"] == "An officer's words alone: He says so."
     assert row(n=2, answer="shows", basis="officer", at="") == (None, "")
-    # Otherwise on trivia is dropped and counted; without a time, too.
-    assert row(n=1, answer="otherwise", at="00:00:05", kind="colour") == (
-        None,
-        "on colour alone",
+    # Otherwise on a small thing alone is the same thing on the recording
+    # (v1.253.0; dropped until then): it shows the claim, apart on that thing,
+    # in the reading's words where it gave them. Without a time it is no row.
+    one, why = row(n=1, answer="otherwise", at="00:00:05", kind="colour")
+    assert one["mark"] == "agrees" and one["apart"] == "colour" and why == ""
+    assert claims.apart_of(one) == {"label": "Apart only on the colour", "words": ""}
+    assert claims.apart_said(one) == "Apart only on the colour"
+    one, _ = row(
+        n=1,
+        answer="otherwise",
+        at="00:00:05",
+        kind="colour",
+        apart="red in the report, maroon on the camera",
     )
+    assert claims.apart_said(one) == (
+        "Apart only on the colour: red in the report, maroon on the camera"
+    )
+    # Another word for the same thing shows the claim and says both wordings.
+    one, _ = row(
+        n=1,
+        answer="shows",
+        at="00:00:05",
+        basis="picture",
+        kind="thing",
+        apart="satchel in the report, bag on the recording",
+    )
+    assert one["mark"] == "agrees"
+    assert claims.apart_of(one) == {
+        "label": "In other words",
+        "words": "satchel in the report, bag on the recording",
+    }
+    # What a reading that says otherwise is apart on is not kept: it differs.
+    one, _ = row(n=1, answer="otherwise", at="00:00:05", kind="act", apart="x")
+    assert one["mark"] == "differs" and one["apart"] == ""
+    assert claims.apart_of(one) is None
+    assert row(n=1, answer="otherwise", at="", kind="colour")[1] == comparison.NO_TIME
     assert row(n=1, answer="otherwise", at="", kind="act")[1] == comparison.NO_TIME
     assert row(n=1, answer="otherwise", at="00:59:00")[1] == comparison.NO_TIME
     one, _ = row(n=1, answer="otherwise", at="00:00:05", kind="act", basis="person")
@@ -659,9 +727,7 @@ def test_the_rows_a_recording_may_and_may_not_give(person, a_case):
     assert row(taken, n=1, answer="shows", at="00:00:05", basis="picture")[0]
     assert row(taken, n=1, answer="otherwise", at="00:00:06")[1] == comparison.TWIN
     # The check writes the same words the row does for an officer's say-so.
-    import inspect
-
-    assert claims.OFFICER_ALONE in inspect.getsource(comparison._check)
+    assert comparison.OFFICER_ALONE == claims.OFFICER_ALONE
 
 
 def test_the_join_marks_a_claim_by_what_stands():
@@ -707,13 +773,56 @@ def test_the_join_marks_a_claim_by_what_stands():
     assert got["mark"] == "agrees" and got["lead"] == "2 recordings show it"
     assert got["rest"] == ["1 set aside", "1 was not there"] and got["best"] == "3"
     assert got["strip"] == ["shows", "aside", "shows", "none"]
-    # An officer's say-so alone, and nothing at all: Not on camera.
-    (got,) = claims.join([claim], [row("1", "not_on_camera", "a")], read)
-    assert got["mark"] == "not_on_camera"
-    assert got["rest"] == ["an officer says so on 1"] and got["best"] == "1"
+    # An officer's say-so alone is Officer says so, and nothing at all is
+    # Not found (v1.253.0): two marks where there was one.
+    (got,) = claims.join([claim], [row("1", "officer_says_so", "a")], read)
+    assert got["mark"] == "officer_says_so"
+    assert got["lead"] == "An officer says so on 1 recording"
+    assert got["rest"] == ["no recording shows it"] and got["best"] == "1"
+    assert got["strip"] == ["officer", "none", "none", "none"]
     (got,) = claims.join([claim], [row("1", "agrees", "a", dismissed=True)], read)
-    assert got["mark"] == "not_on_camera" and got["rest"] == ["1 set aside"]
+    assert got["mark"] == "not_found" and got["rest"] == ["1 set aside"]
+    assert got["lead"] == "Nothing found on the 4 recordings read"
     assert got["best"] == ""
+    (got,) = claims.join([claim], [], read)
+    assert got["mark"] == "not_found" and got["rest"] == [] and got["apart"] == []
+    # A claim that agrees says where an officer tells it too, what its
+    # readings are apart from it on, each said once, and when every reading
+    # that shows it is the officer's own words.
+    (got,) = claims.join(
+        [claim],
+        [
+            row("1", "agrees", "a", apart="colour"),
+            row("2", "agrees", "b", apart="colour"),
+            row("3", "agrees", "c", apart="bag for satchel", kind="thing"),
+            row("4", "officer_says_so", "d"),
+        ],
+        read,
+    )
+    assert got["mark"] == "agrees" and got["lead"] == "3 recordings show it"
+    assert got["rest"] == ["an officer says so on 1"]
+    assert got["apart"] == [
+        {"label": "Apart only on the colour", "words": ""},
+        {"label": "In other words", "words": "bag for satchel"},
+    ]
+    (got,) = claims.join(
+        [claim], [row("1", "agrees", "a", basis="officer", officer_own=True)], read
+    )
+    assert got["mark"] == "agrees" and got["rest"] == [
+        "the officer's own words",
+        "3 were not there",
+    ]
+    # A comparison made before v1.253.0 is joined as it was then.
+    (got,) = claims.join([claim], [row("1", "not_on_camera", "a")], read, old=True)
+    assert got["mark"] == "not_on_camera" and got["lead"] == "No recording shows it"
+    assert got["rest"] == ["an officer says so on 1"] and got["best"] == "1"
+    (got,) = claims.join(
+        [claim],
+        [row("1", "agrees", "a"), row("2", "not_on_camera", "b")],
+        read,
+        old=True,
+    )
+    assert got["rest"] == ["3 were not there"]
     # The last reading acts only where both of its readings agree.
     assert claims._together_verdict({"same": "another_moment"}) == "another moment"
     assert claims._together_verdict({"same": "yes", "record": "lacks"}) == (
@@ -869,9 +978,508 @@ def test_the_words_of_a_moment_and_of_the_opening_line():
     assert "".join(comparison_word.in_short(0, 0, 1)) == (
         "1 claim was read off the report: 0 differ, 0 agree, 1 is on no recording."
     )
+    assert "".join(comparison_word.in_short(1, 2, 3, 1)) == (
+        "7 claims were read off the report: 1 differs, 2 agree, 1 rests on an "
+        "officer's word alone, and nothing was found for 3."
+    )
     # The two settings, on the Documents page under the comparison.
     stills = settings_store.definition("documents_compare_stills")
     most = settings_store.definition("documents_compare_stills_most")
     assert stills.default is True and stills.needs == "documents_compare"
     assert most.default == 60 and most.needs == "documents_compare_stills"
     assert stills.page == most.page == settings_store.definition("documents").page
+
+
+# Marks that say what was found (Phase 13 chapter 8, v1.253.0) ------------------------
+
+WORDED_CLAIMS = json.dumps(
+    {
+        "claims": [
+            {
+                "page": 1,
+                "paragraph": 3,
+                "claim": "The driver agreed to a search of the car",
+                "ask": "The driver agreed to a search of the car",
+                "conclusion": "",
+                "officer_said": False,
+                "look": ["Search", "look", "consent", "look", "x"],
+            },
+            {
+                "page": 1,
+                "paragraph": 1,
+                "claim": "The satchel contained narcotics",
+                "ask": "Something was taken out of the satchel",
+                "conclusion": "narcotics",
+                "officer_said": False,
+                "look": ["satchel", "bag"],
+            },
+            {
+                "page": 2,
+                "paragraph": 2,
+                "claim": "Officer Hale told the driver to step out",
+                "officer_said": True,
+                "look": [],
+            },
+        ],
+        "days": [],
+    }
+)
+
+
+def worded(monkeypatch, recording_answer: str, passages: dict):
+    """The engine for a run whose claims carry the v1.253.0 fields: the
+    claims, the one recording's answers, and a passages answer by the words
+    of the claim it is asked about; "more" to anything else."""
+    monkeypatch.setattr(engine, "is_reachable", lambda: True)
+    monkeypatch.setattr(engine, "address", lambda: "http://gideon-generator:8000/v1")
+    asked = []
+
+    def complete(messages, **options):
+        user = messages[-1]["content"]
+        asked.append(user)
+        text = "more"
+        if "List the claims these pages make" in user:
+            text = WORDED_CLAIMS
+        elif "Answer for each passage on its lines alone" in user:
+            for words, answer in passages.items():
+                if words in user:
+                    text = answer
+                    break
+        elif "The report's claims, numbered:" in user:
+            text = recording_answer
+        return {
+            "text": text,
+            "finish_reason": "stop",
+            "input_tokens": 1,
+            "output_tokens": 1,
+            "model": "m",
+        }
+
+    monkeypatch.setattr(engine, "complete", complete)
+    return asked
+
+
+def test_a_claim_says_what_it_was_asked_as_and_is_searched_for_again(
+    person, a_case, client, monkeypatch
+):
+    """The maintainer, 2026-12-02: Not on camera stood for three things, and
+    a report's word (a satchel that "contained narcotics") need not be the
+    recording's (a bag, a packet lifted out). A claim is asked as a recording
+    can hold it and keeps the report's conclusion beside it; what an officer
+    said is shown by the officer saying it; and a claim nothing was found
+    for is searched for again by its words before the page says Not found."""
+    cam = video(
+        person,
+        a_case,
+        "BWC2-1",
+        lines=(
+            (5.0, "Step out of the vehicle for me."),
+            (10.0, "Mind if I take a look in the car?"),
+            (14.0, "I would rather you did not."),
+            (30.0, "There is a bag on the back seat."),
+        ),
+    )
+    report = a_report(person, a_case, {"recording": cam})
+    settings_store.set_to("documents_compare_stills", False)
+    # The claims in the report's order: 1 the satchel, 2 the search, 3 what
+    # the officer said. The recording answers only the third, in the
+    # officer's own words; the search finds a line for each of the others.
+    asked = worded(
+        monkeypatch,
+        answers((3, "shows", "00:00:05", "officer", "He tells him to step out.")),
+        {
+            "taken out of the satchel": json.dumps(
+                {"passages": [{"n": 1, "answer": "neither"}]}
+            ),
+            "agreed to a search": json.dumps(
+                {
+                    "passages": [
+                        {
+                            "n": 1,
+                            "answer": "otherwise",
+                            "at": "00:00:14",
+                            "basis": "person",
+                            "kind": "words",
+                            "why": "He says he would rather they did not.",
+                        },
+                        {"n": 9, "answer": "shows", "at": "00:00:10"},
+                    ]
+                }
+            ),
+        },
+    )
+    made = comparison.ask_for(report, a_case, by=person)
+    comparison.compare_for_case(made.pk)
+    made.refresh_from_db()
+    assert made.state == "done" and made.old_marks() is False
+    satchel, search, said = made.claims
+    # What the first reading gave: the claim as a recording can hold it and
+    # the report's word beside it, only where a conclusion was left out; the
+    # words to search by, each once, in lower case, none of one letter.
+    assert satchel["ask"] == "Something was taken out of the satchel"
+    assert satchel["conclusion"] == "narcotics" and satchel["look"] == [
+        "satchel",
+        "bag",
+    ]
+    assert search["ask"] == "" and search["conclusion"] == ""
+    assert search["look"] == ["search", "look", "consent"]
+    assert said["officer_said"] is True and satchel["officer_said"] is False
+    # The recording was asked the claim as it can hold it, and told which
+    # claim is what an officer said.
+    listed = next(one for one in asked if "The report's claims, numbered:" in one)
+    assert (
+        "1. (page 1, paragraph 1) Something was taken out of the satchel "
+        "[conclusion left out]"
+    ) in listed
+    assert "The satchel contained narcotics" not in listed
+    assert (
+        "3. (page 2, paragraph 2) Officer Hale told the driver to step out "
+        "[an officer said]"
+    ) in listed
+    assert "holds the thing under another word" in listed
+    # What an officer said is shown by the officer saying it: Agrees, and
+    # the check does not move it for resting on an officer's words.
+    assert said["mark"] == "agrees" and said["rest"] == ["the officer's own words"]
+    own = next(one for one in made.findings if one["claim_id"] == said["id"])
+    assert own["officer_own"] is True and own["basis"] == "officer"
+    assert not own["why"].startswith(claims.OFFICER_ALONE)
+    # Searched again: each claim with no row, by its words; a passage a hit
+    # with the recording's own lines, read once; what it finds is a row,
+    # marked as found by the search.
+    readings = [one for one in asked if "Answer for each passage" in one]
+    assert len(readings) == 2
+    first = next(one for one in readings if "taken out of the satchel" in one)
+    assert "The claim, as a recording can hold it: Something was taken out" in first
+    assert "The report's own sentence: The satchel contained narcotics" in first
+    assert 'A word of that sentence ("narcotics") is a conclusion' in first
+    assert "Passage 1\nRecording: BWC2-1\nFound by the word: bag" in first
+    assert "There is a bag on the back seat." in first
+    assert satchel["mark"] == "not_found"
+    assert satchel["looked"] == {
+        "words": ["satchel", "bag"],
+        "hits": 1,
+        "read": 1,
+        "found": 0,
+    }
+    assert search["mark"] == "differs" and search["looked"]["found"] == 1
+    assert search["looked"]["words"] == ["search", "look", "consent"]
+    found = next(one for one in made.findings if one["claim_id"] == search["id"])
+    assert found["looked"] is True and found["at"] == 14.0
+    assert found["why"] == "He says he would rather they did not."
+    assert any("I would rather you did not." in line["raw"] for line in found["lines"])
+    assert "looked" not in said
+    assert made.together["searched"] == {
+        "claims": 2,
+        "hits": 2,
+        "read": 2,
+        "found": 1,
+        # Two passages read, and the row found checked twice as every row is.
+        "calls": 4,
+        "unread": 0,
+    }
+    told = comparison.as_json(made, report, a_case)
+    assert (
+        "2 claims with nothing found searched for again by their words, 1 "
+        "reading found that way"
+    ) in told["words"]
+    assert told["counts"] == {
+        "agrees": 1,
+        "differs": 1,
+        "officer_says_so": 0,
+        "not_found": 1,
+        "not_in_report": 0,
+    }
+    # The audit: counts alone, and the search has a row of its own.
+    row = Row.objects.get(event="AI assistant call", details__reading="search")
+    assert row.details["claims"] == 2 and row.details["found"] == 1
+    whole = Row.objects.get(event="Comparison run", details__whole_case=True)
+    assert whole.details["searched"] == 2 and whole.details["found_by_search"] == 1
+    # Search for it: the case's Search over the recordings read, by the
+    # claim's words or the words a person gives; nothing is kept.
+    signed_in(client, person)
+    base = f"/case/{a_case.pk}/document/{report.pk}"
+    look = f"{base}/comparison/look"
+    act = f"{base}/comparison/act"
+    before = Row.objects.count()
+    got = client.post(
+        look, {"case": str(a_case.pk), "claim": satchel["id"], "words": ""}
+    ).json()
+    assert got["words"] == ["satchel", "bag"] and got["recordings"] == 1
+    assert [
+        (hit["recording"], hit["at"], hit["kind_words"]) for hit in got["hits"]
+    ] == [("BWC2-1", 30.0, "Said")]
+    hit = got["hits"][0]
+    assert hit["who"] == "Officer Hale" and "<mark>bag</mark>" in hit["html"]
+    assert hit["added"] is False and hit["recording_id"] == str(cam.pk)
+    got = client.post(
+        look, {"case": str(a_case.pk), "claim": satchel["id"], "words": "Seat, nothing"}
+    ).json()
+    assert got["words"] == ["seat", "nothing"] and len(got["hits"]) == 1
+    missing = client.post(look, {"case": str(a_case.pk), "claim": "nope", "words": ""})
+    assert missing.status_code == 404
+    # A hit made a reading by a person: a row of that recording at that
+    # moment with the line said there, carrying their name; the claim's
+    # mark follows. A second press on the same moment adds nothing.
+    fields = {
+        "case": str(a_case.pk),
+        "action": "add_reading",
+        "claim": satchel["id"],
+        "on": str(cam.pk),
+        "at": "30.0",
+        "says": "shows",
+        "kind": "said",
+    }
+    got = client.post(act, fields).json()
+    now = next(one for one in got["claims"] if one["id"] == satchel["id"])
+    assert now["mark"] == "agrees" and now["lead"] == "1 recording shows it"
+    mine = next(one for one in got["findings"] if one["claim_id"] == satchel["id"])
+    assert mine["by_hand"] == "asker" and mine["state"] == "shows"
+    assert mine["why"] == "Officer Hale: There is a bag on the back seat."
+    assert mine["ask"] == "Something was taken out of the satchel"
+    assert len(client.post(act, fields).json()["findings"]) == len(got["findings"])
+    again = client.post(
+        look, {"case": str(a_case.pk), "claim": satchel["id"], "words": "bag"}
+    ).json()
+    assert again["hits"][0]["added"] is True
+    for bad in (
+        {"says": "perhaps"},
+        {"claim": "nope"},
+        {"on": "not-a-recording"},
+        {"at": "soon"},
+        {"at": "99999"},
+    ):
+        assert client.post(act, {**fields, **bad}).status_code == 404
+    # A person's mark writes no audit row, as their other marks write none.
+    assert Row.objects.count() == before
+    # The Word export says all of it: the claim as asked, the report's
+    # conclusion, who found a reading, and what was searched again.
+    text, _ = word_of(client.get(f"{base}/comparison/export?case={a_case.pk}").content)
+    assert "Asked of the recordings as: Something was taken out of the satchel" in text
+    assert "The report’s conclusion" not in text  # straight, as the app writes
+    assert "The report's conclusion, “narcotics”, is not something" in text
+    assert "Found by asker." in text and "Found by searching again." in text
+    assert (
+        "3 claims were read off the report: 1 differs, 2 agree, 0 rest on an "
+        "officer's word alone, and nothing was found for 0."
+    ) in text
+    assert "Searched again: 2 claims with nothing found" in text
+    assert "1 reading found that way." in text
+    # Taken off again, the claim is Not found once more; only a reading a
+    # person made can be taken off.
+    refused = client.post(
+        act, {"case": str(a_case.pk), "action": "take_off", "finding": found["id"]}
+    )
+    assert refused.status_code == 404
+    got = client.post(
+        act, {"case": str(a_case.pk), "action": "take_off", "finding": mine["id"]}
+    ).json()
+    now = next(one for one in got["claims"] if one["id"] == satchel["id"])
+    assert now["mark"] == "not_found"
+    text, _ = word_of(client.get(f"{base}/comparison/export?case={a_case.pk}").content)
+    assert "Not found" in text and "Searched for: satchel, bag." in text
+    # Nothing of a claim, a line or a searched word is in the audit rows.
+    for one in Row.objects.all():
+        said_there = json.dumps(one.details).lower()
+        assert "satchel" not in said_there and "bag" not in said_there
+    # A search that the database refuses changes nothing: the run finishes.
+    from django.db import DatabaseError
+
+    def broken(*a, **k):
+        raise DatabaseError("no")
+
+    monkeypatch.setattr(claims, "search_again", broken)
+    again = comparison.ask_for(report, a_case, by=person)
+    comparison.compare_for_case(again.pk)
+    again.refresh_from_db()
+    assert again.state == "done" and again.together["searched"]["claims"] == 0
+    assert [one["mark"] for one in again.claims] == ["not_found", "not_found", "agrees"]
+
+
+def test_an_officers_say_so_is_its_own_mark_and_reads_down_the_page(
+    person, a_case, client, monkeypatch
+):
+    cam = video(person, a_case, "BWC2-1", lines=((20.0, "He told me it was his."),))
+    report = a_report(person, a_case, {"recording": cam})
+    settings_store.set_to("documents_compare_stills", False)
+    worded(
+        monkeypatch,
+        answers(
+            (2, "shows", "00:00:20", "officer", "The officer recounts it."),
+            (1, "otherwise", "00:00:20", "picture", "A maroon one."),
+        ),
+        {},
+    )
+    made = comparison.ask_for(report, a_case, by=person)
+    comparison.compare_for_case(made.pk)
+    made.refresh_from_db()
+    satchel, search, said = made.claims
+    # An officer telling it, and nothing else: Officer says so, never Agrees.
+    assert search["mark"] == "officer_says_so"
+    assert search["lead"] == "An officer says so on 1 recording"
+    assert search["rest"] == ["no recording shows it"] and "looked" not in search
+    # The claim an officer said was searched for and nothing was read.
+    assert said["mark"] == "not_found" and said["looked"]["hits"] == 0
+    assert said["looked"]["words"] == ["driver"]
+    signed_in(client, person)
+    page = client.get(f"/case/{a_case.pk}?tab=documents").content.decode()
+    assert "3 claims: 0 agree, 1 differ, 1 officer says so, 1 not found" in page
+    text, _ = word_of(
+        client.get(
+            f"/case/{a_case.pk}/document/{report.pk}/comparison/export?case={a_case.pk}"
+        ).content
+    )
+    parts = (
+        "Where the recordings say otherwise",
+        "An officer says so",
+        "Not found",
+        "How this was read",
+    )
+    assert [text.index(part) for part in parts] == sorted(
+        text.index(part) for part in parts
+    )
+    assert "the only thing on the recordings read is an officer telling it" in text
+    assert (
+        "3 claims were read off the report: 1 differs, 0 agree, 1 rests on an "
+        "officer's word alone, and nothing was found for 1."
+    ) in text
+    assert "Searched for: driver." in text
+
+
+def test_a_by_claim_comparison_from_before_keeps_not_on_camera(person, a_case, client):
+    """A comparison made before v1.253.0 is drawn, counted and exported with
+    the mark it was made with, until Compare again."""
+    first = video(person, a_case, "BWC2-1", lines=((20.0, "He said it was his."),))
+    report = a_report(person, a_case, {"recording": first})
+    claim = {
+        "id": "c1",
+        "page": 1,
+        "n": 3,
+        "paragraph": "P",
+        "claim": "The bag was his",
+        "dismissed": False,
+        "note": "",
+        "mark": "not_on_camera",
+    }
+    parent = Comparison.objects.create(
+        document=report,
+        case=a_case,
+        state="done",
+        by_claim=True,
+        claims=[claim, {**claim, "id": "c2", "claim": "Nothing at all"}],
+        cameras_used=["BWC2-1"],
+    )
+    Comparison.objects.create(
+        document=report,
+        recording=first,
+        parent=parent,
+        state="done",
+        by_claim=True,
+        findings=[
+            {
+                "id": "f1",
+                "claim_id": "c1",
+                "mark": "not_on_camera",
+                "page": 1,
+                "n": 3,
+                "paragraph": "P",
+                "claim": "The bag was his",
+                "at": 20.0,
+                "basis": "officer",
+                "kind": "words",
+                "why": "An officer's words alone: he says so.",
+                "aside": "",
+                "dismissed": False,
+                "note": "",
+                "note_id": "",
+            }
+        ],
+    )
+    comparison._merge(parent)
+    parent.refresh_from_db()
+    assert parent.old_marks() is True
+    assert [one["mark"] for one in parent.claims] == ["not_on_camera"] * 2
+    assert parent.claims[0]["lead"] == "No recording shows it"
+    assert parent.claims[0]["rest"] == ["an officer says so on 1"]
+    told = comparison.as_json(parent, report, a_case)
+    assert [mark["key"] for mark in told["marks"]] == [
+        "agrees",
+        "differs",
+        "not_on_camera",
+        "not_in_report",
+    ]
+    assert told["counts"]["not_on_camera"] == 2 and "not_found" not in told["counts"]
+    assert told["claims"][0]["mark_words"] == "Not on camera"
+    assert comparison.claims_words(parent.counts()) == (
+        "2 claims: 0 agree, 0 differ, 2 not on camera"
+    )
+    signed_in(client, person)
+    settings_store.set_to("documents_compare_stills", False)
+    text, _ = word_of(
+        client.get(
+            f"/case/{a_case.pk}/document/{report.pk}/comparison/export?case={a_case.pk}"
+        ).content
+    )
+    assert "On no recording" in text and "2 are on no recording." in text
+    assert "Not found" not in text and "An officer says so" not in text
+
+
+def test_the_page_says_the_new_marks_and_searches(person):
+    """The page's script and styles for Phase 13 chapter 8: the two marks,
+    what a claim was asked as, the report's conclusion, the other word, and
+    Search for it with a hit made a reading and taken off again."""
+    from pathlib import Path
+
+    static = Path(__file__).resolve().parents[1] / "static"
+    script = (static / "report-panel.js").read_text(encoding="utf-8")
+    for words in (
+        'officer: "officer_says_so"',
+        "Asked of the recordings as:",
+        "The report&#39;s conclusion:",
+        "The officer&#39;s own words.",
+        "The report&#39;s words differ",
+        "Searched for when the comparison was made",
+        ">Search for it</button>",
+        "It does not search by meaning.",
+        "This shows it",
+        "This says otherwise",
+        "Take it off",
+        "found by searching again",
+        "C.look_url" if "C.look_url" in script else "kept.state.look_url",
+        "<i class='officer'></i>an officer says so",
+    ):
+        assert words in script, words
+    for action in ("add_reading", "take_off"):
+        assert f'action: "{action}"' in script
+    # The incident's own word stays the incident's: the claim's is Search.
+    assert "Look for it" not in script
+    assert "Not on camera" not in script
+    assert "Not on camera" not in (static / "preview.js").read_text(encoding="utf-8")
+    styles = (static / "app.css").read_text(encoding="utf-8")
+    for rule in (
+        ".pill.mark.officer_says_so",
+        ".pill.mark.not_found",
+        ".shelf-cmp .bar i.officer_says_so",
+        ".cams i.officer",
+        ".cmp-look",
+        ".cmp-hits li",
+        ".cmp-said.conclusion",
+    ):
+        assert rule in styles, rule
+    # The wording the readings are given.
+    from core import prompts
+
+    assert '"apart": ""' in prompts.COMPARISON_ASK_FORMAT
+    assert '"look"' in prompts.COMPARISON_CLAIMS_FORMAT
+    assert '"officer_said"' in prompts.COMPARISON_CLAIMS_FORMAT
+    assert '"passages"' in prompts.COMPARISON_PASSAGES_FORMAT
+    assert comparison.MARK_WORDS["officer_says_so"] == "Officer says so"
+    assert comparison.MARK_WORDS["not_found"] == "Not found"
+    assert claims.clean_words("  Bag , bag,a, back seat ,") == ["bag", "back seat"]
+    assert claims.clean_words(["x" * 41, "ok"]) == ["ok"]
+    assert len(claims.clean_words([f"word{n}" for n in range(12)])) == claims.LOOK_WORDS
+    assert claims.look_words({"claim": "The driver walked towards the harbour"}) == [
+        "harbour",
+        "towards",
+        "driver",
+        "walked",
+    ]

@@ -400,6 +400,11 @@ urlpatterns = [
         name="document-comparison-act",
     ),
     path(
+        "case/<uuid:case_id>/document/<uuid:document_id>/comparison/look",
+        document_pages.comparison_look,
+        name="document-comparison-look",
+    ),
+    path(
         "case/<uuid:case_id>/document/<uuid:document_id>/comparison/page",
         document_pages.comparison_page,
         name="document-comparison-page",

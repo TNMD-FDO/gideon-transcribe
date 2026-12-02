@@ -2284,7 +2284,10 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 .compare-rows tr.dismissed .claim { text-decoration: line-through; }
 .pill.mark.agrees { background: color-mix(in srgb, var(--ok) 22%, transparent); }
 .pill.mark.differs { background: color-mix(in srgb, var(--warn) 28%, transparent); }
-.pill.mark.not_on_camera { background: var(--surface-2); }
+.pill.mark.not_on_camera, .pill.mark.not_found { background: var(--surface-2); }
+/* Officer says so (v1.253.0): the accent, outlined, so it is told from Not in
+ * the report beside it on an incident's comparison. */
+.pill.mark.officer_says_so { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .pill.mark.not_in_report { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .search-kinds .pill.differs.on { outline: 2px solid var(--warn); }
 @media (max-width: 900px) { .doc-body { grid-template-columns: 1fr; } .doc-words { position: static; max-height: none; } }
@@ -4511,7 +4514,8 @@ button.link { background: none; border: 0; padding: 0; font: inherit; color: var
 .shelf-cmp .bar i { display: block; height: 100%; }
 .shelf-cmp .bar i.agrees { background: var(--ok); }
 .shelf-cmp .bar i.differs { background: var(--warn); }
-.shelf-cmp .bar i.not_on_camera { background: var(--muted); }
+.shelf-cmp .bar i.not_on_camera, .shelf-cmp .bar i.not_found { background: var(--muted); }
+.shelf-cmp .bar i.officer_says_so { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
 .shelf-cmp .bar i.not_in_report { background: var(--accent); }
 .compare-against { margin-top: 6px; display: inline-block; }
 .compare-against > ul { min-width: 18rem; }
@@ -5048,6 +5052,7 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .cams i, .cams-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line); background: var(--surface); box-sizing: border-box; }
 .cams i.shows, .cams-key i.shows { background: var(--ok); border-color: var(--ok); }
 .cams i.otherwise, .cams-key i.otherwise { background: var(--warn); border-color: var(--warn); }
+.cams i.officer, .cams-key i.officer { background: var(--accent-soft); border-color: var(--accent); }
 .cams i.aside, .cams-key i.aside { background: repeating-linear-gradient(135deg, var(--surface) 0 2px, var(--muted) 2px 4px); border-color: var(--muted); }
 .cams-key { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; vertical-align: -1px; }
 .claim-rows td.t .cite { font-family: var(--sans); }
@@ -5056,6 +5061,36 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .compare-rows .ev.shows { border-left-color: var(--ok); }
 .compare-rows .ev.otherwise { border-left-color: var(--warn); }
 .compare-rows .ev.aside { border-left-color: var(--muted); }
+.compare-rows .ev.officer { border-left-color: var(--accent); }
+.compare-rows .by { color: var(--accent); font-weight: 600; white-space: nowrap; }
+/* What a claim was asked as, the other word a recording used, the report's
+ * conclusion (Phase 13 chapter 8, v1.253.0). */
+.claim-rows .cmp-asked { margin: 0 0 3px; }
+.claim-rows .cmp-asked b { color: var(--text); font-weight: 600; }
+.compare-rows .cmp-said { margin: 5px 0 0; padding: 5px 9px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--surface-2); line-height: 1.45; }
+.compare-rows .cmp-said b { font-weight: 600; }
+.compare-rows .cmp-said .w { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; }
+.compare-rows .cmp-said.conclusion { border-left: 3px solid var(--warn); }
+.compare-rows tr.lit .cmp-said, .compare-rows tr.lit .cmp-look { background: var(--surface); }
+/* Search for it, on a claim nothing was found for. */
+.cmp-look { margin-top: 8px; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); cursor: default; font-size: var(--t-small); }
+.cmp-look .lab { margin: 0 0 6px; font-weight: 600; line-height: 1.45; }
+.cmp-look .lab + .chips + .lab { margin-top: 10px; }
+.cmp-look .lab .muted { font-weight: 400; }
+.cmp-look .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cmp-look .chips .pill { background: var(--surface); border: 1px solid var(--line); }
+.cmp-look .chips button.pill { cursor: pointer; font: inherit; font-size: var(--t-label); font-weight: 600; }
+.cmp-look .chips button.pill:hover { border-color: var(--accent); }
+.cmp-look .chips button.pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.cmp-look .chips input { height: 24px; width: 13rem; max-width: 100%; padding: 0 8px; }
+.cmp-look .none { margin: 8px 0 0; }
+.cmp-hits { list-style: none; margin: 8px 0 0; padding: 0; }
+.cmp-hits li { display: grid; grid-template-columns: max-content minmax(0, 10rem) 2.6rem minmax(0, 1fr) max-content; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--surface-2); }
+.cmp-hits .kind { font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.cmp-hits .said { min-width: 0; overflow-wrap: anywhere; }
+.cmp-hits mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radius: 2px; }
+.cmp-hits .says { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1500px) { .cmp-hits li { grid-template-columns: max-content minmax(0, 1fr) max-content; } .cmp-hits li .said, .cmp-hits li .says { grid-column: 1 / -1; } .cmp-hits .says { justify-content: flex-start; } }
 .compare-rows tr.lit .ev { background: var(--surface); }
 .compare-rows .ev .hd { display: flex; gap: 4px 8px; align-items: baseline; flex-wrap: wrap; }
 .compare-rows .ev .hd .said { flex: 1 1 16rem; min-width: 0; }

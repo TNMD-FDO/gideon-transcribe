@@ -12,6 +12,15 @@ once more with every recording's lines together, and a reading that holds
 another moment or another person is set aside (`read_together`); and the
 rows are joined, one per claim (`join`).
 
+From v1.253.0 (Phase 13 chapter 8) the first reading also says, of each
+claim, what a recording can hold of it when its words carry a conclusion,
+whether it is what an officer said, and the words to search for it by; a
+recording that holds the thing under another word, or apart on a colour, a
+size, a make or a count by eye, shows it; an officer's own words show what
+an officer said; and a claim nothing was found for is searched for in the
+recordings read, what the search finds being read once more
+(`search_again`), before the join says Not found.
+
 Nothing here keeps a row: `core.comparison` owns the Comparison rows and
 calls these with what it has. The functions take a Comparison only to read
 its recording's clock, so one that was never saved serves a trial.
@@ -42,6 +51,51 @@ LINES_KEPT = 12
 # readings agree, as the check does.
 TOGETHER_READINGS = 2
 TOGETHER_MOST = 12
+# Searched again (v1.253.0): the most words kept to search a claim by, the
+# most hits one search of the page lists, and the most passages one claim's
+# reading is given, a passage being the lines around one hit.
+LOOK_WORDS = 8
+LOOK_WORD_MOST = 40
+LOOK_SHOWN = 40
+PASSAGES_MOST = 8
+CONCLUSION_MOST = 80
+APART_MOST = 120
+SAID = "said"
+SEEN = "seen"
+# Words too common to search a claim by, when the first reading gave none.
+_COMMON = frozenset(
+    {
+        "about",
+        "after",
+        "again",
+        "against",
+        "because",
+        "before",
+        "being",
+        "could",
+        "during",
+        "every",
+        "first",
+        "found",
+        "other",
+        "officer",
+        "person",
+        "police",
+        "report",
+        "should",
+        "their",
+        "there",
+        "these",
+        "thing",
+        "those",
+        "through",
+        "under",
+        "until",
+        "which",
+        "while",
+        "would",
+    }
+)
 
 SHOWS = "shows"
 OTHERWISE = "otherwise"
@@ -217,15 +271,59 @@ def _a_claim(item, known: dict, taken: set) -> dict | None:
     if key in taken:
         return None
     taken.add(key)
+    # v1.253.0: the claim as a recording can hold it, the report's word that
+    # was left out of it, whether it is what an officer said, and the words
+    # to search for it by. Each is empty when the answer gave none.
+    ask = " ".join(str(item.get("ask") or "").split())[: comparison.CLAIM_MOST]
+    conclusion = " ".join(str(item.get("conclusion") or "").split())
+    if not conclusion or ask.lower() == words.lower():
+        ask = ""
+    said = item.get("officer_said")
     return {
         "id": uuid.uuid4().hex[:12],
         "page": page,
         "n": n,
         "paragraph": paragraph,
         "claim": words,
+        "ask": ask,
+        "conclusion": conclusion[:CONCLUSION_MOST] if ask else "",
+        "officer_said": said is True or str(said).strip().lower() in ("true", "yes"),
+        "look": clean_words(item.get("look")),
         "dismissed": False,
         "note": "",
     }
+
+
+def clean_words(given) -> list[str]:
+    """Words to search by, as the first reading or a person gave them: each
+    one word or a few, in lower case, said once, at most eight."""
+    if isinstance(given, str):
+        given = given.split(",")
+    words: list[str] = []
+    for one in given if isinstance(given, (list, tuple)) else []:
+        word = " ".join(str(one or "").replace('"', " ").split()).lower()
+        if 2 <= len(word) <= LOOK_WORD_MOST and word not in words:
+            words.append(word)
+    return words[:LOOK_WORDS]
+
+
+def look_words(claim: dict) -> list[str]:
+    """The words a claim is searched for by: those the first reading gave,
+    or, when it gave none, the claim's own longer words."""
+    from core import close
+
+    given = clean_words(claim.get("look"))
+    if given:
+        return given
+    own = sorted(
+        (
+            word
+            for word in close.words_of(claim.get("ask") or claim.get("claim") or "")
+            if len(word) >= 5 and word not in _COMMON
+        ),
+        key=lambda word: (-len(word), word),
+    )
+    return own[:4]
 
 
 # The second reading: one recording, asked about the list -----------------------------
@@ -302,15 +400,10 @@ def ask_recording(
         child, out["rows"], against, ground_text, cap, usage, drop
     )
     out["calls"] += second_look["calls"]
-    # A row the check moved to not on camera for want of anything on the
-    # record is a recording that was not there; one moved for resting on an
-    # officer's words alone stays, since it says where the say-so is.
-    kept = [
-        one
-        for one in rows
-        if one["mark"] != comparison.NOT_ON_CAMERA
-        or one["why"].startswith(OFFICER_ALONE)
-    ]
+    # A row the check found the record to lack is a recording that was not
+    # there; one moved for resting on an officer's words alone stays, since
+    # it says where the say-so is.
+    kept = [one for one in rows if one["mark"] != comparison.NOT_FOUND]
     second_look["moved"] = max(0, second_look["moved"] - (len(rows) - len(kept)))
     second_look["not_there"] = len(rows) - len(kept)
     record_rows = comparison._record_rows(against)
@@ -336,34 +429,62 @@ def _a_row(child, item, batch: list[dict], taken: set) -> tuple[dict | None, str
     if not 1 <= number <= len(batch):
         return None, comparison.NOT_A_FINDING
     claim = batch[number - 1]
+    one, why = _make_row(
+        child, claim, item, comparison._seconds_of(child, str(item.get("at", "")))
+    )
+    if one is None:
+        return None, why
+    # One row a claim from one recording: its first answer stands.
+    if claim["id"] in taken:
+        return None, comparison.TWIN
+    taken.add(claim["id"])
+    return one, ""
+
+
+def _make_row(child, claim: dict, item: dict, at) -> tuple[dict | None, str]:
+    """What one recording answered on one claim, as a row: Agrees where it
+    shows the claim, Differs where it says otherwise, Officer says so where
+    it holds the claim only in an officer's words. None, and why when the
+    answer was a row and was dropped."""
+    from core import comparison
+
     said = str(item.get("answer", "")).strip().lower().replace(" ", "_")
     if said not in (SHOWS, OTHERWISE):
         return None, ""
     basis = str(item.get("basis", "")).strip().lower()
     kind = str(item.get("kind", "")).strip().lower()
     why = " ".join(str(item.get("why", "")).split())[: comparison.WHY_MOST]
-    at = comparison._seconds_of(child, str(item.get("at", "")))
+    apart = " ".join(str(item.get("apart") or "").split())[:APART_MOST]
+    # Otherwise on a small thing alone is the same thing on the recording
+    # (v1.253.0): it shows the claim, apart on that thing. Until then the
+    # answer was dropped, and a claim no other recording held fell to Not
+    # on camera though this one showed it.
+    if said == OTHERWISE and kind in comparison.TRIVIAL_KINDS:
+        said = SHOWS
+        apart = apart or kind
+    if said == OTHERWISE:
+        apart = ""
     if said == SHOWS and basis == "none":
         return None, ""
+    own = False
     if said == SHOWS and basis == comparison.OFFICER:
-        # The record agrees only on the picture or a civilian's words
-        # (v1.90.1): an officer saying it is where the say-so is, no more.
         if at is None:
             return None, ""
-        mark = comparison.NOT_ON_CAMERA
-        why = (OFFICER_ALONE + why)[: comparison.WHY_MOST]
+        if claim.get("officer_said"):
+            # What an officer said is shown by the officer saying it.
+            mark = comparison.AGREES
+            own = True
+        else:
+            # The record agrees only on the picture or a civilian's words
+            # (v1.90.1): an officer saying it is where the say-so is.
+            mark = comparison.OFFICER_SAYS
+            why = (OFFICER_ALONE + why)[: comparison.WHY_MOST]
     elif said == SHOWS:
         mark = comparison.AGREES
     else:
-        if kind in comparison.TRIVIAL_KINDS:
-            return None, f"on {kind} alone"
         mark = comparison.DIFFERS
     if at is None:
         return None, comparison.NO_TIME
-    # One row a claim from one recording: its first answer stands.
-    if claim["id"] in taken:
-        return None, comparison.TWIN
-    taken.add(claim["id"])
     return {
         "id": uuid.uuid4().hex[:12],
         "claim_id": claim["id"],
@@ -372,9 +493,12 @@ def _a_row(child, item, batch: list[dict], taken: set) -> tuple[dict | None, str
         "n": claim["n"],
         "paragraph": claim["paragraph"],
         "claim": claim["claim"],
+        "ask": claim.get("ask", ""),
         "at": at,
         "basis": basis,
         "kind": kind,
+        "apart": apart if mark == comparison.AGREES else "",
+        "officer_own": own,
         "why": why,
         "aside": "",
         "dismissed": False,
@@ -411,6 +535,265 @@ def _lines_at(child, record_rows: list, row: dict) -> list[dict]:
             seen.add(text)
             lines.append({"at": at, "text": text})
     return lines[:LINES_KEPT]
+
+
+# Searched again: a claim nothing was found for (v1.253.0) -----------------------------
+
+
+def find_hits(recordings: list, words, most: int = LOOK_SHOWN) -> dict:
+    """What the case's Search finds of any of the words in the recordings
+    given: the lines said and what the cameras were seen to show, by the
+    whole word, a close form of it or a near spelling, as Search finds them
+    and never by meaning. {"hits", "more"}: the hits that hold a word itself
+    first and the near matches after them, each in the recordings' order,
+    then by time, so a near spelling never pushes the word itself off the
+    list; a line found by several of the words is one hit that names them."""
+    from core import case_search, close, comparison
+    from core.jobs import Segment, Transcript
+
+    words = clean_words(words)
+    if not recordings or not words:
+        return {"hits": [], "more": False}
+    order = {one.pk: number for number, one in enumerate(recordings)}
+    lines = Segment.objects.filter(
+        transcript__recording__in=recordings, same_as_other_side=False
+    )
+    seen = case_search._seen(Transcript.objects.filter(recording__in=recordings))
+    found: dict[tuple, dict] = {}
+    more = False
+
+    def take(recording, kind, at, who, text, word, terms, also, near) -> None:
+        key = (recording.pk, kind, round(float(at), 1))
+        hit = found.get(key)
+        if hit is None:
+            hit = found[key] = {
+                "recording_id": str(recording.pk),
+                "recording": comparison._recording_words(recording),
+                "at": round(float(at), 2),
+                "kind": kind,
+                "who": who,
+                "text": text,
+                "html": str(case_search.mark(text, terms, also)),
+                "words": [],
+                "close": True,
+                "order": order.get(recording.pk, 0),
+            }
+        if word not in hit["words"]:
+            hit["words"].append(word)
+        hit["close"] = hit["close"] and bool(near)
+
+    for word in words:
+        terms = case_search.terms(f'"{word}"' if " " in word else word)
+        if len("".join(terms)) < case_search.SHORTEST:
+            continue
+        also = close.forms(
+            terms, sources=[(lines, "text"), (lines, "english"), (seen, "text")]
+        )
+        said, over = case_search._with_close(
+            lines.select_related("transcript__recording").order_by(
+                "transcript__recording__created", "start"
+            ),
+            ["text", "english"],
+            terms,
+            also,
+            most=most,
+        )
+        more = more or over
+        for one, near in said:
+            take(
+                one.transcript.recording,
+                SAID,
+                one.start,
+                one.speaker,
+                case_search._line_text(one, terms),
+                word,
+                terms,
+                also,
+                near,
+            )
+        shown, over = case_search._with_close(
+            seen.order_by("transcript__recording__created", "at"),
+            ["text"],
+            terms,
+            also,
+            most=most,
+        )
+        more = more or over
+        for one, near in shown:
+            take(
+                one.transcript.recording,
+                SEEN,
+                one.at,
+                "Camera",
+                case_search.sentence_with(one.text, terms, also),
+                word,
+                terms,
+                also,
+                near,
+            )
+    hits = sorted(
+        found.values(), key=lambda hit: (hit["close"], hit["order"], hit["at"])
+    )
+    return {"hits": hits[:most], "more": more or len(hits) > most}
+
+
+def _passages(hits: list[dict], children: dict, lines_of) -> list[dict]:
+    """The hits worth reading, each with its recording's lines around it:
+    those found by the most words first, an exact word before a close form,
+    one a moment of a recording, at most PASSAGES_MOST."""
+    ranked = sorted(
+        hits,
+        key=lambda hit: (-len(hit["words"]), hit["close"], hit["order"], hit["at"]),
+    )
+    picked: list[dict] = []
+    for hit in ranked:
+        child = children.get(hit["recording_id"])
+        if child is None:
+            continue
+        if any(
+            one["recording_id"] == hit["recording_id"]
+            and abs(one["at"] - hit["at"]) <= LINES_NEAR
+            for one in picked
+        ):
+            continue
+        lines = lines_of(child, hit["at"])
+        if not lines:
+            continue
+        picked.append({**hit, "child": child, "lines": lines})
+        if len(picked) >= PASSAGES_MOST:
+            break
+    picked.sort(key=lambda one: (one["order"], one["at"]))
+    return picked
+
+
+def search_again(
+    claims: list[dict],
+    rows: list[dict],
+    recordings: list,
+    children: dict,
+    against_of,
+    ground_text: str,
+    cap: int,
+    usage: dict,
+    drop,
+) -> tuple[dict, dict]:
+    """Each claim no recording gave a row for, searched for in the recordings
+    read by its words and by other words for the same thing, and what the
+    search found read once: a passage a hit, the recording's own lines
+    around it. A passage that shows the claim or says otherwise becomes a
+    row of its recording, marked as found by the search, and is then checked
+    against the record's lines as every row is. `children` are the
+    recordings' own comparisons by recording id, and `against_of` gives the
+    record of one. Returns {child: [rows]} and what was done; each claim
+    searched gains "looked": the words, the hits, the passages read and the
+    rows found. A reading that fails changes nothing."""
+    from core import comparison
+
+    summary = {"claims": 0, "hits": 0, "read": 0, "found": 0, "calls": 0, "unread": 0}
+    have = {one.get("claim_id") for one in rows}
+    by_id = {claim["id"]: claim for claim in claims}
+    system = prompts.system_message(
+        ground_text, prompts.COMPARISON_PASSAGES, prompts.COMPARISON_PASSAGES_FORMAT
+    )
+    record_rows: dict = {}
+
+    def lines_of(child, at) -> list[dict]:
+        if child.pk not in record_rows:
+            record_rows[child.pk] = comparison._record_rows(against_of(child))
+        return _lines_at(child, record_rows[child.pk], {"at": at, "why": ""})
+
+    def user_of(claim: dict, passages: list[dict]) -> str:
+        return prompts.comparison_passages_input(
+            claim,
+            [
+                {
+                    "recording": one["recording"],
+                    "word": ", ".join(one["words"]),
+                    "lines": [line["text"] for line in one["lines"]],
+                }
+                for one in passages
+            ],
+        )
+
+    new: dict = {}
+    for claim in claims:
+        if claim["id"] in have:
+            continue
+        words = look_words(claim)
+        claim["looked"] = {"words": words, "hits": 0, "read": 0, "found": 0}
+        summary["claims"] += 1
+        hits = find_hits(recordings, words)["hits"]
+        claim["looked"]["hits"] = len(hits)
+        summary["hits"] += len(hits)
+        passages = _passages(hits, children, lines_of)
+        while passages and not prompts.fits(
+            system, user_of(claim, passages), answer_cap=cap, window=assistant.window()
+        ):
+            passages = passages[: len(passages) // 2]
+        if not passages:
+            continue
+        try:
+            answer = _complete(system, user_of(claim, passages), cap, usage)
+        except engine.Problem as problem:
+            log.warning(
+                "comparison: a claim could not be searched again (%s)", problem.reason
+            )
+            summary["unread"] += 1
+            continue
+        summary["calls"] += 1
+        try:
+            raw = _listed(_parsed(answer.get("text") or ""), "passages")
+        except (ValueError, AttributeError, TypeError):
+            log.warning(
+                "comparison: a search's reading was unreadable (%d chars, finish %s)",
+                len(answer.get("text") or ""),
+                answer.get("finish_reason"),
+            )
+            summary["unread"] += 1
+            continue
+        claim["looked"]["read"] = len(passages)
+        summary["read"] += len(passages)
+        taken: set = set()
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            try:
+                number = int(item.get("n"))
+            except (TypeError, ValueError):
+                continue
+            if not 1 <= number <= len(passages):
+                continue
+            passage = passages[number - 1]
+            child = passage["child"]
+            if child.pk in taken:
+                continue
+            # The moment is the line the answer names when that line is in
+            # the passage, otherwise the hit itself.
+            at = comparison._seconds_of(child, str(item.get("at", "")))
+            if at is None or abs(at - passage["at"]) > LINES_NEAR:
+                at = passage["at"]
+            one, why = _make_row(child, claim, item, at)
+            if one is None:
+                if why:
+                    drop(why)
+                continue
+            taken.add(child.pk)
+            one["looked"] = True
+            new.setdefault(child.pk, (child, []))[1].append(one)
+    found: dict = {}
+    for child, mine in new.values():
+        checked, look = comparison._check(
+            child, mine, against_of(child), ground_text, cap, usage, drop
+        )
+        summary["calls"] += look["calls"]
+        kept = [one for one in checked if one["mark"] != comparison.NOT_FOUND]
+        for one in kept:
+            one["lines"] = _lines_at(child, record_rows[child.pk], one)
+            by_id[one["claim_id"]]["looked"]["found"] += 1
+            summary["found"] += 1
+        if kept:
+            found[child] = kept
+    return found, summary
 
 
 # The last reading: a claim spoken against, every recording's lines together ----------
@@ -581,13 +964,50 @@ def _count(number: int, one: str, many: str) -> str:
     return f"{number} {one if number == 1 else many}"
 
 
-def join(claims: list[dict], rows: list[dict], recordings: list[dict]) -> list[dict]:
+def apart_of(row: dict) -> dict | None:
+    """What a row that shows a claim is apart from it on, as the page says
+    it: another word for the same thing, or a small thing by eye. A label,
+    and the two wordings where the reading gave them. None for a row that
+    is apart on nothing."""
+    from core import comparison
+
+    apart = row.get("apart") or ""
+    if not apart:
+        return None
+    if apart in comparison.APART_WORDS:
+        return {
+            "label": f"Apart only on {comparison.APART_WORDS[apart]}",
+            "words": "",
+        }
+    kind = row.get("kind") or ""
+    if kind in ("colour", "size", "make", "count"):
+        return {
+            "label": f"Apart only on {comparison.APART_WORDS[kind]}",
+            "words": apart,
+        }
+    return {"label": "In other words", "words": apart}
+
+
+def apart_said(row: dict) -> str:
+    """The same as one phrase: "In other words: bag for satchel"."""
+    apart = apart_of(row)
+    if not apart:
+        return ""
+    return apart["label"] + (f": {apart['words']}" if apart["words"] else "")
+
+
+def join(
+    claims: list[dict], rows: list[dict], recordings: list[dict], old: bool = False
+) -> list[dict]:
     """The claims with what the recordings made of each: the mark (Differs
     where a standing row says otherwise, else Agrees where one shows it,
-    else Not on camera), the counts, a state for each recording read in the
-    case's order, the words under the claim, and the row most worth
-    playing. `recordings` are the recordings read: [{"id", "name"}]. A
-    claim's own dismissal and note are kept."""
+    else Officer says so where an officer tells it, else Not found), the
+    counts, a state for each recording read in the case's order, the words
+    under the claim, what the rows that show it are apart from it on, and
+    the row most worth playing. `recordings` are the recordings read:
+    [{"id", "name"}]. A claim's own dismissal, note and what it was
+    searched for by are kept. `old` joins a comparison made before v1.253.0
+    as it was joined then, the last two marks being one, Not on camera."""
     from core import comparison
 
     out = []
@@ -604,8 +1024,12 @@ def join(claims: list[dict], rows: list[dict], recordings: list[dict]) -> list[d
             mark = comparison.DIFFERS
         elif shows:
             mark = comparison.AGREES
-        else:
+        elif old:
             mark = comparison.NOT_ON_CAMERA
+        elif officer:
+            mark = comparison.OFFICER_SAYS
+        else:
+            mark = comparison.NOT_FOUND
         strip = []
         for recording in recordings:
             states = [
@@ -615,7 +1039,9 @@ def join(claims: list[dict], rows: list[dict], recordings: list[dict]) -> list[d
             ]
             strip.append(min(states, key=_RANK.get) if states else STATE_NOT_THERE)
         not_there = sum(
-            1 for state in strip if state in (STATE_NOT_THERE, STATE_OFFICER)
+            1
+            for state in strip
+            if state == STATE_NOT_THERE or (old and state == STATE_OFFICER)
         )
         if mark == comparison.DIFFERS:
             lead = _count(
@@ -626,14 +1052,35 @@ def join(claims: list[dict], rows: list[dict], recordings: list[dict]) -> list[d
             ]
         elif mark == comparison.AGREES:
             lead = _count(len(shows), "recording shows it", "recordings show it")
+            rest = (
+                ["the officer's own words"]
+                if all(one.get("officer_own") for one in shows)
+                else []
+            )
+        elif mark == comparison.OFFICER_SAYS:
+            lead = "An officer says so on " + _count(
+                len(officer), "recording", "recordings"
+            )
+            rest = ["no recording shows it"]
+        elif mark == comparison.NOT_FOUND:
+            lead = "Nothing found on the " + _count(
+                len(recordings), "recording read", "recordings read"
+            )
             rest = []
         else:
             lead = "No recording shows it"
             rest = [f"an officer says so on {len(officer)}"] if officer else []
+        if officer and not old and mark in (comparison.DIFFERS, comparison.AGREES):
+            rest.append(f"an officer says so on {len(officer)}")
         if aside:
             rest.append(f"{len(aside)} set aside")
-        if not_there and mark != comparison.NOT_ON_CAMERA:
+        if not_there and mark in (comparison.DIFFERS, comparison.AGREES):
             rest.append(_count(not_there, "was not there", "were not there"))
+        apart: list[dict] = []
+        for one in shows:
+            said = apart_of(one)
+            if said and said not in apart:
+                apart.append(said)
         best = _best(otherwise or shows or officer)
         out.append(
             {
@@ -647,6 +1094,7 @@ def join(claims: list[dict], rows: list[dict], recordings: list[dict]) -> list[d
                 "strip": strip,
                 "lead": lead,
                 "rest": rest,
+                "apart": apart,
                 "best": best["id"] if best else "",
             }
         )

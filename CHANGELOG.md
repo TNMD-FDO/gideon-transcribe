@@ -17,6 +17,62 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.253.0, 2026-12-02
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A document Comparison's marks now say what was found. Not on camera becomes
+two marks, a report's exact words stop hiding a match, and a claim with
+nothing found is searched for.
+
+- **Why.** Not on camera stood for three different things: nothing found,
+  an officer telling it, and (a fault) a recording that did hold the thing
+  under another word or in the officer's own voice. A mark that says a
+  thing is absent when the words support it misleads.
+- **Officer says so** and **Not found** take the place of Not on camera.
+  Officer says so: the only thing found is an officer telling it, with the
+  officer's words quoted. Not found: nothing said or seen was found for it.
+  The app never proved a thing was on no recording, and no longer says so.
+- **Another word for the same thing counts as shown.** A bag where the
+  report says a satchel, a grey car where it says silver: the claim Agrees
+  and prints both wordings under it (In other words; Apart only on the
+  colour, the size, the make, a count by eye), so you judge. Until now such
+  a row was dropped, and the claim could fall to Not on camera.
+- **A conclusion is left out of the question.** That a substance was
+  narcotics, or that a person resisted, is the report's judgement and no
+  camera shows it. The recordings are asked what was done, said, seen or
+  found; the claim shows what it was asked as and keeps the report's word
+  beside it.
+- **What an officer said is shown by the officer saying it.** A command, a
+  warning or a question in the officer's own voice Agrees, marked The
+  officer's own words. For every other claim an officer telling it is
+  Officer says so, as the rule has been since v1.90.1.
+- **Searched for before it is called Not found.** The app searches the
+  recordings it read for the claim's words and other everyday words for the
+  same thing, and the assistant reads the lines around what it finds. A
+  Not found claim prints the words searched and what came of it.
+- **Search for it.** On a Not found claim: the lines said and things seen
+  that hold the words, the word itself first and near spellings after, each
+  to play. Press a word off, or add one. On a line that settles it, This
+  shows it or This says otherwise makes it a reading in your name and the
+  mark follows; Take it off undoes it. It finds words, not meaning, and a
+  reading made this way is lost at Compare again.
+- **A new filter**, The report's words differ, lists the claims that carry
+  a conclusion or agree apart on something.
+- **Comparison to Word** prints the same: what a claim was asked as, the
+  conclusion, what it is apart on, and An officer says so and Not found as
+  two sections where On no recording was one.
+- **Incident and camera Comparisons** gain the two marks, and a difference
+  on a colour, size, make, count or wording alone now shows as Agrees with
+  what it is apart on, where it was dropped. The officer's own words, the
+  conclusion and the search are for a Comparison against the whole case.
+- A Comparison made before this release keeps Not on camera until you press
+  Compare again. No setting is added and the office's Comparison template
+  needs no change.
+
 ## v1.252.0, 2026-12-01
 
 ```

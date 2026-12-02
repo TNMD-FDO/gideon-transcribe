@@ -11,6 +11,12 @@ and the claims that matter looked like the ones that do not.
 
 A comparison against an incident or one camera, and one made before
 v1.249.0, keeps the table (comparison.word).
+
+From v1.253.0 (Phase 13 chapter 8) the claims on no recording are two parts,
+An officer says so and Not found, and a claim says what it was asked of the
+recordings as, what the report's own word for it was, what a reading that
+shows it is apart from it on, and the words it was searched for by. A
+comparison made before then keeps its one part, On no recording.
 """
 
 from __future__ import annotations
@@ -35,7 +41,13 @@ SMALL_INCHES = 1.6
 CUTTERS = 4
 PAGE_INCHES = 6.5
 # The rule under a part's heading, by its mark, and the rule beside a line.
-RULES = {"differs": "B45309", "agrees": "2F7D4F", "not_on_camera": "6B7280"}
+RULES = {
+    "differs": "B45309",
+    "agrees": "2F7D4F",
+    "officer_says_so": "0F5E86",
+    "not_found": "6B7280",
+    "not_on_camera": "6B7280",
+}
 QUIET_RULE = "C9CED6"
 BASIS_WORDS = {
     "picture": "from the picture",
@@ -97,15 +109,43 @@ def _count(number: int, one: str, many: str) -> str:
     return f"{number} {one if number == 1 else many}"
 
 
-def in_short(differs: int, agrees: int, none: int) -> tuple[str, str, str]:
-    """The opening sentence in three runs, the middle one in bold."""
-    total = differs + agrees + none
+def in_short(
+    differs: int, agrees: int, none: int, officer: int | None = None
+) -> tuple[str, str, str]:
+    """The opening sentence in three runs, the middle one in bold. With
+    `officer`, the claims on no recording are told as two (v1.253.0): those
+    an officer says, and those nothing was found for; without it, as the one
+    a comparison made before then keeps."""
+    total = differs + agrees + none + (officer or 0)
+    first = f"{_count(total, 'claim was', 'claims were')} read off the report: "
+    if officer is None:
+        return (
+            first,
+            _count(differs, "differs", "differ"),
+            f", {_count(agrees, 'agrees', 'agree')}, "
+            f"{_count(none, 'is', 'are')} on no recording.",
+        )
     return (
-        f"{_count(total, 'claim was', 'claims were')} read off the report: ",
+        first,
         _count(differs, "differs", "differ"),
         f", {_count(agrees, 'agrees', 'agree')}, "
-        f"{_count(none, 'is', 'are')} on no recording.",
+        f"{_count(officer, 'rests', 'rest')} on an officer's word alone, "
+        f"and nothing was found for {none}.",
     )
+
+
+def _why(row: dict) -> str:
+    """A reading's why, with what it is apart from the claim on and who or
+    what found it when it was not the recording's own reading."""
+    words = row.get("why") or ""
+    apart = claims_of.apart_said(row)
+    if apart:
+        words += f" {apart}."
+    if row.get("by_hand"):
+        words += f" Found by {row['by_hand']}."
+    elif row.get("looked"):
+        words += " Found by searching again."
+    return words.strip()
 
 
 # The stills --------------------------------------------------------------------------
@@ -307,7 +347,7 @@ class _Writer:
             self.quiet(head.add_run(f"   {basis}"))
         if body is not None:
             self.space(head, after=2)
-            self.space(body.add_paragraph(row.get("why") or ""), after=4)
+            self.space(body.add_paragraph(_why(row)), after=4)
             for one in lines:
                 self.space(self.said(body, one, 0.15), after=0)
             if row.get("note"):
@@ -315,7 +355,7 @@ class _Writer:
             self.gap(6)
             return
         self.space(head, before=4, after=1, left=0.25, keep=True)
-        why = self.doc.add_paragraph(row.get("why") or "")
+        why = self.doc.add_paragraph(_why(row))
         self.space(why, after=3, left=0.25, keep=bool(lines))
         for n, one in enumerate(lines):
             last = n == len(lines) - 1
@@ -323,6 +363,35 @@ class _Writer:
             self.space(quote, after=5 if last else 0, left=0.5, keep=not last)
         if row.get("note"):
             self.note(row["note"], label="Note on this moment: ")
+
+    def of_claim(self, claim: dict) -> None:
+        """Under a claim (v1.253.0): what the recordings were asked when a
+        conclusion was left out of it, the report's own word, and the words
+        it was searched for by when nothing was found."""
+        if claim.get("ask"):
+            self.small(
+                f"Asked of the recordings as: {claim['ask']}",
+                left=0.25,
+                italic=False,
+                after=1,
+                keep=True,
+            )
+        if claim.get("conclusion"):
+            self.small(
+                f"The report's conclusion, \u201c{claim['conclusion']}\u201d, is "
+                "not something a recording can show; the readings say what was "
+                "seen and said.",
+                left=0.25,
+                after=2,
+                keep=True,
+            )
+        looked = claim.get("looked") or {}
+        if looked.get("words") and claim.get("mark") == "not_found":
+            self.small(
+                "Searched for: " + ", ".join(looked["words"]) + ".",
+                left=0.25,
+                after=2,
+            )
 
     def aside(self, rows: list[dict]) -> None:
         if not rows:
@@ -395,7 +464,36 @@ def word(comparison, exported_by: str) -> bytes:
         _in_short(page, by, rows_of, number, gone)
         _differs(page, by["differs"], rows_of, number)
         _agrees(page, by["agrees"], rows_of, number)
-        _on_no_recording(page, by["not_on_camera"], rows_of, number)
+        _on_no_recording(
+            page,
+            by["officer_says_so"],
+            rows_of,
+            number,
+            "An officer says so",
+            "The report says these, and the only thing on the recordings read is "
+            "an officer telling it.",
+            RULES["officer_says_so"],
+        )
+        _on_no_recording(
+            page,
+            by["not_found"],
+            rows_of,
+            number,
+            "Not found",
+            "The report says these; nothing said or seen was found for them on "
+            "the recordings read, by the words each names.",
+            RULES["not_found"],
+        )
+        _on_no_recording(
+            page,
+            by["not_on_camera"],
+            rows_of,
+            number,
+            "On no recording",
+            "The report says these; no recording that was read shows them or "
+            "says otherwise.",
+            RULES["not_on_camera"],
+        )
         _how_it_was_read(page, comparison, told, gone, len(stills), left_out)
         exports.stamp_pages(
             doc, f"{document.title}, {case.name}", "Comparison", document.title
@@ -420,9 +518,17 @@ def _in_short(page: _Writer, by: dict, rows_of: dict, number: dict, gone) -> Non
     run.bold = True
     run.font.size = page.Pt(14)
     page.space(head, before=16, after=6, keep=True)
-    first, bold, rest = in_short(
-        len(by["differs"]), len(by["agrees"]), len(by["not_on_camera"])
-    )
+    if by["not_on_camera"]:
+        first, bold, rest = in_short(
+            len(by["differs"]), len(by["agrees"]), len(by["not_on_camera"])
+        )
+    else:
+        first, bold, rest = in_short(
+            len(by["differs"]),
+            len(by["agrees"]),
+            len(by["not_found"]),
+            len(by["officer_says_so"]),
+        )
     line = doc.add_paragraph()
     line.add_run(first)
     line.add_run(bold).bold = True
@@ -474,6 +580,7 @@ def _differs(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
         quote = doc.add_paragraph()
         quote.add_run(f"“{claim.get('paragraph', '')}”").italic = True
         page.space(quote, after=6, left=0.25, keep=True)
+        page.of_claim(claim)
         page.small("The recordings", italic=False, after=2, keep=True)
         for want in (
             claims_of.STATE_OTHERWISE,
@@ -505,6 +612,7 @@ def _agrees(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
         title.add_run(f"{number[claim['id']]}.  {claim['claim']}").bold = True
         page.quiet(title.add_run(f"   {_ref(claim)}"))
         page.space(title, before=8, after=2, keep=True)
+        page.of_claim(claim)
         shown = [one for one in rows if _state(one) == claims_of.STATE_SHOWS]
         still = next(
             (page.stills[one["id"]] for one in shown if one.get("id") in page.stills),
@@ -519,7 +627,7 @@ def _agrees(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
                 item = body.paragraphs[0] if n == 0 else body.add_paragraph()
                 page.space(item, after=3)
             item.add_run(where(row) + ". ").bold = True
-            item.add_run(row.get("why") or "")
+            item.add_run(_why(row))
             if row.get("note"):
                 item.add_run(f" Note on this moment: {row['note']}").italic = True
         if body is not None:
@@ -532,31 +640,38 @@ def _agrees(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
             page.note(claim["note"])
 
 
-def _on_no_recording(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
+def _on_no_recording(
+    page: _Writer,
+    claims: list,
+    rows_of: dict,
+    number: dict,
+    title: str,
+    said: str,
+    rule: str,
+) -> None:
     """The claims no recording shows, a line each; an officer's say-so under
-    its claim in the officer's words."""
+    its claim in the officer's words. Told as two parts from v1.253.0, An
+    officer says so and Not found, and as one for a comparison made before."""
     if not claims:
         return
     doc = page.doc
-    page.part(
-        "On no recording",
-        RULES["not_on_camera"],
-        _count(len(claims), "claim", "claims"),
-    )
-    page.small(
-        "The report says these; no recording that was read shows them or says "
-        "otherwise.",
-        after=6,
-        keep=True,
-    )
+    page.part(title, rule, _count(len(claims), "claim", "claims"))
+    page.small(said, after=6, keep=True)
     for claim in claims:
         rows = rows_of[claim["id"]]
         item = doc.add_paragraph()
         item.add_run(f"{number[claim['id']]}.  {claim['claim']}").bold = True
         page.quiet(item.add_run(f"   {_ref(claim)}"))
         officer = [one for one in rows if _state(one) == claims_of.STATE_OFFICER]
-        under = bool(officer or claim.get("note"))
+        looked = (claim.get("looked") or {}).get("words")
+        under = bool(
+            officer
+            or claim.get("note")
+            or claim.get("ask")
+            or (looked and claim.get("mark") == "not_found")
+        )
         page.space(item, after=1 if under else 5, keep=under)
+        page.of_claim(claim)
         for row in officer:
             page.small(f"{where(row)}. {row.get('why') or ''}", left=0.25)
         page.aside([one for one in rows if _state(one) == claims_of.STATE_ASIDE])
@@ -588,6 +703,15 @@ def _how_it_was_read(
             f"Read again: {_count(look['claims'], 'claim', 'claims')} a recording "
             "spoke against, with every recording's lines together; "
             f"{_count(aside, 'reading', 'readings')} set aside."
+        )
+    searched = look.get("searched") or {}
+    if searched.get("claims"):
+        facts.append(
+            f"Searched again: {_count(searched['claims'], 'claim', 'claims')} "
+            "with nothing found, by the claim's words and other words for the "
+            "same thing in the recordings read; "
+            f"{_count(int(searched.get('found') or 0), 'reading', 'readings')} "
+            "found that way."
         )
     if stills or left_out:
         words = f"Stills: {stills}, each one frame of its recording at the moment named"

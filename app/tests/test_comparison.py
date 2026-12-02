@@ -133,7 +133,7 @@ def findings_json(*items):
 
 
 # The run ------------------------------------------------------------------------------
-def test_an_agrees_on_an_officers_words_alone_is_not_on_camera(
+def test_an_agrees_on_an_officers_words_alone_is_officer_says_so(
     stop, person, monkeypatch
 ):
     """v1.90.1: on the office's copy the comparison marked "agrees" on who was
@@ -141,7 +141,8 @@ def test_an_agrees_on_an_officers_words_alone_is_not_on_camera(
     says what each finding rests on, and an agrees resting on an officer's
     words alone, or on nothing, is kept as not on camera with the why saying
     so; the picture and a civilian's words still agree; a differs is left as
-    the model marked it."""
+    the model marked it. From v1.253.0 that one mark is two: Officer says so
+    for the officer's words alone, Not found for nothing."""
     incident, report, first = stop
     made = comparison.ask_for(report, incident, by=person)
     settings_store.set_to("documents_compare_left_out_most", 7)
@@ -194,20 +195,22 @@ def test_an_agrees_on_an_officers_words_alone_is_not_on_camera(
     assert made.state == "done"
     rows = {one["claim"]: one for one in made.findings}
     driver = rows["Aldridge was the driver"]
-    assert driver["mark"] == "not_on_camera" and driver["basis"] == "officer"
+    assert driver["mark"] == "officer_says_so" and driver["basis"] == "officer"
     assert driver["why"].startswith("An officer's words alone: Officer Hale says")
     assert driver["at"] == 0.0
     assert rows["The driver was asked out of the car"]["mark"] == "agrees"
     assert rows["The driver said the bag was not his"]["mark"] == "differs"
     bag = rows["The bag was in the car"]
-    assert bag["mark"] == "not_on_camera"
+    assert bag["mark"] == "not_found"
     assert bag["why"].startswith("Nothing on the record: ")
     assert made.counts() == {
         "agrees": 1,
         "differs": 1,
-        "not_on_camera": 2,
+        "officer_says_so": 1,
+        "not_found": 1,
         "not_in_report": 0,
     }
+    assert "1 officer says so, 1 not found" in comparison.counts_words(made.counts())
     # The cap's default rose with the walk: one window's findings had been cut
     # at 3,000 on a five-page report.
     assert settings_store.definition("documents_compare_answer_tokens").default == 6000
@@ -225,7 +228,10 @@ def test_a_differs_on_nothing_shown_or_on_colour_alone_is_not_a_difference(
     finding now says what the record does (otherwise or nothing) and what
     it turns on; the app keeps a differs on nothing as not on camera, drops
     a finding that turns on colour, size, make, count or wording alone and
-    counts it, and keeps one difference per paragraph and moment."""
+    counts it, and keeps one difference per paragraph and moment. From
+    v1.253.0 a differs on nothing is Not found, and one that turns on a small
+    thing alone is not dropped: it agrees, and the row says what it is apart
+    on."""
     incident, report, first = stop
     made = comparison.ask_for(report, incident, by=person)
     base = {"page": 1, "paragraph": 2, "at": "21:56:17", "basis": "picture"}
@@ -292,21 +298,27 @@ def test_a_differs_on_nothing_shown_or_on_colour_alone_is_not_a_difference(
     assert made.state == "done"
     rows = {one["claim"]: one for one in made.findings}
     arrived = rows["Officers arrived at 21:50"]
-    assert arrived["mark"] == "not_on_camera" and arrived["kind"] == "time"
+    assert arrived["mark"] == "not_found" and arrived["kind"] == "time"
     assert arrived["why"].startswith("Nothing on the record shows otherwise: ")
     assert rows["Taken into custody without force"]["mark"] == "differs"
     assert rows["The driver said the bag was not his"]["mark"] == "differs"
-    assert "A gold SUV" not in rows and "Resisted by pulling away" not in rows
+    assert "Resisted by pulling away" not in rows
+    suv = rows["A gold SUV"]
+    assert suv["mark"] == "agrees" and suv["apart"] == "colour"
+    told = comparison.as_json(made, report, incident)
+    drawn = next(one for one in told["findings"] if one["claim"] == "A gold SUV")
+    assert drawn["apart_said"] == {"label": "Apart only on the colour", "words": ""}
     # v1.103.1: differences alone are narrowed; an agreement is a finding
     # whatever it turns on.
     assert rows["Officers said stop"]["mark"] == "agrees"
-    assert made.dropped == {"on colour alone": 1, "same moment told twice": 1}
-    said = comparison.as_json(made, report, incident)["words"]
-    assert "2 findings dropped: on colour alone 1, same moment told twice 1" in said
+    assert made.dropped == {"same moment told twice": 1}
+    said = told["words"]
+    assert "1 finding dropped: same moment told twice 1" in said
     assert made.counts() == {
-        "agrees": 1,
+        "agrees": 2,
         "differs": 2,
-        "not_on_camera": 1,
+        "officer_says_so": 0,
+        "not_found": 1,
         "not_in_report": 0,
     }
     assert '"shown": "otherwise" or "nothing"' in prompts.COMPARISON_FORMAT
@@ -370,7 +382,9 @@ def test_the_check_reads_each_row_beside_the_records_lines_and_acts_where_two_ag
     and Differs row is read again, twice, beside the record's lines at the
     moments it cites; where both readings say the same the app acts. From
     the picture a colour or a count is an impression; said by a person a
-    number is a fact. A reading that fails changes nothing."""
+    number is a fact. A reading that fails changes nothing. From v1.253.0
+    a difference both readings find to rest on a small thing alone agrees,
+    apart on that thing, where it was dropped before."""
     incident, report, first = stop
     made = comparison.ask_for(report, incident, by=person)
     base = {"page": 1, "paragraph": 3, "basis": "person", "shown": "otherwise"}
@@ -442,26 +456,30 @@ def test_the_check_reads_each_row_beside_the_records_lines_and_acts_where_two_ag
     assert made.state == "done" and made.unreadable == 0
     rows = {one["claim"]: one for one in made.findings}
     driver = rows["Aldridge was the driver"]
-    assert driver["mark"] == "not_on_camera" and driver["basis"] == "officer"
+    assert driver["mark"] == "officer_says_so" and driver["basis"] == "officer"
     assert driver["why"].startswith("An officer's words alone: The record identifies")
-    assert "A gold SUV" not in rows and made.dropped == {"on colour alone": 1}
+    suv = rows["A gold SUV"]
+    assert suv["mark"] == "agrees" and suv["apart"] == "colour"
+    assert made.dropped == {}
     assert rows["Three orders were given"]["mark"] == "differs"
     pistol = rows["The bag held a pistol"]
-    assert pistol["mark"] == "not_on_camera"
+    assert pistol["mark"] == "not_found"
     assert pistol["why"].startswith("Nothing on the record shows otherwise: ")
     assert rows["Unknown liquid"]["mark"] == "differs"
     assert made.second_look == {
         "rows": 5,
         "moved": 2,
-        "dropped": 1,
+        "dropped": 0,
+        "small": 1,
         "apart": 1,
         "unread": 0,
         "calls": 2,
     }
     said = comparison.as_json(made, report, incident)["words"]
     assert (
-        "5 findings checked against the record's lines, 2 moved to not on camera, "
-        "1 dropped; 1 left as written where the two checks differed"
+        "5 findings checked against the record's lines, 2 moved to officer says "
+        "so or not found, 1 taken as agreeing but for a small difference; 1 left "
+        "as written where the two checks differed"
     ) in said
     # The check is given each row with the record's lines at its moments (its
     # own, and a time its why names), the same words both times, and nothing
@@ -600,14 +618,15 @@ def test_the_comparison_reads_windows_keeps_cited_findings_and_drops_the_rest(
     assert marks == [
         ("agrees", 1, 2, 0.0),
         ("differs", 1, 3, 60.0),
-        ("not_on_camera", 2, 2, None),
+        ("not_found", 2, 2, None),
         ("not_in_report", 0, 0, 30.0),
     ]
     assert made.findings[0]["paragraph"].startswith("On 7 June")
     assert made.counts() == {
         "agrees": 1,
         "differs": 1,
-        "not_on_camera": 1,
+        "officer_says_so": 0,
+        "not_found": 1,
         "not_in_report": 1,
     }
     assert made.cameras_used == ["BWC2-1"] and made.events_signature
@@ -654,8 +673,8 @@ def test_the_comparison_reads_windows_keeps_cited_findings_and_drops_the_rest(
     assert got["state"] == "done" and got["can_make_note"] is True
     assert got["counts"]["agrees"] == 1 and got["stale"] == ""
     assert (
-        "4 findings: 1 agree, 1 differ, 1 not on camera, 1 not in the report"
-        in got["words"]
+        "4 findings: 1 agree, 1 differ, 0 officer says so, 1 not found, 1 not in "
+        "the report" in got["words"]
     )
     row = got["findings"][1]
     assert row["clock"] == "21:57:17" and row["mark_words"] == "Differs"
@@ -721,9 +740,7 @@ def test_a_finding_is_dismissed_noted_and_made_an_event_that_rests_on_the_paragr
     got = client.post(
         act, {"incident": str(incident.pk), "action": "dismiss", "finding": second_id}
     ).json()
-    assert (
-        got["findings"][1]["dismissed"] is True and got["counts"]["not_on_camera"] == 0
-    )
+    assert got["findings"][1]["dismissed"] is True and got["counts"]["not_found"] == 0
     got = client.post(
         act, {"incident": str(incident.pk), "action": "undismiss", "finding": second_id}
     ).json()

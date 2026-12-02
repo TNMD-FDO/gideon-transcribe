@@ -282,7 +282,7 @@
       var f = asked && asked.finding;
       if (f) {
         strip.hidden = false;
-        strip.innerHTML = "<b>" + (f.done_words ? "Noted:" : "Not on camera:") + "</b> " + escape(f.claim) + " <span class='muted'>· find the moment on " + escape(f.where || "this recording") + " and make it a note there</span>";
+        strip.innerHTML = "<b>" + (f.done_words ? "Noted:" : escape(f.mark || "No moment") + ":") + "</b> " + escape(f.claim) + " <span class='muted'>· find the moment on " + escape(f.where || "this recording") + " and make it a note there</span>";
         return;
       }
       if (!p) { strip.hidden = true; strip.innerHTML = ""; return; }

@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparison: marks that say what was found, and words that need not match</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #2f7d4f; --ok-soft: #e2f1e7; --warn: #9a5b06; --warn-soft: #fbefd9; --danger: #b3261e;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 20px 80px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .fig .why { margin: 6px 0; color: var(--muted); max-width: 110ch; }
+.live { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-small); font-weight: 600; }
+.fig { margin-top: 44px; }
+.fig h2 { font-size: var(--t-heading); margin: 0 0 4px; }
+.fig .why { margin-bottom: 12px; }
+.frame { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); overflow: hidden; }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 120ch; }
+.note b { color: var(--text); }
+
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); }
+.top .brand { font-weight: 600; font-size: var(--t-body); }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--text); }
+.top .who { margin-left: auto; color: var(--muted); }
+.casebar { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); color: var(--muted); }
+.casebar b { color: var(--text); font-size: var(--t-body); }
+.casebar .on { color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 2px; }
+.pp { padding: 18px 24px 26px; min-width: 0; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pp h1 { font-size: var(--t-title); margin: 2px 0 4px; }
+.state { color: var(--muted); font-size: var(--t-small); margin: 0 0 12px; max-width: 130ch; }
+.btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; white-space: nowrap; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { background: none; }
+.btn.tiny { height: 24px; padding: 0 8px; }
+.btn:hover { border-color: var(--accent); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: var(--t-small); white-space: nowrap; }
+button.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.chip .n { opacity: .75; }
+.chip.dash { border-style: dashed; color: var(--accent); }
+.filters .gap { width: 14px; }
+.today-line { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 8px 0 12px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: var(--t-small); color: var(--muted); background: var(--surface); }
+.today-line label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); font-weight: 500; cursor: pointer; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: var(--t-small); color: var(--muted); margin: 0 0 8px; }
+.key span { display: inline-flex; gap: 5px; align-items: center; }
+
+table.rows { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+table.rows td { vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--surface-2); font-size: var(--t-small); }
+table.rows tr:last-child td { border-bottom: 0; }
+table.rows td.t { width: 150px; white-space: nowrap; }
+table.rows td.t .where { margin-top: 5px; color: var(--accent); text-decoration: underline; }
+.pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: var(--t-label); font-weight: 600; white-space: nowrap; }
+.pill.agrees { background: var(--ok-soft); color: var(--ok); }
+.pill.differs { background: var(--warn-soft); color: var(--warn); }
+.pill.officer { background: var(--accent-soft); color: var(--accent); }
+.pill.notfound { background: var(--surface-2); color: var(--muted); }
+.pill.was { background: none; border: 1px dashed var(--line); color: var(--muted); font-weight: 400; margin-top: 5px; }
+.claim { display: block; font-size: var(--t-body); font-weight: 600; background: none; border: 0; padding: 0; margin: 0 0 3px; text-align: left; }
+.claim:hover { text-decoration: underline dotted; }
+.asked { margin: 0 0 3px; color: var(--muted); }
+.sum { margin: 2px 0; color: var(--muted); }
+.sum b { color: var(--text); font-weight: 600; }
+.cams { display: inline-flex; gap: 3px; vertical-align: -1px; margin-right: 8px; }
+.cams i, .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line); background: var(--surface); }
+.cams i.shows, .key i.shows { background: var(--ok); border-color: var(--ok); }
+.cams i.otherwise, .key i.otherwise { background: var(--warn); border-color: var(--warn); }
+.cams i.officer, .key i.officer { background: var(--accent-soft); border-color: var(--accent); }
+.words { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--surface-2); }
+.words b { font-weight: 600; }
+.words .w { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; }
+.words.conclusion { border-left: 3px solid var(--warn); }
+.ev { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 4px 4px 0; }
+.ev.shows { border-left-color: var(--ok); } .ev.otherwise { border-left-color: var(--warn); } .ev.officer { border-left-color: var(--accent); }
+.ev .hd { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.play { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: var(--t-small); color: var(--accent); background: none; border: 0; padding: 0; }
+.play::before { content: ""; border: 5px solid transparent; border-left: 8px solid var(--accent); border-right: 0; }
+.ev .cam { color: var(--muted); }
+.ev .said { flex: 1 1 18rem; min-width: 0; }
+.ev .by { color: var(--accent); font-weight: 600; }
+.lines { list-style: none; margin: 6px 0 0; padding: 0; }
+.lines li { display: grid; grid-template-columns: 4.8rem 8.5rem minmax(0, 1fr); gap: 8px; padding: 1px 0; color: var(--muted); }
+.lines li.hit { color: var(--text); }
+.lines .tm { font-family: var(--mono); font-size: var(--t-label); padding-top: 2px; }
+.group { margin-top: 10px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+
+.look { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.look .lab { font-weight: 600; margin: 0 0 6px; }
+.look .lab .muted { font-weight: 400; }
+.look .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.look .chip { height: 26px; padding: 0 10px; }
+.look input { height: 26px; width: 12rem; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+.hits { list-style: none; margin: 8px 0 0; padding: 0; }
+.hits li { display: grid; grid-template-columns: 5.6rem 10.5rem 3rem minmax(0, 1fr) max-content; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--surface-2); }
+.hits mark { background: var(--warn-soft); color: inherit; padding: 0 2px; border-radius: 2px; }
+.hits .kind { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.none { margin: 8px 0 0; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 8px 14px; border-radius: var(--radius); background: var(--text); color: var(--surface); font-size: var(--t-small); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+
+table.means { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); }
+table.means th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+table.means td { padding: 10px 12px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+table.means td:first-child { white-space: nowrap; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.pick { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; font-size: var(--t-small); }
+.pick h3 { margin: 0 0 8px; font-size: var(--t-body); }
+.pick p { margin: 6px 0; }
+.pick .rec { color: var(--ok); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Comparison: marks that say what was found, and words that need not match <span class="live">this page works: press things</span></h1>
+    <p>Today a whole-case Comparison has three marks, and <b>Not on camera</b> stands for three different things: nothing was found, an officer says so on a recording, or the engine met a different word (bag for satchel) or a conclusion (narcotics) and gave the claim up. This drawing splits the mark into what was really found, lets a different word for the same thing still agree, keeps a report's conclusion apart from what a recording can show, and makes "nothing found" something you can check in one press.</p>
+    <p>Every name, word and time below is made up. The case, the report and the recordings do not exist.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Figure A. The Comparison page, by claim</h2>
+    <p class="why">Press a mark to filter. Press a claim to open every recording on it. Tick the box to see what each row is marked today. On a claim that is Not found, press <b>Look for it</b>.</p>
+    <div class="frame">
+      <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Bulk transcription</span><span>Search</span></span><span class="who">a.moreno</span></div>
+      <div class="casebar"><b>Harbour car park</b><span>Recordings</span><span>Notes</span><span>Incidents</span><span>Map</span><span class="on">Documents</span><span>Chat</span><span>Details</span></div>
+      <div class="pp">
+        <div class="eyebrow">Comparison</div>
+        <h1>Incident report 26-1107 against the whole case</h1>
+        <p class="state" id="state"></p>
+        <div class="filters" id="filters"></div>
+        <div class="key">
+          <span>One square a recording:</span>
+          <span><i class="shows"></i> shows it</span>
+          <span><i class="otherwise"></i> says otherwise</span>
+          <span><i class="officer"></i> an officer says so</span>
+          <span><i></i> not there</span>
+        </div>
+        <div class="today-line">
+          <label><input type="checkbox" id="today"> Show what each row is marked today</label>
+          <span id="today-says"></span>
+        </div>
+        <table class="rows"><tbody id="rows"></tbody></table>
+      </div>
+    </div>
+    <p class="note"><b>Left out of the drawing, and unchanged:</b> the report's page beside the rows, the Preview window a moment plays in, the orders By day and time and By recording, the days menu, To Word, Compare again, Set aside on a reading, and the note on a claim.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Figure B. What each mark means</h2>
+    <p class="why">Four marks where there were three. The two new ones are the two halves of Not on camera, each named for what it is.</p>
+    <table class="means">
+      <tr><th>Mark</th><th>What it means</th><th>What changes</th></tr>
+      <tr><td><span class="pill differs">Differs</span></td><td>A recording holds the very moment the claim describes and shows or says something else.</td><td>Nothing.</td></tr>
+      <tr><td><span class="pill agrees">Agrees</span></td><td>A recording shows it: the picture, the words of the person stopped or a member of the public, or <b>the officer's own words where the claim is about what the officer said</b> (a command, a warning of rights, a question, a radio call).</td><td>Two mends. A claim about what an officer said is no longer thrown out because an officer said it. And a recording that holds the same thing under <b>another word, colour, size, make or count by eye</b> now counts as showing it, with both wordings on the row; today that reading is thrown away.</td></tr>
+      <tr><td><span class="pill officer">Officer says so</span></td><td>The only thing on the recordings is an officer telling it: recounting what happened, assuming it, or repeating what someone said. The row plays the say-so.</td><td>Was Not on camera, with "an officer says so" in small words beside it.</td></tr>
+      <tr><td><span class="pill notfound">Not found</span></td><td>Nothing said or seen was found on any recording read. The row says which words were looked for, and Look for it lets you look yourself.</td><td>Was Not on camera. The name no longer says the thing is absent, only that it was not found.</td></tr>
+    </table>
+    <p class="note"><b>The report's conclusion.</b> A word in a claim that says what a thing is or means, not what happened (narcotics, resisted, fled, intoxicated), is taken out of the question the recordings are asked. The claim is asked as what a recording can hold ("something was taken out of the satchel"), and the row keeps the report's word beside it with what was said or seen at that moment. The app never agrees or disagrees with a conclusion; that is yours to judge.</p>
+    <p class="note"><b>The same marks everywhere.</b> A Comparison against an incident or one camera carries the same two new marks in place of Not on camera; Not in the report stays as it is. The Documents tab counts "10 claims: 5 agree, 1 differ, 2 officer says so, 2 not found", and Comparison to Word uses the same words. A Comparison made before this keeps its old marks until Compare again.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Three things to pick</h2>
+    <p class="why">My recommendation is the first of each pair, and the drawing above shows it.</p>
+    <div class="picks">
+      <div class="pick">
+        <h3>1. The names</h3>
+        <p><b>1a.</b> <span class="pill officer">Officer says so</span> and <span class="pill notfound">Not found</span>; the name Not on camera goes. <span class="rec">Recommended.</span></p>
+        <p><b>1b.</b> Add Officer says so, and keep the name Not on camera for the rest.</p>
+        <p class="muted">Not on camera says a thing is absent, which the app never proves, and it sits badly on a call or an interview.</p>
+      </div>
+      <div class="pick">
+        <h3>2. Who looks again</h3>
+        <p><b>2a.</b> When a Comparison is made, each claim with nothing found is looked for once more by its words and by other words for the same thing, and the lines that turn up are read again. The row says what was looked for. <span class="rec">Recommended.</span></p>
+        <p><b>2b.</b> Nothing is looked for again until a person presses Look for it.</p>
+        <p class="muted">2a is more engine time: about one reading more for each such claim. I would measure it on two real reports before it ships.</p>
+      </div>
+      <div class="pick">
+        <h3>3. What a hit can become</h3>
+        <p><b>3a.</b> In Look for it, a hit can be pressed <b>This shows it</b> or <b>This says otherwise</b>: it becomes a reading marked "found by you", and the claim's mark follows. It can be taken off again. <span class="rec">Recommended.</span></p>
+        <p><b>3b.</b> Look for it only lists the hits to play; the mark stays as the engine left it.</p>
+        <p class="muted">With 3a a person can mend what the engine missed, and the page says who found it.</p>
+      </div>
+    </div>
+    <p class="note"><b>How Look for it finds things.</b> It is the case's own Search: exact words, close forms of a word (search, searched, searching), near spellings, and what the camera was seen to show. It does not search by meaning, so "satchel" alone would not find "bag". That is why the comparison asks the engine, once, for the other words a recording might use for each thing a claim names, and Look for it starts with those words switched on.</p>
+    <p class="note"><b>Not drawn, say if wanted:</b> a press that lets a person count a small difference (a colour, a count) as a real one after watching the moment. Today the app never counts those, because a camera's description of a colour is an impression.</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var RECS = ["Reyes body camera", "Lund body camera", "Car 14 dash camera", "Call to dispatch", "Interview room 2"];
+  var MARK = { differs: "Differs", agrees: "Agrees", officer: "Officer says so", notfound: "Not found", noc: "Not on camera" };
+  var CLAIMS = [
+    { id: "c1", page: 2, n: 2, claim: "A caller pointed out Mr Vale's car to the police.", today: "noc",
+      readings: [{ rec: 3, at: "21:09:12", state: "officer", why: "Officer Reyes repeats what he was told: \"Caller says it's the grey saloon by the ramp.\" The caller is not heard.",
+        lines: [["21:09:05", "Dispatcher", "Unit 14, go ahead."], ["21:09:12", "Officer Reyes", "Caller says it's the grey saloon by the ramp.", 1], ["21:09:19", "Dispatcher", "Copy, grey saloon."]] }] },
+    { id: "c2", page: 2, n: 3, claim: "Officer Reyes told Mr Vale to step out of the car.", today: "noc",
+      own: "The officer's own words. The claim is about what an officer said, so his voice on the recording is the thing itself.",
+      readings: [{ rec: 0, at: "21:14:07", state: "shows", why: "Officer Reyes says it: \"Step out of the car for me, please.\"",
+        lines: [["21:14:01", "Officer Reyes", "Evening. Is this your car?"], ["21:14:07", "Officer Reyes", "Step out of the car for me, please.", 1], ["21:14:12", "Mr Vale", "What for?"]] },
+        { rec: 1, at: "21:14:08", state: "shows", why: "The same words, heard from further off.",
+        lines: [["21:14:08", "Officer Reyes", "Step out of the car for me, please.", 1]] }] },
+    { id: "c3", page: 2, n: 3, claim: "Mr Vale said he had been drinking.", today: "noc",
+      readings: [{ rec: 1, at: "21:20:41", state: "officer", why: "Officer Reyes tells Officer Lund: \"He told me he'd had a few.\" Mr Vale is not heard saying it on any recording.",
+        lines: [["21:20:36", "Officer Lund", "Has he said anything?"], ["21:20:41", "Officer Reyes", "He told me he'd had a few.", 1], ["21:20:47", "Officer Lund", "Right."]] }] },
+    { id: "c4", page: 2, n: 4, claim: "A black satchel was on the back seat of the car.", today: "agrees",
+      words: [["satchel", "said: bag", "seen: a dark backpack"]],
+      readings: [{ rec: 0, at: "21:16:30", state: "shows", why: "Camera: a dark backpack lies on the rear seat, seen through the open door.",
+        lines: [["21:16:24", "Officer Reyes", "Whose is the bag in the back?"], ["21:16:30", "Camera", "A dark backpack lies on the rear seat, seen through the open door.", 1]] }] },
+    { id: "c5", page: 2, n: 4, claim: "The satchel contained narcotics.", today: "noc",
+      asked: "Something was taken out of the satchel.",
+      words: [["satchel", "said: bag", "seen: a dark backpack"]],
+      conclusion: ["narcotics", "A recording cannot show what a substance is. At that moment the camera shows a small clear packet, and Officer Lund says \"Looks like powder.\""],
+      readings: [{ rec: 0, at: "21:18:02", state: "shows", why: "Camera: the officer opens the backpack and lifts out a small clear packet.",
+        lines: [["21:17:55", "Officer Reyes", "I'm going to open the bag."], ["21:18:02", "Camera", "The officer opens the backpack and lifts out a small clear packet.", 1], ["21:18:06", "Officer Lund", "Looks like powder."]] }] },
+    { id: "c6", page: 2, n: 5, claim: "Mr Vale said the satchel was his.", today: "differs",
+      words: [["satchel", "said: bag"]],
+      readings: [{ rec: 0, at: "21:18:09", state: "otherwise", why: "Mr Vale says: \"That's not my bag.\"",
+        lines: [["21:18:06", "Officer Lund", "Looks like powder."], ["21:18:09", "Mr Vale", "That's not my bag.", 1], ["21:18:13", "Officer Reyes", "It's in your car."]] },
+        { rec: 1, at: "21:18:10", state: "otherwise", why: "The same words on the second camera: \"That's not my bag.\"",
+        lines: [["21:18:10", "Mr Vale", "That's not my bag.", 1]] }] },
+    { id: "c7", page: 2, n: 5, claim: "Mr Vale agreed to a search of the car.", today: "noc",
+      readings: [],
+      look: { asked: ["search", "agreed", "consent", "permission"], suggest: ["look", "mind if"],
+        hits: { "look": [{ rec: 0, at: "21:15:48", kind: "Said", who: "Officer Reyes", text: "Mind if I take a look in the car?", lines: [["21:15:48", "Officer Reyes", "Mind if I take a look in the car?", 1], ["21:15:52", "Mr Vale", "I'd rather you didn't."]] },
+                          { rec: 0, at: "21:15:52", kind: "Said", who: "Mr Vale", text: "I'd rather you didn't.", near: "the line after \"look\"", lines: [["21:15:48", "Officer Reyes", "Mind if I take a look in the car?"], ["21:15:52", "Mr Vale", "I'd rather you didn't.", 1], ["21:15:57", "Officer Reyes", "Step over here for me."]] }],
+                "mind if": [{ rec: 0, at: "21:15:48", kind: "Said", who: "Officer Reyes", text: "Mind if I take a look in the car?", lines: [["21:15:48", "Officer Reyes", "Mind if I take a look in the car?", 1], ["21:15:52", "Mr Vale", "I'd rather you didn't."]] }] } } },
+    { id: "c8", page: 3, n: 1, claim: "A man in a red jacket walked away from the car.", today: "noc",
+      apart: ["colour", "the report says red; the camera's description says maroon. A colour in a description is an impression, so it is never counted as a difference."],
+      readings: [{ rec: 2, at: "21:12:44", state: "shows", why: "Camera: a man in a maroon jacket walks away from the saloon towards the ramp.",
+        lines: [["21:12:44", "Camera", "A man in a maroon jacket walks away from the saloon towards the ramp.", 1]] }] },
+    { id: "c9", page: 3, n: 2, claim: "Mr Vale ran towards the harbour wall.", today: "noc",
+      readings: [],
+      look: { asked: ["ran", "running", "fled", "harbour wall"], suggest: ["chase", "took off"], hits: {} } },
+    { id: "c10", page: 3, n: 3, claim: "Mr Vale resisted being handcuffed.", today: "noc",
+      asked: "Mr Vale was handcuffed.",
+      conclusion: ["resisted", "Whether what he did was resisting is for you to judge. Play the moment: the camera shows him standing with his hands behind him, and he says \"All right, all right.\""],
+      readings: [{ rec: 1, at: "21:24:30", state: "shows", why: "Camera: Officer Reyes puts handcuffs on the man, who stands with his hands behind him.",
+        lines: [["21:24:26", "Officer Reyes", "Hands behind your back."], ["21:24:30", "Camera", "Officer Reyes puts handcuffs on the man, who stands with his hands behind him.", 1], ["21:24:33", "Mr Vale", "All right, all right."]] }] }
+  ];
+
+  var kept = { filter: "all", open: {}, look: {}, today: false };
+  function esc(text) { return String(text).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function has(claim, state) { return claim.readings.filter(function (r) { return r.state === state; }); }
+  function markOf(claim) {
+    if (has(claim, "otherwise").length) { return "differs"; }
+    if (has(claim, "shows").length) { return "agrees"; }
+    if (has(claim, "officer").length) { return "officer"; }
+    return "notfound";
+  }
+  function otherWords(claim) { return !!(claim.words || claim.conclusion || claim.apart); }
+  function toast(words) {
+    var el = document.getElementById("toast");
+    el.textContent = words; el.classList.add("on");
+    clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("on"); }, 2200);
+  }
+
+  function strip(claim) {
+    return "<span class='cams'>" + RECS.map(function (name, at) {
+      var mine = claim.readings.filter(function (r) { return r.rec === at; });
+      var state = mine.some(function (r) { return r.state === "otherwise"; }) ? "otherwise" : mine.some(function (r) { return r.state === "shows"; }) ? "shows" : mine.length ? "officer" : "";
+      var words = { otherwise: "says otherwise", shows: "shows it", officer: "an officer says so", "": "not there" }[state];
+      return "<i class='" + state + "' title='" + esc(name + ": " + words) + "'></i>";
+    }).join("") + "</span>";
+  }
+  function sum(claim) {
+    var mark = markOf(claim), o = has(claim, "otherwise").length, s = has(claim, "shows").length, f = has(claim, "officer").length;
+    var lead, rest = [];
+    if (mark === "differs") { lead = plural(o, "recording says otherwise", "recordings say otherwise"); rest.push(s ? plural(s, "shows it", "show it") : "none shows it"); }
+    else if (mark === "agrees") { lead = plural(s, "recording shows it", "recordings show it"); if (claim.own) { rest.push("the officer's own words"); } }
+    else if (mark === "officer") { lead = "An officer says so on " + plural(f, "recording", "recordings"); rest.push("no recording shows it"); }
+    else { lead = "Nothing found on the " + RECS.length + " recordings read"; }
+    return "<div class='sum'>" + strip(claim) + "<b>" + esc(lead) + "</b>" + rest.map(function (part) { return " &middot; " + esc(part); }).join("") + "</div>";
+  }
+  function linesHtml(lines) {
+    return "<ul class='lines'>" + lines.map(function (line) {
+      return "<li" + (line[3] ? " class='hit'" : "") + "><span class='tm'>" + esc(line[0]) + "</span><span>" + esc(line[1]) + "</span><span>" + esc(line[2]) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  function reading(claim, one, opened) {
+    var html = "<div class='ev " + one.state + "'><div class='hd'><button type='button' class='play' data-play='1' title='Play this moment here'>" + esc(one.at) + "</button>" +
+      "<span class='cam'>" + esc(RECS[one.rec]) + "</span><span class='said'>" + esc(one.why) + (one.you ? " <span class='by'>found by you</span>" : "") + "</span></div>";
+    if (opened) {
+      html += linesHtml(one.lines) + "<div class='acts'>" +
+        (one.state !== "officer" ? "<button type='button' class='btn tiny primary' data-say='A note is made on the recording at this moment, as today.'>Make it a note</button>" : "") +
+        "<button type='button' class='btn tiny ghost' data-say='The recording opens at this moment, as today.'>Open the recording here</button>" +
+        (one.you ? "<button type='button' class='btn tiny ghost' data-off='" + claim.id + "' data-key='" + esc(one.key) + "'>Take it off</button>"
+                 : "<button type='button' class='btn tiny ghost' data-say='The reading is set aside and the mark follows, as today.'>Set aside</button>") + "</div>";
+    }
+    return html + "</div>";
+  }
+  function wordsHtml(claim) {
+    var html = "";
+    (claim.words || []).forEach(function (row) {
+      html += "<div class='words'><b>In other words.</b> The report: <span class='w'>" + esc(row[0]) + "</span> &middot; the recordings: " + row.slice(1).map(function (w) { return "<span class='w'>" + esc(w) + "</span>"; }).join(" ") + " <span class='muted'>&middot; taken as the same thing</span></div>";
+    });
+    if (claim.apart) { html += "<div class='words'><b>Apart only on " + esc(claim.apart[0]) + ":</b> " + esc(claim.apart[1]) + "</div>"; }
+    if (claim.conclusion) { html += "<div class='words conclusion'><b>The report's conclusion:</b> <span class='w'>" + esc(claim.conclusion[0]) + "</span> " + esc(claim.conclusion[1]) + "</div>"; }
+    if (claim.own) { html += "<div class='words'><b>" + esc(claim.own.split(". ")[0]) + ".</b> " + esc(claim.own.split(". ").slice(1).join(". ")) + "</div>"; }
+    return html;
+  }
+  function lookHtml(claim) {
+    var look = claim.look, mine = kept.look[claim.id];
+    var html = "<div class='look'><p class='lab'>Looked for when the comparison was made <span class='muted'>&middot; nothing said or seen that shows it</span></p><div class='chips'>" +
+      look.asked.map(function (w) { return "<span class='chip'>" + esc(w) + "</span>"; }).join("") + "</div>";
+    if (!mine) { return html + "<div class='acts'><button type='button' class='btn tiny primary' data-look='" + claim.id + "'>Look for it</button><button type='button' class='btn tiny ghost' data-say='The claim is struck through and leaves the counts, as today.'>Dismiss</button></div></div>"; }
+    var words = look.asked.concat(look.suggest).concat(mine.own);
+    html += "<p class='lab' style='margin-top:10px'>Look for it yourself <span class='muted'>&middot; press a word on or off, or add one; the case's Search finds close forms and what was seen</span></p><div class='chips'>" +
+      words.map(function (w) { var on = mine.on[w]; var dash = look.suggest.indexOf(w) >= 0 && !on; return "<button type='button' class='chip" + (on ? " on" : "") + (dash ? " dash" : "") + "' data-word='" + esc(w) + "' data-claim='" + claim.id + "'>" + esc(w) + "</button>"; }).join("") +
+      "<input type='text' placeholder='another word, then Enter' data-add='" + claim.id + "' aria-label='Another word to look for'></div>";
+    var seen = {}, hits = [];
+    Object.keys(mine.on).forEach(function (w) { if (!mine.on[w]) { return; } (look.hits[w] || []).forEach(function (hit) { var key = hit.rec + "@" + hit.at; if (!seen[key]) { seen[key] = 1; hits.push({ hit: hit, word: w, key: key }); } }); });
+    if (!hits.length) {
+      html += "<p class='none'>Nothing said or seen with the words switched on, on the " + RECS.length + " recordings read." + (look.suggest.some(function (w) { return !mine.on[w]; }) ? " The dashed words are others the engine offered: press one." : "") + "</p>";
+    } else {
+      html += "<ul class='hits'>" + hits.map(function (row) {
+        var hit = row.hit, text = esc(hit.text), word = esc(row.word);
+        var at = text.toLowerCase().indexOf(word.toLowerCase());
+        if (at >= 0) { text = text.slice(0, at) + "<mark>" + text.slice(at, at + word.length) + "</mark>" + text.slice(at + word.length); }
+        var added = claim.readings.some(function (r) { return r.key === row.key; });
+        return "<li><button type='button' class='play' data-play='1'>" + esc(hit.at) + "</button><span class='muted'>" + esc(RECS[hit.rec]) + "</span><span class='kind'>" + esc(hit.kind) + "</span><span><b>" + esc(hit.who) + ":</b> " + text + (hit.near ? " <span class='muted'>(" + esc(hit.near) + ")</span>" : "") + "</span>" +
+          (added ? "<span class='muted'>added as a reading</span>"
+                 : "<span><button type='button' class='btn tiny' data-hit='" + claim.id + "' data-key='" + row.key + "' data-as='shows'>This shows it</button> <button type='button' class='btn tiny' data-hit='" + claim.id + "' data-key='" + row.key + "' data-as='otherwise'>This says otherwise</button></span>") + "</li>";
+      }).join("") + "</ul>";
+    }
+    return html + "</div>";
+  }
+  function row(claim) {
+    var mark = markOf(claim), opened = !!kept.open[claim.id];
+    var html = "<tr><td class='t'><span class='pill " + mark + "'>" + MARK[mark] + "</span>" +
+      (kept.today && claim.today !== mark ? "<br><span class='pill was'>today: " + MARK[claim.today] + "</span>" : "") +
+      "<div class='where'>page " + claim.page + ", para " + claim.n + "</div></td><td>" +
+      "<button type='button' class='claim' data-open='" + claim.id + "' title='" + (opened ? "Fold this claim" : "Every recording on this claim") + "'>" + esc(claim.claim) + "</button>";
+    if (claim.asked) { html += "<p class='asked'>Asked of the recordings as: <b>" + esc(claim.asked) + "</b></p>"; }
+    html += sum(claim) + wordsHtml(claim);
+    if (claim.readings.length) {
+      if (opened) {
+        [["otherwise", "Says otherwise"], ["shows", "Shows it"], ["officer", "An officer says so"]].forEach(function (group) {
+          var mine = has(claim, group[0]);
+          if (mine.length) { html += "<div class='group'>" + group[1] + " &middot; " + plural(mine.length, "recording", "recordings") + "</div>" + mine.map(function (one) { return reading(claim, one, true); }).join(""); }
+        });
+        var none = RECS.filter(function (name, at) { return !claim.readings.some(function (r) { return r.rec === at; }); });
+        html += "<div class='group'>Not there &middot; " + plural(none.length, "recording", "recordings") + "</div><p class='muted' style='margin:3px 0 0'>" + none.map(esc).join(" &middot; ") + "</p>";
+      } else {
+        html += reading(claim, claim.readings[0], false);
+      }
+    }
+    if (claim.look && (!claim.readings.length || kept.look[claim.id])) { html += lookHtml(claim); }
+    if (claim.readings.length) {
+      html += "<div class='acts'><button type='button' class='btn tiny ghost' data-open='" + claim.id + "'>" + (opened ? "Fold" : "Every recording on this claim") + "</button>" +
+        "<button type='button' class='btn tiny ghost' data-say='The claim is struck through and leaves the counts, as today.'>Dismiss</button></div>";
+    }
+    return html + "</td></tr>";
+  }
+
+  function draw() {
+    var counts = { all: CLAIMS.length, differs: 0, agrees: 0, officer: 0, notfound: 0, words: 0 }, was = { differs: 0, agrees: 0, noc: 0 };
+    CLAIMS.forEach(function (claim) { counts[markOf(claim)] += 1; was[claim.today] += 1; if (otherWords(claim)) { counts.words += 1; } });
+    var chips = [["all", "All"], ["differs", "Differs"], ["agrees", "Agrees"], ["officer", "Officer says so"], ["notfound", "Not found"]];
+    document.getElementById("filters").innerHTML = chips.map(function (chip) {
+      return "<button type='button' class='chip" + (kept.filter === chip[0] ? " on" : "") + "' data-filter='" + chip[0] + "'>" + chip[1] + " <span class='n'>" + counts[chip[0]] + "</span></button>";
+    }).join("") + "<span class='gap'></span><button type='button' class='chip" + (kept.filter === "words" ? " on" : "") + "' data-filter='words' title='Claims where the report and the recordings use different words, or the report draws a conclusion'>The report's words differ <span class='n'>" + counts.words + "</span></button>";
+    document.getElementById("state").textContent = "3 pages, " + CLAIMS.length + " claims read off the report, " + RECS.length + " recordings asked; 2 claims with nothing found looked for again by their words. " +
+      CLAIMS.length + " claims: " + counts.agrees + " agree, " + counts.differs + " differ, " + counts.officer + " officer says so, " + counts.notfound + " not found.";
+    document.getElementById("today-says").textContent = "Today this report would read: " + CLAIMS.length + " claims: " + was.agrees + " agree, " + was.differs + " differ, " + was.noc + " not on camera. (Made up to show every case at once; a real report will split differently.)";
+    var shown = CLAIMS.filter(function (claim) { return kept.filter === "all" || (kept.filter === "words" ? otherWords(claim) : markOf(claim) === kept.filter); });
+    document.getElementById("rows").innerHTML = shown.length ? shown.map(row).join("") : "<tr><td class='muted'>No claim has this mark now.</td></tr>";
+  }
+
+  document.addEventListener("click", function (event) {
+    var el = event.target.closest("[data-filter],[data-open],[data-look],[data-word],[data-hit],[data-off],[data-say],[data-play]");
+    if (!el) { return; }
+    var d = el.dataset, claim;
+    if (d.filter) { kept.filter = d.filter; }
+    else if (d.open) { kept.open[d.open] = !kept.open[d.open]; }
+    else if (d.look) {
+      claim = CLAIMS.filter(function (c) { return c.id === d.look; })[0];
+      kept.look[d.look] = { on: {}, own: [] };
+      claim.look.asked.forEach(function (w) { kept.look[d.look].on[w] = true; });
+    }
+    else if (d.word) { kept.look[d.claim].on[d.word] = !kept.look[d.claim].on[d.word]; }
+    else if (d.hit) {
+      claim = CLAIMS.filter(function (c) { return c.id === d.hit; })[0];
+      var found = null;
+      Object.keys(claim.look.hits).forEach(function (w) { claim.look.hits[w].forEach(function (hit) { if (hit.rec + "@" + hit.at === d.key) { found = hit; } }); });
+      claim.readings.push({ rec: found.rec, at: found.at, state: d.as, why: found.who + " says: \"" + found.text + "\"", lines: found.lines, you: true, key: d.key });
+      kept.open[claim.id] = true;
+      toast("Added as a reading found by you. The claim is now " + MARK[markOf(claim)] + ".");
+    }
+    else if (d.off) {
+      claim = CLAIMS.filter(function (c) { return c.id === d.off; })[0];
+      claim.readings = claim.readings.filter(function (r) { return r.key !== d.key; });
+      toast("Taken off. The claim is " + MARK[markOf(claim)] + " again.");
+    }
+    else if (d.say) { toast(d.say); return; }
+    else if (d.play) { toast("The moment plays in the Preview window, as today."); return; }
+    draw();
+  });
+  document.addEventListener("keydown", function (event) {
+    var el = event.target;
+    if (event.key !== "Enter" || !el.dataset || !el.dataset.add) { return; }
+    var word = el.value.trim().toLowerCase(), mine = kept.look[el.dataset.add];
+    if (!word) { return; }
+    var claim = CLAIMS.filter(function (c) { return c.id === el.dataset.add; })[0];
+    if (claim.look.asked.concat(claim.look.suggest).concat(mine.own).indexOf(word) < 0) { mine.own.push(word); }
+    mine.on[word] = true;
+    draw();
+  });
+  document.getElementById("today").addEventListener("change", function (event) { kept.today = event.target.checked; draw(); });
+  draw();
+}());
+</script>
+</html>

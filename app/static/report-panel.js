@@ -85,7 +85,12 @@
     // recording asked about them; a row says which recordings show the claim,
     // which say otherwise, which were set aside and how many were not there,
     // and opens in place to each recording's moment with the lines beside it.
-    var STATE_MARK = { shows: "agrees", otherwise: "differs", officer: "not_on_camera", aside: "" };
+    // From v1.253.0 (Phase 13 chapter 8) the marks say what was found: a
+    // claim only an officer tells is Officer says so, one nothing was found
+    // for is Not found and can be searched for here; a row says what the
+    // recordings were asked, what the report concluded, and what a reading
+    // that shows the claim is apart from it on.
+    var STATE_MARK = { shows: "agrees", otherwise: "differs", officer: "officer_says_so", aside: "" };
     var STRIP_WORDS = { shows: "shows it", otherwise: "says otherwise", aside: "set aside", officer: "an officer says so", none: "not there" };
     var GROUPS = [
       { state: "otherwise", one: "Says otherwise", unit: ["recording", "recordings"] },
@@ -97,6 +102,137 @@
     function plural(n, units) { return n + " " + units[n === 1 ? 0 : 1]; }
     function rowsOf(C, claim) { return (C.findings || []).filter(function (one) { return one.claim_id === claim.id; }); }
     function claimOf(C, id) { return (C.claims || []).filter(function (one) { return one.id === id; })[0] || null; }
+    function otherWords(claim) { return !!(claim.ask || claim.conclusion || (claim.apart && claim.apart.length)); }
+    function apartHtml(said) { return "<b>" + escape(said.label) + (said.words ? ":" : ".") + "</b>" + (said.words ? " " + escape(said.words) : ""); }
+    function foundBy(one) {
+      if (one.by_hand) { return " <span class='by'>found by " + escape(one.by_hand) + "</span>"; }
+      return one.looked ? " <span class='by'>found by searching again</span>" : "";
+    }
+
+    // Under a claim's count: the other word a recording used, the small
+    // thing a reading is apart on, the report's conclusion, and the
+    // officer's own words where the claim is about what an officer said.
+    function wordsHtml(claim, rows) {
+      var html = "";
+      (claim.apart || []).forEach(function (said) {
+        html += "<div class='cmp-said small'>" + apartHtml(said) + " <span class='muted'>&middot; " +
+          (said.label.indexOf("Apart") === 0 ? "a small thing by eye, never counted as a difference" : "taken as the same thing") + "</span></div>";
+      });
+      if (claim.conclusion) {
+        html += "<div class='cmp-said conclusion small'><b>The report&#39;s conclusion:</b> <span class='w'>" + escape(claim.conclusion) + "</span> " +
+          "<span class='muted'>is not something a recording can show. The readings say what was seen and said; whether it is so is yours to judge.</span></div>";
+      }
+      var shows = rows.filter(function (one) { return one.state === "shows"; });
+      if (shows.length && shows.every(function (one) { return one.officer_own; })) {
+        html += "<div class='cmp-said small'><b>The officer&#39;s own words.</b> <span class='muted'>The claim is about what an officer said, so the officer&#39;s voice on the recording is the thing itself.</span></div>";
+      }
+      return html;
+    }
+
+    // Search for it, on a claim nothing was found for: the words the app
+    // searched by when the comparison was made, and the case's own Search
+    // over the recordings read, with words to press on and off. A hit can
+    // be made a reading that shows the claim or says otherwise.
+    function lookHtml(C, claim) {
+      var id = escape(claim.id);
+      var looked = claim.looked || {};
+      var mine = kept.look && kept.look[claim.id];
+      var html = "<div class='cmp-look'>";
+      if (looked.words && looked.words.length) {
+        var did = !looked.hits ? "none of these words is said or seen on the recordings read"
+          : plural(looked.hits, ["line holds", "lines hold"]) + " these words" +
+            (looked.read ? ", " + plural(looked.read, ["passage", "passages"]) + " read, " + (looked.found ? plural(looked.found, ["reading", "readings"]) + " found" : "none shows the claim") : "");
+        html += "<p class='lab'>Searched for when the comparison was made <span class='muted'>&middot; " + escape(did) + "</span></p>" +
+          "<div class='chips'>" + looked.words.map(function (word) { return "<span class='pill small'>" + escape(word) + "</span>"; }).join("") + "</div>";
+      }
+      if (!mine) {
+        return html + "<div class='acts'><button type='button' class='tiny primary' data-look='" + id + "' title='The case&#39;s Search over the recordings read: the words, close forms of them and near spellings, said or seen'>Search for it</button></div></div>";
+      }
+      var on = mine.words.filter(function (word) { return mine.on[word]; });
+      html += "<p class='lab'>Search for it yourself <span class='muted'>&middot; press a word on or off, or add one. This is the case&#39;s Search: the words, close forms and near spellings, said or seen. It does not search by meaning.</span></p>" +
+        "<div class='chips'>" + mine.words.map(function (word) {
+          return "<button type='button' class='pill small" + (mine.on[word] ? " on" : "") + "' aria-pressed='" + (mine.on[word] ? "true" : "false") + "' data-look-word='" + escape(word) + "' data-claim='" + id + "'>" + escape(word) + "</button>";
+        }).join("") +
+        "<input type='text' class='small' maxlength='40' placeholder='another word, then Enter' data-look-input='" + id + "' aria-label='Another word to search for'>" +
+        "<button type='button' class='tiny ghost' data-look-add='" + id + "'>Add</button>" +
+        "<span class='grow'></span><button type='button' class='tiny ghost' data-look-close='" + id + "'>Close the search</button></div>";
+      if (mine.busy) { return html + "<p class='muted small none'>Searching...</p></div>"; }
+      if (mine.failed) { return html + "<p class='muted small none'>The search could not be read just now. Press a word to try again.</p></div>"; }
+      if (!on.length) { return html + "<p class='muted small none'>No word is switched on.</p></div>"; }
+      var hits = mine.hits || [];
+      if (!hits.length) {
+        return html + "<p class='muted small none'>Nothing said or seen with the words switched on, on the " + plural(mine.recordings || (C.recordings || []).length, ["recording", "recordings"]) + " read.</p></div>";
+      }
+      html += "<ul class='cmp-hits'>" + hits.map(function (hit, at) {
+        return "<li><a class='cite play' href='#' data-at='" + hit.at + "' data-recording='" + escape(hit.recording_id) + "' title='Play this moment here'>" + icon("play") + " " + escape(hit.clock || "") + "</a>" +
+          "<span class='muted'>" + (String(hit.clock || "").indexOf(hit.recording) < 0 ? escape(hit.recording) : "") + "</span>" +
+          "<span class='kind'>" + escape(hit.kind_words) + "</span>" +
+          "<span class='said'>" + (hit.who ? "<b>" + escape(hit.who) + ":</b> " : "") + hit.html + (hit.close ? " <span class='muted'>(a near match, not the word itself)</span>" : "") + "</span>" +
+          (hit.added ? "<span class='muted'>added as a reading</span>"
+            : "<span class='says'><button type='button' class='tiny' data-hit-says='shows' data-hit='" + at + "' data-claim='" + id + "' title='Make this moment a reading that shows the claim; the claim&#39;s mark follows'>This shows it</button> " +
+              "<button type='button' class='tiny' data-hit-says='otherwise' data-hit='" + at + "' data-claim='" + id + "' title='Make this moment a reading that says otherwise; the claim&#39;s mark follows'>This says otherwise</button></span>") + "</li>";
+      }).join("") + "</ul>";
+      if (mine.more) { html += "<p class='muted small none'>More than these were found: switch a word off to narrow it.</p>"; }
+      return html + "</div>";
+    }
+
+    // The box for another word keeps the cursor through the page's redraws,
+    // so a second word can be typed straight after the first.
+    function drawn(id) {
+      var mine = kept.look && kept.look[id];
+      render();
+      if (!mine || !mine.typing) { return; }
+      var input = box.querySelector("[data-look-input='" + id + "']");
+      if (input && (document.activeElement === document.body || box.contains(document.activeElement))) { input.focus(); }
+    }
+
+    function search(id) {
+      var mine = kept.look && kept.look[id];
+      if (!mine) { return; }
+      var on = mine.words.filter(function (word) { return mine.on[word]; });
+      if (mine.asked && !on.length) { mine.hits = []; mine.busy = false; drawn(id); mine.typing = false; return; }
+      mine.busy = true;
+      mine.failed = false;
+      var turn = mine.turn = (mine.turn || 0) + 1;
+      drawn(id);
+      var fields = { claim: id, words: on.join(","), home: urls.home };
+      fields[urls.home] = urls.homeId;
+      post(kept.state.look_url, fields).then(function (got) {
+        if (kept.look[id] !== mine || mine.turn !== turn) { return; }
+        mine.busy = false;
+        if (!got.ok) { mine.failed = true; drawn(id); mine.typing = false; return; }
+        if (!mine.asked) {
+          mine.asked = true;
+          mine.words = (got.said.words || []).slice();
+          mine.words.forEach(function (word) { mine.on[word] = true; });
+        }
+        mine.hits = got.said.hits || [];
+        mine.more = !!got.said.more;
+        mine.recordings = got.said.recordings;
+        drawn(id);
+        mine.typing = false;
+      }).catch(function () {
+        if (kept.look[id] !== mine || mine.turn !== turn) { return; }
+        mine.busy = false;
+        mine.failed = true;
+        drawn(id);
+        mine.typing = false;
+      });
+    }
+
+    function addWord(id, typed) {
+      var mine = kept.look && kept.look[id];
+      // The quote mark is written by its number: inside a pattern it reads
+      // as the start of a string to the scripts' checker (test_scripts.py).
+      var word = String(typed || "").replace(/[\x22,]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!mine || word.length < 2) { return; }
+      var on = mine.words.filter(function (one) { return mine.on[one]; });
+      if (!mine.on[word] && on.length >= 8) { UI.toast("Eight words at most: switch one off first."); return; }
+      if (mine.words.indexOf(word) < 0) { mine.words.push(word); }
+      mine.on[word] = true;
+      mine.typing = true;
+      search(id);
+    }
 
     function stripHtml(C, claim) {
       var names = C.recordings || [];
@@ -115,9 +251,10 @@
     function evidenceHtml(C, one, opened) {
       var html = "<div class='ev " + escape(one.state) + "' data-row='" + escape(one.id) + "'>" +
         "<div class='hd'>" + playHtml(one) + (String(one.clock || "").indexOf(one.recording) < 0 ? "<span class='cam muted'>" + escape(one.recording) + "</span>" : "") +
-        "<span class='said'>" + escape(one.why || "") + "</span></div>";
+        "<span class='said'>" + escape(one.why || "") + foundBy(one) + "</span></div>";
       if (one.state === "aside" && one.aside_words) { html += "<div class='muted small'>" + escape(one.aside_words) + "</div>"; }
       if (!opened) { return html + "</div>"; }
+      if (one.apart_said && one.state === "shows") { html += "<div class='muted small'>" + apartHtml(one.apart_said) + "</div>"; }
       if (one.lines && one.lines.length && one.state !== "aside") {
         html += "<ul class='ev-lines'>" + one.lines.map(function (line) {
           var near = Math.abs((line.at || 0) - (one.at || 0)) <= 6;
@@ -128,7 +265,9 @@
       html += "<div class='acts'>" +
         (one.state !== "aside" && C.can_make_note && !one.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(one.id) + "'>Make it a note</button> " : "") +
         "<a class='btn tiny ghost' href='/recording/" + escape(one.recording_id) + "?t=" + Math.max(0, Math.floor(one.at || 0)) + "' title='The recording&#39;s own page, at this moment'>Open the recording here</a> " +
-        (one.state === "aside"
+        (one.by_hand
+          ? "<button type='button' class='tiny ghost' data-take-off='" + escape(one.id) + "' title='Take this reading off again; the claim&#39;s mark follows'>Take it off</button>"
+          : one.state === "aside"
           ? "<button type='button' class='tiny ghost' data-put-back='" + escape(one.id) + "' title='Count this reading again; the claim&#39;s mark follows'>It is the same moment: put it back</button>"
           : "<button type='button' class='tiny ghost' data-dismiss='" + escape(one.id) + "' title='This reading is of another moment or another person: stop counting it'>Set aside</button>") +
         "</div>";
@@ -147,10 +286,14 @@
         html += "<div class='small rests'><button type='button' class='quote-press' data-passage='1' data-page='" + claim.page + "' data-para='" + claim.n + "' data-finding='" + escape(claim.id) + "' title='" + quoted(claim.paragraph) + "'>" + escape(shorten(claim.paragraph, 320)) + "</button>" +
           "<a class='cite' hidden href='" + escape(claim.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + claim.page + "' data-para='" + claim.n + "' data-title='" + escape(C.document || "") + "'></a></div>";
       }
+      if (claim.ask) { html += "<div class='small muted cmp-asked'>Asked of the recordings as: <b>" + escape(claim.ask) + "</b></div>"; }
       html += "<div class='sum'>" + stripHtml(C, claim) + "<b>" + escape(claim.lead) + "</b>" + (claim.rest || []).map(function (part) { return " &middot; " + escape(part); }).join("") + "</div>";
+      html += wordsHtml(claim, rows);
       if (claim.note) { html += "<div class='small note'><b>Note:</b> " + escape(claim.note) + "</div>"; }
+      var searched = claim.mark === "not_found" || (kept.look && kept.look[claim.id]);
       if (!opened) {
         if (best) { html += evidenceHtml(C, best, false); }
+        if (searched) { html += lookHtml(C, claim); }
         html += "<div class='acts'>" +
           (best && best.state !== "officer" && C.can_make_note && !best.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(best.id) + "'>Make it a note</button> " : "") +
           "<button type='button' class='tiny ghost' data-open='" + escape(claim.id) + "'>Every recording on this claim</button> " +
@@ -169,6 +312,7 @@
         html += "<div class='ev-group'>Not there &middot; " + plural(names.length, ["recording", "recordings"]) + "</div>" +
           "<p class='muted small ev-names'>" + names.map(escape).join(" &middot; ") + "</p>";
       }
+      if (searched) { html += lookHtml(C, claim); }
       html += "<div class='acts'>" +
         "<button type='button' class='tiny ghost' data-note-claim='" + escape(claim.id) + "'>Note on the claim</button> " +
         (claim.dismissed ? "<button type='button' class='tiny ghost' data-undismiss-claim='" + escape(claim.id) + "'>Undo</button>" : "<button type='button' class='tiny ghost' data-dismiss-claim='" + escape(claim.id) + "'>Dismiss the claim</button>") +
@@ -188,11 +332,14 @@
         "<td><div class='claim'>" + escape(one.claim) + "</div>" +
         "<div class='small rests'><a class='cite' href='" + escape(one.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + one.page + "' data-para='" + one.n + "' data-title='" + escape(C.document || "") + "'>page " + one.page + ", para " + one.n + "</a>" +
         " <span class='muted'>the claim: " + escape(claim.mark_words || "") + "</span></div>" +
-        (one.why ? "<div class='small why'>" + escape(one.why) + "</div>" : "") +
+        (one.why || one.by_hand ? "<div class='small why'>" + escape(one.why || "") + foundBy(one) + "</div>" : "") +
+        (one.apart_said && one.state === "shows" ? "<div class='muted small'>" + apartHtml(one.apart_said) + "</div>" : "") +
         (one.state === "aside" && one.aside_words ? "<div class='muted small'>" + escape(one.aside_words) + "</div>" : "") +
         "<div class='acts'>" +
         (one.state !== "aside" && C.can_make_note && !one.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(one.id) + "'>Make it a note</button> " : "") +
-        (one.state === "aside"
+        (one.by_hand
+          ? "<button type='button' class='tiny ghost' data-take-off='" + escape(one.id) + "'>Take it off</button>"
+          : one.state === "aside"
           ? "<button type='button' class='tiny ghost' data-put-back='" + escape(one.id) + "'>Put it back</button>"
           : "<button type='button' class='tiny ghost' data-dismiss='" + escape(one.id) + "'>Set aside</button>") +
         "</div></td></tr>";
@@ -220,25 +367,32 @@
       var marks = (C.marks || []).filter(function (mark) { return mark.key !== "not_in_report"; });
       var order = kept.claimOrder || "claim";
       var total = marks.reduce(function (n, mark) { return n + (counts[mark.key] || 0); }, 0);
+      var worded = (C.claims || []).filter(otherWords).length;
+      if (kept.filter === "words" && !worded) { kept.filter = ""; }
       var html = "<div class='row search-kinds cmp-filters' style='margin-bottom: 8px'>" +
         "<button type='button' class='pill small" + (!kept.filter ? " on" : "") + "' data-filter=''>All (" + total + ")</button>" +
         marks.map(function (mark) {
           return "<button type='button' class='pill small " + mark.key + (kept.filter === mark.key ? " on" : "") + "' data-filter='" + mark.key + "'>" + escape(mark.words) + " (" + (counts[mark.key] || 0) + ")</button>";
         }).join("") +
+        (worded ? "<button type='button' class='pill small words" + (kept.filter === "words" ? " on" : "") + "' data-filter='words' title='Claims where the report and the recordings use different words, or the report draws a conclusion'>The report&#39;s words differ (" + worded + ")</button>" : "") +
         "<span class='grow'></span>" +
         "<span class='toggle order' role='group' aria-label='The order'>" +
         "<button type='button' class='small" + (order === "claim" ? " on" : "") + "' data-claim-order='claim' title='One row per claim, in the report&#39;s own order'>By claim</button>" +
         "<button type='button' class='small" + (order === "time" ? " on" : "") + "' data-claim-order='time'>By day and time</button>" +
         "<button type='button' class='small" + (order === "recording" ? " on" : "") + "' data-claim-order='recording'>By recording</button>" +
         "</span></div>";
-      var claims = (C.claims || []).filter(function (one) { return !kept.filter || one.mark === kept.filter; });
+      // A claim whose search is open stays in the list under any filter, so
+      // a hit made a reading does not take its row away from under the hand.
+      var claims = (C.claims || []).filter(function (one) {
+        return !kept.filter || (kept.filter === "words" ? otherWords(one) : one.mark === kept.filter) || !!(kept.look && kept.look[one.id]);
+      });
       if (!(C.claims || []).length) {
         return html + "<p class='muted'>No claims: the report gave the assistant nothing a recording could show.</p>";
       }
       if (order === "claim") {
         if (!claims.length) { return html + "<p class='muted'>No claim with that mark.</p>"; }
         return html + "<p class='muted small cmp-hint'>One row per claim of the report, and a square for each recording read: " +
-          "<span class='cams-key' aria-hidden='true'><span><i class='shows'></i>shows it</span><span><i class='otherwise'></i>says otherwise</span><span><i class='aside'></i>set aside</span><span><i class='none'></i>not there</span></span>. " +
+          "<span class='cams-key' aria-hidden='true'><span><i class='shows'></i>shows it</span><span><i class='otherwise'></i>says otherwise</span><span><i class='officer'></i>an officer says so</span><span><i class='aside'></i>set aside</span><span><i class='none'></i>not there</span></span>. " +
           "Press a claim to see each recording&#39;s moment and the lines beside it. A person marks the claims; nothing joins a recording until you make it a note.</p>" +
           "<table class='inc-events compare-rows claim-rows'><tbody>" + claims.map(function (claim) { return claimRow(C, claim); }).join("") + "</tbody></table>";
       }
@@ -298,6 +452,7 @@
               "<td><div class='claim'>" + escape(one.claim) + "</div>" +
               (one.page ? "<div class='small rests'><a class='cite' href='" + escape(one.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + one.page + "' data-para='" + one.n + "' data-title='" + escape(C.document || "") + "'>page " + one.page + ", para " + one.n + "</a>" + (one.paragraph ? " <button type='button' class='quote-press' data-passage='1' data-page='" + one.page + "' data-para='" + one.n + "' data-finding='" + escape(one.id) + "' title='" + quoted(one.paragraph) + "'>" + escape(shorten(one.paragraph, 220)) + "</button>" : "") + "</div>" : "<div class='muted small'>Not in the report</div>") +
               (one.why ? "<div class='small why'>" + escape(one.why) + "</div>" : "") +
+              (one.apart_said ? "<div class='muted small'>" + apartHtml(one.apart_said) + " &middot; a small thing by eye, never counted as a difference</div>" : "") +
               (one.note ? "<div class='small note'><b>Note:</b> " + escape(one.note) + "</div>" : "") +
               "<div class='acts'>" +
               (C.can_make_note && !one.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(one.id) + "'>" + ((one.at === null || one.at === undefined) ? "Choose the moment" : "Make it a note") + "</button> " : "") +
@@ -320,9 +475,10 @@
       fields.home = urls.home;
       fields[urls.home] = urls.homeId;
       return post(urls.act || (urls.comparison + "/act"), fields).then(function (got) {
-        if (!got.ok) { UI.alert({ title: "That did not go through", body: (got.said && got.said.error) || "Try again." }); return; }
+        if (!got.ok) { UI.alert({ title: "That did not go through", body: (got.said && got.said.error) || "Try again." }); return false; }
         kept.state = got.said;
         render();
+        return true;
       });
     }
 
@@ -395,6 +551,63 @@
         }
         var back = event.target.closest("[data-put-back]");
         if (back) { act({ action: "put_back", finding: back.dataset.putBack }); return; }
+        // Search for it (v1.253.0): the search opened and closed, a word
+        // pressed on or off or added, a hit made a reading, a reading a
+        // person made taken off again.
+        var look = event.target.closest("[data-look]");
+        if (look) {
+          kept.look = kept.look || {};
+          kept.look[look.dataset.look] = { words: [], on: {}, hits: [], asked: false };
+          search(look.dataset.look);
+          return;
+        }
+        var lookClose = event.target.closest("[data-look-close]");
+        if (lookClose) { delete kept.look[lookClose.dataset.lookClose]; render(); return; }
+        var lookWord = event.target.closest("[data-look-word]");
+        if (lookWord) {
+          var mine = kept.look && kept.look[lookWord.dataset.claim];
+          if (!mine) { return; }
+          var word = lookWord.dataset.lookWord;
+          if (!mine.on[word] && mine.words.filter(function (one) { return mine.on[one]; }).length >= 8) { UI.toast("Eight words at most: switch one off first."); return; }
+          mine.on[word] = !mine.on[word];
+          search(lookWord.dataset.claim);
+          return;
+        }
+        var lookAdd = event.target.closest("[data-look-add]");
+        if (lookAdd) {
+          var typed = box.querySelector("[data-look-input='" + lookAdd.dataset.lookAdd + "']");
+          addWord(lookAdd.dataset.lookAdd, typed ? typed.value : "");
+          return;
+        }
+        var says = event.target.closest("[data-hit-says]");
+        if (says) {
+          var panel = kept.look && kept.look[says.dataset.claim];
+          var hit = panel && panel.hits[parseInt(says.dataset.hit, 10)];
+          if (!hit) { return; }
+          says.disabled = true;
+          var claimId = says.dataset.claim;
+          act({ action: "add_reading", claim: claimId, on: hit.recording_id, at: hit.at, says: says.dataset.hitSays, kind: hit.kind }).then(function (done) {
+            if (!done) { says.disabled = false; return; }
+            hit.added = true;
+            kept.open = kept.open || {};
+            kept.open[claimId] = true;
+            render();
+            var now = claimOf(kept.state, claimId);
+            UI.toast("Added as a reading." + (now ? " The claim is now " + now.mark_words + "." : ""));
+          }).catch(function () { says.disabled = false; UI.alert({ title: "That did not go through", body: "The moment could not be made a reading. Search again and try once more." }); });
+          return;
+        }
+        var off = event.target.closest("[data-take-off]");
+        if (off) {
+          var taken = (kept.state.findings || []).filter(function (one) { return one.id === off.dataset.takeOff; })[0];
+          act({ action: "take_off", finding: off.dataset.takeOff }).then(function (done) {
+            if (!done || !taken) { return; }
+            var now = claimOf(kept.state, taken.claim_id);
+            UI.toast("Taken off." + (now ? " The claim is " + now.mark_words + " again." : ""));
+            if (kept.look && kept.look[taken.claim_id]) { search(taken.claim_id); }
+          });
+          return;
+        }
         var filter = event.target.closest("[data-filter]");
         if (filter) { kept.filter = filter.dataset.filter; render(); return; }
         var order = event.target.closest("[data-order]");
@@ -418,11 +631,11 @@
             // Choose the moment (v1.170.0): the Preview's window on the finding's recording, Make it a note here in its foot.
             var fields = { action: "make_note", finding: finding.id, home: urls.home };
             fields[urls.home] = urls.homeId;
-            window.Preview.open({ recording: finding.recording_id, seconds: 0, from: make, finding: { claim: finding.claim, where: finding.recording, act: urls.act || (urls.comparison + "/act"), fields: fields, done: load } });
+            window.Preview.open({ recording: finding.recording_id, seconds: 0, from: make, finding: { claim: finding.claim, mark: finding.mark_words, where: finding.recording, act: urls.act || (urls.comparison + "/act"), fields: fields, done: load } });
             return;
           }
           if (finding && (finding.at === null || finding.at === undefined)) {
-            // Not on camera against an incident or a camera (v1.213.0): the
+            // No moment, against an incident or a camera (v1.213.0): the
             // report has no clock, so the moment is asked for in words; the
             // app reads it on the record's clock.
             UI.prompt({ title: "At what moment?", body: urls.home === "incident" ? "The time of day on the incident's clock, as hh:mm:ss." : "The time into the recording, as mm:ss or hh:mm:ss.", value: "", ok: "Make it a note" })
@@ -443,6 +656,12 @@
         if (dismiss) { act({ action: "dismiss", finding: dismiss.dataset.dismiss }); return; }
         var undo = event.target.closest("[data-undismiss]");
         if (undo) { act({ action: "undismiss", finding: undo.dataset.undismiss }); }
+      });
+      box.addEventListener("keydown", function (event) {
+        var input = event.target.closest && event.target.closest("[data-look-input]");
+        if (!input || event.key !== "Enter") { return; }
+        event.preventDefault();
+        addWord(input.dataset.lookInput, input.value);
       });
     }
     load();
