@@ -8,6 +8,11 @@
 // of the incident at the time of day in the Preview's all-cameras shape.
 // Against the whole case (v1.249.0) the rows are the report's claims, one
 // each, and the page follows the claim pressed or opened the same way.
+// From v1.254.0 (Phase 13 chapter 9) the page wears the claims' marks: one
+// bar a claim in the margin beside its paragraph, pale while the mark is the
+// app's and solid once a person has decided, a press going to the claim and
+// opening why it has its mark; and the pages that hold claims are listed
+// above the page, each with a dot a claim.
 
 (function () {
   "use strict";
@@ -19,9 +24,12 @@
   var img = document.getElementById("cmp-sheet-img");
   var title = document.getElementById("cmp-page-title");
   var note = document.getElementById("cmp-page-note");
+  var marks = document.getElementById("cmp-page-marks");
   var pages = [];
   var shown = 0;     // the page number in view
   var lit = null;    // {page, n} the paragraph lit
+  var panel = null;  // report-panel.js's drawing of the comparison
+  var picked = "";   // the claim whose bar was pressed
 
   function escape(text) {
     return String(text === undefined || text === null ? "" : text)
@@ -48,6 +56,7 @@
       b.style.width = pct(p.box[2] - p.box[0], one.width) + "%"; b.style.height = pct(p.box[3] - p.box[1], one.height) + "%";
       sheet.appendChild(b);
     });
+    drawMarks();
     title.textContent = "Page " + number + " of " + pages.length;
     note.textContent = (one.ocr ? "read by OCR" : "") + (one.poor ? (one.ocr ? ", " : "") + "poorly read" : "");
     var litBox = sheet.querySelector(".doc-box.lit");
@@ -56,6 +65,52 @@
       var step = parseInt(b.dataset.pageStep, 10);
       b.disabled = !pageOf(number + step);
     });
+  }
+
+  // The claims of a whole-case comparison read by claim, the dismissed
+  // ones left out; none for any other comparison, which has no claims.
+  function claimsNow() {
+    var state = panel && panel.state ? panel.state() : null;
+    if (!state || !state.by_claim || state.state !== "done") { return []; }
+    return (state.claims || []).filter(function (one) { return !one.dismissed; });
+  }
+
+  function saidOf(claim) {
+    return claim.mark_words + (claim.decided ? ", decided by " + claim.decided.by : ", the app's mark") + ": " + claim.claim;
+  }
+
+  // The marks on the page in view (v1.254.0): a bar a claim in the margin,
+  // as tall as its paragraph, side by side where a paragraph holds several;
+  // and above the page, the pages that hold claims with a dot a claim.
+  function drawMarks() {
+    var one = pageOf(shown);
+    var claims = claimsNow();
+    Array.prototype.forEach.call(sheet.querySelectorAll(".doc-tick"), function (b) { b.remove(); });
+    if (one) {
+      (one.paragraphs || []).forEach(function (p) {
+        claims.filter(function (claim) { return claim.page === shown && claim.n === p.n; }).forEach(function (claim, at) {
+          var bar = document.createElement("button");
+          bar.type = "button";
+          bar.className = "doc-tick " + claim.mark + (claim.decided ? " decided" : "") + (picked === claim.id ? " on" : "");
+          bar.dataset.tick = claim.id;
+          bar.title = saidOf(claim);
+          bar.setAttribute("aria-label", saidOf(claim));
+          bar.style.top = pct(p.box[1], one.height) + "%";
+          bar.style.height = pct(p.box[3] - p.box[1], one.height) + "%";
+          bar.style.left = (2 + at * 8) + "px";
+          sheet.appendChild(bar);
+        });
+      });
+    }
+    if (!marks) { return; }
+    var held = {};
+    claims.forEach(function (claim) { (held[claim.page] = held[claim.page] || []).push(claim); });
+    var numbers = Object.keys(held).map(Number).sort(function (a, b) { return a - b; });
+    marks.hidden = !numbers.length;
+    marks.innerHTML = numbers.map(function (number) {
+      return "<button type='button' class='tiny" + (number === shown ? " on" : " ghost") + "' data-page-go='" + number + "' title='Page " + number + ": " + held[number].length + (held[number].length === 1 ? " claim" : " claims") + "'>" + number +
+        " <span class='dots' aria-hidden='true'>" + held[number].map(function (claim) { return "<i class='" + escape(claim.mark) + (claim.decided ? " decided" : "") + "'></i>"; }).join("") + "</span></button>";
+    }).join("");
   }
 
   // The rows that rest on a paragraph light; the first scrolls into view.
@@ -81,6 +136,15 @@
   page.addEventListener("click", function (event) {
     var step = event.target.closest("[data-page-step]");
     if (step) { showPage(shown + parseInt(step.dataset.pageStep, 10), 0); return; }
+    var go = event.target.closest("[data-page-go]");
+    if (go) { showPage(parseInt(go.dataset.pageGo, 10), 0); return; }
+    // A bar in the margin (v1.254.0): its claim, lit, with why it has its mark.
+    var tick = event.target.closest("#cmp-sheet .doc-tick");
+    if (tick) {
+      picked = tick.dataset.tick;
+      if (panel && panel.openWhy) { panel.openWhy(picked); }
+      return;
+    }
     var paraBox = event.target.closest("#cmp-sheet .doc-box");
     if (paraBox) { showPage(parseInt(paraBox.dataset.page, 10), parseInt(paraBox.dataset.n, 10)); lightRows(paraBox.dataset.page, paraBox.dataset.n); return; }
   });
@@ -113,7 +177,10 @@
     homeId: page.dataset.homeId,
     title: page.dataset.title
   };
-  window.REPORT_PANEL.drawComparison(box, urls, null, {
+  panel = window.REPORT_PANEL.drawComparison(box, urls, null, {
+    // The marks on the page follow every redraw: a decision made turns its
+    // bar solid and its dot with it.
+    rendered: function () { drawMarks(); },
     // A claim opened or folded (v1.249.0): the page beside follows it, its
     // paragraph lit, as it follows a finding pressed.
     claimOpened: function (row) {

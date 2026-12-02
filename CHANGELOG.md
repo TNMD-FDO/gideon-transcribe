@@ -17,6 +17,68 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.254.0, 2026-12-02
+
+```
+Models: unchanged
+Database: migrates (0119, one empty column on a comparison; no data moves)
+```
+
+A Comparison's marks can be pressed, a person decides each claim, and
+Compare again keeps what was decided. For a Comparison against the whole
+case.
+
+- **Why.** The marks were clean and still only something to read. A mark
+  should account for itself, and the page should show what a person has
+  concluded, apart from what the app proposed.
+- **Press a mark.** A box opens under the claim: one sentence on why it has
+  the mark, naming the recordings; one on what would change it; the moment
+  to play first; and your decision. The sentences are built from what the
+  comparison already counted, so a press costs no time.
+- **Press a square.** A coloured square plays that recording's moment in
+  the Preview window and shows its lines under the claim. An empty square
+  (a recording that was not there) searches that one recording for the
+  claim's words, as Search for it does.
+- **The report's margin.** The page beside the claims carries a bar for
+  each claim, in its mark's colour: pale while the mark is the app's, solid
+  once a person has decided. A press goes to the claim. Chips over the page
+  show each page of the report with a dot a claim.
+- **Your decision.** I agree keeps the app's mark in your name. Decide
+  otherwise gives the claim another mark with a few words of your own. From
+  then on your decision is the claim's mark on the page, in the counts, on
+  the Documents tab and in Comparison to Word, with the app's own mark kept
+  beside it. One decision a claim, the last person's, with their name and
+  the day. Undo the decision makes the claim the app's again.
+- **How far you have got.** A line over the claims ("3 of 12 claims
+  decided, 1 of them otherwise than the app") and the filters Not yet
+  decided, Decided otherwise and To look at again.
+- **Compare again keeps decisions.** A decision is kept where the claim
+  comes back the same, or in nearly the same words (most of its words, on
+  the same paragraph, and no "not", number or name changed; the box still
+  shows the wording it was decided on). Where it comes back in other
+  words, or the app's mark has moved, the claim says Look again and Still
+  right keeps it; where
+  the claim was not read this time, the decision is listed at the foot of
+  the claims to read and drop. None is dropped silently. The same claim is
+  told by its page, paragraph and words, never by the assistant.
+- **The readings you make are kept too.** A reading made with This shows it
+  or This says otherwise was lost at Compare again. It is now put back
+  under the same claim, in your name.
+- **Comparison to Word** prints a claim under its standing mark, the
+  decision under the claim (who, the day, the mark, the app's mark where
+  it differs, your words) and, for a claim decided otherwise, the readings
+  the app's mark rested on. In short says how many claims a person has
+  decided.
+- **Tried on two real reports before the release**, by counts alone. A
+  long report's claims are worded afresh at each reading: of 50 claims,
+  15 came back in the same words, 16 in nearly the same words, 17 were
+  asked about with Look again and 2 found no claim and were listed. A
+  short report's claims came back nearly all the same.
+- **Not carried:** a note on a claim and a dismissed claim are still lost
+  at Compare again. A decision writes no audit row; it carries its own name
+  and day, as a note on a claim does.
+- Incident and camera Comparisons are unchanged. No setting is added.
+
 ## v1.253.0, 2026-12-02
 
 ```

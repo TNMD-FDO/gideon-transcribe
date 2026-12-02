@@ -20,6 +20,7 @@ Nothing in this document is office-specific. One column on the person's account 
 6. Maintenance windows
 7. Maintenance: Start now, and a calendar to press
 8. The Comparison's marks say what was found
+9. Marks you can press, and a person's decision
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -697,7 +698,7 @@ Before the join, each claim that no recording gave a row for is searched for in 
 
 A Not found claim carries **Search for it**. A press runs the same Search with the claim's words, on the recordings the Comparison read, and lists up to forty hits under the claim: the moment (a press plays it in the Preview), the recording, Said or Seen, and the line with the words marked; a near match says so and comes after the lines that hold a word itself. The words are chips to press on and off, and a box adds another (eight on at most). Nothing is kept, nothing is asked of the assistant, and no audit row is written: it is a search, and the words typed are logged nowhere.
 
-On a hit, **This shows it** and **This says otherwise** make it a reading of the claim: a row of that recording at that moment, with the record's lines beside it and the line itself as its why, carrying the person's name ("found by" and the name). The claim's mark follows at once. Such a reading is the person's own judgement: the check does not read it, **Take it off** removes it, and it does not survive Compare again, which writes the Comparison afresh.
+On a hit, **This shows it** and **This says otherwise** make it a reading of the claim: a row of that recording at that moment, with the record's lines beside it and the line itself as its why, carrying the person's name ("found by" and the name). The claim's mark follows at once. Such a reading is the person's own judgement: the check does not read it, **Take it off** removes it. Until v1.254.0 it did not survive Compare again, which writes the Comparison afresh; chapter 9 carries it.
 
 ### The page
 
@@ -753,10 +754,154 @@ By the rule of the Comparison since v1.103.1, the readings were run from the eng
 ### Carried
 
 - The search matches words and near spellings, not meaning. A claim told in words nobody thought of stays Not found, and the page says what was searched so a person can see the gap.
-- A person's readings do not survive Compare again.
+- A person's readings do not survive Compare again. (Mended in v1.254.0: chapter 9 carries them.)
 - The time a Comparison says it usually takes is read from the recordings' readings alone (chapter 4), so it does not count the search and will say less than a run with many claims to search for takes.
 - The search could be narrowed if it does not earn its minutes: fewer passages a claim, or only at a person's press (the drawing's other pick).
 - The office's Comparison template still says "not on camera" to the engine. It is the office's own text and is left alone; a new install's template could say the two marks.
 - The list of claims for an incident or camera Comparison (chapter 4, Carried) would bring them the rest of this chapter.
 
 Sources: the maintainer's words of 2026-12-02 quoted above and "It stands, build it" the same day; the drawing `docs/spec/mockups/phase-13-comparison-marks.html`; chapter 4 (the Comparison by claim) and chapter 5 (Comparison to Word); Phase 8 chapter 4 (the Comparison); the say-so rule of v1.90.1, the narrowing of v1.103.1 and the check of v1.104.0; Phase 9 chapter 2 and v1.97.0 (the case's Search and its close matches).
+
+## 9. Marks you can press, and a person's decision (v1.254.0)
+
+On 2026-12-02, with chapter 8 on the server and read by the maintainer ("It reads right"), the maintainer said: "Now let's improve this, I really like the look, feel, and utility of this. We now have clean markers, I want those markers to be meaningful with some interaction."
+
+Three things were proposed and then drawn the same day as a working page with made-up data (`docs/spec/mockups/phase-13-comparison-press.html`): a mark that accounts for itself when pressed, squares and a report margin that are ways in and not only pictures, and a person's own decision on each claim, kept across Compare again. The drawing put three picks and one new word, and the maintainer answered "It stands, build it", which takes the first of each: one box under the claim, the decision as the claim's mark, and decisions carried. Built so, it was tried on two real reports before any push (below), which showed Look again asking about half of a long report's decisions; put that, the maintainer answered "Quieten it first", and a decision on nearly the same words is now kept without asking.
+
+This chapter is for the Comparison against the whole case, which is the one that has a list of claims (chapter 4). An incident or camera Comparison is unchanged.
+
+### Principles
+
+- **A mark accounts for itself.** Every claim can say, in one sentence a person can check against the squares, why it has its mark, and in one more what would change it. The sentences are built from what the comparison already counted. Nothing is asked of the assistant, so a press costs no time and the sentence cannot say more than the page shows.
+- **The app proposes, a person decides.** A mark is the app's reading until a person says "I agree" or decides otherwise. The page says which it is, on every claim, and how far a person has got.
+- **The two are never mistaken for each other.** Where a person decides otherwise, their decision is the claim's mark everywhere, and the app's own mark stays beside it, named as the app's.
+- **A decision is never dropped silently, and never clings to a claim that changed under it.** Compare again reads the claims afresh. A decision is kept where the claim is the same or nearly the same in its words, asked about where its words changed, flagged where the app's mark moved, and listed apart where the claim was not read this time.
+- **Asking is kept for what needs a look.** The assistant words a long report's claims afresh at every reading. A page that asked about each small rewording would ask about half of everything decided, and a person would stop reading what it asks.
+- **No guessing.** Whether a claim is "the same" is told by its page, its paragraph and its words, by a rule that can be tested exactly. Where the rule cannot tell, the decision is listed for a person to read.
+
+### Words
+
+- **Decided** and **decision** are new in the glossary: a person's own judgement of a claim's mark. **Reviewed** was not free (it is a recording's, Phase 9 chapter 3).
+- Comparison, Comparison page, Claim and Search for it are amended there.
+
+### A press on a mark
+
+A claim's mark is a button with a small "why?" beside it. A press opens one box under the claim, and a second press closes it. The box holds, in order:
+
+1. **Why.** Headed "Why Agrees", or "Why the app marked it Differs" where a person has decided otherwise. One sentence, naming up to three recordings and then "and 2 more":
+   - Differs: "Differs, because BWC-1 and BWC-2 say otherwise", and "though BWC-3 shows it" where one does.
+   - Agrees: "Agrees, because BWC-1 shows it, in the picture, and no recording says otherwise." It says "in what a person says" or "in the officer's own voice, which is the thing itself where the claim is what an officer said" where that is what the best reading rests on. It adds the report's conclusion that was left out of what was asked, and what the readings are apart on (chapter 8).
+   - Officer says so: "because the only thing found is an officer telling it, on BWC-2. An officer telling a thing does not show the thing."
+   - Not found: "because nothing said or seen was found for it on the 4 recordings read, searched for by" and the words; then "That is what the app found; it does not say the thing did not happen."
+   - Readings that were set aside are counted at the end as not counted.
+2. **What would change it.** One sentence: set aside as another moment or another person (Differs); a recording saying otherwise about the same moment and the same person (Agrees); the picture, or the words of the person it is about (Officer says so); a line or a picture turning up, by Search for it or an empty square (Not found).
+3. **The moment to play**, the claim's best reading, which plays in the Preview window, and Every recording on this claim.
+4. **The decision** (below).
+
+### The squares, and the report's margin
+
+- **A coloured square** is a press: that recording's reading of the claim plays in the Preview window, and its moment, why and lines show under the claim in place of the best reading. A second press puts the best reading back.
+- **An empty square** (a recording that was not there for the claim) is a press too: the claim says that recording was not there for it and searches that one recording for the claim's words, as Search for it does (chapter 8), with "Searching BWC-2 alone" over the hits and a button back to every recording. A hit becomes a reading by This shows it or This says otherwise, as before. A recording the Comparison did not read cannot be searched this way.
+- **The report's page** beside the list carries a bar in its margin for each claim, beside the claim's paragraph, in the colour of the claim's mark: pale while the mark is the app's alone, solid once a person has decided. A press goes to the claim in the list and opens its why. Above the page, each page of the report is a chip with a dot for each of its claims, and a press turns to that page.
+
+### A person's decision
+
+- Under each claim's mark the row says **the app's mark** with **I agree**, or **decided by** the person's name and the day, and, where they decided otherwise, "the app: Differs".
+- In the box: **I agree** keeps the app's mark in the person's name. **Decide otherwise** offers the other marks (Agrees, Differs, Officer says so, Not found; never Not in the report, which no claim can be) and a line for a few words of the person's own, three hundred letters at most. **Undo the decision** makes the claim the app's again.
+- **One decision a claim, the last person's.** Anyone who can open the case's document can make, change or undo it, as with a note on a claim. It carries the person's name, the moment, their words and the app's mark when it was made.
+- **Where a person decided otherwise, the decision is the claim's mark:** in the list and its filters, in the counts on the page and on the Documents tab's shelf, in the margin and in Comparison to Word. The app's own mark is kept on the claim and shown beside the decision wherever the decision shows. The words under a claim (how many recordings show it, the squares) still say what the app found: they are the evidence, and they do not change with the decision.
+- **Progress.** A line and a bar over the list: "3 of 12 claims decided, 1 of them otherwise than the app". Dismissed claims are not counted. The filters gain **Not yet decided**, **Decided otherwise** and, when there are any, **To look at again**.
+- The app's mark still follows the readings after a decision: a reading set aside, put back, added or taken off moves the app's mark, and the decision stays as it was made. Where the app's mark has moved since, the claim says so (below).
+
+### Compare again carries decisions
+
+Compare again still writes the Comparison afresh (chapter 4). Before the old one is replaced, what a person did on it is taken off it and handed to the new one: each claim that carries a decision or a reading a person made (This shows it, This says otherwise), with those readings.
+
+**Which claim is the same.** Each old claim is given at most one new claim, and each new claim at most one old, in this order:
+
+1. the same page and paragraph and the same words (capitals and punctuation aside);
+2. the same words on another paragraph (the report's paragraphs can be numbered differently on another reading);
+3. the same page and paragraph and words alike enough: of the two wordings' longer words (three letters and more, the common ones left out), at least half are in both. The most alike pairs are taken first. Such a claim is the same claim **in other words**;
+4. words more alike still on another paragraph: at least seven in ten of the longer words in both. Also the same claim in other words. Added after the trial below, which saw the paragraph a claim is read off move between readings.
+
+**What then happens to a decision.**
+
+| After Compare again the claim is | The decision | The page says |
+|---|---|---|
+| the same, in the same words, with the same mark from the app | kept | "decided by" the name and the day, as before |
+| the same, in nearly the same words | kept, not asked about | "decided by" the name and the day, as before; the box shows, in small, the wording it was decided on |
+| the same, in other words | kept, and asked about | **Look again** beside the decision; the box shows the wording it was decided on, with **Still right** and Undo the decision |
+| the same, and the app's mark has moved | kept, and flagged | Look again; the box says what the app's mark was then and is now, with Still right |
+| not read this time | kept apart | a list at the foot of the claims (below) |
+| new | none | the app's mark, I agree |
+
+- **Nearly the same words** (from "Quieten it first"): the claim stands on the same paragraph, at least eight in ten of the two wordings' longer words are in both, and none of the small things that turn a sentence round has changed: the same negations (not, no, never, without, a word ending in n't), the same numbers (figures, and the number words to twelve, once, twice, both, half, first, second, third) and the same names (the capitalised words, titles and the usual ways a sentence opens left out). Anything less is in other words, and asked about; so is a claim found on another paragraph by likeness, which no paragraph vouches for. The likeness is always to the wording the decision was made on, however often it has been carried since, so small changes cannot add up unseen; and where the app's mark has moved the claim says Look again whatever its words.
+- **Still right** is the decision made again, as it stands, by whoever presses it: their name, the day, and the app's mark as it is now. Until then the claim counts under To look at again, and Comparison to Word says "not yet looked at again".
+- **A person's readings** are put back under the claim found again: the same recording, the same moment, the same answer, in the name of the person who found them. They are put back before the search, so a claim they answer is not searched for again, and the last reading (chapter 4) does not judge them: they are a person's own judgement, as chapter 8 has it. A reading is not added twice where the app itself now holds the same answer at that moment.
+- **What found no claim** is never dropped. A decision whose claim was not read this time, and a reading whose claim or whose recording was not read this time, are listed at the foot of the claims: the old claim's words, its page and paragraph, the decision and who made it, each reading with its recording and moment. A person reads each, decides the claim it belongs to above if there is one, and presses **Drop it**. The next Compare again tries each once more.
+- A note under the filters says what was carried: "Carried over from the comparison before: 5 decisions, 2 on nearly the same words, 1 on words that changed (Look again); 1 reading a person found."
+- **A run that fails** hands on, untouched, what it was itself handed, so pressing Compare again after a failure loses nothing.
+- A claim's note and a claim's dismissal are not carried (see Carried).
+
+### Comparison to Word
+
+For a whole-case Comparison (chapters 5 and 8):
+
+- A claim prints under its standing mark: the person's where one decided, else the app's. The counts in the facts table and In short follow.
+- **In short** gains a sentence when anything is decided: "A person has decided 2 of the 12 claims, 1 otherwise than the app; the other 10 carry the app's mark alone."
+- **Under a claim**, first: "Decided by" the name, the full date, the mark, "(the app marked it Differs)" where it was otherwise, and the person's words in quotation marks. A decision resting on nearly the same words says the wording it was decided on, and no more; one resting on other words says it and "not yet looked at again"; one where the app's mark has moved says what it was.
+- A claim decided otherwise also prints, a line each, the standing readings the app's mark rested on ("BWC-1, 6 Nov 2025 20:28:34 (3:24 in), says otherwise." and its why), so the page shows what the person decided against. In To look at first, such a claim says "Decided by" the name in place of what the app found.
+- **How this was read** says that each claim stands under its mark, the app's or a person's decision, and lists what found no claim after Compare again.
+
+### Audit rows
+
+- A decision, I agree, Undo the decision, Still right and Drop it write no audit row, as Dismiss, a note on a claim and This shows it write none. The decision carries its own name and moment on the claim, the page and the Word document print them, and one decision a claim means the last person's is the one on record.
+- "Comparison run" for the whole case counts the app's own marks, as before, whatever was decided, and gains `decisions_carried` and `decisions_unmatched`.
+- A search of one recording from an empty square writes no row, as Search for it writes none.
+
+### Settings
+
+None.
+
+### Where this differs from the drawing
+
+- **The drawing's second row asked about every claim whose words had changed at all.** After the trial, and at the maintainer's "Quieten it first", a decision on nearly the same words is kept without asking and the box still shows the wording it was decided on.
+- The drawing put **Still right** and **Look again** side by side on the row. The row carries Look again alone, which opens the box, and Still right is in the box beside the old wording: a person reads what changed before saying it is still right.
+- The drawing's line at the foot was "1 decision whose claim was not read this time". The list also holds a person's readings that found no claim or whose recording was not read, each with **Drop it**.
+- A third filter, **To look at again**, shows when there is anything to look at.
+- The page chips over the report (a dot a claim) were not drawn. A report runs to several pages and the margin shows one page at a time.
+- The drawing's Word line gave the person's words alone after the mark. The document also prints the readings the app's mark rested on under a claim decided otherwise: found on the local walk, where such a claim printed under "Where the recordings agree" with nothing a reader could check.
+- Offered with the drawing and not built: keys to step through the claims and play without the mouse, and a list for a hearing of the claims decided as Differs.
+
+### Left to the build
+
+- One empty column on the Comparison, `carried` (migration 0119): what is waiting to be carried while a run is under way, and afterwards the counts and what found no claim. The decision itself lives on the claim, in the JSON the Comparison already keeps.
+- A claim's `mark` is its standing mark and `app_mark` the app's own; a Comparison joined before v1.254.0 has the one mark, which is read as the app's.
+- "Alike enough" is a half on the same paragraph and seven in ten on another, and "nearly the same" eight in ten (Dice's measure over the longer words); three recordings named in a why sentence; a decision's words three hundred letters.
+- A square's press and an open why are the page's own state and are not kept: a filter press closes every open why, so a filter lists only what it names.
+- In the scripts, a quotation mark inside a pattern is written by its number (`\x22`, `\x27`). The scripts checker reads strings naively and lost its place in `report-panel.js` on the two patterns that held one; with them rewritten it reported one name truly declared twice, which was renamed.
+
+### Tried before the Release
+
+- No wording the engine reads was changed, so the rule of two reports (v1.103.1) does not call for a run on the engine. The readings are those of chapter 8.
+- Walked on the local practice case (made-up data) at 1366 and 1920 wide: a press on a mark, a coloured square playing in the Preview window, an empty square searching one recording, I agree, Decide otherwise with words, Undo, the progress line and the three filters, Look again and Still right on a decision resting on other words, the list of what found no claim and Drop it, a margin bar's press, and the page chips. Comparison to Word was made from the same case and read as pages.
+- The carrying rule is proven by the tests on made-up claims (the same words, another paragraph, other words, a claim gone, a failed run, a reading put back).
+- **The carrying rule on the two reports of chapter 4's trial**, on the office's server on 2026-12-02. Each report's claims were read three times from the engine's worker, twice over (twelve readings, a call each, 24 to 65 seconds), and the rule was asked how the claims of one reading are found in the next. The working tree's rule was laid over the release the server ran, in that process alone: no comparison and no audit row was written, the output was counts alone (no claim, line, name or time was printed or read), and it was removed from the server afterwards.
+  - **The first report**, six pages, 9 or 10 claims a reading, all read off one paragraph. Over four pairs of readings, of 39 claims: 28 came back in the same words, 7 in other words (each eight or nine in ten alike) and 4 found no claim. One pair came back the same to the letter.
+  - **The second report**, seven pages, 23 to 28 claims a reading. Over four pairs, of 104 claims: 38 came back in the same words, 55 in other words and 11 found no claim. Of the 55, about two in three were eight in ten alike or more, and ten were only five or six in ten.
+  - **What it showed.** On a long report the claims are worded afresh at each reading, so after Compare again about half of a person's decisions will say Look again and about one in ten will be in the list at the foot. None is lost and none is carried unasked onto other words, which is the rule as drawn; it is also more to look at again than the drawing's example suggested. A quieter rule is under Carried, for the maintainer to say.
+  - **The fourth step.** In the first pair of the second report, three of the six claims that found none had no claim at all on their paragraph in the next reading, while claims up to nine in ten alike stood on other paragraphs: the report's claims were read off eight paragraphs, then seven, then four. The rule had only taken the same words on another paragraph. The fourth step was added for that, at a higher bar since no paragraph vouches for the match, and is proven by its test; at that bar it would have carried two of the three at most. In the second run, made with it, no claim happened to move paragraph, so the trial did not see it work.
+- **The quieter rule, counted the same way** in a third run (six more readings, two pairs a report). The first report: of 20 claims, 19 came back in the same words and 1 was asked about (nine in ten alike, a number changed); none found no claim. The second report: of 50 claims, 15 came back in the same words, 16 in nearly the same words and kept without asking, 17 were asked about and 2 found no claim. So Look again asked about a third of the claims (17 of 50) where the rule as drawn would have asked two in three (33 of 50). Of the 17, seven were eight in ten alike or more and held back by a guard: six by a name, one by a number. Whether the name guard asks more than it should cannot be told from counts.
+- **Not seen:** the words themselves, so whether each claim taken as the same in other words is the same claim rests on the tests and on the maintainer's reading of Look again on their own Comparison. A whole Compare again with decisions on it was not run on the server: that writes a Comparison, and is the maintainer's own to press.
+
+### Carried
+
+- **The guards on "nearly the same" are lists, and may want tuning.** A capitalised word is taken for a name unless it is a title or a usual sentence opener, so a rewording that opens with another ordinary word is asked about. That errs towards asking. In the trial a name held back six of the seven claims that were otherwise alike enough; the maintainer's own Look agains will show whether those were names.
+- A meaning can turn on a word that is none of a negation, a number or a name ("before" for "after", "left" for "right"). Two wordings eight in ten alike on the same paragraph that differ so would be kept without asking, with the old wording in the box. The app's mark would usually move with it, and that is always flagged.
+- A claim's note and a claim's dismissal are still lost at Compare again. The same rule could carry them; it was not asked for and is left for the maintainer to say.
+- Incident and camera Comparisons have no claims, so no why, no decision and nothing carried (chapter 4, Carried).
+- The why sentence says what the join counted. It does not quote a line; the moment to play does that.
+- The scripts checker's blindness to a quotation mark inside a pattern is mended in `report-panel.js` only. Other scripts whose `escape()` holds one are read out of step in the same way and may hide a name declared twice.
+- Keys to step through the claims, and a list for a hearing, as offered with the drawing.
+
+Sources: the maintainer's words of 2026-12-02 quoted above, "Yes, draw it", "It stands, build it" and "Quieten it first" the same day; the drawing `docs/spec/mockups/phase-13-comparison-press.html`; chapter 4 (the Comparison by claim), chapter 5 (Comparison to Word) and chapter 8 (the marks, Search for it); the user guide's sentence that the assistant proposes and a person decides.

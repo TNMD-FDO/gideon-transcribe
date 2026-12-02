@@ -16,13 +16,22 @@
 // it; the same readings by day and time or by recording; and which days'
 // recordings were read, with the days to tick. A comparison made before
 // v1.249.0 keeps the older drawing until its Compare again.
+//
+// From v1.254.0 (Phase 13 chapter 9) the marks are pressed: a claim's mark
+// opens why it has the mark, what would change it and a person's decision
+// (I agree, or another mark with their words); a square plays its
+// recording's moment or, empty, searches that recording alone; and what
+// Compare again carried over, with what found no claim, is listed.
 
 (function () {
   "use strict";
 
+  // The two quote marks are written by their numbers: inside a pattern a
+  // quote reads as the start of a string to the scripts' checker
+  // (test_scripts.py), which then reads the rest of the file out of step.
   function escape(text) {
     return String(text === undefined || text === null ? "" : text)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\x22/g, "&quot;").replace(/\x27/g, "&#39;");
   }
 
   function cookie(name) {
@@ -45,7 +54,7 @@
     var cut = text.lastIndexOf(" ", most);
     return text.slice(0, cut > most / 2 ? cut : most) + "...";
   }
-  function quoted(text) { return escape(text).replace(/'/g, "&#39;"); }
+  function quoted(text) { return escape(text).replace(/\x27/g, "&#39;"); }
 
   function drawComparison(box, urls, setTitle, hooks) {
     if (!box) { return; }
@@ -149,7 +158,8 @@
         return html + "<div class='acts'><button type='button' class='tiny primary' data-look='" + id + "' title='The case&#39;s Search over the recordings read: the words, close forms of them and near spellings, said or seen'>Search for it</button></div></div>";
       }
       var on = mine.words.filter(function (word) { return mine.on[word]; });
-      html += "<p class='lab'>Search for it yourself <span class='muted'>&middot; press a word on or off, or add one. This is the case&#39;s Search: the words, close forms and near spellings, said or seen. It does not search by meaning.</span></p>" +
+      html += "<p class='lab'>" + (mine.only ? "Searching " + escape(mine.onlyName || "one recording") + " alone" : "Search for it yourself") + " <span class='muted'>&middot; press a word on or off, or add one. This is the case&#39;s Search: the words, close forms and near spellings, said or seen. It does not search by meaning.</span>" +
+        (mine.only ? " <button type='button' class='tiny ghost' data-look-all='" + id + "'>Search every recording read</button>" : "") + "</p>" +
         "<div class='chips'>" + mine.words.map(function (word) {
           return "<button type='button' class='pill small" + (mine.on[word] ? " on" : "") + "' aria-pressed='" + (mine.on[word] ? "true" : "false") + "' data-look-word='" + escape(word) + "' data-claim='" + id + "'>" + escape(word) + "</button>";
         }).join("") +
@@ -197,6 +207,8 @@
       drawn(id);
       var fields = { claim: id, words: on.join(","), home: urls.home };
       fields[urls.home] = urls.homeId;
+      // One recording alone (v1.254.0): an empty square pressed.
+      if (mine.only) { fields.only = mine.only; }
       post(kept.state.look_url, fields).then(function (got) {
         if (kept.look[id] !== mine || mine.turn !== turn) { return; }
         mine.busy = false;
@@ -234,12 +246,117 @@
       search(id);
     }
 
+    // One square a recording read, each a button (Phase 13 chapter 9,
+    // v1.254.0): a filled one plays that recording's moment and shows its
+    // reading under the claim; an empty one says the recording was not
+    // there and offers to search that recording alone.
     function stripHtml(C, claim) {
       var names = C.recordings || [];
-      return "<span class='cams' role='img' aria-label='" + escape(claim.lead + (claim.rest && claim.rest.length ? ", " + claim.rest.join(", ") : "")) + "'>" +
+      var picked = kept.square ? kept.square[claim.id] : undefined;
+      return "<span class='cams' role='group' aria-label='" + escape(claim.lead + (claim.rest && claim.rest.length ? ", " + claim.rest.join(", ") : "")) + "'>" +
         (claim.strip || []).map(function (state, at) {
-          return "<i class='" + escape(state) + "' title='" + escape((names[at] || "") + ": " + (STRIP_WORDS[state] || "")) + "'></i>";
+          var said = (names[at] || "") + ": " + (STRIP_WORDS[state] || "") + (state === "none" ? ", press to search it" : ", press to play it");
+          return "<button type='button' class='sq " + escape(state) + (picked === at ? " on" : "") + "' data-square='" + at + "' data-claim='" + escape(claim.id) + "' aria-pressed='" + (picked === at ? "true" : "false") + "' title='" + escape(said) + "' aria-label='" + escape(said) + "'></button>";
         }).join("") + "</span>";
+    }
+
+    // What a pressed square shows under its claim: that recording's own
+    // readings opened, or that it was not there, with the search of it.
+    var SQUARE_RANK = { otherwise: 0, shows: 1, officer: 2, aside: 3 };
+    function squareRows(C, claim, at) {
+      var id = (C.recording_ids || [])[at];
+      return rowsOf(C, claim).filter(function (one) { return id && one.recording_id === id; })
+        .sort(function (a, b) { return (SQUARE_RANK[a.state] || 0) - (SQUARE_RANK[b.state] || 0); });
+    }
+    function squareHtml(C, claim, opened) {
+      var at = kept.square ? kept.square[claim.id] : undefined;
+      if (at === undefined) { return ""; }
+      var rows = squareRows(C, claim, at);
+      // Opened, every reading is already listed below.
+      if (rows.length) { return opened ? "" : rows.map(function (one) { return evidenceHtml(C, one, true); }).join(""); }
+      var name = (C.recordings || [])[at] || "This recording";
+      var id = (C.recording_ids || [])[at] || "";
+      var mine = kept.look && kept.look[claim.id];
+      return "<div class='ev none'><div class='hd'><span class='cam'>" + escape(name) + "</span>" +
+        "<span class='said muted'>was not there for this claim: nothing in it was found to show the claim or say otherwise.</span></div>" +
+        (id && !(mine && mine.only === id) ? "<div class='acts'><button type='button' class='tiny' data-look-one='" + escape(claim.id) + "' data-on='" + escape(id) + "' title='The case&#39;s Search, over this one recording, for the claim&#39;s words'>Search this recording for it</button></div>" : "") +
+        "</div>";
+    }
+
+    // Why this mark, and the person's decision (v1.254.0): opened under a
+    // claim by a press on its mark. One sentence on why the app gave the
+    // mark and one on what would change it, the moment to play first, and
+    // I agree or Decide otherwise; a decision carries the person's name and
+    // the day, and the app's mark stays beside it.
+    function whyHtml(C, claim, rows, opened) {
+      var id = escape(claim.id);
+      var said = claim.why_said || {};
+      var dec = claim.decided;
+      var best = rows.filter(function (one) { return one.id === claim.best; })[0];
+      var canSearch = (claim.app_mark === "officer_says_so" || claim.app_mark === "not_found") && !(kept.look && kept.look[claim.id]);
+      var html = "<div class='cmp-why'><p class='lab'>" + (dec && dec.otherwise ? "Why the app marked it " : "Why ") + escape(claim.app_mark_words || claim.mark_words) + "</p>" +
+        "<p>" + escape(said.why || "") + "</p><p class='muted'>" + escape(said.turn || "") + "</p><div class='acts'>" +
+        (best ? "<button type='button' class='tiny primary' data-play-row='" + escape(best.id) + "' title='Play this moment here'>" + icon("play") + " Play the moment: " + escape(best.recording) + (String(best.clock || "").indexOf(best.recording) < 0 ? ", " + escape(best.clock || "") : "") + "</button> " : "") +
+        (canSearch ? "<button type='button' class='tiny' data-look='" + id + "'>Search for it</button> " : "") +
+        (opened ? "" : "<button type='button' class='tiny ghost' data-open='" + id + "'>Every recording on this claim</button>") +
+        "</div><div class='decide'>";
+      if (dec) {
+        html += "<p class='lab'>Decided by " + escape(dec.by) + ", " + escape(dec.when || dec.day) + ": " + escape(dec.as_words) +
+          " <span class='muted'>&middot; " + (dec.otherwise ? "the app marked it " + escape(claim.app_mark_words) : "as the app marked it") + "</span></p>" +
+          (dec.why ? "<p>&ldquo;" + escape(dec.why) + "&rdquo;</p>" : "");
+        if (dec.was) { html += "<p class='again'><b>Compare again read this claim in other words.</b> When it was decided it read: &ldquo;" + escape(dec.was) + "&rdquo;</p>"; }
+        if (dec.worded && !dec.was) { html += "<p class='muted small'>Compare again read this claim in nearly the same words. When it was decided it read: &ldquo;" + escape(dec.worded) + "&rdquo;</p>"; }
+        if (dec.moved) { html += "<p class='again'><b>The app&#39;s mark has changed since this was decided:</b> it was " + escape(dec.then_words) + " then and is " + escape(claim.app_mark_words) + " now.</p>"; }
+        html += "<div class='acts'>" +
+          (dec.was || dec.moved ? "<button type='button' class='tiny primary' data-still='" + id + "' title='The decision stands as it is, in your name from now'>Still right</button> " : "") +
+          "<button type='button' class='tiny ghost' data-undecide='" + id + "'>Undo the decision</button></div>";
+      } else {
+        html += "<p class='lab'>Your decision <span class='muted'>&middot; the app proposes, you decide</span></p><div class='acts'>" +
+          "<button type='button' class='tiny primary' data-agree='" + id + "'>I agree: " + escape(claim.app_mark_words || claim.mark_words) + "</button> " +
+          "<button type='button' class='tiny' data-other='" + id + "' aria-expanded='" + (kept.other && kept.other[claim.id] ? "true" : "false") + "'>Decide otherwise</button></div>";
+        if (kept.other && kept.other[claim.id]) {
+          html += "<div class='other'><span class='muted'>It is:</span>" + (C.decide_marks || []).filter(function (mark) { return mark.key !== claim.app_mark; }).map(function (mark) {
+            return "<button type='button' class='pill small mark " + escape(mark.key) + "' data-as='" + escape(mark.key) + "' data-claim='" + id + "'>" + escape(mark.words) + "</button>";
+          }).join("") + "<input type='text' class='small' maxlength='300' placeholder='a few words on why, kept with your name' data-decide-why='" + id + "' aria-label='Why you decide otherwise'></div>";
+        }
+      }
+      return html + "</div></div>";
+    }
+
+    // Under the mark: who decided and when, with the app's mark beside a
+    // decision that is otherwise; or that the mark is the app's, and I agree.
+    function decisionHtml(claim) {
+      var dec = claim.decided;
+      if (!dec) {
+        return "<div class='cmp-dec small muted'>the app&#39;s mark <button type='button' class='tiny ghost' data-agree='" + escape(claim.id) + "' title='Decide that the app&#39;s mark is right'>I agree</button></div>";
+      }
+      return "<div class='cmp-dec small muted' title='" + escape(dec.when || "") + "'>decided by <b>" + escape(dec.by) + "</b>, " + escape(dec.day) +
+        (dec.otherwise ? " <span class='pill small app'>the app: " + escape(claim.app_mark_words) + "</span>" : "") +
+        (dec.was || dec.moved ? " <button type='button' class='tiny' data-why='" + escape(claim.id) + "' data-keep-open='1' title='" + (dec.was ? "Compare again read this claim in other words" : "The app&#39;s mark has changed since this was decided") + "'>Look again</button>" : "") + "</div>";
+    }
+
+    // What Compare again carried over, and what found no claim to rest on:
+    // listed under the claims, so nothing a person decided is lost unsaid.
+    function carriedHtml(C) {
+      var told = C.carried || {};
+      var html = "";
+      if (told.kept || told.readings) {
+        var parts = [];
+        if (told.kept) { parts.push(plural(told.kept, ["decision", "decisions"]) + (told.nearly ? ", " + told.nearly + " on nearly the same words" : "") + (told.changed ? ", " + told.changed + " on words that changed" + ((C.decisions || {}).again ? " (Look again)" : "") : "")); }
+        if (told.readings) { parts.push(plural(told.readings, ["reading a person found", "readings a person found"])); }
+        html += "<p class='muted small cmp-carried-note'>Carried over from the comparison before: " + parts.join("; ") + ".</p>";
+      }
+      var left = told.unmatched || [];
+      if (!left.length) { return html; }
+      html += "<div class='cmp-carried'><p class='lab'>" + plural(left.length, ["claim", "claims"]) + " decided or found before Compare again " + (left.length === 1 ? "was" : "were") + " not read this time <span class='muted'>&middot; nothing was dropped. Read each; decide the claim it belongs to above if there is one, then drop it. Compare again tries each once more.</span></p><ul>" +
+        left.map(function (one) {
+          var dec = one.decided;
+          return "<li><span class='said'><b>" + escape(one.claim) + "</b> <span class='muted'>page " + escape(one.page) + ", para " + escape(one.n) + "</span>" +
+            (dec ? "<br>decided by " + escape(dec.by) + ", " + escape(dec.when || dec.day) + ": <b>" + escape(dec.as_words) + "</b>" + (dec.why ? " &middot; &ldquo;" + escape(dec.why) + "&rdquo;" : "") : "") +
+            (one.readings || []).map(function (reading) { return "<br>a reading " + escape(reading.by) + " found: " + escape(reading.recording) + " at " + escape(reading.clock) + " into it, " + escape(reading.says_words); }).join("") +
+            "</span><button type='button' class='tiny ghost' data-drop-carried='" + escape(one.id) + "'>Drop it</button></li>";
+        }).join("") + "</ul></div>";
+      return html;
     }
 
     function playHtml(one) {
@@ -277,9 +394,12 @@
     function claimRow(C, claim) {
       var rows = rowsOf(C, claim);
       var opened = !!(kept.open && kept.open[claim.id]);
+      var whyOpen = !!(kept.why && kept.why[claim.id]);
+      var squared = !!(kept.square && kept.square[claim.id] !== undefined);
       var best = rows.filter(function (one) { return one.id === claim.best; })[0];
       var html = "<tr data-finding='" + escape(claim.id) + "' data-page='" + claim.page + "' data-n='" + claim.n + "' class='claim-row" + (claim.dismissed ? " dismissed" : "") + (opened ? " open" : "") + "'>" +
-        "<td class='t'><span class='pill small mark " + escape(claim.mark) + "'>" + escape(claim.mark_words) + "</span>" +
+        "<td class='t'><button type='button' class='pill small mark mark-press " + escape(claim.mark) + (claim.decided ? " decided" : "") + "' data-why='" + escape(claim.id) + "' aria-expanded='" + (whyOpen ? "true" : "false") + "' title='Why this mark, and your decision'>" + escape(claim.mark_words) + " <span class='q'>" + (whyOpen ? "close" : "why?") + "</span></button>" +
+        decisionHtml(claim) +
         "<div><a class='cite' href='" + escape(claim.paragraph_url) + "' data-para-card='1' data-doc-url='" + escape(C.document_url || "") + "' data-page='" + claim.page + "' data-para='" + claim.n + "' data-title='" + escape(C.document || "") + "'>page " + claim.page + ", para " + claim.n + "</a></div></td>" +
         "<td><button type='button' class='claim claim-press' data-open='" + escape(claim.id) + "' aria-expanded='" + (opened ? "true" : "false") + "' title='" + (opened ? "Fold this claim" : "Every recording on this claim") + "'>" + escape(claim.claim) + "</button>";
       if (opened) {
@@ -290,17 +410,24 @@
       html += "<div class='sum'>" + stripHtml(C, claim) + "<b>" + escape(claim.lead) + "</b>" + (claim.rest || []).map(function (part) { return " &middot; " + escape(part); }).join("") + "</div>";
       html += wordsHtml(claim, rows);
       if (claim.note) { html += "<div class='small note'><b>Note:</b> " + escape(claim.note) + "</div>"; }
-      var searched = claim.mark === "not_found" || (kept.look && kept.look[claim.id]);
+      if (whyOpen) { html += whyHtml(C, claim, rows, opened); }
+      // The search stands under a claim the app found nothing for, whatever
+      // a person has decided since, and under any claim it was opened on.
+      var searched = (claim.app_mark || claim.mark) === "not_found" || (kept.look && kept.look[claim.id]);
       if (!opened) {
-        if (best) { html += evidenceHtml(C, best, false); }
+        // A square pressed shows its own recording in place of the reading
+        // most worth playing.
+        if (squared) { html += squareHtml(C, claim, false); }
+        else if (best) { html += evidenceHtml(C, best, false); }
         if (searched) { html += lookHtml(C, claim); }
         html += "<div class='acts'>" +
-          (best && best.state !== "officer" && C.can_make_note && !best.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(best.id) + "'>Make it a note</button> " : "") +
+          (best && !squared && best.state !== "officer" && C.can_make_note && !best.note_id ? "<button type='button' class='tiny primary' data-make='" + escape(best.id) + "'>Make it a note</button> " : "") +
           "<button type='button' class='tiny ghost' data-open='" + escape(claim.id) + "'>Every recording on this claim</button> " +
           (claim.dismissed ? "<button type='button' class='tiny ghost' data-undismiss-claim='" + escape(claim.id) + "'>Undo</button>" : "<button type='button' class='tiny ghost' data-dismiss-claim='" + escape(claim.id) + "'>Dismiss</button>") +
           "</div>";
         return html + "</td></tr>";
       }
+      if (squared) { html += squareHtml(C, claim, true); }
       GROUPS.forEach(function (group) {
         var mine = rows.filter(function (one) { return one.state === group.state; });
         if (!mine.length) { return; }
@@ -369,12 +496,26 @@
       var total = marks.reduce(function (n, mark) { return n + (counts[mark.key] || 0); }, 0);
       var worded = (C.claims || []).filter(otherWords).length;
       if (kept.filter === "words" && !worded) { kept.filter = ""; }
-      var html = "<div class='row search-kinds cmp-filters' style='margin-bottom: 8px'>" +
+      // How far a person has got (Phase 13 chapter 9, v1.254.0): the claims
+      // decided, and the filters for what is left and what was decided
+      // otherwise than the app.
+      var got = C.decisions || { of: 0, decided: 0, otherwise: 0, again: 0 };
+      var undecided = got.of - got.decided;
+      if ((kept.filter === "otherwise" && !got.otherwise) || (kept.filter === "again" && !got.again)) { kept.filter = ""; }
+      var html = "<div class='row cmp-progress small'><progress max='" + (got.of || 1) + "' value='" + got.decided + "' aria-label='Claims decided'></progress>" +
+        "<span>" + got.decided + " of " + plural(got.of, ["claim", "claims"]) + " decided" +
+        (got.otherwise ? ", " + got.otherwise + " of them otherwise than the app" : "") +
+        (got.of && got.decided === got.of ? ". Every claim has been decided by a person." : "") + "</span></div>" +
+        "<div class='row search-kinds cmp-filters' style='margin-bottom: 8px'>" +
         "<button type='button' class='pill small" + (!kept.filter ? " on" : "") + "' data-filter=''>All (" + total + ")</button>" +
         marks.map(function (mark) {
           return "<button type='button' class='pill small " + mark.key + (kept.filter === mark.key ? " on" : "") + "' data-filter='" + mark.key + "'>" + escape(mark.words) + " (" + (counts[mark.key] || 0) + ")</button>";
         }).join("") +
         (worded ? "<button type='button' class='pill small words" + (kept.filter === "words" ? " on" : "") + "' data-filter='words' title='Claims where the report and the recordings use different words, or the report draws a conclusion'>The report&#39;s words differ (" + worded + ")</button>" : "") +
+        "<span class='cmp-filter-gap' aria-hidden='true'></span>" +
+        "<button type='button' class='pill small words" + (kept.filter === "undecided" ? " on" : "") + "' data-filter='undecided' title='Claims that carry the app&#39;s mark alone'>Not yet decided (" + undecided + ")</button>" +
+        (got.otherwise ? "<button type='button' class='pill small words" + (kept.filter === "otherwise" ? " on" : "") + "' data-filter='otherwise' title='Claims a person marked otherwise than the app'>Decided otherwise (" + got.otherwise + ")</button>" : "") +
+        (got.again ? "<button type='button' class='pill small words" + (kept.filter === "again" ? " on" : "") + "' data-filter='again' title='Decisions made on words that have changed, or where the app&#39;s mark has moved since'>To look at again (" + got.again + ")</button>" : "") +
         "<span class='grow'></span>" +
         "<span class='toggle order' role='group' aria-label='The order'>" +
         "<button type='button' class='small" + (order === "claim" ? " on" : "") + "' data-claim-order='claim' title='One row per claim, in the report&#39;s own order'>By claim</button>" +
@@ -383,18 +524,28 @@
         "</span></div>";
       // A claim whose search is open stays in the list under any filter, so
       // a hit made a reading does not take its row away from under the hand.
+      // The same for a claim whose why is open: a decision made under the
+      // Not yet decided filter leaves the row where it is.
+      function passes(one) {
+        var dec = one.decided;
+        if (kept.filter === "words") { return otherWords(one); }
+        if (kept.filter === "undecided") { return !dec && !one.dismissed; }
+        if (kept.filter === "otherwise") { return !!(dec && dec.otherwise); }
+        if (kept.filter === "again") { return !!(dec && (dec.was || dec.moved)); }
+        return one.mark === kept.filter;
+      }
       var claims = (C.claims || []).filter(function (one) {
-        return !kept.filter || (kept.filter === "words" ? otherWords(one) : one.mark === kept.filter) || !!(kept.look && kept.look[one.id]);
+        return !kept.filter || passes(one) || !!(kept.look && kept.look[one.id]) || !!(kept.why && kept.why[one.id]);
       });
       if (!(C.claims || []).length) {
         return html + "<p class='muted'>No claims: the report gave the assistant nothing a recording could show.</p>";
       }
       if (order === "claim") {
-        if (!claims.length) { return html + "<p class='muted'>No claim with that mark.</p>"; }
+        if (!claims.length) { return html + "<p class='muted'>" + (kept.filter === "undecided" ? "Every claim has been decided." : "No claim here now.") + "</p>" + carriedHtml(C); }
         return html + "<p class='muted small cmp-hint'>One row per claim of the report, and a square for each recording read: " +
           "<span class='cams-key' aria-hidden='true'><span><i class='shows'></i>shows it</span><span><i class='otherwise'></i>says otherwise</span><span><i class='officer'></i>an officer says so</span><span><i class='aside'></i>set aside</span><span><i class='none'></i>not there</span></span>. " +
-          "Press a claim to see each recording&#39;s moment and the lines beside it. A person marks the claims; nothing joins a recording until you make it a note.</p>" +
-          "<table class='inc-events compare-rows claim-rows'><tbody>" + claims.map(function (claim) { return claimRow(C, claim); }).join("") + "</tbody></table>";
+          "Press a mark for why the claim has it and to decide it yourself; press a square to play that recording&#39;s moment, or to search a recording that was not there; press a claim to see every recording on it. The app proposes and a person decides; nothing joins a recording until you make it a note.</p>" +
+          "<table class='inc-events compare-rows claim-rows'><tbody>" + claims.map(function (claim) { return claimRow(C, claim); }).join("") + "</tbody></table>" + carriedHtml(C);
       }
       var keep = {};
       claims.forEach(function (claim) { keep[claim.id] = true; });
@@ -480,6 +631,59 @@
         render();
         return true;
       });
+    }
+
+    // A claim's row lit again after a redraw, the report's page following.
+    function relight(id) {
+      var row = box.querySelector("tr[data-finding='" + id + "']");
+      if (!row) { return null; }
+      row.classList.add("lit");
+      if (hooks.claimOpened) { hooks.claimOpened(row); }
+      return row;
+    }
+
+    // A person's decision on a claim: no mark given is I agree.
+    function decide(id, mark, words) {
+      return act({ action: "decide_claim", claim: id, mark: mark, why: words || "" }).then(function (done) {
+        var now = done ? claimOf(kept.state, id) : null;
+        if (!now || !now.decided) { return; }
+        if (kept.other) { delete kept.other[id]; }
+        UI.toast(now.decided.otherwise
+          ? "Decided: " + now.decided.as_words + ". The app's mark, " + now.app_mark_words + ", stays beside it."
+          : "Decided: you agree it is " + now.decided.as_words + ".");
+      });
+    }
+
+    // A square pressed: its recording's reading under the claim and its
+    // moment in the Preview, or that it was not there; pressed again, closed.
+    function pressSquare(id, at) {
+      kept.square = kept.square || {};
+      if (kept.square[id] === at) { delete kept.square[id]; render(); relight(id); return; }
+      kept.square[id] = at;
+      // A search of another recording alone closes with its square.
+      var narrowed = kept.look && kept.look[id];
+      if (narrowed && narrowed.only && narrowed.only !== (kept.state.recording_ids || [])[at]) { delete kept.look[id]; }
+      render();
+      relight(id);
+      var claim = claimOf(kept.state, id);
+      var rows = claim ? squareRows(kept.state, claim, at) : [];
+      var from = box.querySelector("[data-square='" + at + "'][data-claim='" + id + "']");
+      if (rows.length && rows[0].at !== null && rows[0].at !== undefined && window.Preview && window.Preview.open) {
+        window.Preview.open({ recording: rows[0].recording_id, seconds: rows[0].at, from: from });
+      }
+    }
+
+    // The why of a claim opened from outside (the bars in the report's
+    // margin): the claim is brought into the list, lit and scrolled to.
+    function openWhy(id) {
+      if (!kept.state || !claimOf(kept.state, id)) { return; }
+      kept.why = kept.why || {};
+      kept.why[id] = true;
+      kept.claimOrder = "claim";
+      render();
+      Array.prototype.forEach.call(box.querySelectorAll("tr.lit"), function (lit) { lit.classList.remove("lit"); });
+      var row = relight(id);
+      if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); }
     }
 
     // The moment of a finding on an incident's clock, as the Preview plays
@@ -608,8 +812,80 @@
           });
           return;
         }
+        // Marks you can press (Phase 13 chapter 9, v1.254.0): the why of a
+        // mark opened and closed, a square pressed, one recording searched,
+        // a moment played from the why, and a decision made, said to be
+        // still right, undone, or dropped where it found no claim.
+        var why = event.target.closest("[data-why]");
+        if (why) {
+          kept.why = kept.why || {};
+          kept.why[why.dataset.why] = why.dataset.keepOpen ? true : !kept.why[why.dataset.why];
+          render();
+          relight(why.dataset.why);
+          return;
+        }
+        var square = event.target.closest("[data-square]");
+        if (square) { pressSquare(square.dataset.claim, parseInt(square.dataset.square, 10)); return; }
+        var lookOne = event.target.closest("[data-look-one]");
+        if (lookOne) {
+          var spot = (kept.state.recording_ids || []).indexOf(lookOne.dataset.on);
+          kept.look = kept.look || {};
+          kept.look[lookOne.dataset.lookOne] = { words: [], on: {}, hits: [], asked: false, only: lookOne.dataset.on, onlyName: (kept.state.recordings || [])[spot] || "" };
+          search(lookOne.dataset.lookOne);
+          return;
+        }
+        var lookAll = event.target.closest("[data-look-all]");
+        if (lookAll) {
+          var wide = kept.look && kept.look[lookAll.dataset.lookAll];
+          if (wide) { wide.only = ""; wide.onlyName = ""; search(lookAll.dataset.lookAll); }
+          return;
+        }
+        var playRow = event.target.closest("[data-play-row]");
+        if (playRow) {
+          var toPlay = (kept.state.findings || []).filter(function (one) { return one.id === playRow.dataset.playRow; })[0];
+          if (toPlay && window.Preview && window.Preview.open) { window.Preview.open({ recording: toPlay.recording_id, seconds: toPlay.at || 0, from: playRow }); }
+          return;
+        }
+        var agree = event.target.closest("[data-agree]");
+        if (agree) { agree.disabled = true; decide(agree.dataset.agree, "", ""); return; }
+        var still = event.target.closest("[data-still]");
+        if (still) {
+          var held = claimOf(kept.state, still.dataset.still);
+          if (held && held.decided) { still.disabled = true; decide(held.id, held.decided.as, held.decided.why); }
+          return;
+        }
+        var other = event.target.closest("[data-other]");
+        if (other) {
+          kept.other = kept.other || {};
+          kept.other[other.dataset.other] = !kept.other[other.dataset.other];
+          render();
+          relight(other.dataset.other);
+          var whyBox = box.querySelector("[data-decide-why='" + other.dataset.other + "']");
+          if (whyBox) { whyBox.focus(); }
+          return;
+        }
+        var asMark = event.target.closest("[data-as]");
+        if (asMark) {
+          var typedWhy = box.querySelector("[data-decide-why='" + asMark.dataset.claim + "']");
+          asMark.disabled = true;
+          decide(asMark.dataset.claim, asMark.dataset.as, typedWhy ? typedWhy.value : "");
+          return;
+        }
+        var undecide = event.target.closest("[data-undecide]");
+        if (undecide) {
+          var undone = undecide.dataset.undecide;
+          act({ action: "undecide_claim", claim: undone }).then(function (done) {
+            var now = done ? claimOf(kept.state, undone) : null;
+            if (now) { UI.toast("The decision is undone. The claim is the app's again: " + now.mark_words + "."); }
+          });
+          return;
+        }
+        var dropCarried = event.target.closest("[data-drop-carried]");
+        if (dropCarried) { act({ action: "drop_carried", entry: dropCarried.dataset.dropCarried }); return; }
         var filter = event.target.closest("[data-filter]");
-        if (filter) { kept.filter = filter.dataset.filter; render(); return; }
+        // A filter pressed is a new view: the whys that were open close, so
+        // the list holds what the filter says and nothing kept from before.
+        if (filter) { kept.filter = filter.dataset.filter; kept.why = {}; render(); return; }
         var order = event.target.closest("[data-order]");
         if (order) { kept.order = order.dataset.order; render(); return; }
         var play = event.target.closest(".cite.play[data-at]");
@@ -629,9 +905,9 @@
           var finding = (kept.state.findings || []).filter(function (one) { return one.id === make.dataset.make; })[0];
           if (finding && (finding.at === null || finding.at === undefined) && finding.recording_id && window.Preview && window.Preview.open) {
             // Choose the moment (v1.170.0): the Preview's window on the finding's recording, Make it a note here in its foot.
-            var fields = { action: "make_note", finding: finding.id, home: urls.home };
-            fields[urls.home] = urls.homeId;
-            window.Preview.open({ recording: finding.recording_id, seconds: 0, from: make, finding: { claim: finding.claim, mark: finding.mark_words, where: finding.recording, act: urls.act || (urls.comparison + "/act"), fields: fields, done: load } });
+            var noteFields = { action: "make_note", finding: finding.id, home: urls.home };
+            noteFields[urls.home] = urls.homeId;
+            window.Preview.open({ recording: finding.recording_id, seconds: 0, from: make, finding: { claim: finding.claim, mark: finding.mark_words, where: finding.recording, act: urls.act || (urls.comparison + "/act"), fields: noteFields, done: load } });
             return;
           }
           if (finding && (finding.at === null || finding.at === undefined)) {
@@ -665,7 +941,7 @@
       });
     }
     load();
-    return { reload: load, state: function () { return kept.state; } };
+    return { reload: load, state: function () { return kept.state; }, openWhy: openWhy };
   }
 
   window.REPORT_PANEL = { drawComparison: drawComparison };

@@ -310,6 +310,21 @@ def comparison_act(request: HttpRequest, case_id, document_id) -> HttpResponse:
         )
     elif action == "take_off":
         ok = comparison.take_off(made, finding)
+    # A person's decision on a claim (Phase 13 chapter 9, v1.254.0): made
+    # (no mark given is I agree), undone, and a decision that found no claim
+    # after Compare again dropped.
+    elif action == "decide_claim":
+        ok = comparison.decide_claim(
+            made,
+            request.POST.get("claim", ""),
+            request.POST.get("mark", ""),
+            request.POST.get("why", ""),
+            by=request.user,
+        )
+    elif action == "undecide_claim":
+        ok = comparison.undecide_claim(made, request.POST.get("claim", ""))
+    elif action == "drop_carried":
+        ok = comparison.drop_carried(made, request.POST.get("entry", ""))
     elif action == "make_note":
         at = request.POST.get("at", "")
         moment = chronology.a_moment(at) if at not in ("", None) else None
@@ -352,7 +367,11 @@ def comparison_look(request: HttpRequest, case_id, document_id) -> HttpResponse:
     made = comparison.of(document, home)
     found = (
         comparison.look_json(
-            made, request.POST.get("claim", ""), request.POST.get("words", "")
+            made,
+            request.POST.get("claim", ""),
+            request.POST.get("words", ""),
+            # One recording alone (v1.254.0): an empty square pressed.
+            only=request.POST.get("only", ""),
         )
         if made is not None
         else None

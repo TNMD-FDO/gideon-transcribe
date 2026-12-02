@@ -5108,6 +5108,60 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .cmp-scope details.menu.cmp-days label.row { gap: 8px; align-items: center; color: var(--text); cursor: pointer; }
 .cmp-filters { align-items: center; }
 
+/* Marks you can press, and a person's decision (Phase 13 chapter 9, v1.254.0)
+   A claim's mark is a button that opens why it has the mark and the decision
+   under the claim; each square of the strip is a button for its recording;
+   the report's page carries a bar a claim in its margin, pale while the mark
+   is the app's and solid once a person has decided. */
+.claim-rows .mark-press { min-height: 0; height: 22px; padding: 0 9px; gap: 5px; border: 1px solid transparent; border-radius: 999px; font-size: var(--t-label); font-weight: 600; }
+.claim-rows td.t .mark-press, .claim-rows td.t .cmp-dec, .claim-rows td.t .cmp-dec button { font-family: var(--sans); }
+.claim-rows .mark-press:hover, .claim-rows .mark-press[aria-expanded="true"] { border-color: var(--muted); }
+.claim-rows .mark-press .q { font-weight: 400; color: var(--muted); }
+.claim-rows .mark-press.decided { outline: 2px solid var(--text); outline-offset: 1px; }
+.cmp-dec { margin: 3px 0 4px; line-height: 1.45; }
+.cmp-dec b { color: var(--text); font-weight: 600; }
+.cmp-dec button.tiny { min-height: 0; height: 22px; padding: 0 7px; }
+.cmp-dec .pill.app { background: none; border: 1px dashed var(--line); color: var(--muted); font-size: var(--t-label); font-weight: 400; }
+.cams button.sq { width: 14px; height: 14px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); box-sizing: border-box; transition: transform var(--quick); }
+.cams button.sq.shows { background: var(--ok); border-color: var(--ok); }
+.cams button.sq.otherwise { background: var(--warn); border-color: var(--warn); }
+.cams button.sq.officer { background: var(--accent-soft); border-color: var(--accent); }
+.cams button.sq.aside { background: repeating-linear-gradient(135deg, var(--surface) 0 2px, var(--muted) 2px 4px); border-color: var(--muted); }
+.cams button.sq:hover { transform: scale(1.25); }
+.cams button.sq.on { outline: 2px solid var(--text); outline-offset: 1px; }
+.cmp-progress { gap: 10px; align-items: center; margin: 0 0 8px; }
+.cmp-progress progress { width: 240px; max-width: 40%; height: 8px; accent-color: var(--accent); }
+.cmp-filter-gap { width: 10px; }
+.cmp-why { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: default; font-size: var(--t-small); }
+.cmp-why p { margin: 3px 0; max-width: 100ch; }
+.cmp-why .lab { margin: 0 0 4px; font-weight: 600; }
+.cmp-why .lab .muted { font-weight: 400; }
+.cmp-why .decide { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--surface-2); }
+.cmp-why .decide .acts { margin-top: 6px; }
+.cmp-why .other { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.cmp-why .other button.pill { min-height: 0; height: 24px; border: 1px solid transparent; font-size: var(--t-label); font-weight: 600; }
+.cmp-why .other button.pill:hover { border-color: var(--muted); }
+.cmp-why .other input { flex: 1 1 16rem; min-width: 10rem; height: 26px; padding: 0 8px; }
+.cmp-why .again { padding: 5px 9px; border-left: 3px solid var(--warn); border-radius: 0 4px 4px 0; background: var(--warn-soft); }
+.cmp-carried-note { margin: 10px 0 0; }
+.cmp-carried { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+.cmp-carried .lab { margin: 0; font-weight: 600; line-height: 1.45; }
+.cmp-carried .lab .muted { font-weight: 400; }
+.cmp-carried ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.cmp-carried li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--surface-2); }
+.cmp-carried .said { flex: 1 1 auto; min-width: 0; line-height: 1.5; }
+.cmp-page-marks { gap: 4px; flex-wrap: wrap; align-items: center; }
+.cmp-page-marks[hidden] { display: none; }
+.cmp-page-marks button.tiny { min-height: 0; height: 24px; padding: 0 7px; gap: 5px; }
+.cmp-page-marks .dots { display: inline-flex; gap: 2px; }
+.cmp-page-marks .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: 0.45; }
+.cmp-sheet .doc-tick { position: absolute; width: 6px; min-height: 8px; padding: 0; border: 0; border-radius: 2px; background: var(--muted); opacity: 0.45; z-index: 1; }
+.cmp-sheet .doc-tick:hover, .cmp-sheet .doc-tick.decided, .cmp-page-marks .dots i.decided { opacity: 1; }
+.cmp-sheet .doc-tick.on { opacity: 1; outline: 2px solid var(--text); outline-offset: 1px; }
+.cmp-sheet .doc-tick.agrees, .cmp-page-marks .dots i.agrees { background: var(--ok); }
+.cmp-sheet .doc-tick.differs, .cmp-page-marks .dots i.differs { background: var(--warn); }
+.cmp-sheet .doc-tick.officer_says_so, .cmp-page-marks .dots i.officer_says_so { background: var(--accent); }
+
 /* Maintenance windows (Phase 13 chapter 6) -------------------------------------
    The one line across a page: the Maintenance warning in the warning colour,
    and an Admin's "a window is open" in the calm one until it is about to

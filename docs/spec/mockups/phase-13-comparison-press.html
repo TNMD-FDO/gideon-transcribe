@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparison: marks you can press, the report wearing its marks, and your decision</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #2f7d4f; --ok-soft: #e2f1e7; --warn: #9a5b06; --warn-soft: #fbefd9; --danger: #b3261e;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 28px 20px 120px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .fig .why { margin: 6px 0; color: var(--muted); max-width: 110ch; }
+.live { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-small); font-weight: 600; }
+.fig { margin-top: 44px; }
+.fig h2 { font-size: var(--t-heading); margin: 0 0 4px; }
+.fig .why { margin-bottom: 12px; }
+.frame { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 120ch; }
+.note b { color: var(--text); }
+
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.top .brand { font-weight: 600; font-size: var(--t-body); }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--text); }
+.top .who { margin-left: auto; color: var(--muted); }
+.casebar { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); color: var(--muted); }
+.casebar b { color: var(--text); font-size: var(--t-body); }
+.casebar .on { color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 2px; }
+.pp { padding: 18px 24px 26px; min-width: 0; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pp h1 { font-size: var(--t-title); margin: 2px 0 4px; }
+.state { color: var(--muted); font-size: var(--t-small); margin: 0 0 10px; max-width: 130ch; }
+.btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; white-space: nowrap; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { background: none; }
+.btn.tiny { height: 24px; padding: 0 8px; }
+.btn:hover { border-color: var(--accent); }
+
+.progress { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-size: var(--t-small); }
+.progress .bar { flex: 0 0 240px; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .2s; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: var(--t-small); white-space: nowrap; }
+button.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.chip .n { opacity: .75; }
+.filters .gap { width: 14px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: var(--t-small); color: var(--muted); margin: 0 0 8px; }
+.key span { display: inline-flex; gap: 5px; align-items: center; }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); background: var(--surface); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+table.rows { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+table.rows td { vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--surface-2); font-size: var(--t-small); }
+table.rows tr:last-child td { border-bottom: 0; }
+table.rows tr.lit td { background: var(--accent-soft); transition: background .3s; }
+table.rows td.t { width: 172px; }
+.where { display: inline-block; margin-top: 6px; color: var(--accent); text-decoration: underline; background: none; border: 0; padding: 0; font-size: var(--t-small); }
+
+/* A mark is a button now. Pale while it is only the app's; ringed once a person has decided. */
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: var(--t-label); font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+button.pill:hover, button.pill[aria-expanded="true"] { border-color: currentColor; }
+.pill.agrees { background: var(--ok-soft); color: var(--ok); }
+.pill.differs { background: var(--warn-soft); color: var(--warn); }
+.pill.officer { background: var(--accent-soft); color: var(--accent); }
+.pill.notfound { background: var(--surface-2); color: var(--muted); }
+.pill.decided { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px currentColor; }
+.pill.app { background: none; border: 1px dashed var(--line); color: var(--muted); font-weight: 400; height: 20px; }
+.pill .q { font-weight: 400; opacity: .8; }
+.dec { margin-top: 7px; color: var(--muted); line-height: 1.35; }
+.dec b { color: var(--text); font-weight: 600; }
+
+.claim { font-size: var(--t-body); font-weight: 600; margin: 0 0 3px; }
+.asked { margin: 0 0 3px; color: var(--muted); }
+.sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 3px 0; color: var(--muted); }
+.sum b { color: var(--text); font-weight: 600; }
+/* One square a recording, each a button. */
+.cams { display: inline-flex; gap: 3px; }
+.cams button { width: 16px; height: 16px; padding: 0; border-radius: 3px; border: 1px solid var(--line); background: var(--surface); }
+.cams button.shows, .key i.shows { background: var(--ok); border-color: var(--ok); }
+.cams button.otherwise, .key i.otherwise { background: var(--warn); border-color: var(--warn); }
+.cams button.officer, .key i.officer { background: var(--accent-soft); border-color: var(--accent); }
+.cams button:hover { transform: scale(1.2); }
+.cams button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.words { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--surface-2); }
+.words b { font-weight: 600; }
+.words .w { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; }
+.words.conclusion { border-left: 3px solid var(--warn); }
+.ev { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 4px 4px 0; }
+.ev.shows { border-left-color: var(--ok); } .ev.otherwise { border-left-color: var(--warn); } .ev.officer { border-left-color: var(--accent); }
+.ev .hd { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.play { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: var(--t-small); color: var(--accent); background: none; border: 0; padding: 0; }
+.play::before { content: ""; border: 5px solid transparent; border-left: 8px solid var(--accent); border-right: 0; }
+.ev .cam { color: var(--muted); }
+.ev .said { flex: 1 1 18rem; min-width: 0; }
+.lines { list-style: none; margin: 6px 0 0; padding: 0; }
+.lines li { display: grid; grid-template-columns: 4.8rem 8.5rem minmax(0, 1fr); gap: 8px; padding: 1px 0; color: var(--muted); }
+.lines li.hit { color: var(--text); }
+.lines .tm { font-family: var(--mono); font-size: var(--t-label); padding-top: 2px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+
+/* Why this mark, and your decision: opens under the claim when its mark is pressed. */
+.whybox { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.whybox h3 { margin: 0 0 4px; font-size: var(--t-small); }
+.whybox p { margin: 3px 0; max-width: 95ch; }
+.whybox .turn { color: var(--muted); }
+.decide { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--surface-2); }
+.decide .lab { font-weight: 600; margin: 0 0 6px; }
+.decide .other { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.decide input { height: 26px; flex: 1 1 16rem; min-width: 10rem; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+
+/* The report's page beside the rows, wearing the marks in its margin. */
+.page { position: sticky; top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px 14px 16px; font-size: var(--t-small); }
+.page .tabs { display: flex; gap: 6px; margin: 0 0 10px; }
+.page .tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+.page .tab.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.dots { display: inline-flex; gap: 2px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; }
+.sheet { border: 1px solid var(--surface-2); background: #fff; padding: 14px 12px 14px 8px; font-family: Georgia, "Times New Roman", serif; font-size: 13.5px; line-height: 1.5; }
+.para { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; padding: 5px 4px; border-radius: 4px; }
+.para.lit { background: var(--accent-soft); }
+.para .ticks { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; padding-top: 3px; }
+.tick { width: 26px; height: 10px; padding: 0; border-radius: 3px; border: 1px solid transparent; opacity: .45; }
+.tick.decided { opacity: 1; }
+.tick:hover { opacity: 1; transform: scale(1.12); }
+.tick.on { opacity: 1; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.tick.agrees, .dots i.agrees { background: var(--ok); }
+.tick.differs, .dots i.differs { background: var(--warn); }
+.tick.officer, .dots i.officer { background: var(--accent); }
+.tick.notfound, .dots i.notfound { background: var(--muted); }
+.page .foot { margin: 10px 0 0; color: var(--muted); }
+
+/* The Preview window: stands in for the app's own. */
+.preview { position: fixed; right: 20px; bottom: 20px; width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: 0 8px 28px rgba(0,0,0,.22); font-size: var(--t-small); display: none; z-index: 5; }
+.preview.on { display: block; }
+.preview .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--surface-2); }
+.preview .bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview .video { height: 150px; background: var(--text); color: var(--surface); display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16px; font-family: var(--mono); }
+.preview .under { padding: 8px 12px 12px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 8px 14px; border-radius: var(--radius); background: var(--text); color: var(--surface); font-size: var(--t-small); opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 6; }
+.toast.on { opacity: 1; }
+
+table.means { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); }
+table.means th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+table.means td { padding: 10px 12px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.pick { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; font-size: var(--t-small); }
+.pick h3 { margin: 0 0 8px; font-size: var(--t-body); }
+.pick p { margin: 6px 0; }
+.pick .rec { color: var(--ok); font-weight: 600; }
+@media (max-width: 1100px) { .cols { grid-template-columns: minmax(0, 1fr); } .page { position: static; } }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Comparison: marks you can press, the report wearing its marks, and your decision <span class="live">this page works: press things</span></h1>
+    <p>Today a mark is a label and the row of squares is a picture. This drawing makes three things answer a press. <b>The mark</b> says why the claim got it and what would change it. <b>Each square</b> is one recording and plays its moment. <b>The report's page</b> carries a coloured bar in the margin for every claim, so the report can be read with its marks on it. And under the mark sits <b>your decision</b>: the app proposes, a person decides, and the page keeps count.</p>
+    <p>Every name, word and time below is made up. The case, the report and the recordings do not exist.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Figure A. The Comparison page</h2>
+    <p class="why">Try, in this order: press a <b>mark</b>. Press a coloured <b>square</b>, then an empty one. Press a <b>bar in the margin</b> of the report on the right. Then press <b>I agree</b> on one claim and <b>Decide otherwise</b> on another, and watch the count, the margin and the filters follow.</p>
+    <div class="frame">
+      <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Bulk transcription</span><span>Search</span></span><span class="who">a.moreno</span></div>
+      <div class="casebar"><b>Harbour car park</b><span>Recordings</span><span>Notes</span><span>Incidents</span><span>Map</span><span class="on">Documents</span><span>Chat</span><span>Details</span></div>
+      <div class="pp">
+        <div class="eyebrow">Comparison</div>
+        <h1>Incident report 26-1107 against the whole case</h1>
+        <p class="state" id="state"></p>
+        <div class="progress"><span class="bar"><i id="bar"></i></span><span id="progress"></span></div>
+        <div class="filters" id="filters"></div>
+        <div class="key">
+          <span>One square a recording, each a press:</span>
+          <span><i class="shows"></i> shows it</span>
+          <span><i class="otherwise"></i> says otherwise</span>
+          <span><i class="officer"></i> an officer says so</span>
+          <span><i></i> not there</span>
+        </div>
+        <div class="cols">
+          <table class="rows"><tbody id="rows"></tbody></table>
+          <div class="page" id="page"></div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>Left out of the drawing, and unchanged:</b> Every recording on this claim, Set aside, Search for it with its words to press, Make it a note, the orders By day and time and By recording, the days menu, To Word and Compare again. The page on the right is a picture of the real page in the app; here it is typed out so its paragraphs can be pressed.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Figure B. What a press does</h2>
+    <table class="means">
+      <tr><th>You press</th><th>What happens</th><th>Why it helps</th></tr>
+      <tr><td><b>A mark</b></td><td>A box opens under the claim: one sentence on why it has this mark, one on what would change it, the moment to play first, and your decision.</td><td>The mark has to account for itself, in plain words, on every claim.</td></tr>
+      <tr><td><b>A coloured square</b></td><td>That recording's moment plays in the Preview window, and its lines show under the claim.</td><td>With 27 recordings, the strip becomes the way in: no opening a list to find the one that says otherwise.</td></tr>
+      <tr><td><b>An empty square</b></td><td>The claim says that recording was not there for it, and offers Search for it on that one recording.</td><td>"Not there" is checked where you suspect it is wrong, not across the whole case.</td></tr>
+      <tr><td><b>A bar in the report's margin</b></td><td>The list jumps to that claim and opens its why. The bars are pale while a mark is only the app's and solid once someone has decided.</td><td>The report can be read top to bottom with its marks on it, and what is still undecided shows at a glance.</td></tr>
+      <tr><td><b>I agree / Decide otherwise</b></td><td>The claim carries your name and the day. Decide otherwise and the claim takes the mark you give it, with the app's kept beside it and a few words of your own.</td><td>The page turns from something read into something worked through: "4 of 10 decided", and a filter for what is left.</td></tr>
+    </table>
+    <p class="note"><b>The word.</b> I have called it a <b>decision</b> ("decided by a.moreno"), from the guide's own sentence: the assistant proposes, you decide. <b>Reviewed</b> is already the glossary's word for a recording that was assigned to someone, so it is not free. Say if another word reads better to you.</p>
+    <p class="note"><b>In Comparison to Word.</b> Each claim would print its decision under it: "Decided by A. Moreno, 2 December 2026: Differs (the app marked it Officer says so). Her words." In short would count the claims decided and those still the app's alone.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Figure C. What Compare again does with your decisions</h2>
+    <p class="why">This is the hard part, and why I drew it before promising it. Compare again reads the claims off the report afresh, so a claim can come back worded a little differently, with another mark, or not at all. A decision should not vanish silently, and it should not cling to a claim that has changed under it.</p>
+    <table class="means">
+      <tr><th>After Compare again the claim is</th><th>Your decision</th><th>The page says</th></tr>
+      <tr><td>on the same paragraph, in the same words, with the same mark from the app</td><td>kept</td><td>"decided by a.moreno, 2 Dec" as before</td></tr>
+      <tr><td>on the same paragraph, the words a little changed ("agreed to a search of the car" became "consented to a search of the vehicle")</td><td>kept, and asked about</td><td>"decided by a.moreno, 2 Dec, on words that have changed: <b>Still right</b> · <b>Look again</b>"</td></tr>
+      <tr><td>the same claim, but the app's mark has moved (a recording landed since and shows it)</td><td>kept, and flagged</td><td>"the app's mark has changed since you decided: was Officer says so, now Agrees"</td></tr>
+      <tr><td>gone: the reading did not list it this time</td><td>kept apart</td><td>a line at the foot, "1 decision whose claim was not read this time", with the old words and the decision, to read or drop</td></tr>
+      <tr><td>new</td><td>none</td><td>not yet decided</td></tr>
+    </table>
+    <p class="note"><b>The same carrying would mend something you already have.</b> A reading you add with This shows it is lost at Compare again today. The rule above would carry those too: the same recording and moment, put back under the claim it matches.</p>
+    <p class="note"><b>How "the same claim" is told.</b> By the page and the paragraph it stands on, and most of its longer words being the same. No reading by the assistant, so it costs no time and can be tested exactly. Where it cannot tell, it asks you and never guesses.</p>
+  </div>
+
+  <div class="fig">
+    <h2>Three things to pick</h2>
+    <p class="why">My recommendation is the first of each, and the drawing above shows it.</p>
+    <div class="picks">
+      <div class="pick">
+        <h3>1. What a press on a mark opens</h3>
+        <p><b>1a.</b> A box under the claim with why, what would change it, the moment to play and your decision, all in one place. <span class="rec">Recommended.</span></p>
+        <p><b>1b.</b> A small bubble that only explains the mark; the decision sits elsewhere on the row.</p>
+        <p class="muted">One place means one habit: press the mark, read why, play, decide.</p>
+      </div>
+      <div class="pick">
+        <h3>2. When you decide otherwise than the app</h3>
+        <p><b>2a.</b> Your decision is the claim's mark, on the page, in the counts, on the Documents tab and in Word, with the app's mark kept beside it in small. <span class="rec">Recommended.</span></p>
+        <p><b>2b.</b> The app's mark stays the mark everywhere; your decision is a line under it.</p>
+        <p class="muted">With 2a the document your office hands on says what a person concluded. The app's mark never disappears, so nobody can mistake one for the other.</p>
+      </div>
+      <div class="pick">
+        <h3>3. Compare again and your decisions</h3>
+        <p><b>3a.</b> Carried as Figure C shows: kept where the claim is the same, asked about where it changed, never dropped silently. <span class="rec">Recommended.</span></p>
+        <p><b>3b.</b> Decisions belong to one comparison. Compare again says how many would be lost and asks before it runs.</p>
+        <p class="muted">3b is a day's less work and safe, but it punishes pressing Compare again, which you do whenever a recording lands.</p>
+      </div>
+    </div>
+    <p class="note"><b>Taken as given unless you say otherwise:</b> one decision a claim, the last person's, with their name and the day; anyone who can open the case can change it or undo it; it is kept with the comparison as a note on a claim is. Whole-case Comparisons first; incident and camera Comparisons have no list of claims yet.</p>
+    <p class="note"><b>Not drawn, for later if wanted:</b> keys to step through the claims and play without the mouse, and a "for the hearing" list of the claims decided as Differs.</p>
+  </div>
+</div>
+<div class="preview" id="preview"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var ME = "a.moreno", DAY = "2 Dec";
+  var RECS = ["Reyes body camera", "Lund body camera", "Car 14 dash camera", "Call to dispatch", "Interview room 2"];
+  var MARK = { differs: "Differs", agrees: "Agrees", officer: "Officer says so", notfound: "Not found" };
+  var REPORT = {
+    2: ["INCIDENT REPORT 26-1107. Reporting officer: Reyes. Harbour car park, level 1.",
+        "At about 21:09 a caller pointed out Mr Vale's car to the police.",
+        "Officer Reyes told Mr Vale to step out of the car. Mr Vale said he had been drinking.",
+        "A black satchel was on the back seat of the car. The satchel contained narcotics.",
+        "Mr Vale said the satchel was his and agreed to a search of the car."],
+    3: ["A man in a red jacket walked away from the car.",
+        "Mr Vale ran towards the harbour wall.",
+        "Mr Vale resisted being handcuffed and was taken to the station.",
+        "Charges: possession; resisting an officer."]
+  };
+  var CLAIMS = [
+    { id: "c1", page: 2, n: 2, claim: "A caller pointed out Mr Vale's car to the police.",
+      readings: [{ rec: 3, at: "21:09:12", state: "officer", why: "Officer Reyes repeats what he was told: \"Caller says it's the grey saloon by the ramp.\" The caller is not heard.",
+        lines: [["21:09:05", "Dispatcher", "Unit 14, go ahead."], ["21:09:12", "Officer Reyes", "Caller says it's the grey saloon by the ramp.", 1], ["21:09:19", "Dispatcher", "Copy, grey saloon."]] }] },
+    { id: "c2", page: 2, n: 3, claim: "Officer Reyes told Mr Vale to step out of the car.", own: true,
+      decided: { by: "j.okafor", day: "1 Dec", as: "agrees", why: "" },
+      readings: [{ rec: 0, at: "21:14:07", state: "shows", why: "Officer Reyes says it: \"Step out of the car for me, please.\"",
+        lines: [["21:14:01", "Officer Reyes", "Evening. Is this your car?"], ["21:14:07", "Officer Reyes", "Step out of the car for me, please.", 1], ["21:14:12", "Mr Vale", "What for?"]] },
+        { rec: 1, at: "21:14:08", state: "shows", why: "The same words, heard from further off.",
+        lines: [["21:14:08", "Officer Reyes", "Step out of the car for me, please.", 1]] }] },
+    { id: "c3", page: 2, n: 3, claim: "Mr Vale said he had been drinking.",
+      readings: [{ rec: 1, at: "21:20:41", state: "officer", why: "Officer Reyes tells Officer Lund: \"He told me he'd had a few.\" Mr Vale is not heard saying it on any recording.",
+        lines: [["21:20:36", "Officer Lund", "Has he said anything?"], ["21:20:41", "Officer Reyes", "He told me he'd had a few.", 1], ["21:20:47", "Officer Lund", "Right."]] }] },
+    { id: "c4", page: 2, n: 4, claim: "A black satchel was on the back seat of the car.",
+      words: "In other words: satchel in the report, a dark backpack on the camera.",
+      readings: [{ rec: 0, at: "21:16:30", state: "shows", why: "Camera: a dark backpack lies on the rear seat, seen through the open door.",
+        lines: [["21:16:24", "Officer Reyes", "Whose is the bag in the back?"], ["21:16:30", "Camera", "A dark backpack lies on the rear seat, seen through the open door.", 1]] }] },
+    { id: "c5", page: 2, n: 4, claim: "The satchel contained narcotics.", asked: "Something was taken out of the satchel.",
+      conclusion: "narcotics",
+      readings: [{ rec: 0, at: "21:18:02", state: "shows", why: "Camera: the officer opens the backpack and lifts out a small clear packet.",
+        lines: [["21:17:55", "Officer Reyes", "I'm going to open the bag."], ["21:18:02", "Camera", "The officer opens the backpack and lifts out a small clear packet.", 1], ["21:18:06", "Officer Lund", "Looks like powder."]] }] },
+    { id: "c6", page: 2, n: 5, claim: "Mr Vale said the satchel was his.",
+      readings: [{ rec: 0, at: "21:18:09", state: "otherwise", why: "Mr Vale says: \"That's not my bag.\"",
+        lines: [["21:18:06", "Officer Lund", "Looks like powder."], ["21:18:09", "Mr Vale", "That's not my bag.", 1], ["21:18:13", "Officer Reyes", "It's in your car."]] },
+        { rec: 1, at: "21:18:10", state: "otherwise", why: "The same words on the second camera: \"That's not my bag.\"",
+        lines: [["21:18:10", "Mr Vale", "That's not my bag.", 1]] }] },
+    { id: "c7", page: 2, n: 5, claim: "Mr Vale agreed to a search of the car.", looked: ["search", "agreed", "consent", "permission"],
+      there: { 0: [["21:15:48", "Officer Reyes", "Mind if I take a look in the car?", 1], ["21:15:52", "Mr Vale", "I'd rather you didn't."]] },
+      readings: [] },
+    { id: "c8", page: 3, n: 1, claim: "A man in a red jacket walked away from the car.",
+      words: "Apart only on the colour: red in the report, maroon on the camera.",
+      decided: { by: "j.okafor", day: "1 Dec", as: "differs", why: "Two men were at the car. Maroon and red are not the same jacket here." },
+      readings: [{ rec: 2, at: "21:12:44", state: "shows", why: "Camera: a man in a maroon jacket walks away from the saloon towards the ramp.",
+        lines: [["21:12:44", "Camera", "A man in a maroon jacket walks away from the saloon towards the ramp.", 1]] }] },
+    { id: "c9", page: 3, n: 2, claim: "Mr Vale ran towards the harbour wall.", looked: ["ran", "running", "fled", "harbour wall"], readings: [] },
+    { id: "c10", page: 3, n: 3, claim: "Mr Vale resisted being handcuffed.", asked: "Mr Vale was handcuffed.", conclusion: "resisted",
+      readings: [{ rec: 1, at: "21:24:30", state: "shows", why: "Camera: Officer Reyes puts handcuffs on the man, who stands with his hands behind him.",
+        lines: [["21:24:26", "Officer Reyes", "Hands behind your back."], ["21:24:30", "Camera", "Officer Reyes puts handcuffs on the man, who stands with his hands behind him.", 1], ["21:24:33", "Mr Vale", "All right, all right."]] }] }
+  ];
+
+  var kept = { filter: "all", why: {}, square: {}, other: {}, page: 2, lit: "" };
+  function esc(text) { return String(text).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function byId(id) { return CLAIMS.filter(function (c) { return c.id === id; })[0]; }
+  function has(claim, state) { return claim.readings.filter(function (r) { return r.state === state; }); }
+  function appMark(claim) {
+    if (has(claim, "otherwise").length) { return "differs"; }
+    if (has(claim, "shows").length) { return "agrees"; }
+    if (has(claim, "officer").length) { return "officer"; }
+    return "notfound";
+  }
+  function mark(claim) { return claim.decided ? claim.decided.as : appMark(claim); }
+  function otherwise(claim) { return !!claim.decided && claim.decided.as !== appMark(claim); }
+  function names(list) { return list.map(function (r) { return RECS[r.rec]; }).join(" and "); }
+  function toast(words) {
+    var el = document.getElementById("toast");
+    el.textContent = words; el.classList.add("on");
+    clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("on"); }, 2400);
+  }
+
+  function stateOf(claim, at) {
+    var mine = claim.readings.filter(function (r) { return r.rec === at; });
+    return mine.some(function (r) { return r.state === "otherwise"; }) ? "otherwise" : mine.some(function (r) { return r.state === "shows"; }) ? "shows" : mine.length ? "officer" : "";
+  }
+  function strip(claim) {
+    return "<span class='cams'>" + RECS.map(function (name, at) {
+      var state = stateOf(claim, at);
+      var words = { otherwise: "says otherwise: press to play", shows: "shows it: press to play", officer: "an officer says so: press to play", "": "not there: press to check" }[state];
+      return "<button type='button' class='" + state + (kept.square[claim.id] === at ? " on" : "") + "' data-square='" + at + "' data-claim='" + claim.id + "' title='" + esc(name + ", " + words) + "' aria-label='" + esc(name + ", " + words) + "'></button>";
+    }).join("") + "</span>";
+  }
+  function sum(claim) {
+    var app = appMark(claim), o = has(claim, "otherwise").length, s = has(claim, "shows").length, f = has(claim, "officer").length;
+    var lead, rest = [];
+    if (app === "differs") { lead = plural(o, "recording says otherwise", "recordings say otherwise"); rest.push(s ? plural(s, "shows it", "show it") : "none shows it"); }
+    else if (app === "agrees") { lead = plural(s, "recording shows it", "recordings show it"); if (claim.own) { rest.push("the officer's own words"); } }
+    else if (app === "officer") { lead = "An officer says so on " + plural(f, "recording", "recordings"); rest.push("no recording shows it"); }
+    else { lead = "Nothing found on the " + RECS.length + " recordings read"; }
+    return "<div class='sum'>" + strip(claim) + "<span><b>" + esc(lead) + "</b>" + rest.map(function (part) { return " &middot; " + esc(part); }).join("") + "</span></div>";
+  }
+  function linesHtml(lines) {
+    return "<ul class='lines'>" + lines.map(function (line) {
+      return "<li" + (line[3] ? " class='hit'" : "") + "><span class='tm'>" + esc(line[0]) + "</span><span>" + esc(line[1]) + "</span><span>" + esc(line[2]) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  function reading(claim, one, open) {
+    return "<div class='ev " + one.state + "'><div class='hd'><button type='button' class='play' data-square='" + one.rec + "' data-claim='" + claim.id + "' title='Play this moment in the Preview'>" + esc(one.at) + "</button>" +
+      "<span class='cam'>" + esc(RECS[one.rec]) + "</span><span class='said'>" + esc(one.why) + "</span></div>" + (open ? linesHtml(one.lines) : "") + "</div>";
+  }
+
+  // Why this mark, in one sentence, and what would change it.
+  function whyOf(claim) {
+    var app = appMark(claim), o = has(claim, "otherwise"), s = has(claim, "shows"), f = has(claim, "officer");
+    if (app === "differs") {
+      return ["Differs, because " + names(o) + " " + (o.length === 1 ? "holds" : "hold") + " the very moment the claim describes and " + (o.length === 1 ? "says" : "say") + " something else.",
+        "It would stop being Differs if " + (o.length === 1 ? "that reading were" : "those readings were") + " set aside as another moment or another person."];
+    }
+    if (app === "agrees") {
+      var how = claim.own ? "in the officer's own voice, and the claim is about what an officer said" : s[0].why.indexOf("Camera:") === 0 ? "in the picture" : "in what a person says";
+      return ["Agrees, because " + names(s) + " " + (s.length === 1 ? "shows" : "show") + " it, " + how + ", and no recording says otherwise." +
+        (claim.conclusion ? " The report's word \"" + claim.conclusion + "\" was left out of what was asked: no recording can show it, and it is yours to judge." : "") +
+        (claim.words ? " " + claim.words : ""),
+        "It would become Differs if a recording that holds the same moment said something else."];
+    }
+    if (app === "officer") {
+      return ["Officer says so, because the only thing found is an officer telling it, on " + names(f) + ". An officer telling a thing does not show the thing.",
+        "It would become Agrees if the picture, or the words of the person it is about, showed it. Search for it looks."];
+    }
+    return ["Not found, because nothing said or seen was found for it on the " + RECS.length + " recordings read, searched by: " + (claim.looked || []).join(", ") + ". This does not say it did not happen.",
+      "It would change if a line or a picture turned up: Search for it, or press an empty square to check one recording."];
+  }
+  function whyBox(claim) {
+    var app = appMark(claim), words = whyOf(claim), first = (has(claim, "otherwise")[0] || has(claim, "shows")[0] || has(claim, "officer")[0]);
+    var html = "<div class='whybox'><h3>" + (otherwise(claim) ? "Why the app marked it " : "Why ") + MARK[app] + "</h3><p>" + esc(words[0]) + "</p><p class='turn'>" + esc(words[1]) + "</p><div class='acts'>" +
+      (first ? "<button type='button' class='btn tiny primary' data-square='" + first.rec + "' data-claim='" + claim.id + "'>Play the moment: " + esc(RECS[first.rec]) + ", " + esc(first.at) + "</button>" : "") +
+      (app === "officer" || app === "notfound" ? "<button type='button' class='btn tiny' data-say='Search for it opens under the claim with its words to press, as it does today.'>Search for it</button>" : "") +
+      "<button type='button' class='btn tiny ghost' data-say='Every recording on this claim opens, as today.'>Every recording on this claim</button></div>";
+    html += "<div class='decide'>";
+    if (claim.decided) {
+      html += "<p class='lab'>Decided by " + esc(claim.decided.by) + ", " + esc(claim.decided.day) + ": " + MARK[claim.decided.as] +
+        (otherwise(claim) ? " <span class='muted' style='font-weight:400'>&middot; the app marked it " + MARK[app] + "</span>" : " <span class='muted' style='font-weight:400'>&middot; as the app marked it</span>") + "</p>" +
+        (claim.decided.why ? "<p>&ldquo;" + esc(claim.decided.why) + "&rdquo;</p>" : "") +
+        "<div class='acts'><button type='button' class='btn tiny ghost' data-undo='" + claim.id + "'>Undo the decision</button></div>";
+    } else {
+      html += "<p class='lab'>Your decision <span class='muted' style='font-weight:400'>&middot; the app proposes, you decide</span></p><div class='acts' style='margin-top:0'>" +
+        "<button type='button' class='btn tiny primary' data-agree='" + claim.id + "'>I agree: " + MARK[app] + "</button>" +
+        "<button type='button' class='btn tiny' data-other='" + claim.id + "'>Decide otherwise</button></div>";
+      if (kept.other[claim.id]) {
+        html += "<div class='other'><span class='muted'>It is:</span>" + Object.keys(MARK).filter(function (m) { return m !== app; }).map(function (m) {
+          return "<button type='button' class='pill " + m + "' data-as='" + m + "' data-claim='" + claim.id + "'>" + MARK[m] + "</button>";
+        }).join("") + "<input type='text' maxlength='200' placeholder='a few words on why (kept with your name)' data-why='" + claim.id + "' aria-label='Why you decide otherwise'></div>";
+      }
+    }
+    return html + "</div></div>";
+  }
+
+  function row(claim) {
+    var shown = mark(claim), app = appMark(claim), open = !!kept.why[claim.id];
+    var html = "<tr id='row-" + claim.id + "'" + (kept.lit === claim.id ? " class='lit'" : "") + "><td class='t'>" +
+      "<button type='button' class='pill " + shown + (claim.decided ? " decided" : "") + "' data-mark='" + claim.id + "' aria-expanded='" + open + "' title='Why this mark, and your decision'>" + MARK[shown] + " <span class='q'>" + (open ? "close" : "why?") + "</span></button>";
+    if (claim.decided) {
+      html += "<div class='dec'>decided by <b>" + esc(claim.decided.by) + "</b>, " + esc(claim.decided.day) + (otherwise(claim) ? "<br><span class='pill app'>the app: " + MARK[app] + "</span>" : "") + "</div>";
+    } else {
+      html += "<div class='dec'>the app's mark<br><button type='button' class='btn tiny ghost' style='margin-top:4px' data-agree='" + claim.id + "'>I agree</button></div>";
+    }
+    html += "<button type='button' class='where' data-where='" + claim.id + "'>page " + claim.page + ", para " + claim.n + "</button></td><td>" +
+      "<p class='claim'>" + esc(claim.claim) + "</p>";
+    if (claim.asked) { html += "<p class='asked'>Asked of the recordings as: <b>" + esc(claim.asked) + "</b></p>"; }
+    html += sum(claim);
+    var at = kept.square[claim.id];
+    if (at !== undefined) {
+      var mine = claim.readings.filter(function (r) { return r.rec === at; });
+      if (mine.length) { html += mine.map(function (one) { return reading(claim, one, true); }).join(""); }
+      else {
+        var there = claim.there && claim.there[at];
+        html += "<div class='ev'><div class='hd'><span class='cam'>" + esc(RECS[at]) + "</span><span class='said'>" +
+          (kept.square[claim.id + ":searched"] === at
+            ? (there ? "Searched this recording for the claim's words and found a line near them:" : "Searched this recording for the claim's words: nothing said or seen.")
+            : "This recording was not there for this claim: nothing in it was found to show it or say otherwise.") + "</span></div>" +
+          (kept.square[claim.id + ":searched"] === at && there ? linesHtml(there) + "<div class='acts'><button type='button' class='btn tiny' data-say='The line becomes a reading that shows the claim, found by you, as Search for it does today.'>This shows it</button><button type='button' class='btn tiny' data-say='The line becomes a reading that says otherwise, found by you, as Search for it does today.'>This says otherwise</button></div>" : "") +
+          (kept.square[claim.id + ":searched"] === at ? "" : "<div class='acts'><button type='button' class='btn tiny' data-search='" + at + "' data-claim='" + claim.id + "'>Search this recording for it</button></div>") + "</div>";
+      }
+    } else if (claim.readings.length) {
+      html += reading(claim, has(claim, "otherwise")[0] || has(claim, "shows")[0] || claim.readings[0], false);
+    }
+    if (open) { html += whyBox(claim); }
+    return html + "</td></tr>";
+  }
+
+  function page() {
+    var html = "<div class='tabs'>" + Object.keys(REPORT).map(function (p) {
+      var mine = CLAIMS.filter(function (c) { return String(c.page) === p; });
+      return "<button type='button' class='tab" + (String(kept.page) === p ? " on" : "") + "' data-page='" + p + "'>Page " + p + " <span class='dots'>" + mine.map(function (c) { return "<i class='" + mark(c) + "' title='" + MARK[mark(c)] + "'></i>"; }).join("") + "</span></button>";
+    }).join("") + "</div><div class='sheet'>";
+    REPORT[kept.page].forEach(function (text, at) {
+      var n = at + 1, mine = CLAIMS.filter(function (c) { return c.page === kept.page && c.n === n; });
+      var lit = mine.some(function (c) { return c.id === kept.lit; });
+      html += "<div class='para" + (lit ? " lit" : "") + "'><span class='ticks'>" + mine.map(function (c) {
+        return "<button type='button' class='tick " + mark(c) + (c.decided ? " decided" : "") + (kept.lit === c.id ? " on" : "") + "' data-tick='" + c.id + "' title='" + esc(MARK[mark(c)] + (c.decided ? ", decided by " + c.decided.by : ", the app's mark") + ": " + c.claim) + "' aria-label='" + esc(MARK[mark(c)] + ": " + c.claim) + "'></button>";
+      }).join("") + "</span><span>" + esc(text) + "</span></div>";
+    });
+    return html + "</div><p class='foot'>One bar a claim, beside the paragraph it stands on. Pale: the app's mark. Solid: a person has decided. A paragraph with no bar holds nothing a recording could show.</p>";
+  }
+
+  function draw() {
+    var counts = { all: CLAIMS.length, differs: 0, agrees: 0, officer: 0, notfound: 0, undecided: 0, otherwise: 0 }, decided = 0;
+    CLAIMS.forEach(function (claim) {
+      counts[mark(claim)] += 1;
+      if (claim.decided) { decided += 1; } else { counts.undecided += 1; }
+      if (otherwise(claim)) { counts.otherwise += 1; }
+    });
+    var chips = [["all", "All"], ["differs", "Differs"], ["agrees", "Agrees"], ["officer", "Officer says so"], ["notfound", "Not found"]];
+    document.getElementById("filters").innerHTML = chips.map(function (chip) {
+      return "<button type='button' class='chip" + (kept.filter === chip[0] ? " on" : "") + "' data-filter='" + chip[0] + "'>" + chip[1] + " <span class='n'>" + counts[chip[0]] + "</span></button>";
+    }).join("") + "<span class='gap'></span>" +
+      "<button type='button' class='chip" + (kept.filter === "undecided" ? " on" : "") + "' data-filter='undecided'>Not yet decided <span class='n'>" + counts.undecided + "</span></button>" +
+      (counts.otherwise ? "<button type='button' class='chip" + (kept.filter === "otherwise" ? " on" : "") + "' data-filter='otherwise' title='Claims a person marked otherwise than the app'>Decided otherwise <span class='n'>" + counts.otherwise + "</span></button>" : "");
+    document.getElementById("state").textContent = "3 pages, " + CLAIMS.length + " claims read off the report, " + RECS.length + " recordings asked. " +
+      CLAIMS.length + " claims: " + counts.agrees + " agree, " + counts.differs + " differ, " + counts.officer + " officer says so, " + counts.notfound + " not found.";
+    document.getElementById("progress").textContent = decided + " of " + CLAIMS.length + " claims decided" + (counts.otherwise ? ", " + counts.otherwise + " of them otherwise than the app" : "") + (decided === CLAIMS.length ? ". Every claim has been decided by a person." : "");
+    document.getElementById("bar").style.width = Math.round(100 * decided / CLAIMS.length) + "%";
+    var shown = CLAIMS.filter(function (claim) {
+      if (kept.filter === "all") { return true; }
+      if (kept.filter === "undecided") { return !claim.decided || kept.why[claim.id]; }
+      if (kept.filter === "otherwise") { return otherwise(claim); }
+      return mark(claim) === kept.filter;
+    });
+    document.getElementById("rows").innerHTML = shown.length ? shown.map(row).join("") : "<tr><td class='muted'>No claim here now.</td></tr>";
+    document.getElementById("page").innerHTML = page();
+  }
+
+  function play(claim, at) {
+    var mine = claim.readings.filter(function (r) { return r.rec === at; })[0], el = document.getElementById("preview");
+    if (!mine) { el.classList.remove("on"); return; }
+    el.innerHTML = "<div class='bar'><b>Preview &middot; " + esc(RECS[at]) + "</b><button type='button' class='btn tiny ghost' data-close='1'>Close</button></div>" +
+      "<div class='video'>the recording plays here from " + esc(mine.at) + "</div><div class='under'><p style='margin:0 0 4px'><b>" + esc(claim.claim) + "</b></p>" + linesHtml(mine.lines) +
+      "<div class='acts'><button type='button' class='btn tiny primary' data-say='A note is made on the recording at this moment, as today.'>Make it a note</button></div></div>";
+    el.classList.add("on");
+  }
+  function decide(claim, as, why) {
+    claim.decided = { by: ME, day: DAY, as: as, why: why || "" };
+    kept.other[claim.id] = false;
+    toast(as === appMark(claim) ? "Decided: you agree it is " + MARK[as] + "." : "Decided: " + MARK[as] + ". The app's mark, " + MARK[appMark(claim)] + ", stays beside it.");
+  }
+
+  document.addEventListener("click", function (event) {
+    var el = event.target.closest("[data-filter],[data-mark],[data-square],[data-search],[data-tick],[data-where],[data-page],[data-agree],[data-other],[data-as],[data-undo],[data-say],[data-close]");
+    if (!el) { return; }
+    var d = el.dataset, claim, go = "";
+    if (d.filter) { kept.filter = d.filter; }
+    else if (d.mark) { kept.why[d.mark] = !kept.why[d.mark]; }
+    else if (d.square) {
+      claim = byId(d.claim);
+      var at = Number(d.square);
+      if (kept.square[claim.id] === at && !el.classList.contains("play") && !el.classList.contains("btn")) { delete kept.square[claim.id]; document.getElementById("preview").classList.remove("on"); }
+      else { kept.square[claim.id] = at; delete kept.square[claim.id + ":searched"]; play(claim, at); }
+    }
+    else if (d.search) { kept.square[d.claim + ":searched"] = Number(d.search); }
+    else if (d.tick) {
+      claim = byId(d.tick);
+      kept.lit = claim.id; kept.why[claim.id] = true; kept.filter = "all"; go = claim.id;
+    }
+    else if (d.where) { claim = byId(d.where); kept.page = claim.page; kept.lit = claim.id; }
+    else if (d.page) { kept.page = Number(d.page); }
+    else if (d.agree) { claim = byId(d.agree); decide(claim, appMark(claim)); }
+    else if (d.other) { kept.other[d.other] = !kept.other[d.other]; kept.why[d.other] = true; }
+    else if (d.as) {
+      claim = byId(d.claim);
+      var typed = document.querySelector("[data-why='" + claim.id + "']");
+      decide(claim, d.as, typed ? typed.value.trim() : "");
+    }
+    else if (d.undo) { claim = byId(d.undo); delete claim.decided; toast("The decision is undone. The claim is the app's again: " + MARK[appMark(claim)] + "."); }
+    else if (d.close) { document.getElementById("preview").classList.remove("on"); return; }
+    else if (d.say) { toast(d.say); return; }
+    draw();
+    if (go) {
+      var target = document.getElementById("row-" + go);
+      if (target) { target.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    }
+  });
+  draw();
+}());
+</script>
+</html>

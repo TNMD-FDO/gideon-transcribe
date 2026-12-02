@@ -31,6 +31,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import re
 import uuid
 
 from core import assistant, engine, prompts
@@ -823,14 +824,21 @@ def read_together(
     )
     for claim in claims:
         mine = [one for one in rows if one["claim_id"] == claim["id"]]
-        against = [one for one in mine if one["mark"] == comparison.DIFFERS]
+        # A reading a person made and that was carried across Compare again
+        # (v1.254.0) is the person's own judgement: it is read beside the
+        # others and never set aside by this reading.
+        against = [
+            one
+            for one in mine
+            if one["mark"] == comparison.DIFFERS and not one.get("by_hand")
+        ]
         if not against:
             continue
         summary["claims"] += 1
         summary["rows"] += len(against)
         # Every row that says otherwise is read; the rows that show the
         # claim go beside them while there is room, the earliest first.
-        beside = [one for one in mine if one["mark"] != comparison.DIFFERS]
+        beside = [one for one in mine if one not in against]
         given = (against + beside)[: max(TOGETHER_MOST, len(against))]
         user = prompts.comparison_together_input(
             claim,
@@ -1082,10 +1090,14 @@ def join(
             if said and said not in apart:
                 apart.append(said)
         best = _best(otherwise or shows or officer)
+        # A person's decision (v1.254.0) is the claim's mark, in the counts,
+        # on the shelf and in Word; the app's own mark is kept beside it.
+        decided = decision_of(claim)
         out.append(
             {
                 **claim,
-                "mark": mark,
+                "mark": decided["as"] if decided else mark,
+                "app_mark": mark,
                 "shows": len(shows),
                 "otherwise": len(otherwise),
                 "officer": len(officer),
@@ -1113,3 +1125,365 @@ def _best(rows: list[dict]) -> dict | None:
             one.get("order", 0),
         ),
     )
+
+
+# A person's decision, and why the app's mark (Phase 13 chapter 9, v1.254.0) ----------
+
+# How many recordings a why sentence names before it says "and 3 more".
+NAMES_MOST = 3
+# A decision's own words, and how alike two wordings of a claim on one
+# paragraph must be to be taken as the same claim after Compare again: the
+# share of their longer words that both hold (Dice), 0 to 1.
+DECISION_WHY_MOST = 300
+SAME_CLAIM = 0.5
+# The same on another paragraph, where there is no paragraph to vouch for
+# it: the paragraph a claim is read off moves between readings (the trial
+# of v1.254.0 saw one report's claims on eight paragraphs, then four).
+SAME_CLAIM_ELSEWHERE = 0.7
+# Nearly the same words: a decision is carried onto such a wording without
+# asking (the trial of v1.254.0 saw about half a long report's claims come
+# back in other words, most of them nearly the same). Only where none of
+# the small things that turn a sentence round has changed: a "not", a
+# number, a name.
+NEARLY_SAME = 0.8
+_NOT = frozenset(
+    {
+        "not",
+        "no",
+        "never",
+        "none",
+        "nobody",
+        "nothing",
+        "neither",
+        "nor",
+        "without",
+        "cannot",
+    }
+)
+_NUMBER_WORDS = frozenset(
+    [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "once",
+        "twice",
+        "thrice",
+        "both",
+        "half",
+        "first",
+        "second",
+        "third",
+    ]
+)
+# Capitalised words that are not a name: how a sentence opens, and titles.
+_NOT_A_NAME = frozenset(
+    [
+        "the",
+        "a",
+        "an",
+        "he",
+        "she",
+        "they",
+        "it",
+        "his",
+        "her",
+        "their",
+        "this",
+        "that",
+        "these",
+        "those",
+        "when",
+        "after",
+        "before",
+        "while",
+        "as",
+        "at",
+        "in",
+        "on",
+        "during",
+        "then",
+        "there",
+        "one",
+        "two",
+        "both",
+        "officer",
+        "officers",
+        "mr",
+        "mrs",
+        "ms",
+        "miss",
+        "dr",
+        "sgt",
+        "sergeant",
+        "deputy",
+        "detective",
+        "det",
+        "lt",
+        "lieutenant",
+        "cpl",
+        "corporal",
+        "trooper",
+        "agent",
+    ]
+)
+_CAPITAL = re.compile(r"\b[A-Z][A-Za-z0-9']*")
+_WORD = re.compile(r"[a-z0-9']+")
+
+
+def app_mark(claim: dict) -> str:
+    """The mark the app gave a claim, whatever a person has decided since. A
+    claim joined before v1.254.0 has only the one mark, which is the app's."""
+    return claim.get("app_mark") or claim.get("mark") or ""
+
+
+def decision_of(claim: dict) -> dict | None:
+    """A person's decision on a claim, when it holds a mark the app knows."""
+    from core import comparison
+
+    decided = claim.get("decided")
+    if isinstance(decided, dict) and decided.get("as") in comparison.MARK_WORDS:
+        return decided
+    return None
+
+
+def _names(rows: list[dict]) -> tuple[str, int]:
+    """The recordings of some rows as a sentence names them, and how many."""
+    names: list[str] = []
+    for one in rows:
+        name = str(one.get("recording") or "").strip()
+        if name and name not in names:
+            names.append(name)
+    if not names:
+        return "a recording", 1
+    if len(names) == 1:
+        return names[0], 1
+    if len(names) <= NAMES_MOST:
+        return ", ".join(names[:-1]) + " and " + names[-1], len(names)
+    return (
+        ", ".join(names[:NAMES_MOST]) + f" and {len(names) - NAMES_MOST} more",
+        len(names),
+    )
+
+
+def why_of(claim: dict, rows: list[dict], read: int) -> dict:
+    """Why a claim has the app's mark, in one sentence a person can check
+    against the squares, and what would change it. `rows` are the claim's
+    readings as the comparison holds them merged, `read` how many recordings
+    were read. No reading by the assistant: the sentence is built from what
+    the join already counted."""
+    from core import comparison
+
+    mark = app_mark(claim)
+    by_state: dict[str, list[dict]] = {}
+    for one in rows:
+        by_state.setdefault(state_of(one), []).append(one)
+    otherwise = by_state.get(STATE_OTHERWISE, [])
+    shows = by_state.get(STATE_SHOWS, [])
+    officer = by_state.get(STATE_OFFICER, [])
+    aside = by_state.get(STATE_ASIDE, [])
+    if mark == comparison.DIFFERS:
+        names, count = _names(otherwise)
+        why = f"Differs, because {names} {'says' if count == 1 else 'say'} otherwise"
+        if shows:
+            shown, many = _names(shows)
+            why += f", though {shown} {'shows' if many == 1 else 'show'} it"
+        why += "."
+        turn = (
+            "It would stop being Differs if "
+            + ("that reading were" if len(otherwise) == 1 else "those readings were")
+            + " set aside as another moment or another person."
+        )
+    elif mark == comparison.AGREES:
+        names, count = _names(shows)
+        best = _best(shows) or {}
+        if shows and all(one.get("officer_own") for one in shows):
+            how = (
+                ", in the officer's own voice, which is the thing itself where "
+                "the claim is what an officer said"
+            )
+        elif best.get("basis") == "picture":
+            how = ", in the picture"
+        elif best.get("basis") == "person":
+            how = ", in what a person says"
+        else:
+            how = ""
+        why = (
+            f"Agrees, because {names} {'shows' if count == 1 else 'show'} it{how}, "
+            "and no recording says otherwise."
+        )
+        if claim.get("conclusion"):
+            why += (
+                f" The report's word “{claim['conclusion']}” was left out "
+                "of what the recordings were asked: no recording can show it, and "
+                "whether it is so is yours to judge."
+            )
+        for said in claim.get("apart") or []:
+            why += f" {said['label']}" + (
+                f": {said['words']}." if said.get("words") else "."
+            )
+        turn = (
+            "It would become Differs if a recording said otherwise about the "
+            "same moment and the same person."
+        )
+    elif mark == comparison.OFFICER_SAYS:
+        names, _ = _names(officer)
+        why = (
+            "Officer says so, because the only thing found is an officer telling "
+            f"it, on {names}. An officer telling a thing does not show the thing."
+        )
+        turn = (
+            "It would become Agrees if the picture, or the words of the person it "
+            "is about, showed it. Search for it looks for that."
+        )
+    elif mark == comparison.NOT_FOUND:
+        words = (claim.get("looked") or {}).get("words") or []
+        why = (
+            "Not found, because nothing said or seen was found for it on the "
+            + _count(read, "recording read", "recordings read")
+            + (f", searched for by: {', '.join(words)}" if words else "")
+            + ". That is what the app found; it does not say the thing did not "
+            "happen."
+        )
+        turn = (
+            "It would change if a line or a picture turned up: Search for it, or "
+            "press an empty square to search one recording."
+        )
+    else:
+        why = (
+            "Not on camera, the mark from before v1.253.0: no recording that was "
+            "read shows it"
+            + (
+                ", and an officer says so on "
+                + _count(len(officer), "recording", "recordings")
+                if officer
+                else ""
+            )
+            + "."
+        )
+        turn = (
+            "Compare again gives it one of the two marks that took its place: "
+            "Officer says so, or Not found."
+        )
+    if aside:
+        why += (
+            " "
+            + _count(
+                len(aside),
+                "reading that was set aside is",
+                "readings that were set aside are",
+            )
+            + " not counted."
+        )
+    return {"why": why, "turn": turn}
+
+
+def _plain(text) -> str:
+    return " ".join(_WORD.findall(str(text or "").lower()))
+
+
+def _longer_words(text) -> set[str]:
+    return {
+        word
+        for word in _WORD.findall(str(text or "").lower())
+        if len(word) >= 3 and word not in _COMMON
+    }
+
+
+def alike(old, new) -> float:
+    """How alike two wordings of a claim are: the share of their longer
+    words that both hold, 0 to 1."""
+    first, second = _longer_words(old), _longer_words(new)
+    if not first or not second:
+        return 0.0
+    return 2 * len(first & second) / (len(first) + len(second))
+
+
+def same_words(old, new) -> bool:
+    """Two wordings of a claim that differ in nothing but capitals and
+    punctuation."""
+    return _plain(old) == _plain(new)
+
+
+def _telling(text) -> tuple[frozenset, frozenset, frozenset]:
+    """The small things in a claim's wording that turn it round though most
+    of its words stay: its negations, its numbers and its names."""
+    text = str(text or "").replace("\u2019", "'")
+    words = _WORD.findall(text.lower())
+    names = {one.lower().removesuffix("'s") for one in _CAPITAL.findall(text)}
+    return (
+        frozenset(one for one in words if one in _NOT or one.endswith("n't")),
+        frozenset(
+            one
+            for one in words
+            if one in _NUMBER_WORDS or any(sign.isdigit() for sign in one)
+        ),
+        frozenset(names - _NOT_A_NAME),
+    )
+
+
+def nearly(old, new) -> bool:
+    """Whether a claim came back in nearly the same words: most of the
+    longer words in both (`NEARLY_SAME`), and the same negations, numbers
+    and names. A decision made on the one is kept on the other without
+    asking; anything less is asked about."""
+    return alike(old, new) >= NEARLY_SAME and _telling(old) == _telling(new)
+
+
+def carry(old: list[dict], new: list[dict]) -> dict[str, tuple[str, bool]]:
+    """Which claim of a new reading each claim of the one before is, so what
+    a person decided is carried across Compare again and never guessed:
+    {old id: (new id, whether the words changed)}. In order: the same
+    paragraph and the same words; the same words on another paragraph; the
+    same paragraph and words alike enough (`SAME_CLAIM`), the most alike
+    first; words more alike still (`SAME_CLAIM_ELSEWHERE`) on another
+    paragraph. A new claim is given to one old claim at most, and an old
+    claim that finds none is left out, for the page to list."""
+    out: dict[str, tuple[str, bool]] = {}
+    taken: set[str] = set()
+
+    def give(one: dict, to: dict, changed: bool) -> None:
+        out[one["id"]] = (to["id"], changed)
+        taken.add(to["id"])
+
+    def spot(claim: dict) -> tuple:
+        return (claim.get("page"), claim.get("n"))
+
+    for same_spot in (True, False):
+        for one in old:
+            if one["id"] in out:
+                continue
+            for to in new:
+                if (
+                    to["id"] not in taken
+                    and (spot(to) == spot(one)) is same_spot
+                    and _plain(to.get("claim")) == _plain(one.get("claim"))
+                    and _plain(one.get("claim"))
+                ):
+                    give(one, to, False)
+                    break
+    for same_spot, least in ((True, SAME_CLAIM), (False, SAME_CLAIM_ELSEWHERE)):
+        pairs = sorted(
+            (
+                (alike(one.get("claim"), to.get("claim")), at, one, to)
+                for at, one in enumerate(old)
+                if one["id"] not in out
+                for to in new
+                if to["id"] not in taken and (spot(to) == spot(one)) is same_spot
+            ),
+            key=lambda pair: (-pair[0], pair[1]),
+        )
+        for score, _, one, to in pairs:
+            if score < least:
+                break
+            if one["id"] not in out and to["id"] not in taken:
+                give(one, to, True)
+    return out

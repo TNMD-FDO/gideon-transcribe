@@ -134,6 +134,63 @@ def in_short(
     )
 
 
+def decision_words(claim: dict) -> str:
+    """A person's decision on a claim, as the document says it under the
+    claim (Phase 13 chapter 9, v1.254.0): who, the day, the mark, the app's
+    own mark where the person decided otherwise, and their words. Nothing
+    for a claim that carries the app's mark alone."""
+    from core import comparison as comparisons
+
+    told = comparisons.decided_json(claim)
+    if told is None:
+        return ""
+    words = f"Decided by {told['by']}, {told['when']}: {told['as_words']}"
+    if told["otherwise"]:
+        app = comparisons.MARK_WORDS.get(claims_of.app_mark(claim), "")
+        words += f" (the app marked it {app})"
+    words += "."
+    if told["why"]:
+        words += f" \u201c{told['why']}\u201d"
+    if told["was"]:
+        words += (
+            " Decided when the claim read: "
+            f"\u201c{told['was']}\u201d; not yet looked at again."
+        )
+    elif told["moved"]:
+        words += (
+            f" The app's mark was {told['then_words']} when this was decided; "
+            "not yet looked at again."
+        )
+    if told["worded"] and not told["was"]:
+        words += f" Decided when the claim read: \u201c{told['worded']}\u201d."
+    return words
+
+
+def decided_line(claims: list[dict]) -> str:
+    """In short, how far a person has got: nothing when no claim is decided."""
+    from core import comparison as comparisons
+
+    told = [comparisons.decided_json(one) for one in claims]
+    decided = [one for one in told if one is not None]
+    if not decided:
+        return ""
+    otherwise = sum(1 for one in decided if one["otherwise"])
+    left = len(claims) - len(decided)
+    words = (
+        f" A person has decided {len(decided)} of the "
+        f"{_count(len(claims), 'claim', 'claims')}"
+    )
+    if otherwise:
+        words += f", {otherwise} otherwise than the app"
+    words += (
+        "; each says so under it."
+        if not left
+        else f"; the other {left} "
+        f"{'carries' if left == 1 else 'carry'} the app's mark alone."
+    )
+    return words
+
+
 def _why(row: dict) -> str:
     """A reading's why, with what it is apart from the claim on and who or
     what found it when it was not the recording's own reading."""
@@ -367,7 +424,11 @@ class _Writer:
     def of_claim(self, claim: dict) -> None:
         """Under a claim (v1.253.0): what the recordings were asked when a
         conclusion was left out of it, the report's own word, and the words
-        it was searched for by when nothing was found."""
+        it was searched for by when nothing was found. First of all, a
+        person's decision on it (v1.254.0)."""
+        said = decision_words(claim)
+        if said:
+            self.small(said, left=0.25, italic=False, after=2, keep=True)
         if claim.get("ask"):
             self.small(
                 f"Asked of the recordings as: {claim['ask']}",
@@ -386,7 +447,7 @@ class _Writer:
                 keep=True,
             )
         looked = claim.get("looked") or {}
-        if looked.get("words") and claim.get("mark") == "not_found":
+        if looked.get("words") and claims_of.app_mark(claim) == "not_found":
             self.small(
                 "Searched for: " + ", ".join(looked["words"]) + ".",
                 left=0.25,
@@ -538,6 +599,7 @@ def _in_short(page: _Writer, by: dict, rows_of: dict, number: dict, gone) -> Non
             len(gone), "claim a person dismissed is", "claims a person dismissed are"
         )
         line.add_run(f" {dismissed} left out and named at the end.")
+    line.add_run(decided_line([one for mark in by for one in by[mark]]))
     page.space(line, after=6, keep=bool(by["differs"]))
     if by["differs"]:
         page.space(doc.add_paragraph("To look at first:"), after=3, keep=True)
@@ -552,7 +614,11 @@ def _in_short(page: _Writer, by: dict, rows_of: dict, number: dict, gone) -> Non
         item = doc.add_paragraph()
         item.add_run(f"{number[claim['id']]}.  {claim['claim']}. ").bold = True
         lead = claim.get("lead", "")
-        if lead:
+        decided = claims_of.decision_of(claim)
+        if decided and decided.get("as") != claims_of.app_mark(claim):
+            # The lead says what the app found; a person decided otherwise.
+            item.add_run(f"Decided by {decided.get('by', '')}. ")
+        elif lead:
             item.add_run(lead[:1].upper() + lead[1:] + ". ")
         if best is not None:
             item.add_run(f"Play {where(best)}.")
@@ -595,6 +661,28 @@ def _differs(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
             page.note(claim["note"])
 
 
+def _against(page: _Writer, claim: dict, rows: list, printed: tuple) -> None:
+    """A claim a person decided otherwise than the app stands under the
+    person's mark, and that part prints only its own kind of reading. The
+    standing readings the app's mark rested on are printed here, a line each,
+    so the page shows what the decision was made against (v1.254.0)."""
+    decided = claims_of.decision_of(claim)
+    if not decided or decided.get("as") == claims_of.app_mark(claim):
+        return
+    words = {
+        claims_of.STATE_OTHERWISE: "says otherwise",
+        claims_of.STATE_SHOWS: "shows it",
+    }
+    for row in rows:
+        state = _state(row)
+        if state in words and state not in printed:
+            page.small(
+                f"{where(row)}, {words[state]}. {_why(row)}".strip(),
+                left=0.25,
+                italic=False,
+            )
+
+
 def _agrees(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
     """The claims the recordings agree on: the claim, a line a reading, and
     one still of the first reading that has one."""
@@ -635,6 +723,7 @@ def _agrees(page: _Writer, claims: list, rows_of: dict, number: dict) -> None:
         for row in rows:
             if _state(row) == claims_of.STATE_OFFICER:
                 page.small(f"{where(row)}. {row.get('why') or ''}", left=0.25)
+        _against(page, claim, rows, (claims_of.STATE_SHOWS,))
         page.aside([one for one in rows if _state(one) == claims_of.STATE_ASIDE])
         if claim.get("note"):
             page.note(claim["note"])
@@ -668,15 +757,33 @@ def _on_no_recording(
             officer
             or claim.get("note")
             or claim.get("ask")
-            or (looked and claim.get("mark") == "not_found")
+            or decision_words(claim)
+            or (looked and claims_of.app_mark(claim) == "not_found")
         )
         page.space(item, after=1 if under else 5, keep=under)
         page.of_claim(claim)
         for row in officer:
             page.small(f"{where(row)}. {row.get('why') or ''}", left=0.25)
+        _against(page, claim, rows, ())
         page.aside([one for one in rows if _state(one) == claims_of.STATE_ASIDE])
         if claim.get("note"):
             page.note(claim["note"])
+
+
+def comparisons_decided(entry: dict) -> str:
+    """A decision that found no claim after Compare again, in a few words."""
+    from core import comparison as comparisons
+
+    told = comparisons.decided_json({"decided": entry.get("decided"), "mark": ""})
+    readings = len(entry.get("readings") or [])
+    words = (
+        f"decided {told['as_words']} by {told['by']}, {told['when']}" if told else ""
+    )
+    if readings:
+        words += (", " if words else "") + _count(
+            readings, "reading a person found", "readings a person found"
+        )
+    return words
 
 
 def _how_it_was_read(
@@ -721,6 +828,23 @@ def _how_it_was_read(
                 f"without one, since the document carries at most {stills_most()}"
             )
         facts.append(words + ".")
+    facts.append(
+        "Each claim stands under its mark: the app's, or a person's decision "
+        "where one was made, which then says the app's own mark beside it."
+    )
+    waiting = (comparison.carried or {}).get("unmatched") or []
+    if waiting:
+        told = []
+        for entry in waiting:
+            decided = comparisons_decided(entry)
+            told.append(
+                f"{entry.get('claim', '')} (page {entry.get('page')}, paragraph "
+                f"{entry.get('n')})" + (f": {decided}" if decided else "")
+            )
+        facts.append(
+            "Decided or found by a person before Compare again, on claims that "
+            "were not read this time, and so not above: " + "; ".join(told) + "."
+        )
     facts.append(
         "Dismissed by a person and left out above: "
         + ("; ".join(f"{one['claim']} ({_ref(one)})" for one in gone) or "none")

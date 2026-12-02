@@ -169,6 +169,16 @@ class Comparison(models.Model):
     # The last reading: {"claims", "rows", "aside", "apart", "unread",
     # "calls"}; and "left", the claims over the most a report may give.
     together = models.JSONField(default=dict, blank=True)
+    # What a person decided and found, carried across Compare again (Phase 13
+    # chapter 9, v1.254.0). While the comparison is read: {"pending":
+    # {"claims": [{"id", "page", "n", "claim", "decided"}], "readings":
+    # [{"claim", "recording_id", "recording", "at", "says", "why", "by"}]}},
+    # taken off the one before. Once it is done: {"kept", "changed",
+    # "nearly", "readings", "unmatched": [{"id", "page", "n", "claim",
+    # "decided", "readings"}]}, the last being what found no claim to
+    # rest on; "changed" are the decisions asked about and "nearly" those
+    # kept on nearly the same words without asking.
+    carried = models.JSONField(default=dict, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     written_at = models.DateTimeField(null=True, blank=True)
 
@@ -182,24 +192,30 @@ class Comparison(models.Model):
         return self.incident or self.recording or self.case
 
     def old_marks(self) -> bool:
-        """Made before v1.253.0: it carries Not on camera, and keeps it."""
+        """Made before v1.253.0: it carries Not on camera, and keeps it. A
+        claim says so by the app's own mark, whatever a person decided."""
         rows = (
             [*self.claims, *self.findings]
             if (self.by_claim and self.case_id)
             else self.findings
         )
-        return any(one.get("mark") == NOT_ON_CAMERA for one in rows)
+        return any(
+            NOT_ON_CAMERA in (one.get("mark"), one.get("app_mark")) for one in rows
+        )
 
     def marks(self) -> tuple:
         return OLD_MARKS if self.old_marks() else MARKS
 
-    def counts(self) -> dict:
+    def counts(self, app: bool = False) -> dict:
+        """The claims by mark; `app` counts the app's own marks, leaving
+        aside what a person decided otherwise (v1.254.0)."""
         out = {mark: 0 for mark in self.marks()}
         if self.by_claim and self.case_id:
             # By claim (v1.249.0): what is counted is the claims.
             for one in self.claims:
-                if not one.get("dismissed") and one.get("mark") in out:
-                    out[one["mark"]] += 1
+                mark = (one.get("app_mark") if app else None) or one.get("mark")
+                if not one.get("dismissed") and mark in out:
+                    out[mark] += 1
             return out
         for one in self.findings:
             if not one.get("dismissed"):
@@ -285,6 +301,9 @@ def ask_for(document: Document, home, *, by, days=None) -> Comparison | None:
     old = of(document, home)
     if old is not None and old.state in (QUEUED, RUNNING):
         return old
+    # What a person decided and found on the one being replaced goes with
+    # the new one (v1.254.0), to be put on the claims it reads.
+    lifted = lift(old) if old is not None and _is_case(home) else {}
     if old is not None:
         # Every older one, not the first found (v1.131.0); a case row's
         # children go with it.
@@ -305,6 +324,8 @@ def ask_for(document: Document, home, *, by, days=None) -> Comparison | None:
     chosen = _day_keys_asked(home, days) if _is_case(home) else None
     if chosen is not None:
         fields["scope"] = {"chosen": chosen}
+    if lifted:
+        fields["carried"] = {"pending": lifted}
     comparison = Comparison.objects.create(
         document=document,
         asked_by=by,
@@ -1337,6 +1358,12 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
     )
     recordings = _in_scope(parent, everything)
     parent.claims = read["claims"]
+    # Carried across Compare again (v1.254.0): each claim a person decided
+    # on the comparison before is found again among the claims just read,
+    # by its paragraph and its words, and takes the decision with it.
+    pending = (parent.carried or {}).get("pending") or {}
+    same = claims_of.carry(pending.get("claims") or [], parent.claims)
+    carried = _carry_decisions(parent, pending, same)
     parent.windows = read["windows"]
     parent.stage = f"Asking recording 1 of {len(recordings)}"
     parent.save(update_fields=["model", "scope", "claims", "windows", "stage"])
@@ -1374,6 +1401,11 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
     # The rows are merged first, so each names its recording and its moment
     # on the case's clock.
     _merge(parent)
+    # The readings a person made on the comparison before are put back under
+    # the claims found again (v1.254.0), before the search, which then has
+    # no need to look for a claim a person already found.
+    if _carry_readings(parent, pending, same, carried):
+        _merge(parent)
     # Searched again (v1.253.0): a claim no recording gave a row for is
     # searched for in the recordings read, by its words and by other words
     # for the same thing, and what the search finds is read once more,
@@ -1489,12 +1521,17 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
             dropped[why] = dropped.get(why, 0) + count
     parent.dropped = dropped
     parent.record_lines = sum(child.record_lines for child in children)
+    # Done: what was carried is counted, and what found no claim is kept to
+    # be listed, never dropped (v1.254.0).
+    parent.carried = carried if pending else {}
     parent.stage = ""
     parent.state = DONE
     parent.reason_class = ""
     parent.written_at = timezone.now()
     parent.save()
-    counts = parent.counts()
+    # The run's audit row counts the app's own marks, not a decision
+    # carried onto a claim.
+    counts = parent.counts(app=True)
     audit.write(
         audit.Category.CASES,
         "Comparison run",
@@ -1518,8 +1555,191 @@ def compare_for_case(comparison_id, attempt: int = 1) -> None:
         set_aside=together["aside"],
         searched=searched["claims"],
         found_by_search=searched["found"],
+        decisions_carried=int(carried.get("kept") or 0),
+        decisions_unmatched=sum(
+            1 for one in carried.get("unmatched") or [] if one.get("decided")
+        ),
         **{mark: counts.get(mark, 0) for mark in MARKS},
     )
+
+
+# Carried across Compare again (Phase 13 chapter 9, v1.254.0) -------------------------
+
+
+def lift(old: Comparison) -> dict:
+    """What a person decided and found on a whole-case comparison, taken off
+    it before Compare again replaces it: each claim that carries a decision
+    or a reading a person made, and those readings. One that did not finish
+    hands on what it was itself handed, untouched; one that finished also
+    hands on what found no claim last time, to be tried again."""
+    from core import claims as claims_of
+
+    if not (old.case_id and old.by_claim):
+        return {}
+    kept = old.carried or {}
+    if old.state != DONE:
+        return kept.get("pending") or {}
+    made: dict[str, list[dict]] = {}
+    for one in old.findings:
+        if one.get("by_hand") and one.get("at") is not None:
+            made.setdefault(one.get("claim_id"), []).append(
+                {
+                    "recording_id": one.get("recording_id", ""),
+                    "recording": one.get("recording", ""),
+                    "at": one["at"],
+                    "says": claims_of.SHOWS
+                    if one.get("mark") == AGREES
+                    else claims_of.OTHERWISE,
+                    "why": one.get("why", ""),
+                    "by": one["by_hand"],
+                }
+            )
+    out: dict = {"claims": [], "readings": []}
+
+    def hand_on(pk: str, claim: dict, decided, readings: list) -> None:
+        out["claims"].append(
+            {
+                "id": pk,
+                "page": claim.get("page"),
+                "n": claim.get("n"),
+                "claim": claim.get("claim", ""),
+                "decided": decided,
+            }
+        )
+        out["readings"].extend({**one, "claim": pk} for one in readings)
+
+    for claim in old.claims:
+        decided = claims_of.decision_of(claim)
+        readings = made.get(claim["id"], [])
+        if decided or readings:
+            hand_on(claim["id"], claim, decided, readings)
+    for entry in kept.get("unmatched") or []:
+        hand_on(entry["id"], entry, entry.get("decided"), entry.get("readings") or [])
+    return out if out["claims"] else {}
+
+
+def _without(row: dict, key: str) -> dict:
+    return {name: value for name, value in row.items() if name != key}
+
+
+def _carry_decisions(parent: Comparison, pending: dict, same: dict) -> dict:
+    """The decisions handed on, put on the claims just read. A claim found
+    again in other words keeps the wording it was decided on: as `was`,
+    which the page asks about, or as `worded`, which it only shows, where
+    the words are nearly the same (the same paragraph, or the same words
+    as last time; no "not", number or name changed). The likeness is
+    always to the wording the decision was made on, so small changes
+    cannot add up unseen. Returns the count so far and what found no
+    claim."""
+    from core import claims as claims_of
+
+    by_id = {claim["id"]: claim for claim in parent.claims}
+    out: dict = {
+        "kept": 0,
+        "changed": 0,
+        "nearly": 0,
+        "readings": 0,
+        "unmatched": [],
+    }
+    for one in pending.get("claims") or []:
+        to, changed = same.get(one["id"], ("", False))
+        decided = one.get("decided")
+        if not to:
+            out["unmatched"].append(
+                {
+                    "id": uuid.uuid4().hex[:12],
+                    "page": one.get("page"),
+                    "n": one.get("n"),
+                    "claim": one.get("claim", ""),
+                    "decided": decided,
+                    "readings": [
+                        _without(reading, "claim")
+                        for reading in pending.get("readings") or []
+                        if reading.get("claim") == one["id"]
+                    ],
+                }
+            )
+            continue
+        if not decided:
+            continue
+        kept = _without(_without(decided, "was"), "worded")
+        now = by_id[to]
+        # The wording the decision was made on, however often it has been
+        # carried since.
+        first = decided.get("was") or decided.get("worded") or one.get("claim", "")
+        if decided.get("was"):
+            # Asked about already and not yet answered: still asked.
+            kept["was"] = first
+            out["changed"] += 1
+        elif changed or decided.get("worded"):
+            vouched = not changed or (now.get("page"), now.get("n")) == (
+                one.get("page"),
+                one.get("n"),
+            )
+            if claims_of.same_words(first, now.get("claim")):
+                pass  # Back in the words it was decided on.
+            elif vouched and claims_of.nearly(first, now.get("claim")):
+                kept["worded"] = first
+                out["nearly"] += 1
+            else:
+                # Kept until a person says it is still right.
+                kept["was"] = first
+                out["changed"] += 1
+        by_id[to]["decided"] = kept
+        out["kept"] += 1
+    return out
+
+
+def _carry_readings(
+    parent: Comparison, pending: dict, same: dict, carried: dict
+) -> bool:
+    """The readings a person made, put back under the claims found again:
+    each on its recording at its moment, in the person's name. One whose
+    recording was not read this time is kept with what found no claim; one
+    the app itself now found at that moment is not added twice. Whether any
+    was added."""
+    readings = [
+        one for one in pending.get("readings") or [] if same.get(one.get("claim"))
+    ]
+    if not readings:
+        return False
+    by_id = {claim["id"]: claim for claim in parent.claims}
+    olds = {one["id"]: one for one in pending.get("claims") or []}
+    children = {
+        str(child.recording_id): child
+        for child in parent.children.filter(state=DONE).select_related(
+            "recording", "recording__transcript"
+        )
+    }
+    added = False
+    for one in readings:
+        claim = by_id[same[one["claim"]][0]]
+        child = children.get(str(one.get("recording_id")))
+        if child is None:
+            old = olds.get(one["claim"], {})
+            carried["unmatched"].append(
+                {
+                    "id": uuid.uuid4().hex[:12],
+                    "page": old.get("page"),
+                    "n": old.get("n"),
+                    "claim": old.get("claim", ""),
+                    "decided": None,
+                    "readings": [_without(one, "claim")],
+                }
+            )
+            continue
+        if _put_reading(
+            child,
+            claim,
+            one.get("at"),
+            one.get("says"),
+            by=one.get("by", ""),
+            why=one.get("why", ""),
+            once=True,
+        ):
+            carried["readings"] += 1
+            added = True
+    return added
 
 
 def _ask_child(
@@ -2155,6 +2375,12 @@ def as_json(
     from core import claims as claims_of
 
     if joined:
+        done = comparison.state == DONE
+        rows_of: dict[str, list[dict]] = {}
+        if done and not light:
+            for row in comparison.findings:
+                rows_of.setdefault(row.get("claim_id"), []).append(row)
+        read = len(comparison.cameras_used)
         base = {
             **base,
             "by_claim": True,
@@ -2164,10 +2390,36 @@ def as_json(
             ),
             "scope": {} if light else scope_json(comparison, home),
             "recordings": list(comparison.cameras_used),
+            # The recordings read, in the squares' order (v1.254.0): a
+            # square pressed plays or searches its own recording.
+            "recording_ids": (
+                [
+                    str(pk)
+                    for pk in comparison.children.filter(state=DONE)
+                    .order_by("created")
+                    .values_list("recording_id", flat=True)
+                ]
+                if done and not light
+                else []
+            ),
+            "decide_marks": [
+                {"key": mark, "words": MARK_WORDS[mark]}
+                for mark in decide_marks(comparison)
+            ],
+            "decisions": decisions_json(comparison) if done else {},
+            "carried": carried_json(comparison) if done and not light else {},
             "claims": [
                 {
                     **one,
                     "mark_words": MARK_WORDS.get(one.get("mark", ""), ""),
+                    "app_mark": claims_of.app_mark(one),
+                    "app_mark_words": MARK_WORDS.get(claims_of.app_mark(one), ""),
+                    "decided": decided_json(one),
+                    "why_said": (
+                        {}
+                        if light
+                        else claims_of.why_of(one, rows_of.get(one["id"], []), read)
+                    ),
                     "paragraph_url": (
                         f"{document.url()}?page={one['page']}&para={one['n']}"
                     ),
@@ -2175,7 +2427,7 @@ def as_json(
                 for one in comparison.claims
                 if one.get("mark")
             ]
-            if comparison.state == DONE
+            if done
             else [],
         }
     return {
@@ -2223,6 +2475,103 @@ def as_json(
         ]
         if comparison.state == DONE
         else [],
+    }
+
+
+def _when(stamp) -> dt.datetime | None:
+    """A decision's moment, as it was written on the claim."""
+    try:
+        when = dt.datetime.fromisoformat(str(stamp or ""))
+    except ValueError:
+        return None
+    return timezone.localtime(when) if timezone.is_aware(when) else when
+
+
+def decided_json(claim: dict) -> dict | None:
+    """A person's decision on a claim, for the page and for Word (Phase 13
+    chapter 9, v1.254.0): the mark, who and when, their words, whether it
+    is otherwise than the app's mark, whether the app's mark has moved since
+    it was made, and the wording it was made on where Compare again read the
+    claim in other words."""
+    from core import claims as claims_of
+
+    decided = claims_of.decision_of(claim)
+    if decided is None:
+        return None
+    app = claims_of.app_mark(claim)
+    then = decided.get("app") or app
+    when = _when(decided.get("at"))
+    return {
+        "as": decided["as"],
+        "as_words": MARK_WORDS[decided["as"]],
+        "by": decided.get("by", ""),
+        "day": f"{when.day} {when:%b}" if when else "",
+        "when": f"{when.day} {when:%B %Y}" if when else "",
+        "why": decided.get("why", ""),
+        "otherwise": decided["as"] != app,
+        "moved": then != app,
+        "then_words": MARK_WORDS.get(then, ""),
+        "was": decided.get("was", ""),
+        # Decided on nearly the same words: shown, not asked about.
+        "worded": decided.get("worded", ""),
+    }
+
+
+def decisions_json(comparison: Comparison) -> dict:
+    """How far a person has got: the claims decided, of those not dismissed,
+    how many otherwise than the app, and how many to look at again."""
+    out = {"of": 0, "decided": 0, "otherwise": 0, "again": 0}
+    for one in comparison.claims:
+        if one.get("dismissed") or not one.get("mark"):
+            continue
+        out["of"] += 1
+        told = decided_json(one)
+        if told is None:
+            continue
+        out["decided"] += 1
+        out["otherwise"] += 1 if told["otherwise"] else 0
+        out["again"] += 1 if (told["moved"] or told["was"]) else 0
+    return out
+
+
+def carried_json(comparison: Comparison) -> dict:
+    """What Compare again carried over from the comparison before, and what
+    found no claim to rest on, each to be read and dropped by a person."""
+    from core import claims as claims_of
+    from core import exports
+
+    kept = comparison.carried or {}
+    unmatched = []
+    for entry in kept.get("unmatched") or []:
+        decided = decided_json({"decided": entry.get("decided"), "mark": ""})
+        unmatched.append(
+            {
+                "id": entry.get("id", ""),
+                "page": entry.get("page"),
+                "n": entry.get("n"),
+                "claim": entry.get("claim", ""),
+                "decided": decided,
+                "readings": [
+                    {
+                        "recording": one.get("recording", ""),
+                        "clock": exports.clock(float(one.get("at") or 0)),
+                        "says_words": (
+                            "shows it"
+                            if one.get("says") == claims_of.SHOWS
+                            else "says otherwise"
+                        ),
+                        "by": one.get("by", ""),
+                    }
+                    for one in entry.get("readings") or []
+                ],
+            }
+        )
+    return {
+        "kept": int(kept.get("kept") or 0),
+        "changed": int(kept.get("changed") or 0),
+        "nearly": int(kept.get("nearly") or 0),
+        "readings": int(kept.get("readings") or 0),
+        "unmatched": unmatched,
     }
 
 
@@ -2495,6 +2844,70 @@ def set_claim_note(comparison: Comparison, claim_id: str, note: str) -> bool:
     return True
 
 
+def decide_marks(comparison: Comparison) -> list[str]:
+    """The marks a person may decide a claim to be: the comparison's own,
+    less Not in the report, which no claim can be."""
+    return [mark for mark in comparison.marks() if mark != NOT_IN_REPORT]
+
+
+def decide_claim(
+    comparison: Comparison, claim_id: str, mark: str, why: str, *, by
+) -> bool:
+    """A person's decision on a claim (Phase 13 chapter 9, v1.254.0): I
+    agree (no mark given, or the app's own) or another mark, with a few
+    words of their own, their name and the moment. The decision is the
+    claim's mark from then on, the app's kept beside it. One decision a
+    claim, the last person's; deciding again replaces it, which is also how
+    a decision carried on changed words is said to be still right."""
+    from core import claims as claims_of
+
+    one = (
+        _claim(comparison, claim_id)
+        if comparison.by_claim and comparison.state == DONE
+        else None
+    )
+    if one is None:
+        return False
+    app = claims_of.app_mark(one)
+    mark = mark or app
+    if mark not in decide_marks(comparison):
+        return False
+    one["decided"] = {
+        "as": mark,
+        "by": by.shown_name,
+        "at": timezone.now().isoformat(timespec="seconds"),
+        "why": " ".join(str(why or "").split())[: claims_of.DECISION_WHY_MOST],
+        # The app's mark when it was decided, so the page can say when the
+        # app's mark has moved since.
+        "app": app,
+    }
+    _merge(comparison)
+    return True
+
+
+def undecide_claim(comparison: Comparison, claim_id: str) -> bool:
+    """The decision is undone: the claim is the app's again."""
+    one = _claim(comparison, claim_id) if comparison.by_claim else None
+    if one is None:
+        return False
+    one.pop("decided", None)
+    _merge(comparison)
+    return True
+
+
+def drop_carried(comparison: Comparison, entry_id: str) -> bool:
+    """A decision or a reading that found no claim after Compare again is
+    dropped by a person, once read."""
+    kept = dict(comparison.carried or {})
+    left = [one for one in kept.get("unmatched") or [] if one.get("id") != entry_id]
+    if len(left) == len(kept.get("unmatched") or []):
+        return False
+    kept["unmatched"] = left
+    comparison.carried = kept
+    comparison.save(update_fields=["carried"])
+    return True
+
+
 def put_back(comparison: Comparison, finding_id: str) -> bool:
     """A reading that was set aside, by the last reading or by a person,
     counts again (v1.249.0): the claim's mark follows."""
@@ -2514,11 +2927,15 @@ def put_back(comparison: Comparison, finding_id: str) -> bool:
     return bool(_on_child(comparison, finding_id, act))
 
 
-def look_json(comparison: Comparison, claim_id: str, words) -> dict | None:
+def look_json(
+    comparison: Comparison, claim_id: str, words, only: str = ""
+) -> dict | None:
     """Search for it (v1.253.0): what the case's Search finds of the words
     in the recordings this comparison read, for a claim nothing was found
     for. The words are the person's, or the claim's own when none are
-    given. Nothing is kept and nothing is asked of the engine."""
+    given. Nothing is kept and nothing is asked of the engine. With `only`
+    (v1.254.0) the search is of that one recording, for any claim: an empty
+    square pressed."""
     from core import case_chronology, exports
     from core import claims as claims_of
 
@@ -2532,6 +2949,10 @@ def look_json(comparison: Comparison, claim_id: str, words) -> dict | None:
         .order_by("created")
         .select_related("recording")
     )
+    if only:
+        children = [one for one in children if str(one.recording_id) == str(only)]
+        if not children:
+            return None
     starts = {
         str(child.recording_id): case_chronology.clock_of(child.recording)[1]
         for child in children
@@ -2570,6 +2991,7 @@ def look_json(comparison: Comparison, claim_id: str, words) -> dict | None:
         "hits": hits,
         "more": got["more"],
         "recordings": len(children),
+        "only": _recording_words(children[0].recording) if only else "",
     }
 
 
@@ -2635,10 +3057,49 @@ def add_reading(
         for one in child.findings
     ):
         return True
+    _put_reading(child, claim, at, says, by=by.shown_name, kind=kind)
+    _merge(comparison)
+    return True
+
+
+def _put_reading(
+    child: Comparison,
+    claim: dict,
+    at,
+    says: str,
+    *,
+    by: str,
+    kind: str = "",
+    why: str = "",
+    once: bool = False,
+) -> bool:
+    """A reading a person made, written on its recording's own row: at the
+    moment, with the record's lines beside it and the line itself as its
+    why (or the why it carried across Compare again, v1.254.0). With `once`
+    it is not written where the recording's own reading already says the
+    same of the claim within a second of the moment. The caller merges."""
+    from core import claims as claims_of
+
+    try:
+        at = round(float(at), 2)
+    except (TypeError, ValueError):
+        return False
+    if says not in (claims_of.SHOWS, claims_of.OTHERWISE) or not by:
+        return False
+    mark = AGREES if says == claims_of.SHOWS else DIFFERS
+    if once and any(
+        one.get("claim_id") == claim["id"]
+        and one.get("mark") == mark
+        and one.get("at") is not None
+        and abs(float(one["at"]) - at) < 1
+        and claims_of.standing(one)
+        for one in child.findings
+    ):
+        return False
     row = {
         "id": uuid.uuid4().hex[:12],
         "claim_id": claim["id"],
-        "mark": AGREES if says == claims_of.SHOWS else DIFFERS,
+        "mark": mark,
         "page": claim["page"],
         "n": claim["n"],
         "paragraph": claim["paragraph"],
@@ -2654,10 +3115,10 @@ def add_reading(
         "dismissed": False,
         "note": "",
         "note_id": "",
-        "by_hand": by.shown_name,
+        "by_hand": by,
     }
     row["lines"] = claims_of._lines_at(child, _record_rows(_record_for(child)), row)
-    why = _hit_words(child.recording, kind, at)
+    why = why or _hit_words(child.recording, kind, at)
     if not why and row["lines"]:
         nearest = min(row["lines"], key=lambda line: abs(line["at"] - at))
         why = _LINE_LEAD.sub("", nearest["text"]).strip()
@@ -2667,7 +3128,6 @@ def add_reading(
         key=lambda one: (one["page"], one["n"], one["at"] or 0),
     )
     child.save(update_fields=["findings"])
-    _merge(comparison)
     return True
 
 
