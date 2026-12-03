@@ -738,6 +738,10 @@ def test_the_page_holds_the_marks_to_press_and_the_decision():
         assert words in script, words
     for action in ("decide_claim", "undecide_claim", "drop_carried"):
         assert f'action: "{action}"' in script
+    # Undo stands under a decided mark too (v1.255.0), where I agree stood:
+    # one press made the decision and one press there takes it back.
+    assert script.count("data-undecide='") == 2
+    assert "Take the decision off: the claim is the app&#39;s again" in script
     # The words the glossary keeps for other things stay theirs.
     for words in ("verdict", "Reviewed", "reviewed"):
         assert words not in script, words

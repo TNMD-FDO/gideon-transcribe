@@ -332,7 +332,10 @@
       }
       return "<div class='cmp-dec small muted' title='" + escape(dec.when || "") + "'>decided by <b>" + escape(dec.by) + "</b>, " + escape(dec.day) +
         (dec.otherwise ? " <span class='pill small app'>the app: " + escape(claim.app_mark_words) + "</span>" : "") +
-        (dec.was || dec.moved ? " <button type='button' class='tiny' data-why='" + escape(claim.id) + "' data-keep-open='1' title='" + (dec.was ? "Compare again read this claim in other words" : "The app&#39;s mark has changed since this was decided") + "'>Look again</button>" : "") + "</div>";
+        (dec.was || dec.moved ? " <button type='button' class='tiny' data-why='" + escape(claim.id) + "' data-keep-open='1' title='" + (dec.was ? "Compare again read this claim in other words" : "The app&#39;s mark has changed since this was decided") + "'>Look again</button>" : "") +
+        // Undo beside the decision (v1.255.0): I agree is one press under the
+        // mark, and so is the way back; the box keeps its own Undo as well.
+        " <button type='button' class='tiny ghost' data-undecide='" + escape(claim.id) + "' title='Take the decision off: the claim is the app&#39;s again'>Undo</button></div>";
     }
 
     // What Compare again carried over, and what found no claim to rest on:
