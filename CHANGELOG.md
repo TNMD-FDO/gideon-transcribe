@@ -17,6 +17,65 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.255.0, 2026-12-03
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+On the incident page, scrubbing through the cameras is a drag along the
+strip, and a camera that is a second out is put right beside another
+camera, tried and then kept. Also a small Undo on a Comparison's decided
+claim.
+
+- **Why.** Moving one camera was four small buttons behind More, with no
+  word of which way was which, each saved at its press, and nothing to
+  judge the move against. Scrubbing was a press on a lane and steps of five
+  seconds, and a drag on a lane, where a hand goes to scrub, moved a camera
+  instead and asked to confirm.
+- **Drag to scrub.** The moment being played is a red line down the strip
+  with a grip on the clock row and the time on it, to the tenth of a
+  second. Drag the grip, the clock row or any lane and every camera moves
+  with your hand; a press goes there. A hand over the lanes shows the time
+  it stands at. Dragging on a lane never moves a camera now.
+- **Smaller steps.** Left and Right step one second, with Shift five; comma
+  and full stop step one frame. The transport carries the same six steps
+  as buttons. Until now Left and Right stepped five seconds.
+- **Closer in.** The strip's zoom gains 20 s. Zoomed in, the strip stands
+  still while the line crosses it and turns the page when the line leaves.
+- **Sync by hand.** Sync on a camera's tile puts that camera beside another
+  that runs at the same time, with a box under the two:
+  - **Play it round and round** plays 3, 6 or 10 seconds over and over
+    with both cameras heard, and Sharp sound before and Next sharp sound
+    move to a door, a shout or a radio breaking in.
+  - **Earlier** and **Later**, a second or a tenth, with the question that
+    says which to press; the square brackets do the same from the keyboard.
+  - **The sound of each camera is drawn**, one above the other; drag the
+    lower one sideways until its peaks sit under the ones above. One camera
+    in each ear, for headphones, makes an echo plain.
+  - **Nothing is saved until Keep.** The box says how far the camera has
+    been moved and "Tried, not kept yet". Put it back undoes the try, Back
+    to its clock tries where its own clock puts it, and Close or Escape
+    leave the camera where it was and say so.
+  - The camera's bar on the strip can be dragged while the box is open on
+    it, and at no other time.
+- **Sync by hand** stands on the Sync sheet and the Cameras tab where the
+  four nudges stood. The transport's Sync still opens the Sync sheet, and
+  the box reaches it by Other ways to sync it.
+- **The sound pictures** are read from the sound the app already keeps for
+  each recording, a few seconds at a press. Nothing is stored, nothing goes
+  to the AI engine, and looking writes no audit row. A recording that keeps
+  no sound says "No sound picture for this camera".
+- **A small Undo under a decided claim** (the Comparison against the whole
+  case). I agree is one press under a claim's mark, and the only way back
+  was inside the box the mark opens. Undo now stands beside the decision.
+- **Not seen before the release:** the sound pictures on real sound. The
+  practice recordings keep none, so the pictures were tried with stand-in
+  levels; whether a real door stands clear of the speech around it is for
+  a try on a real incident.
+- The Incidents tab's own wall is unchanged. No setting is added.
+
 ## v1.254.0, 2026-12-02
 
 ```

@@ -54,6 +54,8 @@
     <div class="inc-stage">
       <div class="inc-wall" id="wall"></div>
       <div class="inc-film" id="film" hidden></div>
+      {% comment %}Sync by hand (Phase 13 chapter 10, v1.255.0): Sync on a camera's tile puts it beside another and the script draws this box under the two: the loop, the sound pictures, Earlier and Later, Keep.{% endcomment %}
+      <div class="inc-hand" id="hand-box" hidden></div>
       {% comment %}The said band (Phase 8 chapter 5): the focus camera's words following the clock.{% endcomment %}
       <div class="inc-said" id="said-band" hidden>
         <div class="inc-said-head small muted"><span id="said-title"></span><span class="grow"></span><span>Press a line to go there</span><a href="#" id="said-open">Open the transcript</a></div>
@@ -62,8 +64,15 @@
       <div class="transport inc-transport">
         <button type="button" id="play" class="big">{% icon "play" %} Play</button>
         <button type="button" data-seek="-3" title="Back three seconds and keep playing (B)">{% icon "rewind" %} 3s</button>
-        <button type="button" data-seek="-5" title="Back five seconds (Left)">&minus;5s</button>
-        <button type="button" data-seek="5" title="Forward five seconds (Right)">+5s</button>
+        {% comment %}The steps (Phase 13 chapter 10, v1.255.0): five seconds, one second, one frame, each way.{% endcomment %}
+        <span class="inc-steps" role="group" aria-label="Step back or forward">
+          <button type="button" data-seek="-5" title="Back five seconds (Shift and Left)">&minus;5 s</button>
+          <button type="button" data-seek="-1" title="Back one second (Left)">&minus;1 s</button>
+          <button type="button" data-frame="-1" title="Back one frame, a thirtieth of a second (comma)">&minus;1 frame</button>
+          <button type="button" data-frame="1" title="Forward one frame, a thirtieth of a second (full stop)">+1 frame</button>
+          <button type="button" data-seek="1" title="Forward one second (Right)">+1 s</button>
+          <button type="button" data-seek="5" title="Forward five seconds (Shift and Right)">+5 s</button>
+        </span>
         <span id="clock" class="time">0:00 / 0:00</span>
         {% comment %}The Clip button (Phase 8 chapter 5): the start at this moment, the end on the second press.{% endcomment %}
         <button type="button" class="small clip-mark" id="clip-mark" title="Start a clip at this moment; press again to end it">{% icon "clip" %} Clip</button>
@@ -213,16 +222,19 @@
       </div>
     </div>
     <span class="guide" id="strip-guide" hidden></span>
+    {% comment %}The time under a hand on the lanes (v1.255.0).{% endcomment %}
+    <span class="hover-tag mono" id="strip-hover" hidden></span>
     {% comment %}One grey lane per camera until the script draws the strip (v1.176.0, the motion walk): the strip keeps its height from the first paint, so the work area never jumps.{% endcomment %}
     <div id="lanes">{% for camera in state.cameras %}<div class="lane placeholder" aria-hidden="true"><span class="head"><span class="name"></span></span><div class="track"></div></div>{% endfor %}</div>
     <div class="foot small muted">
       <button type="button" class="tiny ghost" id="strip-help" title="How the strip works" aria-label="How the strip works">?</button>
-      <span id="strip-help-words" hidden>Click a lane to play every camera from there. Drag a camera's bar to sync it by hand; a thin bar is a camera not on the wall, with Swap in. A mark on the Events lane is an event: hover it for its line, press it for its card and to play from there. Drag across the clip track to make a clip of that span; a clip already made is on the Clips lane. Zoomed in, the wheel over the lanes moves along the strip.</span>
+      <span id="strip-help-words" hidden>Drag the line, the clock row or any lane to scrub every camera; a press goes there. Left and Right step a second, with Shift five; comma and full stop step a frame. To move one camera, press Sync on its picture: its bar on the strip moves only then. A thin bar is a camera not on the wall, with Swap in. A mark on the Events lane is an event: hover it for its line, press it for its card and to play from there. Drag across the clip track to make a clip of that span; a clip already made is on the Clips lane. Zoomed in, the wheel over the lanes moves along the strip.</span>
       <span class="grow"></span>
       <span class="zoom">Zoom
         <button type="button" class="tiny on" data-zoom="0">all</button>
         <button type="button" class="tiny" data-zoom="600">10 min</button>
         <button type="button" class="tiny" data-zoom="120">2 min</button>
+        <button type="button" class="tiny" data-zoom="20">20 s</button>
         <button type="button" class="tiny" data-pan="-1" disabled title="Earlier (or wheel over the lanes)">&lsaquo;</button>
         <button type="button" class="tiny" data-pan="1" disabled title="Later (or wheel over the lanes)">&rsaquo;</button>
       </span>

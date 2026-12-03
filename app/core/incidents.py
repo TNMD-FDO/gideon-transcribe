@@ -444,6 +444,17 @@ def _wrapped(seconds: float) -> float:
     return seconds
 
 
+def clock_place_of(camera) -> float | None:
+    """Where the camera's own clock would put it on the Incident clock, in
+    seconds; None when it has no clock read, or the Incident has none. Sync
+    by hand says how far a person has moved a camera from here (Phase 13
+    chapter 10, v1.255.0)."""
+    zero = clock_zero_of(camera.recording)
+    if zero is None or camera.incident.clock_zero is None:
+        return None
+    return _wrapped(zero - camera.incident.clock_zero)
+
+
 def file_time_of(recording) -> tuple[str, float | None]:
     """The moment the file says recording began, in the office's own time.
 

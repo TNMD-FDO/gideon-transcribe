@@ -304,6 +304,9 @@ def _camera_json(
         # From its path file; "" without such a file.
         "path_time": path_words,
         "has_clock": incidents.clock_zero_of(recording) is not None,
+        # Where its own clock would put it (v1.255.0), for Sync by hand's
+        # "1.3 s earlier than where its clock put it"; None without one.
+        "clock_at": incidents.clock_place_of(camera),
         # Confirmed by the second frame (v1.129.3, for Check the clocks).
         "clock_checked": incidents.stamp_checked(recording),
         # A read of the clock waiting or running (v1.101.0).
@@ -559,6 +562,63 @@ def lines(request: HttpRequest, camera_id) -> JsonResponse:
             ],
         }
     )
+
+
+@login_required
+def sound(request: HttpRequest, camera_id) -> JsonResponse:
+    """A few seconds of one camera's sound as a picture, for Sync by hand
+    (Phase 13 chapter 10, v1.255.0): `from` seconds into the recording and
+    `length` seconds of it, a hundred levels a second; or, with `sharp` set
+    to next or before, the sharp sounds of the three minutes that way. Read
+    from the sound the app keeps, on the request; nothing is stored, nothing
+    goes to the engine, and it writes no audit row, as the lines under a
+    tile write none."""
+    from core import incident_sound
+
+    _on_or_404()
+    camera = get_object_or_404(
+        IncidentCamera.objects.select_related("recording"), pk=camera_id
+    )
+    recording = camera.recording
+    if not cases.standing(recording, request.user):
+        raise Http404("not this person's recording")
+    start = numbers.finite(
+        request.GET.get("from", ""),
+        least=-numbers.A_DAY_AND_MORE,
+        most=numbers.A_DAY_AND_MORE,
+    )
+    if start is None:
+        return JsonResponse({"error": "From when?"}, status=400)
+    nothing = {"none": True, "levels": [], "sharp": []}
+    path = incident_sound.path_of(recording)
+    if path is None:
+        return JsonResponse(nothing)
+    way = request.GET.get("sharp", "")
+    try:
+        if way in ("next", "before"):
+            low = start if way == "next" else start - incident_sound.SCAN_SECONDS
+            return JsonResponse(
+                {
+                    "from": low,
+                    "length": incident_sound.SCAN_SECONDS,
+                    "sharp": incident_sound.sharp(path, low),
+                }
+            )
+        length = numbers.finite(
+            request.GET.get("length", ""), least=1.0, most=incident_sound.MOST_SECONDS
+        )
+        if length is None:
+            return JsonResponse({"error": "How long?"}, status=400)
+        return JsonResponse(
+            {
+                "from": start,
+                "length": length,
+                "per_second": incident_sound.PER_SECOND,
+                "levels": incident_sound.levels(path, start, length),
+            }
+        )
+    except incident_sound.NoSound:
+        return JsonResponse(nothing)
 
 
 def _camera_of(incident: Incident, camera_id) -> IncidentCamera:

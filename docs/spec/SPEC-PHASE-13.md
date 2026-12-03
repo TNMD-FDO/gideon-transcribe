@@ -21,6 +21,7 @@ Nothing in this document is office-specific. One column on the person's account 
 7. Maintenance: Start now, and a calendar to press
 8. The Comparison's marks say what was found
 9. Marks you can press, and a person's decision
+10. Scrubbing through an Incident's cameras, and Sync by hand
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -905,3 +906,113 @@ None.
 - Keys to step through the claims, and a list for a hearing, as offered with the drawing.
 
 Sources: the maintainer's words of 2026-12-02 quoted above, "Yes, draw it", "It stands, build it" and "Quieten it first" the same day; the drawing `docs/spec/mockups/phase-13-comparison-press.html`; chapter 4 (the Comparison by claim), chapter 5 (Comparison to Word) and chapter 8 (the marks, Search for it); the user guide's sentence that the assistant proposes and a person decides.
+
+## 10. Scrubbing through an Incident's cameras, and Sync by hand (v1.255.0)
+
+On 2026-12-03 the maintainer said: "Now I want to work on incidents, within an incident a camera may be off by a second, we need to make adjusting video by second more intuitive and we also want scrubiing through the cameras to be more intuitive."
+
+The incident page was read first and reported. Moving a camera was four small buttons (a second and a tenth either way) on the Sync sheet behind More, with no word of which way was which, each saved at its press, and nothing to judge the move against but the wall still playing. The other way was a drag of the camera's bar on the strip, about two pixels to the second over a whole incident, which then asked to confirm. Scrubbing was a press on a lane, a twelve-pixel bar that shows when the pointer is over the focus picture, and steps of five seconds; and a drag on a lane, which is where a hand goes to scrub, moved a camera instead.
+
+It was drawn the same day as a working page with made-up data (`docs/spec/mockups/phase-13-incident-sync-scrub.html`) with three picks, and the maintainer answered "It stands, build it", which takes the first of each: Left and Right step one second; the sound of the two cameras is drawn under them; and a camera's bar on the strip moves only while that camera is being synced by hand.
+
+This chapter is the incident page's. The Incidents tab's own wall (Phase 12 chapter 10) keeps its transport and scrub as they are.
+
+### Principles
+
+- **A hand on the strip scrubs.** The strip is where a person reaches to move through the cameras, so a drag anywhere on it that is not a mark or the clip track moves the clock. Moving one camera is a different act and has its own place.
+- **The time is under the hand.** While scrubbing, and wherever a camera is being moved, times are shown to the tenth of a second, on the thing being moved.
+- **Small steps are for small things.** A camera is out by a second, so the keys under the hand step a second, and a frame for the last of it.
+- **A camera is moved against another camera.** Whether a camera is in step can only be judged beside one that is. The two are put side by side, a few seconds go round and round, and both are heard.
+- **Earlier and Later, in words.** A plus or a minus on a start time says nothing to a person watching two pictures. The page asks which camera shows the moment first and names the button to press.
+- **Tried, then kept.** Nothing is saved until Keep. A move can be tried, undone and tried again without the camera's place, its pill or the audit log changing; closing the box with a move in hand says it was not kept.
+- **No new machinery.** The sound pictures are read from the sound the app already keeps for each Recording, on the request. Nothing is stored, nothing goes to the engine, and nothing is written to the audit log by looking.
+
+### Words
+
+- **Sync by hand** is new in the glossary: the box and the act. The pill a camera carries afterwards was already "Synced by hand" (Phase 6).
+- A **sound picture** is named there too, under Sync by hand. Waveform stays the viewer's word for its Timeline.
+- Sync sheet, Placed and Wall are amended there.
+
+### Scrubbing
+
+- **The line.** The moment being played is a red line down the lanes with a **grip** on the clock row and the time on it, to the tenth of a second ("20:26:02.4"). Until now it was a hairline in the text colour with nothing to hold.
+- **A drag scrubs.** A drag of the grip, of the clock row, or of any lane (a camera's, the Events lane, the Clips lane) moves the clock with the hand. The cameras pause while it is held and play on from where it lets go if they were playing. A press without a drag goes there, as before, and a press on a parked camera's lane still swaps it in.
+- **What is left alone.** An event's mark and a clip's mark are presses of their own (Phase 8 chapters 5 and 11). The clip track under the clock row still makes a clip from a drag.
+- **A hand over the lanes** shows a guide down them and the time it stands at, before any press.
+- **Zoom** keeps all, 10 min and 2 min and gains **20 s**. A window of a minute or less is labelled to the tenth.
+- **A zoomed window stands still** and the line moves across it; when the line leaves the window, the window turns to where the line is. A hand scrubbing near either edge of a zoomed window slides the window under it. A window a person moved away with the arrows or the wheel stays where they put it until they play or scrub.
+- **The steps.** The transport carries, in order, back 5 s, back 1 s, back 1 frame, forward 1 frame, forward 1 s, forward 5 s; "3s" (B: back three seconds and play) stays. **Left and Right step one second, with Shift five; comma and full stop step one frame**, pausing first. Until now Left and Right stepped five seconds and nothing stepped less.
+- **Standing still, the clock in the head reads to the tenth.** Playing, to the second as before.
+
+### Sync by hand
+
+**Sync** on a camera's tile opens it for that camera. So does **Sync by hand** on the camera's row of the Sync sheet and of the Cameras tab, which stands where the four nudges stood. The transport's Sync still opens the Sync sheet.
+
+- **Side by side.** Whatever the layout was, the wall shows two cameras: the one that **stays where it is** on the left and **the one you are moving** on the right, each saying so in its head. The camera to judge against is the one that was being watched when it can be, else a camera already in step; **beside** in the box's head changes it to any other camera that runs at the same time. The Layout menu waits until the box is closed, and the layout it had comes back.
+- **A few seconds, round and round.** **Play it round and round** plays a loop of 3, 6 (as it opens) or 10 seconds around the moment that was being watched, and Space does the same. At the loop's end the clock waits at its start until both pictures have found the place, so they set off together. Stepping or scrubbing outside the loop brings the loop along. **Sharp sound before** and **Next sharp sound** move the loop to the nearest door, shout or radio breaking in, found on the camera that stays.
+- **Both are heard**, together, or with **One camera in each ear**: the camera that stays in the left, the one being moved in the right, for headphones. In step, a sound is heard once, in the middle.
+- **The sound pictures.** Under the two pictures, the loop's stretch of each camera's sound, one above the other in the camera's colour, with the line moving across both. The lower one is the camera being moved: **drag it sideways** until its peaks sit under the ones above, to a hundredth of a second. A camera whose Recording keeps no sound says "No sound picture for this camera" and the rest works without it.
+- **Earlier and Later.** The box asks: "Does BWC-2 show the moment after BWC-1 does? Bring it Earlier. Does it show it before? Move it Later." Each has a second and a tenth. The square brackets do the same from the keyboard: [ earlier and ] later by a tenth, with Shift a second.
+- **The bar on the strip.** The strip comes in to 20 s, and the bar of the camera being moved is lit and can be dragged, to a tenth. No other bar moves, there or at any other time.
+- **What the box says.** "0.3 s earlier than where it is kept. BWC-2 starts at 20:25:16.7; it was at 20:25:17.0. Tried, not kept yet." And, where the camera has a clock of its own, how far that is from where its clock puts it.
+- **Keep** saves the place, once, as Synced by hand, closes the box and says "BWC-2 kept 0.3 s earlier. It reads Synced by hand." **Put it back** returns to where it is kept. **Back to its clock** tries the place its own clock gives, and Keep there saves it as From its clock, which it is. **Close**, Escape, or opening the box on another camera drops a move that was not kept and says "Not kept: BWC-2 is where it was."
+- **Other ways to sync it** opens the Sync sheet at that camera. A camera placed another way while the box is open (its clock, a typed time, a match) drops what was being tried.
+- **Where it cannot open.** A camera not placed at all, or with no picture, opens the Sync sheet instead. A camera with no other camera running at the same time says so and opens the Sync sheet.
+- A move that would leave the two cameras with less than two seconds in common is not taken, and the page says so.
+
+### The sound close-up
+
+`/incident-camera/<id>/sound` gives the page a stretch of one camera's sound: `from` seconds into the Recording and `length` seconds (one to thirty), a hundred levels a second, each 0 to 255 against the loudest moment of the stretch. With `sharp=next` or `sharp=before` it gives the sharp sounds of the three minutes after or before: where the level first rises twelve decibels over the half second before it, within twenty-five decibels of the stretch's loudest, no two within a second, the strongest twelve.
+
+It reads the first Side's kept sound (16 kHz, mono, the file the sound match reads), by the standing the lines under a tile ask for. It stores nothing. Where the stretch runs before the sound begins or past its end, those levels are silence.
+
+### What it changes in the chapters in force
+
+- **Phase 6 chapter 1**: Synced by hand is no longer "dragged on the strip, or nudged with the buttons". It is tried in Sync by hand and saved by Keep, or typed as a time. A drag of a camera's bar on the strip no longer moves the camera, save the bar of the camera Sync by hand is open on. The transport's Left and Right are a second, five with Shift.
+- **Phase 6 chapter 5**: the tile's Sync opens Sync by hand, not the sheet; a camera's controls on the sheet and the Cameras tab carry **Sync by hand** where the nudges stood. "Dragging a bar on the strip stays" no longer holds.
+- **Phase 8 chapter 5**: the player bar's back and forward are still five seconds, now Shift and Left or Right. The clip track is unchanged.
+- **Phase 12 chapter 9** (seven or more cameras): unchanged. Sync by hand shows its two cameras whatever the count.
+
+### Audit rows
+
+- Keep writes the row a placing by hand always wrote (or a placing from the clock, where that is what was kept). Trying, Put it back, Close and the sound pictures write none.
+
+### Settings
+
+None.
+
+### Where this differs from the drawing
+
+- **The box opens at the moment being watched**, not at the nearest sharp sound. Finding one costs a read of three minutes of sound, and the moment a person was watching is usually the one they saw the cameras disagree at. The two buttons go to the sharp sounds.
+- **Sharp sounds are found on the camera that stays**, since that is the one the other is brought to. The drawing's made-up sounds were the same on both.
+- **A frame is a thirtieth of a second.** The app keeps no camera's own frame rate; a camera at sixty frames a second moves two of its frames a press.
+- **With real video the pictures catch up.** While a hand scrubs, one camera's picture follows it (the focus camera, else the one that is heard; both when two or fewer show) and the others catch up the moment the hand rests. A browser cannot move eight videos at once.
+- **The box is named Sync by hand**, with the camera beside it; the drawing's head said Sync and the camera. Sync alone is the sheet and the button.
+- **Back to its clock tries, and Keep saves.** In the drawing it was drawn as a button of its own; it would have been the one press in the box that saved.
+- **Zoom keeps 10 min and 2 min** beside the drawing's all, 2 min and 20 s.
+- Added on the walk: the tick mark of the sharp sound gone to, on the upper sound picture; "beside" as a menu of every camera that runs at the same time, marked "(not synced)" where it is not.
+
+### Left to the build
+
+- The sound close-up is `core/incident_sound.py`, read with numpy from the kept WAV; no ffmpeg, no worker, no migration.
+- The loop and the line on the sound pictures run thirty times a second from a timer, not from the browser's own frame call, which stops whenever the page is not the one in front.
+- The two pictures of Sync by hand are held to three hundredths of a second of each other, where the wall allows eight; a move made while playing sends the moved picture straight to its place.
+- A hand resting 140 ms on a scrub is "at rest". A zoomed window turns to put the line fifteen hundredths of the way in when playing forward, and eighty-five when the line left by its start.
+- A camera's state gains `clock_at`, where its own clock would put it, for the box's words and Back to its clock.
+- One camera in each ear uses the browser's own sound graph, made only when the tick is first pressed, and is remembered for the visit to the page.
+
+### Tried before the Release
+
+- Walked on the local practice incidents (made-up data, test-card video with a running counter) at 1366, 1600 and 1920 wide: the grip and its time; a drag on a lane and on the clock row; a press on a lane; the hover time; the six steps and the keys, a frame moving each picture by a thirtieth of a second; 20 s zoom and the window turning while playing; Sync by hand from a tile and from the Sync sheet; the loop going round with the two pictures held exactly; Earlier and Later, the brackets, the bar on the strip and a drag of the lower sound picture; Put it back; Keep (the pill reads Synced by hand, the layout, zoom and sound come back); Back to its clock and Keep (the pill reads From its clock again); Close and Escape with a move in hand; one camera in each ear; and the refusal on an incident whose cameras do not run at the same time.
+- The sound close-up is proven by its tests on a made-up sound with knocks at known moments, and the endpoint by tests of who may ask and what it answers.
+- **Not seen:** the sound pictures on real sound. The local practice recordings keep none, so on the walk they were drawn from stand-in levels put in the page by hand and the sharp sounds from a stand-in list. Whether a real door or shout stands clear of the speech around it at these settings is for the maintainer's own try on a real incident. The two ears were checked to play without fault, not listened to.
+
+### Carried
+
+- **The settings of a sharp sound are a first guess** (twelve decibels over the half second before, within twenty-five of the loudest). A real incident will show whether they find the door and not the wind.
+- A camera's own frame rate is not known to the app, so a frame step is a thirtieth of a second on every camera.
+- A Two-channel call in an Incident shows the first Side's sound only.
+- The Incidents tab's wall (Phase 12 chapter 10) keeps its own scrub. Left and Right are a second on both pages now; with Shift they are ten seconds there and five here, and only this page steps a frame.
+- The sound match could offer its own answer inside Sync by hand ("the sound says 1.2 s earlier"). Not asked for.
+
+Sources: the maintainer's words of 2026-12-03 quoted above, "Yes, draw it" and "It stands, build it" the same day; the drawing `docs/spec/mockups/phase-13-incident-sync-scrub.html`; Phase 6 chapters 1 and 5 (placing, the Sync sheet, the strip), Phase 8 chapter 5 (the player bar, the clip track) and Phase 12 chapter 9 (seven or more cameras).

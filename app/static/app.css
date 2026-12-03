@@ -2987,7 +2987,11 @@ button.corrections-pill:disabled { cursor: default; opacity: 0.8; }
 .inc-strip { margin: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 8px 12px 10px; flex: none; }
 .inc-strip .lane .track i.thin { opacity: 0.35; }
 .inc-strip .lane .track i.ghost { background: transparent; border: 1px dashed var(--muted); opacity: 0.7; }
-.inc-strip .lane .track i { cursor: grab; }
+/* A camera's bar is not a handle any more (Phase 13 chapter 10, v1.255.0): a
+   drag on a lane scrubs. Only the bar of the camera Sync by hand is open on
+   moves, and it says so. */
+.inc-strip .lane .track i { cursor: inherit; }
+.inc-strip .lane .track i.movable { cursor: ew-resize; opacity: 1; box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 1px var(--accent); }
 /* Zoomed in, a bar is drawn only for the part inside the window and nothing
    runs past the track's edge; the playhead is hidden while the window has
    been moved away from it (v1.63.2). */
@@ -3390,6 +3394,49 @@ body.gideon-open .preview-card { right: calc(var(--gideon, 420px) + 28px); botto
    corner, where the strip's Zoom sits whenever the foot scrolls there; the
    foot leaves the button's width free (the page measures it). */
 .inc-strip .foot { padding-right: var(--corner, 0px); }
+/* Scrubbing (Phase 13 chapter 10, v1.255.0): the line is red and has a grip
+   on the clock row with the time on it; a hand over the lanes shows the time
+   it stands at; while a hand drags, the whole strip is one handle. */
+.inc-strip .lane .track .playhead { background: var(--danger); }
+.inc-strip .ruler .ticks { cursor: ew-resize; min-height: 18px; align-items: center; user-select: none; }
+.inc-strip .lane .track { cursor: ew-resize; }
+.inc-strip .now-grip { position: absolute; top: 0; bottom: -2px; width: 12px; margin-left: -5px; border-radius: 3px; background: var(--danger); cursor: ew-resize; z-index: 3; }
+.inc-strip .now-grip[hidden] { display: none; }
+.inc-strip .now-grip .tag { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); padding: 0 6px; border-radius: 3px; background: var(--danger); color: var(--surface); font-size: var(--t-label); line-height: 16px; white-space: nowrap; pointer-events: none; }
+.inc-strip .now-grip.flip .tag { left: auto; right: 15px; }
+.inc-strip .hover-tag { position: absolute; top: 28px; transform: translateX(-50%); padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface-2); color: var(--text); font-size: var(--t-label); line-height: 16px; white-space: nowrap; pointer-events: none; z-index: 4; }
+.inc-strip .hover-tag[hidden] { display: none; }
+.inc-strip.scrubbing, .inc-strip.scrubbing * { cursor: ew-resize; user-select: none; }
+.inc-strip.scrubbing .guide, .inc-strip.scrubbing .hover-tag { display: none; }
+.inc-steps { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+/* Sync by hand (Phase 13 chapter 10, v1.255.0): the box under the two
+   pictures, the sound of each drawn one above the other, and the two tiles
+   saying which stays and which is being moved. */
+.inc-hand { margin-top: 8px; border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--surface); padding: 8px 10px; display: grid; gap: 6px; }
+.inc-hand[hidden] { display: none; }
+.inc-hand .hand-head, .inc-hand .hand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inc-hand .hand-shapes { position: relative; display: grid; gap: 3px; }
+.inc-hand .shape { position: relative; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: center; }
+.inc-hand .shape .who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--speaker, inherit); }
+.inc-hand .shape .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--speaker, var(--muted)); flex: none; }
+.inc-hand .shape canvas { display: block; width: 100%; height: 44px; border-radius: 4px; background: var(--surface-2); color: var(--speaker, var(--muted)); }
+.inc-hand .shape.move canvas { cursor: ew-resize; outline: 1px dashed var(--speaker, var(--accent)); outline-offset: -1px; }
+.inc-hand .shape .none { position: absolute; left: 128px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.inc-hand .shape .none[hidden] { display: none; }
+.inc-hand .hand-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--danger); pointer-events: none; }
+.inc-hand .lens { display: inline-flex; gap: 3px; }
+.inc-hand .lens button.on { border-color: var(--accent); color: var(--accent); }
+.inc-hand label.check { display: inline-flex; align-items: center; gap: 4px; }
+.inc-hand .hand-move .ask { flex: 1 1 280px; margin: 0; }
+.inc-hand .hand-move .group { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius); }
+.inc-hand .hand-foot p { margin: 0; min-width: 0; flex: 1 1 280px; }
+.inc-hand.dragging, .inc-hand.dragging * { cursor: ew-resize; user-select: none; }
+.inc-tile-head .role { font-size: var(--t-label); color: var(--muted); white-space: nowrap; margin-left: auto; }
+.inc-tile-head .role[hidden] { display: none; }
+.inc-tile.moving { box-shadow: 0 0 0 2px var(--speaker, var(--accent)); }
+.inc-desk.by-hand .inc-tile-head .sync-open, .inc-desk.by-hand .inc-tile-head .tile-menu, .inc-desk.by-hand .inc-tile-head .pill, .inc-desk.by-hand .inc-tile-head .snd { display: none; }
+.inc-desk.by-hand .inc-tile[draggable="true"] .inc-tile-head { cursor: default; }
+.inc-desk.by-hand .inc-well { max-height: 30vh; }
 .workgrip { position: relative; align-self: stretch; cursor: ew-resize; touch-action: none; }
 .workgrip::after { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--line); }
 .workgrip:hover::after, .workgrip:focus-visible::after, .inc-desk.resizing .workgrip::after { background: var(--accent); }

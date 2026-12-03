@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident: putting a camera in step, and scrubbing through the cameras</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #2f7d4f; --ok-soft: #e2f1e7; --warn: #9a5b06; --warn-soft: #fbefd9; --danger: #b3261e;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+  --head: 96px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .mono { font-family: var(--mono); }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 28px 20px 120px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .intro li { color: var(--muted); max-width: 115ch; }
+.intro p { margin: 6px 0; } .intro ol { margin: 6px 0; padding-left: 22px; } .intro b { color: var(--text); }
+.live { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-small); font-weight: 600; }
+.frame { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 125ch; }
+.note b { color: var(--text); }
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.top .brand { font-weight: 600; font-size: var(--t-body); }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.top .who { margin-left: auto; color: var(--muted); }
+.pp { padding: 14px 18px 18px; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.titlerow { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+.titlerow h2 { font-size: var(--t-heading); margin: 0; }
+.titlerow .clock { margin-left: auto; font-family: var(--mono); font-size: 26px; font-weight: 600; letter-spacing: .02em; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; white-space: nowrap; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { background: none; }
+.btn.tiny { height: 24px; padding: 0 8px; }
+.btn.big { height: 40px; padding: 0 16px; font-size: var(--t-body); }
+.btn:hover { border-color: var(--accent); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: var(--t-label); font-weight: 600; background: var(--ok-soft); color: var(--ok); white-space: nowrap; }
+.pill.hand { background: var(--warn-soft); color: var(--warn); }
+kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--surface); font-family: var(--mono); font-size: 12px; text-align: center; color: var(--text); }
+
+/* The Wall: the focus camera large, the others beside it. */
+.wall { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; }
+.side { display: flex; flex-direction: column; gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.tile.focus { border-color: var(--accent); }
+.tile .hd { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: var(--t-small); }
+.tile .hd b { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tile .hd i.dot { width: 9px; height: 9px; border-radius: 50%; }
+.tile .hd .grow { flex: 1; }
+.tile canvas { display: block; width: 100%; height: auto; background: #14181d; }
+.tile.small canvas { cursor: pointer; }
+.wall .tile.focus canvas { max-height: 46vh; object-fit: contain; }
+
+/* Sync on a camera: the two pictures side by side, the sound under them. */
+.bench { border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--surface); padding: 12px 14px 14px; }
+.bench .bh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.bench .bh h3 { margin: 0; font-size: var(--t-heading); }
+.bench .bh .grow { flex: 1; }
+.bench .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bench .pair .tile.moving { border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn-soft); }
+.bench .pair canvas { max-height: 24vh; object-fit: contain; }
+.bench .role { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.shapes { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); padding: 6px 8px 8px; }
+.shapes .lab { display: flex; gap: 10px; align-items: baseline; font-size: var(--t-small); color: var(--muted); }
+.shapes .row { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 4px; }
+.shapes .row b { font-size: var(--t-small); }
+.shapes .box { position: relative; }
+.shapes canvas { display: block; width: 100%; height: 44px; border-radius: 4px; background: var(--surface); border: 1px solid var(--surface-2); }
+.shapes canvas.drag { cursor: ew-resize; border-color: var(--warn); }
+.shapes .nowline { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--danger); pointer-events: none; }
+.ask { margin: 0; font-size: var(--t-small); max-width: 62ch; }
+.moves { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+.moves .gap { width: 10px; }
+.moves .group { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius-lg); background: var(--bg); border: 1px solid var(--line); }
+.moves .group .way { font-weight: 600; font-size: var(--t-small); padding: 0 4px; }
+.said { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius); background: var(--accent-soft); font-size: var(--t-small); }
+.said.tried { background: var(--warn-soft); }
+.said .words { flex: 1; min-width: 300px; }
+.said .words b { font-size: var(--t-body); }
+.looprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--t-small); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg button { height: 28px; padding: 0 10px; border: 0; border-right: 1px solid var(--line); background: var(--surface); font-size: var(--t-small); }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+
+/* The transport. */
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 8px; font-size: var(--t-small); }
+.transport .gap { width: 12px; }
+.transport label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+
+/* The strip. */
+.strip { position: relative; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 6px 10px 8px 0; user-select: none; touch-action: none; }
+.strip .r { display: grid; grid-template-columns: var(--head) minmax(0, 1fr); align-items: center; }
+.strip .head { padding: 0 8px 0 10px; font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.strip .head i.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ruler { position: relative; height: 26px; cursor: ew-resize; border-bottom: 1px solid var(--surface-2); }
+.ruler span { position: absolute; top: 3px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.ruler i { position: absolute; bottom: 0; width: 1px; height: 6px; background: var(--line); pointer-events: none; }
+.cliprow { position: relative; height: 22px; margin: 4px 0; border: 1px dashed var(--line); border-radius: 4px; cursor: crosshair; }
+.cliprow span { position: absolute; left: 8px; top: 2px; font-size: 11px; color: var(--muted); pointer-events: none; }
+.cliprow .band { position: absolute; top: 0; bottom: 0; background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 3px; pointer-events: none; }
+.track { position: relative; height: 26px; cursor: ew-resize; overflow: hidden; }
+.track .bar { position: absolute; top: 7px; height: 12px; border-radius: 3px; opacity: .85; }
+.track .bar.movable { top: 4px; height: 18px; cursor: grab; outline: 2px solid var(--warn); outline-offset: 1px; opacity: 1; }
+.track .bar.movable::after { content: "drag to move this camera"; position: absolute; left: 8px; top: 0; line-height: 18px; font-size: 11px; color: #fff; white-space: nowrap; }
+.track .mark { position: absolute; top: 8px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); cursor: pointer; }
+.over { position: absolute; left: var(--head); right: 10px; top: 0; bottom: 0; pointer-events: none; }
+.nowl { position: absolute; top: 4px; bottom: 6px; width: 2px; margin-left: -1px; background: var(--danger); }
+.nowl .grip { position: absolute; top: -2px; left: -8px; width: 18px; height: 24px; border-radius: 4px 4px 9px 9px; background: var(--danger); pointer-events: auto; cursor: grab; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.nowl .grip::after { content: ""; position: absolute; left: 5px; right: 5px; top: 6px; height: 8px; border-left: 2px solid rgba(255,255,255,.8); border-right: 2px solid rgba(255,255,255,.8); }
+.nowl .tag { position: absolute; top: -2px; left: 14px; padding: 2px 7px; border-radius: 4px; background: var(--text); color: #fff; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.nowl.flip .tag { left: auto; right: 14px; }
+.strip.scrubbing .nowl .tag { background: var(--danger); font-size: 14px; padding: 3px 9px; }
+.strip.scrubbing, .strip.scrubbing .track, .strip.scrubbing .ruler { cursor: grabbing; }
+.guide { position: absolute; top: 4px; bottom: 6px; width: 1px; background: var(--muted); opacity: .5; }
+.guide span { position: absolute; bottom: -2px; left: 5px; font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; background: var(--surface); padding: 0 3px; }
+.stripfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; font-size: var(--t-small); color: var(--muted); }
+.stripfoot .grow { flex: 1; }
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 9px 16px; border-radius: var(--radius-lg); background: var(--text); color: #fff; font-size: var(--t-small); box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 20; }
+.picks { margin-top: 34px; }
+.picks h2 { font-size: var(--t-heading); margin: 0 0 6px; }
+.picks .pick { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); max-width: 125ch; }
+.picks .pick p { margin: 4px 0; font-size: var(--t-small); color: var(--muted); }
+.picks .pick p b { color: var(--text); }
+.picks .rec { color: var(--ok); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>An incident: putting a camera in step, and scrubbing through the cameras <span class="live">every control here works</span></h1>
+    <p>A drawing, for the maintainer to try before anything is built. Everything in it is made up: the case, the officers, the cameras and their pictures. The pictures are drawn by the page: a person walking past a parked car, and a car door that slams now and then with a flash and a knock.</p>
+    <p><b>In this made-up incident BWC-2 is 1.3 seconds behind the other two.</b> Its own clock put it there, and camera clocks are only set to the second. Three things to try:</p>
+    <ol>
+      <li><b>Scrub.</b> Drag the red line by its grip, or drag anywhere on the cameras' rows. The time rides on the line. <kbd>Left</kbd> and <kbd>Right</kbd> step one second, with <kbd>Shift</kbd> five, and <kbd>,</kbd> and <kbd>.</kbd> step one frame. <kbd>Space</kbd> plays.</li>
+      <li><b>Put BWC-2 in step.</b> Press <b>Sync</b> on BWC-2. It opens beside the camera it is matched against, a few seconds play round and round, and the door slams 1.3 seconds late on the right. Press <b>Earlier</b> until the two flash together, or drag the lower sound picture until its peaks sit under the upper ones.</li>
+      <li><b>Keep it or put it back.</b> Nothing is saved while you try. <b>Keep</b> saves the move once; <b>Put it back</b> drops it.</li>
+    </ol>
+  </div>
+
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Recordings</span><span>Notes</span><span>Documents</span><b>Incidents</b><span>Map</span><span>Clips</span></span><span class="who">Harbour Street stop (made up)</span></div>
+    <div class="pp">
+      <div class="titlerow"><span class="eyebrow">Incident</span><h2>Harbour car park</h2><span class="muted small">3 cameras, 6 November 2025</span><span class="clock" id="clock">20:25:10.0</span></div>
+
+      <div id="stage"></div>
+
+      <div class="transport">
+        <button type="button" class="btn primary" id="play" title="Play or pause (Space)">Play</button>
+        <span class="gap"></span>
+        <button type="button" class="btn" data-step="-5" title="Back five seconds (Shift and Left)">&minus;5 s</button>
+        <button type="button" class="btn" data-step="-1" title="Back one second (Left)">&minus;1 s</button>
+        <button type="button" class="btn" data-frame="-1" title="Back one frame (,)">&minus;1 frame</button>
+        <button type="button" class="btn" data-frame="1" title="On one frame (.)">+1 frame</button>
+        <button type="button" class="btn" data-step="1" title="On one second (Right)">+1 s</button>
+        <button type="button" class="btn" data-step="5" title="On five seconds (Shift and Right)">+5 s</button>
+        <span class="gap"></span>
+        <label>Speed <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
+        <label><input type="checkbox" id="sound" checked> Sound <span id="heard"></span></label>
+      </div>
+
+      <div class="strip" id="strip">
+        <div class="r"><div class="head muted">Clock</div><div class="ruler" id="ruler"></div></div>
+        <div class="r"><div class="head muted">Clip</div><div class="cliprow" id="cliprow"><span id="clipwords">Drag across here to make a clip</span><i class="band" id="band" hidden></i></div></div>
+        <div id="lanes"></div>
+        <div class="over"><div class="guide" id="guide" hidden><span></span></div><div class="nowl" id="nowl"><b class="grip" id="grip" title="Drag to scrub every camera"></b><span class="tag" id="tag"></span></div></div>
+      </div>
+      <div class="stripfoot">
+        <span>Drag the red line, or drag on any camera's row, to scrub every camera. A press goes there. A camera's bar moves only while <b>Sync</b> is open on that camera.</span>
+        <span class="grow"></span>
+        <span>Show</span>
+        <span class="seg" id="zoom"><button type="button" data-zoom="0" class="on">all</button><button type="button" data-zoom="120">2 min</button><button type="button" data-zoom="20">20 s</button></span>
+      </div>
+    </div>
+  </div>
+
+  <p class="note"><b>Where the build would differ from this drawing.</b> Here the pictures are drawn by the page, so every camera follows the red line at once. With real video, the focus camera would follow your hand as you drag and the other cameras would catch up the moment your hand rests, because a browser cannot move eight videos smoothly at the same instant. A frame here is a thirtieth of a second; in the build it is the focus camera's own frame.</p>
+
+  <div class="picks">
+    <h2>Three things for you to pick</h2>
+    <div class="pick">
+      <p><b>1. What Left and Right do.</b> Today they step five seconds, and there is no smaller step.</p>
+      <p><b>1a.</b> Left and Right step one second; with Shift, five; comma and full stop step one frame. <span class="rec">Recommended, and what this drawing does.</span></p>
+      <p><b>1b.</b> Left and Right stay at five seconds; with Shift, one second; comma and full stop step one frame.</p>
+    </div>
+    <div class="pick">
+      <p><b>2. The sound pictures under the two cameras.</b> They are the surest way to line two cameras up, and they give <b>Next sharp sound</b> something to find. They need a small new piece on the server, because the sound picture the app keeps today covers a whole recording and is too coarse to show one second. Use the switch in the Sync box to see it without them.</p>
+      <p><b>2a.</b> With the sound pictures. <span class="rec">Recommended.</span></p>
+      <p><b>2b.</b> Without them: the two pictures, the sound in each ear, Earlier and Later.</p>
+    </div>
+    <div class="pick">
+      <p><b>3. Dragging a camera's bar on the strip.</b> Today a drag on a bar moves that camera, whenever you do it, and then asks you to confirm.</p>
+      <p><b>3a.</b> A bar moves only while Sync is open on that camera; at any other time a drag on a row scrubs. <span class="rec">Recommended, and what this drawing does.</span></p>
+      <p><b>3b.</b> As today: a drag on a bar always moves the camera, and only the red line and the clock row scrub.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Made-up data ------------------------------------------------------------------------
+  // The incident clock starts at 20:25:10. Each camera has where it truly
+  // started (trueStart, which nobody on the page knows), where its own clock
+  // put it (clockStart), and where it sits now (start).
+  var ZERO = 20 * 3600 + 25 * 60 + 10;
+  var SPAN = [0, 13 * 60 + 41];
+  var FRAME = 1 / 30;
+  var CAMS = [
+    { id: "BWC-1", who: "Officer Reyes", colour: "#0f5e86", sky: "#2b3a4a", trueStart: 0, clockStart: 0, start: 0, length: 780, mirror: false, reach: 1 },
+    { id: "BWC-2", who: "Officer Malik", colour: "#b5651d", sky: "#3d3329", trueStart: 5.7, clockStart: 7, start: 7, length: 780, mirror: true, reach: 1.15 },
+    { id: "BWC-3", who: "Officer Chen", colour: "#2f7d4f", sky: "#2a3b31", trueStart: 41, clockStart: 41, start: 41, length: 780, mirror: false, reach: 0.85 }
+  ];
+  var EVENTS = [
+    { at: 12, text: "First contact" }, { at: 48, text: "Second officer arrives" }, { at: 131, text: "Asked for the licence" },
+    { at: 262, text: "Steps out of the car" }, { at: 418, text: "Breath test" }, { at: 655, text: "Walk back to the unit" }
+  ];
+  function rnd(n) { var x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }
+  // The car door slams at these moments of the real world, unevenly, so a
+  // camera a second out cannot hide behind a steady beat.
+  var SHARP = [];
+  (function () {
+    var at = 4.3, n = 0;
+    while (at < SPAN[1] + 60) { SHARP.push(Math.round(at * 100) / 100); at += 4.6 + rnd(n) * 9.5; n += 1; }
+  })();
+
+  // State -------------------------------------------------------------------------------
+  var moment = 20, playing = false, anchorMoment = 0, anchorNow = 0, speed = 1;
+  var focus = CAMS[0];
+  var bench = null;        // { cam, against, shift, len, centre, shapes, ears, zoomWas }
+  var zoom = 0, viewFrom = 0;
+  var screens = [];        // { canvas, cam }
+  var lastWorld = {};
+  var audio = null;
+
+  var stage = document.getElementById("stage");
+  var clockBox = document.getElementById("clock");
+  var playButton = document.getElementById("play");
+  var speedBox = document.getElementById("speed");
+  var soundBox = document.getElementById("sound");
+  var heardBox = document.getElementById("heard");
+  var strip = document.getElementById("strip");
+  var ruler = document.getElementById("ruler");
+  var lanes = document.getElementById("lanes");
+  var nowLine = document.getElementById("nowl");
+  var tag = document.getElementById("tag");
+  var guide = document.getElementById("guide");
+  var clipRow = document.getElementById("cliprow");
+  var band = document.getElementById("band");
+  var clipWords = document.getElementById("clipwords");
+
+  function clamp(x, low, high) { return Math.max(low, Math.min(high, x)); }
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function timeOfDay(m, tenths) {
+    var t = ZERO + m;
+    var whole = Math.floor(t + 1e-6);
+    var text = two(Math.floor(whole / 3600) % 24) + ":" + two(Math.floor(whole / 60) % 60) + ":" + two(whole % 60);
+    return tenths ? text + "." + Math.floor((t - whole) * 10 + 1e-6) : text;
+  }
+  function seconds(x) { return (Math.round(Math.abs(x) * 10) / 10).toFixed(1) + " s"; }
+  function now() {
+    if (!playing) { return moment; }
+    return Math.min(SPAN[1], anchorMoment + ((performance.now() - anchorNow) / 1000) * speed);
+  }
+  function seek(at) {
+    at = clamp(at, SPAN[0], SPAN[1]);
+    if (playing) { anchorMoment = at; anchorNow = performance.now(); } else { moment = at; }
+    lastWorld = {};
+  }
+  function play() {
+    if (now() >= SPAN[1]) { moment = SPAN[0]; }
+    anchorMoment = playing ? now() : moment;
+    anchorNow = performance.now();
+    playing = true;
+    playButton.textContent = "Pause";
+    if (!audio && (window.AudioContext || window.webkitAudioContext)) { audio = new (window.AudioContext || window.webkitAudioContext)(); }
+    if (audio && audio.state === "suspended") { audio.resume(); }
+  }
+  function pause() { moment = now(); playing = false; playButton.textContent = "Play"; }
+  function startOf(cam) { return cam.start + (bench && bench.cam === cam ? bench.shift : 0); }
+  // What a camera's picture shows at a moment of the incident clock: the
+  // moment of the real world, or null before it starts and after it ends.
+  function worldOf(cam, m) {
+    var own = m - startOf(cam);
+    return own < 0 || own > cam.length ? null : cam.trueStart + own;
+  }
+  function toast(words) {
+    var old = document.querySelector(".toast");
+    if (old) { old.remove(); }
+    var box = document.createElement("div");
+    box.className = "toast";
+    box.textContent = words;
+    document.body.appendChild(box);
+    window.setTimeout(function () { box.remove(); }, 3600);
+  }
+
+  // The sound: a knock at each door slam, for the cameras that are heard.
+  function knock(pan) {
+    if (!audio || !soundBox.checked) { return; }
+    var at = audio.currentTime;
+    var tone = audio.createOscillator();
+    var gain = audio.createGain();
+    tone.type = "square";
+    tone.frequency.setValueAtTime(pan < 0 ? 170 : pan > 0 ? 290 : 220, at);
+    tone.frequency.exponentialRampToValueAtTime(60, at + 0.09);
+    gain.gain.setValueAtTime(0.45, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.12);
+    tone.connect(gain);
+    if (audio.createStereoPanner) {
+      var side = audio.createStereoPanner();
+      side.pan.value = pan;
+      gain.connect(side);
+      side.connect(audio.destination);
+    } else { gain.connect(audio.destination); }
+    tone.start(at);
+    tone.stop(at + 0.14);
+  }
+  function heard() {
+    if (!bench) { return [{ cam: focus, pan: 0 }]; }
+    return [{ cam: bench.against, pan: bench.ears ? -1 : 0 }, { cam: bench.cam, pan: bench.ears ? 1 : 0 }];
+  }
+
+  // The pictures --------------------------------------------------------------------------
+  function tri(x) { x = x - Math.floor(x); return x < 0.5 ? x * 2 : 2 - x * 2; }
+  function paint(canvas, cam, m) {
+    var c = canvas.getContext("2d");
+    var W = canvas.width, H = canvas.height;
+    var world = worldOf(cam, m);
+    c.fillStyle = "#14181d";
+    c.fillRect(0, 0, W, H);
+    c.textBaseline = "middle";
+    if (world === null) {
+      var before = m < startOf(cam);
+      c.fillStyle = "#9aa5b1";
+      c.font = "600 " + Math.round(H / 11) + "px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.fillText(before ? "Starts in " + Math.ceil(startOf(cam) - m) + " s" : "Ended", W / 2, H / 2);
+      return;
+    }
+    c.save();
+    if (cam.mirror) { c.translate(W, 0); c.scale(-1, 1); }
+    c.fillStyle = cam.sky;
+    c.fillRect(0, 0, W, H * 0.66);
+    c.fillStyle = "#22272e";
+    c.fillRect(0, H * 0.66, W, H * 0.34);
+    c.strokeStyle = "#3a424d";
+    c.lineWidth = 2;
+    for (var line = 0; line < 5; line += 1) { c.beginPath(); c.moveTo(W * (0.08 + line * 0.2), H * 0.66); c.lineTo(W * (line * 0.26 - 0.05), H); c.stroke(); }
+    // The parked car, and its door.
+    var carX = W * 0.6, carY = H * 0.44, carW = W * 0.32 * cam.reach, carH = H * 0.22 * cam.reach;
+    c.fillStyle = "#56616e";
+    c.fillRect(carX, carY, carW, carH);
+    c.fillStyle = "#7d8a99";
+    c.fillRect(carX + carW * 0.18, carY - carH * 0.42, carW * 0.6, carH * 0.44);
+    c.fillStyle = "#1a1e24";
+    c.beginPath(); c.arc(carX + carW * 0.22, carY + carH, carH * 0.2, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(carX + carW * 0.78, carY + carH, carH * 0.2, 0, Math.PI * 2); c.fill();
+    var since = null;
+    for (var i = 0; i < SHARP.length; i += 1) { if (world >= SHARP[i] && world - SHARP[i] < 0.24) { since = world - SHARP[i]; } }
+    var doorX = carX + carW * 0.42, doorY = carY + carH * 0.45;
+    if (since !== null) {
+      c.strokeStyle = "rgba(255, 236, 150, " + (1 - since / 0.24) + ")";
+      c.lineWidth = Math.max(3, H / 40);
+      c.beginPath(); c.arc(doorX, doorY, H * (0.06 + since * 1.1), 0, Math.PI * 2); c.stroke();
+      c.fillStyle = "rgba(255, 244, 200, " + (0.9 - since * 3) + ")";
+      c.fillRect(carX + carW * 0.3, carY + carH * 0.08, carW * 0.24, carH * 0.8);
+    }
+    // The person walking past, arms swinging.
+    var px = W * (0.08 + 0.44 * tri(world / 23)), py = H * 0.7, size = H * 0.2 * cam.reach;
+    var swing = Math.sin((world * Math.PI * 2) / 0.9);
+    c.strokeStyle = "#e8edf2";
+    c.fillStyle = "#e8edf2";
+    c.lineWidth = Math.max(3, size / 9);
+    c.lineCap = "round";
+    c.beginPath(); c.arc(px, py - size * 1.25, size * 0.2, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(px, py - size * 1.05); c.lineTo(px, py - size * 0.4); c.stroke();
+    c.beginPath(); c.moveTo(px, py - size * 0.4); c.lineTo(px + swing * size * 0.3, py); c.stroke();
+    c.beginPath(); c.moveTo(px, py - size * 0.4); c.lineTo(px - swing * size * 0.3, py); c.stroke();
+    c.beginPath(); c.moveTo(px, py - size * 0.9); c.lineTo(px - swing * size * 0.32, py - size * 0.5); c.stroke();
+    c.beginPath(); c.moveTo(px, py - size * 0.9); c.lineTo(px + swing * size * 0.32, py - size * 0.5); c.stroke();
+    c.restore();
+    // Burned into the picture: the camera's own clock, whole seconds only.
+    c.font = "600 " + Math.round(H / 16) + "px ui-monospace, Consolas, monospace";
+    c.textAlign = "right";
+    c.fillStyle = "rgba(0, 0, 0, .55)";
+    c.fillRect(W - W * 0.3, H * 0.03, W * 0.28, H * 0.09);
+    c.fillStyle = "#f2f5f8";
+    c.fillText(timeOfDay(cam.clockStart + (m - startOf(cam)), false), W - W * 0.035, H * 0.078);
+    c.textAlign = "left";
+    c.fillStyle = cam.colour;
+    c.fillRect(W * 0.02, H * 0.03, W * 0.16, H * 0.09);
+    c.fillStyle = "#ffffff";
+    c.fillText(cam.id, W * 0.035, H * 0.078);
+  }
+
+  function pillOf(cam) {
+    return cam.start === cam.clockStart
+      ? "<span class='pill' title='From its clock, checked on two frames'>From its clock &middot; Clear</span>"
+      : "<span class='pill hand' title='Synced by hand, " + seconds(cam.start - cam.clockStart) + (cam.start < cam.clockStart ? " earlier" : " later") + " than its clock'>Synced by hand &middot; As typed</span>";
+  }
+  function tileHtml(cam, big, role) {
+    return "<div class='tile" + (big ? " focus" : " small") + (role === "moving" ? " moving" : "") + "' data-cam='" + cam.id + "'>" +
+      "<div class='hd'><b><i class='dot' style='background: " + cam.colour + "'></i>" + cam.id + "</b>" + (big ? "<span class='muted'>" + cam.who + "</span>" : "") +
+      (role ? "<span class='role'>" + (role === "moving" ? "the one you are moving" : "stays where it is") + "</span>" : "") +
+      "<span class='grow'></span>" + pillOf(cam) +
+      (role ? "" : " <button type='button' class='btn tiny' data-sync='" + cam.id + "' title='Put this camera in step with another'>Sync</button>") + "</div>" +
+      "<canvas width='" + (big ? 960 : 480) + "' height='" + (big ? 540 : 270) + "'></canvas></div>";
+  }
+  function camById(id) { return CAMS.filter(function (one) { return one.id === id; })[0]; }
+
+  function drawStage() {
+    var html;
+    if (!bench) {
+      html = "<div class='wall'>" + tileHtml(focus, true, "") + "<div class='side'>" +
+        CAMS.filter(function (cam) { return cam !== focus; }).map(function (cam) { return tileHtml(cam, false, ""); }).join("") + "</div></div>";
+    } else {
+      var others = CAMS.filter(function (cam) { return cam !== bench.cam; });
+      html = "<div class='bench'><div class='bh'><span class='eyebrow'>Sync</span><h3>" + bench.cam.id + "</h3>" +
+        "<label class='small muted'>against <select id='against'>" + others.map(function (cam) { return "<option" + (cam === bench.against ? " selected" : "") + ">" + cam.id + "</option>"; }).join("") + "</select></label>" +
+        "<span class='grow'></span><label class='small muted' title='For this drawing only: see the box without the sound pictures (pick 2b)'><input type='checkbox' id='shapes-on'" + (bench.shapes ? " checked" : "") + "> with the sound pictures</label>" +
+        "<button type='button' class='btn ghost' id='bench-close' title='Close (Escape). A move not kept is dropped.'>Close</button></div>" +
+        "<div class='pair'>" + tileHtml(bench.against, true, "fixed") + tileHtml(bench.cam, true, "moving") + "</div>" +
+        (bench.shapes ? "<div class='shapes'><div class='lab'><b>The sound, " + bench.len + " seconds of it</b><span>Drag the lower picture sideways until its peaks sit under the upper ones.</span></div>" +
+          "<div class='row'><b>" + bench.against.id + "</b><div class='box'><canvas id='shape-a' width='1400' height='56'></canvas><i class='nowline' id='now-a'></i></div></div>" +
+          "<div class='row'><b>" + bench.cam.id + "</b><div class='box'><canvas id='shape-b' class='drag' width='1400' height='56' title='Drag sideways to move this camera'></canvas><i class='nowline' id='now-b'></i></div></div></div>" : "") +
+        "<div class='looprow'><button type='button' class='btn' id='loop-play'>" + (playing ? "Pause" : "Play it round and round") + "</button>" +
+        "<span class='seg' id='loop-len'>" + [3, 6, 10].map(function (n) { return "<button type='button' data-len='" + n + "'" + (bench.len === n ? " class='on'" : "") + ">" + n + " s</button>"; }).join("") + "</span>" +
+        "<span class='muted'>around <b class='mono' id='loop-at'></b></span>" +
+        (bench.shapes ? "<button type='button' class='btn' id='sharp-back' title='The sharp sound before this one that both cameras hear'>Sharp sound before</button><button type='button' class='btn' id='sharp-next' title='The next sharp sound that both cameras hear'>Next sharp sound</button>" : "") +
+        "<label class='muted' title='The camera that stays in your left ear, the one you are moving in your right: an echo means they are not in step'><input type='checkbox' id='ears'" + (bench.ears ? " checked" : "") + "> one camera in each ear</label></div>" +
+        "<div class='moves'><p class='ask'>Does <b>" + bench.cam.id + "</b> show the moment <b>after</b> " + bench.against.id + " does? Bring it <b>Earlier</b>.<br>Does it show it <b>before</b>? Move it <b>Later</b>.</p>" +
+        "<span class='group'><span class='way'>Earlier</span><button type='button' class='btn big' data-by='-1'>1 s</button><button type='button' class='btn big' data-by='-0.1'>0.1 s</button></span>" +
+        "<span class='group'><span class='way'>Later</span><button type='button' class='btn big' data-by='0.1'>0.1 s</button><button type='button' class='btn big' data-by='1'>1 s</button></span>" +
+        "<span class='small muted'><kbd>[</kbd> earlier and <kbd>]</kbd> later by a tenth;<br>with <kbd>Shift</kbd>, a whole second</span></div>" +
+        "<div class='said' id='said'></div></div>";
+    }
+    stage.innerHTML = html;
+    screens = Array.prototype.map.call(stage.querySelectorAll(".tile"), function (tile) {
+      return { canvas: tile.querySelector("canvas"), cam: camById(tile.dataset.cam) };
+    });
+    heardBox.textContent = bench ? "(" + bench.against.id + " and " + bench.cam.id + ")" : "(" + focus.id + ")";
+    if (bench) { drawSaid(); }
+    drawStrip();
+  }
+
+  function drawSaid() {
+    var box = document.getElementById("said");
+    if (!box || !bench) { return; }
+    var cam = bench.cam;
+    var total = Math.round((cam.start + bench.shift - cam.clockStart) * 100) / 100;
+    var where = total === 0 ? "Where its clock put it" : seconds(total) + (total < 0 ? " earlier" : " later") + " than where its clock put it";
+    var tried = bench.shift !== 0;
+    box.className = "said" + (tried ? " tried" : "");
+    box.innerHTML = "<span class='words'><b>" + where + ".</b> " + cam.id + " starts at <span class='mono'>" + timeOfDay(cam.start + bench.shift, true) + "</span>" +
+      (tried ? "; it was at <span class='mono'>" + timeOfDay(cam.start, true) + "</span>. <b>Tried, not kept yet.</b>" : cam.start !== cam.clockStart ? ". Kept by test, Synced by hand." : ". Nothing has been moved.") + "</span>" +
+      "<button type='button' class='btn primary' id='keep'" + (tried ? "" : " disabled") + " title='Save this place for the camera. From then on it reads Synced by hand.'>Keep</button>" +
+      "<button type='button' class='btn' id='put-back'" + (tried ? "" : " disabled") + " title='Drop what you tried'>Put it back</button>" +
+      (cam.start !== cam.clockStart && !tried ? "<button type='button' class='btn ghost' id='to-clock' title='Where its own clock put it'>Back to its clock</button>" : "");
+  }
+
+  function sharpFor(direction) {
+    // The door slams both cameras hear, as moments of the incident clock by
+    // the camera that stays where it is.
+    var a = bench.against, b = bench.cam;
+    var low = Math.max(a.start, startOf(b)) + 2, high = Math.min(a.start + a.length, startOf(b) + b.length) - 2;
+    var found = null;
+    SHARP.forEach(function (s) {
+      var at = s - a.trueStart + a.start;
+      if (at < low || at > high) { return; }
+      if (direction > 0 && at > bench.centre + 0.2 && found === null) { found = at; }
+      if (direction < 0 && at < bench.centre - 0.2) { found = at; }
+      if (direction === 0 && (found === null || Math.abs(at - bench.centre) < Math.abs(found - bench.centre))) { found = at; }
+    });
+    return found;
+  }
+  function centreOn(at) {
+    if (at === null) { toast("No sharp sound that way that both cameras hear."); return; }
+    bench.centre = at;
+    seek(at - bench.len / 2);
+    if (zoom) { viewFrom = clamp(at - zoom / 2, SPAN[0], SPAN[1] - zoom); drawStrip(); }
+  }
+  function openBench(cam) {
+    if (bench) { closeBench(true); }
+    var against = CAMS.filter(function (one) { return one !== cam; })[0];
+    bench = { cam: cam, against: against, shift: 0, len: 6, centre: now(), shapes: true, ears: true, zoomWas: zoom };
+    var low = Math.max(against.start, cam.start), high = Math.min(against.start + against.length, cam.start + cam.length);
+    bench.centre = clamp(bench.centre, low + 3, high - 3);
+    var near = sharpFor(0);
+    if (near !== null) { bench.centre = near; }
+    setZoom(20);
+    seek(bench.centre - bench.len / 2);
+    viewFrom = clamp(bench.centre - zoom / 2, SPAN[0], SPAN[1] - zoom);
+    drawStage();
+  }
+  function closeBench(quiet) {
+    if (!bench) { return; }
+    var dropped = bench.shift !== 0, cam = bench.cam, was = bench.zoomWas;
+    bench = null;
+    lastWorld = {};
+    setZoom(was);
+    drawStage();
+    if (dropped && !quiet) { toast("Not kept: " + cam.id + " is where it was."); }
+  }
+  function moveBy(by) {
+    if (!bench) { return; }
+    bench.shift = Math.round((bench.shift + by) * 100) / 100;
+    lastWorld = {};
+    drawSaid();
+    drawStrip();
+  }
+
+  // The strip -------------------------------------------------------------------------------
+  function view() { return zoom ? [viewFrom, viewFrom + zoom] : SPAN; }
+  function percent(at) { var shown = view(); return ((at - shown[0]) / (shown[1] - shown[0])) * 100; }
+  function setZoom(to) {
+    zoom = to;
+    if (zoom) { viewFrom = clamp(now() - zoom / 2, SPAN[0], SPAN[1] - zoom); }
+    Array.prototype.forEach.call(document.querySelectorAll("#zoom button"), function (one) { one.classList.toggle("on", parseInt(one.dataset.zoom, 10) === zoom); });
+    drawStrip();
+  }
+  function drawStrip() {
+    var shown = view(), length = shown[1] - shown[0];
+    var step = length > 400 ? 60 : length > 60 ? 10 : 1;
+    var html = "";
+    for (var at = Math.ceil(shown[0] / step) * step; at <= shown[1]; at += step) {
+      html += "<i style='left: " + percent(at) + "%'></i>";
+      if (step > 1 || Math.round(at) % 2 === 0) { html += "<span style='left: " + percent(at) + "%'>" + timeOfDay(at, false) + "</span>"; }
+    }
+    ruler.innerHTML = html;
+    lanes.innerHTML = CAMS.map(function (cam) {
+      var from = startOf(cam), movable = bench && bench.cam === cam;
+      var left = clamp(percent(from), 0, 100), right = clamp(percent(from + cam.length), 0, 100);
+      return "<div class='r'><div class='head'><i class='dot' style='background: " + cam.colour + "'></i>" + cam.id + "</div>" +
+        "<div class='track' data-cam='" + cam.id + "'><i class='bar" + (movable ? " movable" : "") + "' style='left: " + left + "%; width: " + Math.max(0, right - left) + "%; background: " + cam.colour + "'></i></div></div>";
+    }).join("") + "<div class='r'><div class='head muted'>Events</div><div class='track'>" + EVENTS.map(function (ev) {
+      var at = percent(ev.at);
+      return at < 0 || at > 100 ? "" : "<i class='mark' data-at='" + ev.at + "' title='" + ev.text + ", " + timeOfDay(ev.at, false) + "' style='left: " + at + "%'></i>";
+    }).join("") + "</div></div>";
+  }
+
+  var hand = null;   // { kind: "scrub" | "bar" | "clip" | "shape", ... }
+  var pointerX = 0;
+  function trackBox() { return ruler.getBoundingClientRect(); }
+  function atX(clientX) {
+    var box = trackBox(), shown = view();
+    return shown[0] + clamp((clientX - box.left) / box.width, 0, 1) * (shown[1] - shown[0]);
+  }
+  strip.addEventListener("pointerdown", function (event) {
+    if (event.button !== 0) { return; }
+    var box = trackBox();
+    pointerX = event.clientX;
+    var mark = event.target.closest(".mark");
+    if (mark) { seek(parseFloat(mark.dataset.at)); return; }
+    if (event.target.closest("#cliprow")) {
+      hand = { kind: "clip", from: atX(event.clientX), to: null, startX: event.clientX };
+    } else if (event.target.closest(".bar.movable")) {
+      hand = { kind: "bar", startX: event.clientX, shift: bench.shift, perPixel: (view()[1] - view()[0]) / box.width };
+    } else if (event.clientX >= box.left - 12 || event.target.closest("#grip")) {
+      hand = { kind: "scrub", wasPlaying: playing };
+      if (playing) { pause(); }
+      strip.classList.add("scrubbing");
+      seek(atX(event.clientX));
+    } else { return; }
+    strip.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  strip.addEventListener("pointermove", function (event) {
+    pointerX = event.clientX;
+    var box = trackBox();
+    if (!hand) {
+      var inside = event.clientX >= box.left && event.clientX <= box.right;
+      guide.hidden = !inside;
+      if (inside) {
+        guide.style.left = (event.clientX - box.left) + "px";
+        guide.firstChild.textContent = timeOfDay(atX(event.clientX), true);
+      }
+      return;
+    }
+    guide.hidden = true;
+    if (hand.kind === "scrub") { seek(atX(event.clientX)); }
+    else if (hand.kind === "bar") {
+      bench.shift = Math.round((hand.shift + (event.clientX - hand.startX) * hand.perPixel) * 10) / 10;
+      lastWorld = {};
+      drawSaid();
+      drawStrip();
+    } else if (hand.kind === "clip") {
+      hand.to = atX(event.clientX);
+      if (Math.abs(event.clientX - hand.startX) > 3) {
+        var low = Math.min(hand.from, hand.to), high = Math.max(hand.from, hand.to);
+        band.hidden = false;
+        band.style.left = percent(low) + "%";
+        band.style.width = (percent(high) - percent(low)) + "%";
+        clipWords.textContent = timeOfDay(low, false) + " to " + timeOfDay(high, false);
+      }
+    }
+  });
+  function letGo() {
+    if (!hand) { return; }
+    var done = hand;
+    hand = null;
+    strip.classList.remove("scrubbing");
+    if (done.kind === "scrub") {
+      if (bench) { bench.centre = now(); }
+      if (done.wasPlaying) { play(); }
+    } else if (done.kind === "clip") {
+      if (done.to !== null && Math.abs(done.to - done.from) >= 1) {
+        toast("A clip from " + timeOfDay(Math.min(done.from, done.to), false) + " to " + timeOfDay(Math.max(done.from, done.to), false) + ": the clip box would open here, as it does today.");
+      } else { seek(done.from); }
+      window.setTimeout(function () { band.hidden = true; clipWords.textContent = "Drag across here to make a clip"; }, 1800);
+    }
+  }
+  strip.addEventListener("pointerup", letGo);
+  strip.addEventListener("pointercancel", letGo);
+  strip.addEventListener("pointerleave", function () { if (!hand) { guide.hidden = true; } });
+
+  // The page's presses ------------------------------------------------------------------------
+  stage.addEventListener("click", function (event) {
+    var sync = event.target.closest("[data-sync]");
+    if (sync) { openBench(camById(sync.dataset.sync)); return; }
+    var by = event.target.closest("[data-by]");
+    if (by) { moveBy(parseFloat(by.dataset.by)); return; }
+    var len = event.target.closest("[data-len]");
+    if (len) { bench.len = parseInt(len.dataset.len, 10); seek(bench.centre - bench.len / 2); drawStage(); return; }
+    if (event.target.closest("#bench-close")) { closeBench(false); return; }
+    if (event.target.closest("#loop-play")) { if (playing) { pause(); } else { play(); } drawStage(); return; }
+    if (event.target.closest("#sharp-next")) { centreOn(sharpFor(1)); return; }
+    if (event.target.closest("#sharp-back")) { centreOn(sharpFor(-1)); return; }
+    if (event.target.closest("#keep")) {
+      var cam = bench.cam, moved = bench.shift;
+      cam.start = Math.round((cam.start + moved) * 100) / 100;
+      bench.shift = 0;
+      closeBench(true);
+      toast(cam.id + " kept " + seconds(moved) + (moved < 0 ? " earlier" : " later") + ". It reads Synced by hand, by test.");
+      return;
+    }
+    if (event.target.closest("#put-back")) { bench.shift = 0; lastWorld = {}; drawSaid(); drawStrip(); return; }
+    if (event.target.closest("#to-clock")) { bench.shift = Math.round((bench.cam.clockStart - bench.cam.start) * 100) / 100; lastWorld = {}; drawSaid(); drawStrip(); return; }
+    var small = event.target.closest(".tile.small");
+    if (small && !bench) { focus = camById(small.dataset.cam); lastWorld = {}; drawStage(); }
+  });
+  stage.addEventListener("change", function (event) {
+    if (!bench) { return; }
+    if (event.target.id === "against") { bench.against = camById(event.target.value); lastWorld = {}; drawStage(); }
+    else if (event.target.id === "shapes-on") { bench.shapes = event.target.checked; drawStage(); }
+    else if (event.target.id === "ears") { bench.ears = event.target.checked; }
+  });
+  // The lower sound picture: a drag sideways moves the camera.
+  stage.addEventListener("pointerdown", function (event) {
+    if (!bench || event.target.id !== "shape-b") { return; }
+    var box = event.target.getBoundingClientRect();
+    hand = { kind: "shape", startX: event.clientX, shift: bench.shift, perPixel: bench.len / box.width };
+    event.target.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  stage.addEventListener("pointermove", function (event) {
+    if (!hand || hand.kind !== "shape") { return; }
+    bench.shift = Math.round((hand.shift + (event.clientX - hand.startX) * hand.perPixel) * 100) / 100;
+    lastWorld = {};
+    drawSaid();
+    drawStrip();
+  });
+  stage.addEventListener("pointerup", function () { if (hand && hand.kind === "shape") { hand = null; } });
+  stage.addEventListener("pointercancel", function () { if (hand && hand.kind === "shape") { hand = null; } });
+
+  playButton.addEventListener("click", function () { if (playing) { pause(); } else { play(); } if (bench) { drawStage(); } });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-step]"), function (button) {
+    button.addEventListener("click", function () { seek(now() + parseFloat(button.dataset.step)); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-frame]"), function (button) {
+    button.addEventListener("click", function () { if (playing) { pause(); } seek(now() + parseFloat(button.dataset.frame) * FRAME); });
+  });
+  speedBox.addEventListener("change", function () {
+    if (playing) { anchorMoment = now(); anchorNow = performance.now(); }
+    speed = parseFloat(speedBox.value) || 1;
+  });
+  document.getElementById("zoom").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-zoom]");
+    if (button) { setZoom(parseInt(button.dataset.zoom, 10) || 0); }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.altKey || event.ctrlKey || event.metaKey) { return; }
+    if (event.target.closest("select, input[type='text']")) { return; }
+    if (event.key === "Escape" && bench) { closeBench(false); return; }
+    if (event.key === " ") { event.preventDefault(); if (playing) { pause(); } else { play(); } if (bench) { drawStage(); } }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); seek(now() - (event.shiftKey ? 5 : 1)); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); seek(now() + (event.shiftKey ? 5 : 1)); }
+    else if (event.key === ",") { if (playing) { pause(); } seek(now() - FRAME); }
+    else if (event.key === ".") { if (playing) { pause(); } seek(now() + FRAME); }
+    else if ((event.code === "BracketLeft" || event.key === "[" || event.key === "{") && bench) { event.preventDefault(); moveBy(event.shiftKey ? -1 : -0.1); }
+    else if ((event.code === "BracketRight" || event.key === "]" || event.key === "}") && bench) { event.preventDefault(); moveBy(event.shiftKey ? 1 : 0.1); }
+  });
+
+  // The sound pictures: a few seconds of each camera, on the incident clock.
+  function loud(world) {
+    var level = 0.06 + 0.1 * rnd(Math.floor(world * 24));
+    for (var i = 0; i < SHARP.length; i += 1) {
+      var since = world - SHARP[i];
+      if (since >= 0 && since < 0.5) { level += Math.exp(-since * 11); }
+    }
+    return Math.min(1, level);
+  }
+  function paintShape(canvas, cam, from, length) {
+    var c = canvas.getContext("2d");
+    var W = canvas.width, H = canvas.height;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = cam.colour;
+    for (var x = 0; x < W; x += 2) {
+      var world = worldOf(cam, from + (x / W) * length);
+      if (world === null) { continue; }
+      var tall = Math.max(1, loud(world) * (H - 6));
+      c.fillRect(x, (H - tall) / 2, 1.4, tall);
+    }
+  }
+
+  // The tick ------------------------------------------------------------------------------------
+  function frame() {
+    var m = now();
+    if (playing && m >= SPAN[1]) { pause(); m = moment; }
+    if (bench && playing && !hand) {
+      var low = bench.centre - bench.len / 2, high = bench.centre + bench.len / 2;
+      if (m >= high || m < low - 0.05) { seek(low); m = low; }
+    }
+    // Zoomed, the window follows the line; while a hand scrubs near an edge
+    // the window slides under it.
+    if (zoom) {
+      var moved = false;
+      if (hand && hand.kind === "scrub") {
+        var box = trackBox();
+        if (pointerX > box.right - 28 && viewFrom < SPAN[1] - zoom) { viewFrom = Math.min(SPAN[1] - zoom, viewFrom + zoom * 0.012); moved = true; }
+        else if (pointerX < box.left + 28 && viewFrom > SPAN[0]) { viewFrom = Math.max(SPAN[0], viewFrom - zoom * 0.012); moved = true; }
+        if (moved) { seek(atX(pointerX)); m = now(); }
+      } else if (!hand && (m < viewFrom || m > viewFrom + zoom)) {
+        viewFrom = clamp(m - zoom * 0.15, SPAN[0], SPAN[1] - zoom);
+        moved = true;
+      }
+      if (moved) { drawStrip(); }
+    }
+    clockBox.textContent = timeOfDay(m, true);
+    screens.forEach(function (one) { paint(one.canvas, one.cam, m); });
+    var at = percent(m);
+    nowLine.style.left = clamp(at, 0, 100) + "%";
+    nowLine.style.visibility = at < -0.5 || at > 100.5 ? "hidden" : "visible";
+    nowLine.classList.toggle("flip", at > 86);
+    tag.textContent = timeOfDay(m, true);
+    if (bench) {
+      var loopAt = document.getElementById("loop-at");
+      if (loopAt) { loopAt.textContent = timeOfDay(bench.centre, true); }
+      var a = document.getElementById("shape-a"), b = document.getElementById("shape-b");
+      if (a && b) {
+        var from = bench.centre - bench.len / 2;
+        paintShape(a, bench.against, from, bench.len);
+        paintShape(b, bench.cam, from, bench.len);
+        var here = clamp(((m - from) / bench.len) * 100, 0, 100) + "%";
+        document.getElementById("now-a").style.left = here;
+        document.getElementById("now-b").style.left = here;
+      }
+    }
+    // The knocks, for the cameras that are heard.
+    heard().forEach(function (one) {
+      var world = worldOf(one.cam, m), was = lastWorld[one.cam.id];
+      if (playing && world !== null && was !== undefined && was !== null && world > was && world - was < 0.5) {
+        SHARP.forEach(function (s) { if (s > was && s <= world) { knock(one.pan); } });
+      }
+      lastWorld[one.cam.id] = world;
+    });
+    window.requestAnimationFrame(frame);
+  }
+
+  drawStage();
+  window.requestAnimationFrame(frame);
+})();
+</script>
+</html>

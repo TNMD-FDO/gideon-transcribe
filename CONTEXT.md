@@ -523,7 +523,7 @@ The time of day, with its date, that an Incident's cameras run on, taken from th
 _Avoid_: timeline, offset, master clock
 
 **Placed**:
-How a camera came to sit where it does on the Incident clock, shown as a pill beside it everywhere: From its clock, checked; From its clock, unchecked; Matched by sound; From its file, unchecked; From its path file (v1.240.0: an in-car unit's path file carries its own clock); Synced by hand; or Not synced yet (the app's guess, from v1.60.0: the file's time, else what the case's clock or the file's name has, else the Incident's start, until Sync on the camera fixes it). Every camera in an Incident is on the Wall; the page's control for a camera's place is **Sync**. Phase 6. Since v1.183.0 a **Surety** word stands beside the pill.
+How a camera came to sit where it does on the Incident clock, shown as a pill beside it everywhere: From its clock, checked; From its clock, unchecked; Matched by sound; From its file, unchecked; From its path file (v1.240.0: an in-car unit's path file carries its own clock); Synced by hand; or Not synced yet (the app's guess, from v1.60.0: the file's time, else what the case's clock or the file's name has, else the Incident's start, until Sync on the camera fixes it). Every camera in an Incident is on the Wall; the page's control for a camera's place is **Sync**, which on a camera's tile opens Sync by hand (v1.255.0). Phase 6. Since v1.183.0 a **Surety** word stands beside the pill.
 _Avoid_: aligned, calibrated, offset
 
 **Surety**:
@@ -702,8 +702,12 @@ The Chronology's one paragraph before the events, up to 2,000 characters, kept o
 _Avoid_: description (that is a Recording's note), summary, introduction
 
 **Sync sheet**:
-The one place syncing is done on the incident page (Phase 6 chapter 5): opened by Sync in the transport, on a tile, or on the Cameras tab; one row per camera with its clock, its place, a tick and its controls; Sync all has the app try each camera in the order that works (its clock checked, its clock unchecked, its path file's clock, the sound against a camera in step, then a person's hand), and a camera the app could not sync says why and shows what to do next (needs a hand).
+The place every camera's syncing is done on the incident page (Phase 6 chapter 5): opened by Sync in the transport or on the Cameras tab (and from a tile until v1.255.0, when a tile's Sync became Sync by hand, which reaches the sheet by Other ways to sync it); one row per camera with its clock, its place, a tick and its controls; Sync all has the app try each camera in the order that works (its clock checked, its clock unchecked, its path file's clock, the sound against a camera in step, then a person's hand), and a camera the app could not sync says why and shows what to do next (needs a hand).
 _Avoid_: auto-sync, calibrate, align, offset, drift
+
+**Sync by hand**:
+Putting one camera of an Incident in step by eye and ear, and the box that does it (v1.255.0, Phase 13 chapter 10), opened by Sync on the camera's tile: the camera beside another that runs at the same time, a few seconds played round and round with both heard, a **sound picture** of each (the loop's stretch of its kept sound, drawn one above the other, the lower one dragged sideways), **Earlier** and **Later** by a second or a tenth, and the bar of that camera alone movable on the strip. A move is only tried until **Keep**, which saves it and leaves the camera Synced by hand; Put it back, Close and Escape leave it where it was. Until v1.255.0 this was four nudges that saved at each press, and a drag of any bar on the strip.
+_Avoid_: nudge, fine-tune, offset, align, calibrate, trim, waveform (that is the viewer's Timeline), jog
 
 **Incident clip**:
 A Clip cut from an Event of an Incident: the event's cameras over its span, the focus camera large or a grid, the Incident clock and the camera ids burned in, the sound from one camera. A Clip like any other on the Clips page, whose Recording is the sound camera's, carrying besides the Incident, the Event, the cameras and the layout so Render again remakes it. Phase 7 chapter 1.

@@ -606,6 +606,12 @@ urlpatterns = [
         incident_pages.lines,
         name="incident-camera-lines",
     ),
+    # A few seconds of a camera's sound, drawn, for Sync by hand (v1.255.0).
+    path(
+        "incident-camera/<uuid:camera_id>/sound",
+        incident_pages.sound,
+        name="incident-camera-sound",
+    ),
     # Gideon on the incident page (Phase 7 chapter 5).
     path(
         "case/<uuid:case_id>/incident/<uuid:incident_id>/chat",

@@ -524,7 +524,8 @@ def test_the_pages_keep_their_rules():
     assert 'addEventListener("ended"' in record and 'endNow("device")' in record
     assert "function sendTheEnd" in record and "function noteTheId" in record
     incident = (STATIC / "incident.js").read_text(encoding="utf-8")
-    assert "if (!isFinite(moved)) { return; }" in incident
+    # The nudges went in v1.255.0; Keep in Sync by hand carries their guard.
+    assert "if (!isFinite(moving.starts_at)) { return; }" in incident
     assert "aboutBox && !aboutBox.hidden" in incident
     upload = (STATIC / "upload.js").read_text(encoding="utf-8")
     assert "byName[index] = one.id" in upload and "findPreviousUploads" in upload
