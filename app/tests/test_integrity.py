@@ -124,6 +124,64 @@ def test_a_paused_live_recording_is_not_dropped_as_abandoned(person, a_case, tmp
     assert not Recording.objects.filter(pk=plain.pk).exists()
 
 
+# 1b. A file waiting its turn is not abandoned ---------------------------------
+
+
+def a_piece(tmp_path, name, recording, *, quiet_minutes=0.0, size=100):
+    (tmp_path / "uploads" / f"{name}.info").write_text(
+        json.dumps({"MetaData": {"recording": str(recording.pk)}}), encoding="utf-8"
+    )
+    pieces = tmp_path / "uploads" / name
+    pieces.write_bytes(b"x" * size)
+    if quiet_minutes:
+        stale = time.time() - quiet_minutes * 60
+        os.utime(pieces, (stale, stale))
+
+
+def test_a_file_waiting_its_turn_is_not_dropped_as_abandoned(person, tmp_path):
+    old = timezone.now() - timedelta(minutes=25)
+    first = a_recording(person, state=MediaState.UPLOADING, title="first")
+    fourth = a_recording(person, state=MediaState.UPLOADING, title="fourth")
+    Recording.objects.filter(pk=fourth.pk).update(batch=first.batch)
+    # Another person's, made as long ago, with nothing sending in its Batch.
+    alone = a_recording(person, state=MediaState.UPLOADING, title="alone")
+    Recording.objects.filter(pk__in=[first.pk, fourth.pk, alone.pk]).update(created=old)
+    # The first file is still arriving; the fourth has not had its turn.
+    a_piece(tmp_path, "aaa", first)
+    assert uploads.drop_abandoned() == 1
+    assert Recording.objects.filter(pk=fourth.pk).exists()
+    assert Recording.objects.filter(pk=first.pk).exists()
+    assert not Recording.objects.filter(pk=alone.pk).exists()
+
+
+def test_a_waiting_file_goes_with_its_batch_once_that_falls_silent(person, tmp_path):
+    old = timezone.now() - timedelta(minutes=25)
+    first = a_recording(person, state=MediaState.UPLOADING, title="first")
+    fourth = a_recording(person, state=MediaState.UPLOADING, title="fourth")
+    Recording.objects.filter(pk=fourth.pk).update(batch=first.batch)
+    Recording.objects.filter(pk__in=[first.pk, fourth.pk]).update(created=old)
+    # The page was closed: the first file stopped growing eleven minutes ago.
+    a_piece(tmp_path, "aaa", first, quiet_minutes=11)
+    assert uploads.drop_abandoned() == 2
+    assert not Recording.objects.filter(pk__in=[first.pk, fourth.pk]).exists()
+
+
+def test_a_finished_file_still_on_disk_speaks_for_its_batch(person, tmp_path):
+    old = timezone.now() - timedelta(minutes=25)
+    first = a_recording(person, state=MediaState.CHECKING, title="first")
+    fourth = a_recording(person, state=MediaState.UPLOADING, title="fourth")
+    Recording.objects.filter(pk=fourth.pk).update(batch=first.batch)
+    Recording.objects.filter(pk__in=[first.pk, fourth.pk]).update(created=old)
+    a_piece(tmp_path, "aaa", first)
+    # A piece naming nothing the app knows changes nothing.
+    (tmp_path / "uploads" / "zzz.info").write_text(
+        json.dumps({"MetaData": {"recording": "not-an-id"}}), encoding="utf-8"
+    )
+    (tmp_path / "uploads" / "zzz").write_bytes(b"x")
+    assert uploads.drop_abandoned() == 0
+    assert Recording.objects.filter(pk=fourth.pk).exists()
+
+
 # 2. The discard leaves a dictation's files -----------------------------------
 
 

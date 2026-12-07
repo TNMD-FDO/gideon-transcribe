@@ -16,6 +16,7 @@ import logging
 import re
 import shutil
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 from http.cookies import SimpleCookie
@@ -245,11 +246,19 @@ def drop_abandoned() -> int:
     started at all because the browser gave up or the person closed the page.
     Both leave a Recording that would otherwise hold its owner's one Batch
     open for ever.
+
+    A file waiting its turn is neither. The page sends three files at a time,
+    so in a large Batch or on a slow line a file can wait more than ten
+    minutes for its first byte, and it used to be dropped here while the page
+    was still sending the files before it; its bytes then arrived for a
+    Recording that was gone. A Recording with nothing on disk is left alone
+    while another upload of its Batch is still arriving.
     """
     from core.recordings import MediaState, Recording
 
     arriving = in_flight()
     cutoff = timezone.now() - SILENCE_ALLOWED
+    sending = _batches_still_sending(arriving)
     dropped = 0
 
     # Never a Live recording (v1.131.0): it is "uploading" from Record until
@@ -265,6 +274,10 @@ def drop_abandoned() -> int:
             # ago is one whose first byte has not arrived yet.
             if recording.created > cutoff:
                 continue
+            # Nor one waiting its turn behind files of its own Batch that
+            # are still arriving.
+            if recording.batch_id in sending:
+                continue
         elif quiet_for < SILENCE_ALLOWED.total_seconds():
             continue
 
@@ -277,6 +290,31 @@ def drop_abandoned() -> int:
         dropped += 1
 
     return dropped
+
+
+def _batches_still_sending(arriving: dict[str, tuple[int, float]]) -> set:
+    """The Batches with an upload that grew inside the ten minutes.
+
+    Whatever state that upload's Recording is in: the pieces growing are what
+    say the page is open and sending.
+    """
+    from core.recordings import Recording
+
+    lively = []
+    for recording, (_received, quiet_for) in arriving.items():
+        if quiet_for >= SILENCE_ALLOWED.total_seconds():
+            continue
+        try:
+            lively.append(uuid.UUID(str(recording)))
+        except ValueError:
+            # A piece naming something that is not a Recording's id says
+            # nothing about any Batch.
+            continue
+    if not lively:
+        return set()
+    return set(
+        Recording.objects.filter(pk__in=lively).values_list("batch_id", flat=True)
+    )
 
 
 def _remove_pieces(recording) -> None:
