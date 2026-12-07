@@ -17,6 +17,43 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.255.1, 2026-12-07
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+An upload the app refuses before it starts says Refused, with the reason,
+and no longer says it is uploading.
+
+- **Why.** An upload over a person's storage space was refused, rightly,
+  but its row went on saying "uploading" for ten minutes with nothing being
+  sent. It also held the person's one batch open for those ten minutes, so
+  a new upload was turned away with "You have a batch in progress". The
+  maintainer met it on 2026-12-07: refused for space, the space raised, and
+  the recording still said it was uploading.
+- **Refused at once.** When the app refuses an upload before a byte
+  arrives (over the storage space, the server low on space, over the size
+  limit, an empty file, too many files in the batch), the recording is
+  marked Refused there and then, with the reason the Upload page showed.
+  Home, My recordings and the case show it as they show any refused
+  upload, with the day it goes by itself and Remove.
+- **The batch is not held.** A refused recording no longer keeps its batch
+  open, so the next upload can start straight away.
+- **Try again still works.** On the Upload page, Try again on a refused
+  line asks the app again. If there is room now, the recording goes back
+  to uploading and the file is sent; if not, it stays Refused with the new
+  reason. If another batch has been started in the meantime, Try again
+  waits for that one to finish.
+- **Two audit rows the specification names are now written:** "upload
+  rejected" at every such refusal, and "quota refused an upload" when the
+  reason is the storage space.
+- **Tried before the release** on a practice recording: refused, shown as
+  Refused on Home, on the batch and in My recordings with its reason. The
+  upload itself was not tried in a browser, since the practice set-up has
+  no upload service; the hook's answers are covered by tests.
+
 ## v1.255.0, 2026-12-03
 
 ```

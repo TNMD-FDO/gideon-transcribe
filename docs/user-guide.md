@@ -491,6 +491,7 @@ For a minute or so during an upgrade you may instead see a plain page saying Gid
 ## When something goes wrong
 
 - **Refused.** The file was over a limit, the app has already got an identical copy of it (the reason names that recording, as a link), or the file itself is unusable. Nothing else in the batch is affected. "This file is incomplete" means a video whose index was never written, which happens when an export from a camera or a surveillance system is copied before it has finished: play it on your own computer, and if it will not play there either, export it again and wait for the export to finish.
+- **Refused for space.** "This batch would go over your storage space" means the file was not sent at all. The recording says Refused straight away, with the reason. Make room, or ask IT to raise your space, then press **Try again** on its line if the Upload page is still open, or upload the file again. Nothing else in the batch is affected.
 - **Failed.** Something went wrong in transcription. **Retry** sends it again. If it fails a second time, tell IT which recording it was.
 - **The transcript is wrong.** Correct the segments, or **Process again** with different settings: a speaker count, a vocabulary, the right language.
 - **The page says transcription is not available.** The transcription service is down or the server is low on space. Your recordings are safe; try again later, or tell IT.

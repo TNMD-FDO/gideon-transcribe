@@ -22,12 +22,13 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from core import settings_store
+from core import audit, settings_store
 from core.models import LoginSession, User
 from core.recordings import Batch, MediaState, Recording, Refusal
 
@@ -41,6 +42,19 @@ QUOTA_WARNING_SHARE = 0.80
 # removed, so an unfinished upload can never hold a person's one Batch open.
 # A closed laptop must not stop somebody uploading tomorrow.
 SILENCE_ALLOWED = timedelta(minutes=10)
+
+
+# What the hook refuses before a byte arrives. A Recording refused for one of
+# these has nothing on disk, so the page's Try again may put it back.
+BEFORE_UPLOAD = frozenset(
+    {
+        Refusal.DISK_FULL,
+        Refusal.TOO_LARGE,
+        Refusal.EMPTY_FILE,
+        Refusal.LIMIT_EXCEEDED,
+        Refusal.QUOTA_EXCEEDED,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -427,6 +441,86 @@ def _reject(message: str, reason_class: str) -> JsonResponse:
     )
 
 
+def refused_before_upload(recording: Recording) -> bool:
+    """Was this Recording refused before a byte of it arrived?"""
+    return (
+        recording.media_state == MediaState.REJECTED
+        and recording.refusal_class in BEFORE_UPLOAD
+        and not recording.sha256
+        and not recording.folder.exists()
+    )
+
+
+def _named(upload: dict, user: User) -> Recording | None:
+    """The Recording an upload says it is for, when it is this person's."""
+    wanted = str((upload.get("MetaData") or {}).get("recording") or "")
+    try:
+        return (
+            Recording.objects.filter(pk=wanted, user=user)
+            .select_related("batch", "case")
+            .first()
+        )
+    except (ValueError, ValidationError):
+        return None
+
+
+def _refuse(recording: Recording, refusal: Refused, *, by: User, size: int) -> None:
+    """A refusal before upload is the Recording's own state (v1.255.1).
+
+    The row was made at the Batch's start and used to go on saying
+    "uploading" for ten minutes after the hook had refused it, holding the
+    person's one Batch open with nothing being sent. It is Rejected here,
+    with the words the browser was given, as chapter 12 says: nothing is
+    kept. The page's Try again may put it back (`_pre_create`).
+    """
+    if recording.media_state == MediaState.UPLOADING:
+        marked = Recording.objects.filter(
+            pk=recording.pk, media_state=MediaState.UPLOADING
+        ).update(
+            media_state=MediaState.REJECTED,
+            refusal_class=refusal.reason_class,
+            failure_message=refusal.message,
+        )
+        if not marked:
+            return
+        _remove_pieces(recording)
+    elif refused_before_upload(recording):
+        # Tried again and refused again: the newer words stand.
+        Recording.objects.filter(
+            pk=recording.pk, media_state=MediaState.REJECTED
+        ).update(refusal_class=refusal.reason_class, failure_message=refusal.message)
+    else:
+        return
+
+    whose = recording.case.owner if recording.case_id else by
+    audit.write(
+        audit.Category.RECORDINGS,
+        "upload rejected",
+        actor=by,
+        outcome=audit.Outcome.FAILURE,
+        reason_class=refusal.reason_class,
+        affected_user=whose if whose.pk != by.pk else None,
+        object_type="recording",
+        object_id=recording.pk,
+        object_label=recording.original_filename,
+        before_upload=True,
+    )
+    if refusal.reason_class == Refusal.QUOTA_EXCEEDED:
+        audit.write(
+            audit.Category.SYSTEM,
+            "quota refused an upload",
+            system="uploads",
+            outcome=audit.Outcome.FAILURE,
+            reason_class=Refusal.QUOTA_EXCEEDED,
+            affected_user=whose,
+            object_type="recording",
+            object_id=recording.pk,
+            size_bytes=size,
+            used_bytes=used_bytes(whose),
+            quota_bytes=quota_bytes(whose),
+        )
+
+
 def _pre_create(event: dict, upload: dict) -> JsonResponse:
     """May this upload start? Asked before a single byte is accepted."""
     session = _session_of(event)
@@ -434,27 +528,53 @@ def _pre_create(event: dict, upload: dict) -> JsonResponse:
         return _reject("Your session has ended. Sign in again.", "no_session")
 
     batch = Batch.unfinished_for(session.user)
+    # The Recording this upload is for was made at the Batch's start, with
+    # its Case, so the space tested is that Case's owner's.
+    recording = _named(upload, session.user)
+    # One the hook refused before a byte arrived is asked about again by the
+    # page's Try again (v1.255.1). Its Batch may have ended with it.
+    again = recording is not None and refused_before_upload(recording)
+    if again:
+        if batch is not None and batch.pk != recording.batch_id:
+            return _reject(
+                Refusal.MESSAGES[Refusal.BATCH_IN_PROGRESS], Refusal.BATCH_IN_PROGRESS
+            )
+        batch = recording.batch
     if batch is None:
         return _reject(
             "There is no batch to upload into. Start again from the Upload page.",
             Refusal.BATCH_IN_PROGRESS,
         )
+    if recording is not None and recording.batch_id != batch.pk:
+        recording = None
 
-    # The Recording this upload is for was made at the Batch's start, with
-    # its Case, so the space tested is that Case's owner's.
-    recording = Recording.objects.filter(
-        pk=(upload.get("MetaData") or {}).get("recording", ""), batch=batch
-    ).first()
+    size = int(upload.get("Size") or 0)
     refusal = check_before_upload(
         session.user,
         batch,
-        int(upload.get("Size") or 0),
+        size,
         # The rows were all made at the Batch's start, this one among them.
         batch.recordings.count(),
         into=recording.case if recording is not None else None,
     )
     if refusal is not None:
+        if recording is not None:
+            _refuse(recording, refusal, by=session.user, size=size)
         return _reject(refusal.message, refusal.reason_class)
+
+    if again:
+        # Uploading again, and made now as the ten-minute rule counts it: a
+        # Recording with nothing on disk is given ten minutes from when it
+        # was made for its first byte, and this one's first byte is only now
+        # on its way.
+        Recording.objects.filter(
+            pk=recording.pk, media_state=MediaState.REJECTED
+        ).update(
+            media_state=MediaState.UPLOADING,
+            refusal_class="",
+            failure_message="",
+            created=timezone.now(),
+        )
 
     return JsonResponse({})
 
