@@ -111,3 +111,41 @@ def test_the_script_keeps_the_six_rules_and_the_old_endpoints():
     )
     template = (HERE / "templates" / "speakers-guided.html").read_text(encoding="utf-8")
     assert "speakers-classic" in template and "type-hint.js" in template
+
+
+def test_done_for_now_is_on_the_top_line_and_leads_back_where_they_came_from(
+    owner, a_case, client
+):
+    # v1.258.0: it was the last thing on the page, below the window's foot on
+    # a laptop, and always opened the recording's page.
+    recording = a_recording(owner, a_case)
+    signed_in(client, owner)
+    page = client.get(f"/recording/{recording.pk}/speakers").content.decode()
+    assert page.count('id="sg-done"') == 1
+    assert page.index('id="sg-done"') < page.index('id="guide"')
+    top = page.split('class="sg-top"')[1].split('id="guide"')[0]
+    foot = page.split('class="sg-foot"')[1]
+    assert "Done for now" in top and "Done for now" not in foot
+    assert f'href="/recording/{recording.pk}"' in top
+    assert "back to the recording" in top
+    # From the case's Speakers tab it goes back to the tab, and says so.
+    page = client.get(f"/recording/{recording.pk}/speakers?from=case").content.decode()
+    top = page.split('class="sg-top"')[1].split('id="guide"')[0]
+    assert f'href="/case/{a_case.pk}?tab=speakers"' in top
+    assert "back to the case&#x27;s Speakers tab" in top
+    assert f'backUrl: "/case/{a_case.pk}?tab=speakers"' in page
+    # The tab's links say where the person came from.
+    tab = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    assert f'href="/recording/{recording.pk}/speakers?from=case"' in tab
+    # In its own window the top line carries Close this window instead.
+    window = client.get(f"/recording/{recording.pk}/window/speakers").content.decode()
+    top = window.split('class="sg-top"')[1].split('id="guide"')[0]
+    assert 'id="sg-done-window"' in top and 'id="sg-done"' not in window
+
+
+def test_from_case_means_nothing_on_a_recording_in_no_case(owner, client):
+    recording = a_recording(owner, None)
+    signed_in(client, owner)
+    page = client.get(f"/recording/{recording.pk}/speakers?from=case").content.decode()
+    top = page.split('class="sg-top"')[1].split('id="guide"')[0]
+    assert f'href="/recording/{recording.pk}"' in top and "back to the recording" in top

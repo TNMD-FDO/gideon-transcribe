@@ -855,7 +855,9 @@ def test_add_path_files_stands_in_the_case_head_on_every_tab(client, person, a_c
             # The Map page (v1.210.0) has it in its own slim row.
             assert "Add path files" in page[: page.index('id="case-map"')]
             continue
-        head = page[: page.index("Add recordings")]
+        # The case head's own Add recordings; from v1.258.0 the rail carries
+        # the same words inside a case, earlier in the page.
+        head = page[: page.index(f'href="/case/{a_case.pk}/add"')]
         assert "Add path files" in head  # to the left of Add recordings
     details = client.get(
         reverse("case", args=[a_case.pk]) + "?tab=details"

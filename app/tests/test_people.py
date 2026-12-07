@@ -341,7 +341,10 @@ def test_the_recordings_to_name_are_a_table_with_who_is_named_so_far(
     assert ">Nobody named 1</button>" in text and ">Partly named 1</button>" in text
     assert 'data-kind="some" data-talk="0" data-left="1"' in text
     assert ">nobody yet</td>" in text and ">Name them</a>" in text
-    assert f'<a href="/recording/{partly.pk}/speakers" title="Partly named">' in text
+    assert (
+        f'<a href="/recording/{partly.pk}/speakers?from=case" title="Partly named">'
+        in text
+    )
 
 
 @pytest.mark.django_db

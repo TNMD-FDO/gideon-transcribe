@@ -79,12 +79,17 @@
   <div class="frame{% if not user.is_authenticated or bare %} no-rail{% endif %}">
     {% if user.is_authenticated and not bare %}
       <nav class="rail" aria-label="Main">
+        {% comment %}The actions (v1.258.0; the drawing phase-13-way-back-upload-my-recordings.html, figure 2): outside a case there is no upload here, since transcripts of some files are Bulk transcription's errand; inside a case the button adds to that case, in the case's own words.{% endcomment %}
+        {% if here_case or dictation %}
         <div class="do">
-          <a class="btn primary" href="{% url 'upload' %}{% if here_case %}?case={{ here_case.pk }}{% endif %}" title="Upload files{% if here_case %} into {{ here_case.name }}{% endif %}">{% icon "upload" %}<span>Upload files</span></a>
+          {% if here_case %}
+            <a class="btn primary" href="{% url 'upload' %}?case={{ here_case.pk }}" title="Add recordings to {{ here_case.name }}">{% icon "upload" %}<span>Add recordings</span></a>
+          {% endif %}
           {% if dictation or live_recording and here_case %}
-            <a class="btn" href="{% url 'record-new' %}{% if here_case %}?case={{ here_case.pk }}{% endif %}" title="Record now{% if here_case %} into {{ here_case.name }}{% endif %}">{% icon "mic" %}<span>Record now</span></a>
+            <a class="btn{% if not here_case %} primary{% endif %}" href="{% url 'record-new' %}{% if here_case %}?case={{ here_case.pk }}{% endif %}" title="Record now{% if here_case %} into {{ here_case.name }}{% endif %}">{% icon "mic" %}<span>Record now</span></a>
           {% endif %}
         </div>
+        {% endif %}
         <div class="grp">Places</div>
         <a class="item{% if page == "home" %} on{% endif %}" href="{% url 'home' %}"{% if page == "home" %} aria-current="page"{% endif %} title="Home: your work, your cases, your team">
           <span class="ico">{% icon "home" %}</span>
@@ -101,9 +106,9 @@
             <span class="words"><b>Cases</b><span class="line">Kept for a matter, after sign-out</span></span>
           </a>
         {% endif %}
-        <a class="item{% if page == "recordings" %} on{% endif %}" href="{% url 'recordings' %}"{% if page == "recordings" %} aria-current="page"{% endif %} title="My recordings: this session only, then gone">
+        <a class="item{% if page == "recordings" %} on{% endif %}" href="{% url 'recordings' %}"{% if page == "recordings" %} aria-current="page"{% endif %} title="My recordings: yours, and in no case">
           <span class="ico">{% icon "recordings" %}</span>
-          <span class="words"><b>My recordings</b><span class="line">This session only, then gone</span></span>
+          <span class="words"><b>My recordings</b><span class="line">Yours, and in no case</span></span>
         </a>
         {% if clips_available %}
           <a class="item{% if page == "clips" %} on{% endif %}" href="{% url 'clips' %}"{% if page == "clips" %} aria-current="page"{% endif %} title="Clips: pieces cut for a hearing">

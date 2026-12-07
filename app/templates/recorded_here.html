@@ -3,15 +3,19 @@
   Recorded here (Phase 3): everything the person recorded from the New
   recording page and kept on its own, newest first, each with Play, Open, the
   memo or summary, Send to, Add to a case, Delete; and, under them, what
-  colleagues have sent. Included by the My recordings page. The wrapper's id
+  colleagues have sent. From v1.258.0 a recording added to a case leaves the
+  list (it stayed, with the case's name under its title, and so was in two
+  places); one line under the list counts those and opens them, each with
+  its case and with Send to and Take back, which live nowhere else. Included by the My recordings page. The wrapper's id
   and its words are what dictations.js reads.
 {% endcomment %}
 <section class="dictations" id="dictations" data-send-words="{{ send_words|join:' ' }}">
   <div class="row mt6">
-    <h2 class="grow m0">Recorded here</h2>
+    <h2 class="m0">Recorded here</h2>
+    <span class="pill ok" title="Kept for as long as the office keeps a case">kept</span>
   </div>
   <p class="muted small" style="margin: 4px 0 12px">
-    Kept for as long as the office keeps a case, counted from the last time each was opened, and yours until you send it to a colleague.
+    Kept for as long as the office keeps a case, counted from the last time each was opened. Yours until you send it to a colleague or add it to a case.
   </p>
     {% if new_id %}
       <p class="notice" id="just-recorded">Recorded. Press play to check it is the right one, then Write the memo or summary and Send to a colleague.</p>
@@ -34,7 +38,6 @@
               <td>
                 <b>{{ row.recording.title }}</b> <span class="pill">{{ row.style }}</span>
                 {% if new_id == row.recording.pk|stringformat:'s' %}<span class="pill ok">Just recorded</span>{% endif %}
-                {% if row.in_case %}<div class="muted small">In the case {{ row.in_case }}</div>{% endif %}
                 {% if row.warned %}<div class="small"><span class="deletes">{{ row.deletes_line }}</span></div>{% endif %}
                 {% if row.line.state == "failed" %}
                   <div class="small failed-line">{{ row.line.says }}</div>
@@ -70,7 +73,7 @@
                 {% if row.ready %}<a href="{% url 'viewer' row.recording.pk %}" class="btn small">Open</a>{% endif %}
                 <button type="button" class="btn small send-to" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Send to</button>
                 <button type="button" class="btn small ghost rename-recording" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Rename</button>
-                {% if row.ready and not row.in_case %}
+                {% if row.ready %}
                   <button type="button" class="btn small ghost move" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Add to a case</button>
                 {% endif %}
                 <button type="button" class="btn small ghost danger delete-dictation" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Delete</button>
@@ -82,6 +85,39 @@
     {% else %}
       {% url 'record-new' as record_url %}
       {% include "empty.html" with icon="mic" title="Nothing recorded here yet" line="A dictation, a meeting, or a call, recorded in the browser; the transcript comes back finished with the memo or summary one click away." action="Record now" action_url=record_url %}
+    {% endif %}
+
+    {% if in_a_case %}
+      <details class="made-in-case" id="made-in-case"{% if new_in_a_case %} open{% endif %}>
+        <summary>{{ in_a_case|length }} recording{{ in_a_case|length|pluralize }} you made {{ in_a_case|length|pluralize:"is,are" }} in a case</summary>
+        <table class="tbl" id="cased-dictations">
+          <thead><tr><th>Title</th><th>In the case</th><th>When</th><th>Length</th><th>Sent to</th><th></th></tr></thead>
+          <tbody>
+            {% for row in in_a_case %}
+              <tr data-recording="{{ row.recording.pk }}"{% if new_id == row.recording.pk|stringformat:'s' %} class="new"{% endif %}>
+                <td><b>{{ row.recording.title }}</b> <span class="pill">{{ row.style }}</span></td>
+                <td>{% if row.case_url %}<a href="{{ row.case_url }}">{{ row.in_case }}</a>{% else %}{{ row.in_case }}{% endif %}</td>
+                <td class="muted">{{ row.recording.created|date:"d M Y H:i" }}</td>
+                <td class="muted">{{ row.length }}</td>
+                <td class="small sent-cell">
+                  {% for share in row.sent_to %}
+                    <div class="row gap6">
+                      <span>{{ share.person.shown_name }}{% if share.attached %} <span class="muted">(file attached)</span>{% endif %}</span>
+                      <button type="button" class="ghost tiny take-back" data-recording="{{ row.recording.pk }}" data-share="{{ share.pk }}" data-name="{{ share.person.shown_name }}">Take back</button>
+                    </div>
+                  {% empty %}
+                    <span class="muted">nobody yet</span>
+                  {% endfor %}
+                </td>
+                <td class="acts">
+                  {% if row.ready %}<a href="{% url 'viewer' row.recording.pk %}" class="btn small">Open</a>{% endif %}
+                  <button type="button" class="btn small send-to" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Send to</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
     {% endif %}
 
     {% if received %}

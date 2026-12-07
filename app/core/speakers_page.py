@@ -476,6 +476,15 @@ def context(request: HttpRequest, recording: Recording, *, in_window: bool) -> d
     transcript = page["transcript"]
     made = cards(transcript, page["speakers"]) if transcript is not None else []
     named = sum(1 for one in made if one["named"])
+    # The way back (v1.258.0): to where the person came from. The case's
+    # Speakers tab sends them here with ?from=case, and Done for now, and the
+    # last step's Finish, take them back to it; otherwise the recording's page.
+    from_tab = bool(recording.case_id) and request.GET.get("from") == "case"
+    back_url = (
+        reverse("case", args=[recording.case_id]) + "?tab=speakers"
+        if from_tab
+        else reverse("viewer", args=[recording.pk])
+    )
     return {
         "page": "viewer",
         "in_window": in_window,
@@ -485,7 +494,10 @@ def context(request: HttpRequest, recording: Recording, *, in_window: bool) -> d
         "named": named,
         "total": len(made),
         "fold_small": len(made) > MANY,
-        "back_url": reverse("viewer", args=[recording.pk]),
+        "back_url": back_url,
+        "back_words": (
+            "back to the case's Speakers tab" if from_tab else "back to the recording"
+        ),
         # The case bar (v1.171.0): under the recording's tab, never in a window.
         "case_bar": (
             case_bar.bar(

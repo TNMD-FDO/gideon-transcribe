@@ -153,10 +153,9 @@
           </div>
         {% endfor %}
       {% else %}
-        {% url 'upload' as upload_url %}
-        {% include "empty.html" with compact=True icon="upload" title="Nothing uploaded this session" line="Upload files or record here; they are listed until you sign out or put them in a case." action="Upload files" action_url=upload_url %}
-        {% comment %}The one change to Home for Bulk transcription (v1.173.0): a sentence where a newcomer is looking for it.{% endcomment %}
-        <p class="muted small empty-line">Just want transcripts of some files? <a href="{% url 'bulk' %}">Bulk transcription</a> is made for that.</p>
+        {% comment %}Upload files left Home in v1.258.0: transcripts of some files are Bulk transcription's errand, and files for a case are added from the case.{% endcomment %}
+        {% url 'bulk' as bulk_url %}
+        {% include "empty.html" with compact=True icon="upload" title="Nothing here this session" line="Files put through Bulk transcription are listed here until you sign out or put them in a case." action="Bulk transcription" action_url=bulk_url %}
       {% endif %}
       {% if recorded_here %}
         <p class="muted small empty-line"><a href="{% url 'recordings' %}#recorded-here">{{ recorded_here }} recorded here</a></p>

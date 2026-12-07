@@ -531,7 +531,10 @@ def home(request: HttpRequest) -> HttpResponse:
     session = pages._with_their_state(
         lifecycle.in_the_workspace(user).order_by("-created")
     )
-    recorded_here = dictation.mine(user).count() if dictation.on() else 0
+    # What they recorded and keep in no case, as My recordings lists it (v1.258.0).
+    recorded_here = (
+        dictation.mine(user).filter(case__isnull=True).count() if dictation.on() else 0
+    )
     clips = clip_pages.my_clips(user) if settings_store.get("clips_available") else []
     rendering = (
         Clip.objects.filter(recording__user=user, state=RenderState.RENDERING).count()

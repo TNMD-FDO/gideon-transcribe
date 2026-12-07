@@ -17,13 +17,19 @@
       {% endif %}
     </div>
 
+    {% if not someone_elses %}
+      {% comment %}One rule for the page (v1.258.0; the drawing's figure 3): it lists what is in no case.{% endcomment %}
+      <p class="muted small mine-lead">What is yours and in no case. A recording you put in a case is listed with the case.</p>
+    {% endif %}
     {% if recorded_here %}
       <span id="recorded-here"></span>
       {% include "recorded_here.html" %}
     {% endif %}
 
     <div class="row" style="margin-top: {% if recorded_here %}30px{% else %}0{% endif %}">
-      <h2 class="grow m0">Uploaded this session</h2>
+      <h2 class="m0">Uploaded this session</h2>
+      <span class="pill warn" title="Gone when you sign out, unless added to a case">gone at sign-out</span>
+      <span class="grow"></span>
       {% if not someone_elses %}
         {% if recordings %}
           <button type="button" class="btn ghost danger clear-recordings">Clear my recordings</button>
@@ -148,8 +154,8 @@
       {% if someone_elses %}
         {% include "empty.html" with icon="upload" title="No recordings" line="This person has nothing in their workspace at the moment." %}
       {% else %}
-        {% url 'upload' as upload_url %}
-        {% include "empty.html" with icon="upload" title="Nothing uploaded this session" line="Upload files and they are transcribed here, listed until you sign out or put them in a case." action="Upload files" action_url=upload_url %}
+        {% url 'bulk' as bulk_url %}
+        {% include "empty.html" with icon="upload" title="Nothing uploaded this session" line="Files put through Bulk transcription are listed here until you sign out or put them in a case." action="Bulk transcription" action_url=bulk_url %}
       {% endif %}
     {% endif %}
   </div>

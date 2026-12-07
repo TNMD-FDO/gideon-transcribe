@@ -96,7 +96,12 @@ def test_a_finished_batch_is_the_download_and_the_rail_says_ready(person, client
 def test_home_points_a_newcomer_at_the_place(person, client):
     signed_in(client, person)
     home = client.get(reverse("home")).content.decode()
-    assert '<a href="/bulk">Bulk transcription</a> is made for that.' in home
+    # v1.258.0: with Upload files gone from Home, the empty This session
+    # part offers Bulk transcription as its one action.
+    assert "Nothing here this session" in home
+    assert "Files put through Bulk transcription are listed here" in home
+    assert 'href="/bulk"' in home.split("Nothing here this session")[1][:900]
+    assert "Nothing uploaded this session" not in home
 
 
 def test_the_brand_mark_is_the_six_bars_everywhere_it_lives(person, client):

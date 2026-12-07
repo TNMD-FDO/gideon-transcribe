@@ -104,10 +104,15 @@ def test_the_rail_on_every_page(client, ana, cases_on):
     ):
         page = client.get(where).content.decode()
         assert '<nav class="rail" aria-label="Main">' in page, where
-        assert 'href="/upload"' in page and "Upload files" in page, where
+        # No upload among the rail's actions outside a case (v1.258.0):
+        # transcripts of some files are Bulk transcription's errand.
+        rail = page.split('<nav class="rail" aria-label="Main">')[1].split("</nav>")[0]
+        assert "/upload" not in rail and "Upload files" not in rail, where
+        assert "Add recordings" not in rail, where
         assert "Your work, your cases, your team" in page
         assert "Kept for a matter, after sign-out" in page
-        assert "This session only, then gone" in page
+        assert "Yours, and in no case" in page
+        assert "This session only, then gone" not in page
     home_page = client.get(reverse("home")).content.decode()
     assert 'aria-current="page"' in home_page
     assert home_page.index('aria-current="page"') < home_page.index("Your work, your")
@@ -124,6 +129,10 @@ def test_the_actions_carry_the_case_a_person_is_inside(client, ana, cases_on):
     case = Case.objects.create(owner=ana, name="Stop")
     page = client.get(reverse("case", args=[case.pk])).content.decode()
     assert f'href="/upload?case={case.pk}"' in page
+    # Inside a case the rail's upload is the case's own words (v1.258.0).
+    rail = page.split('<nav class="rail" aria-label="Main">')[1].split("</nav>")[0]
+    assert "<span>Add recordings</span>" in rail and "Upload files" not in rail
+    assert 'title="Add recordings to Stop"' in rail
     # Live recording without Record now: Record only inside a case.
     assert f'href="/record/new?case={case.pk}"' in page
     assert 'href="/record/new"' not in client.get(reverse("home")).content.decode()

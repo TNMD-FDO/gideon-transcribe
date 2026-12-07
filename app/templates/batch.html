@@ -42,7 +42,8 @@
       <div class="quiet-row">
         <button type="button" class="btn clear-recordings"
                 data-batch="{{ batch.pk }}">Done with these</button>
-        <a href="{% url 'upload' %}" class="btn">Upload more</a>
+        {% comment %}v1.258.0: more for the same case goes into the case; with no case, more files are Bulk transcription's.{% endcomment %}
+        {% if case %}<a href="{% url 'upload' %}?case={{ case.id }}" class="btn">Add more to this case</a>{% else %}<a href="{% url 'bulk' %}" class="btn">Bulk transcription</a>{% endif %}
       </div>
     </div>
 

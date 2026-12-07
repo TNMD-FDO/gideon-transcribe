@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three tidies: the way back from Speakers, Upload files off Home, My recordings in one place</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5; --accent-ink: #ffffff;
+  --ok: #27683f; --ok-soft: #e4f2e9; --warn: #9a5b06; --warn-soft: #fbefd9;
+  --danger: #b3261e; --danger-soft: #f9e4e2;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .mono { font-family: var(--mono); }
+.grow { flex: 1; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 20px 160px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .intro li { color: var(--muted); max-width: 120ch; }
+.intro p { margin: 6px 0; } .intro b { color: var(--text); }
+h2.fig { font-size: var(--t-heading); margin: 40px 0 4px; }
+p.say { color: var(--muted); max-width: 125ch; margin: 4px 0; } p.say b { color: var(--text); }
+.frame { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); padding: 16px 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05); overflow-x: auto; }
+table.says { display: block; overflow-x: auto; }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 130ch; }
+.note b { color: var(--text); }
+.btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; text-decoration: none; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--accent); }
+.btn.danger { color: var(--danger); border-color: transparent; background: transparent; }
+.btn:hover { border-color: var(--accent); }
+.btn.big { min-height: 36px; padding: 0 14px; }
+.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 9px; font-size: var(--t-small); font-weight: 500; background: var(--surface-2); white-space: nowrap; line-height: 1.5; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); } .pill.warn { color: var(--warn); background: var(--warn-soft); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 3px 12px; font-size: var(--t-small); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.ctl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 10px 0 0; font-size: var(--t-small); color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-size: var(--t-small); box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 20; max-width: 80ch; }
+table.says { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); margin-top: 10px; max-width: 130ch; }
+table.says th, table.says td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.says th { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+/* Figure 1: the guided Speakers page. */
+.sg { display: flex; flex-direction: column; gap: 10px; }
+.sg-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sg-top .where { font-size: var(--t-small); color: var(--muted); }
+.sg-guide { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); align-items: center; }
+.sg-guide .acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; align-items: center; }
+.sg-guide p { margin: 0; font-size: var(--t-small); }
+.chip { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 0 9px; font-size: var(--t-small); background: var(--surface); margin-left: 4px; }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); }
+.sg-desk { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.sg-desk > div { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 12px; min-height: 150px; font-size: var(--t-small); color: var(--muted); }
+.sg-foot { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); font-size: var(--t-small); }
+.sg-foot .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.was { outline: 2px dashed var(--danger); outline-offset: 3px; }
+
+/* Figure 2: the rail and Home. */
+.shell { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+.rail { background: var(--surface-2); padding: 12px 10px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--line); min-height: 330px; }
+.rail .btn { justify-content: center; min-height: 32px; }
+.rail .grp { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 4px 2px; }
+.rail .item { padding: 5px 8px; border-radius: var(--radius); font-size: var(--t-small); }
+.rail .item b { display: block; font-size: var(--t-body); font-weight: 600; }
+.rail .item.on { background: var(--accent-soft); }
+.rail .item span { color: var(--muted); }
+.page { padding: 14px 16px; }
+.page h3 { margin: 0 0 8px; font-size: var(--t-heading); }
+.sect { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 10px 12px; margin-top: 10px; }
+.sect .head { display: flex; align-items: center; gap: 8px; }
+.empty { text-align: center; padding: 14px 8px 8px; color: var(--muted); font-size: var(--t-small); }
+.empty b { display: block; color: var(--text); font-size: var(--t-body); margin-bottom: 2px; }
+.empty .btn { margin-top: 8px; }
+.casehead { display: flex; align-items: center; gap: 10px; }
+
+/* Figure 3: My recordings. */
+table.tbl { width: 100%; border-collapse: collapse; font-size: var(--t-small); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+table.tbl th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); }
+table.tbl td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.tbl td.acts { text-align: right; white-space: nowrap; }
+table.tbl td.acts .btn { margin-left: 4px; }
+.part-head { display: flex; align-items: center; gap: 10px; margin: 18px 0 2px; }
+.part-head h3 { margin: 0; font-size: var(--t-heading); }
+.life { margin: 0 0 8px; }
+.incase { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.incase > button { width: 100%; text-align: left; border: 0; background: none; padding: 9px 12px; font-size: var(--t-small); color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.incase .list { padding: 0 12px 10px; }
+.incase .row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 9rem auto; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--t-small); }
+.under { display: block; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Three tidies: the way back from Speakers, Upload files off Home, My recordings in one place</h1>
+    <p>A drawing to judge before anything is built. Every name, title and figure here is <b>made up</b>. The controls work: press them. Each figure says what happens today, what is proposed, and what is left for you to say.</p>
+  </div>
+
+  <!-- ================= Figure 1 ================= -->
+  <h2 class="fig">Figure 1. Manage speakers: Done for now where you can see it</h2>
+  <p class="say"><b>Today.</b> Done for now is the last thing on the page, at the right end of the bar under the player. On a laptop screen (1366 by 768) it sits 824 pixels down, below the bottom of the window, so it is not seen without scrolling. It always goes to the recording's own page, even when you came from the case's Speakers tab by <b>Name them</b>.</p>
+  <p class="say"><b>Proposed.</b> Done for now moves to the top line, beside the recording's name, where the eye starts. It says where it will take you, and it takes you back to where you came from.</p>
+  <div class="ctl">
+    <span>Show:</span>
+    <span class="seg" id="f1-when"><button data-v="today">Today</button><button data-v="new" class="on">Proposed</button></span>
+    <span>You came from:</span>
+    <span class="seg" id="f1-from"><button data-v="tab" class="on">the case's Speakers tab</button><button data-v="rec">the recording's page</button></span>
+  </div>
+  <div class="frame">
+    <div class="sg">
+      <div class="sg-top">
+        <span class="muted small">Speakers of</span> <b>Call_0412_made_up</b>
+        <span class="grow"></span>
+        <span class="where" id="f1-where"></span>
+        <button class="btn" id="f1-done-top">Done for now</button>
+      </div>
+      <div class="sg-guide">
+        <div><b class="small">Step 1 of 2 · Who is speaking</b> <span class="muted small">Voice 1 of 4 · 0 named</span> <span class="chip on">Speaker 1</span><span class="chip">Speaker 2</span><span class="chip">Speaker 3</span><span class="chip">Speaker 4</span></div>
+        <div class="acts"><button class="btn quiet">Undo</button><button class="btn" id="f1-back">Back</button><button class="btn primary big">Next voice</button></div>
+        <p>Listen to this voice, then say who it is. Skip it if you are not sure; you can come back.</p>
+      </div>
+      <div class="sg-desk">
+        <div><b>Speaker 1</b> · 6 lines, 34 s talking<br><br>Who is this? (the question, as today)</div>
+        <div>This voice's lines, in the call (as today)</div>
+      </div>
+      <div class="sg-foot">
+        <button class="btn">Play</button><span class="mono">0:00 / 2:11</span><span class="bar"></span>
+        <button class="btn">Tools</button>
+        <button class="btn" id="f1-done-foot">Done for now</button>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>Two things to say.</b> (1) The step button beside it is called <b>Back</b> and means "the step before", which is easy to take for "back to where I was". The drawing leaves it as it is; if you want it renamed <b>Previous</b>, say so. (2) When the page is opened in its own window, the button already reads <b>Close this window</b>; it would move to the same place at the top.</p>
+
+  <!-- ================= Figure 2 ================= -->
+  <h2 class="fig">Figure 2. Upload files leaves Home</h2>
+  <p class="say"><b>Today.</b> The blue <b>Upload files</b> button is at the top of the column on the left of every page, and Home's "This session" part offers it again when nothing has been uploaded. It opens the Upload page, where files can go into a case or into no case at all.</p>
+  <p class="say"><b>Proposed.</b> Outside a case there is no Upload files button: transcripts of some files are <b>Bulk transcription</b>'s job. Inside a case the button stays, because there it means "add to this case", and it takes the same words as the case's own button, <b>Add recordings</b>. Both open the same page as today.</p>
+  <div class="ctl">
+    <span>Show:</span>
+    <span class="seg" id="f2-when"><button data-v="today">Today</button><button data-v="new" class="on">Proposed</button></span>
+    <span>You are:</span>
+    <span class="seg" id="f2-where"><button data-v="home" class="on">on Home</button><button data-v="case">inside a case</button></span>
+  </div>
+  <div class="frame">
+    <div class="shell">
+      <div class="rail">
+        <button class="btn primary" id="f2-upload"></button>
+        <button class="btn" id="f2-record">Record now</button>
+        <div class="grp">Places</div>
+        <div class="item" id="f2-home"><b>Home</b><span>Your work, your cases, your team</span></div>
+        <div class="item"><b>Bulk transcription</b><span>Files in, transcripts out, nothing kept</span></div>
+        <div class="item" id="f2-cases"><b>Cases</b><span>Kept for a matter, after sign-out</span></div>
+        <div class="item"><b>My recordings</b><span id="f2-mine-line"></span></div>
+      </div>
+      <div class="page" id="f2-page"></div>
+    </div>
+  </div>
+  <table class="says">
+    <tr><th>Also changes with it</th><th>Today</th><th>Proposed</th></tr>
+    <tr><td>Home, "This session", when empty</td><td>"Nothing uploaded this session" with an <b>Upload files</b> button</td><td>"Nothing here this session" with a <b>Bulk transcription</b> button</td></tr>
+    <tr><td>My recordings, when empty</td><td>the same <b>Upload files</b> button</td><td>the same <b>Bulk transcription</b> button</td></tr>
+    <tr><td>Bulk transcription's settings sentence</td><td>"A case or a recording type: use Upload files."</td><td>"To keep them in a case, open the case and press Add recordings."</td></tr>
+    <tr><td>A finished batch's page</td><td><b>Upload more</b></td><td>in a case: <b>Add more to this case</b>; in no case: <b>Bulk transcription</b></td></tr>
+    <tr><td>The Upload page opened with no case</td><td>reached from the button</td><td>still at its address and still working, but nothing points at it</td></tr>
+  </table>
+  <p class="note"><b>One thing is lost, and it is yours to weigh.</b> Bulk transcription has no <b>recording type</b> (jail call, interview and the rest). Today a person can upload a jail call into no case and still say its type; after this change the type can only be said when adding to a case. If that matters, the type picker could be added to Bulk transcription's settings as a later piece. <b>The other way to do this</b> is to take the button away inside a case too, since the case's header already has Add recordings; the drawing keeps it because it is there on every page of a case, not only the Recordings tab.</p>
+
+  <!-- ================= Figure 3 ================= -->
+  <h2 class="fig">Figure 3. My recordings: a recording is listed in one place</h2>
+  <p class="say"><b>Today.</b> A recording you made here and then added to a case stays in the Recorded here list, with "In the case ..." in small grey words under its title, and it is in the case as well. An upload moved to a case already leaves this page (since v1.86.1); a recording made here does not. And the column on the left says of the whole page "This session only, then gone", which is true of its second part and not of its first.</p>
+  <p class="say"><b>Proposed.</b> One rule for both parts: <b>this page lists what is yours and in no case.</b> Add a recording to a case and it leaves the list, with a line saying where it went. So that "where did it go" always has an answer, one line under the list counts the recordings you made that now live in a case; a press opens them, each with its case. Each part says how long it is kept, in the same place.</p>
+  <div class="ctl">
+    <span>Show:</span>
+    <span class="seg" id="f3-when"><button data-v="today">Today</button><button data-v="new" class="on">Proposed</button></span>
+    <span class="muted">In Proposed, press <b>Add to a case</b> on a row, then the line under the table.</span>
+  </div>
+  <div class="frame">
+    <div class="page" style="padding:0">
+      <div class="casehead"><h3 style="margin:0;font-size:var(--t-title)">My recordings</h3></div>
+      <p class="muted small" id="f3-lead" style="margin:2px 0 0"></p>
+
+      <div class="part-head"><h3>Recorded here</h3><span class="pill ok" id="f3-kept">kept</span></div>
+      <p class="muted small life" id="f3-life1"></p>
+      <table class="tbl" id="f3-mine">
+        <thead><tr><th>Title</th><th>When</th><th>Length</th><th>Memo or summary</th><th>Sent to</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="incase" id="f3-incase" hidden>
+        <button id="f3-incase-press"></button>
+        <div class="list" id="f3-incase-list" hidden></div>
+      </div>
+
+      <div class="part-head"><h3>Uploaded this session</h3><span class="pill warn" id="f3-gone">gone at sign-out</span></div>
+      <p class="muted small life">Files put through Bulk transcription. They stay until you sign out, or 8 hours after you stop working. Add one to a case to keep it.</p>
+      <table class="tbl">
+        <thead><tr><th>Recording</th><th>State</th><th>Length</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>Voicemail_0412_made_up</b></td><td><span class="pill ok">Ready</span></td><td class="mono">00:00:48</td><td class="muted">7 Dec, 4:42 p.m.</td><td class="acts"><button class="btn">Open</button><button class="btn">Move to case</button></td></tr>
+          <tr><td><b>Interview_room_2_made_up</b></td><td><span class="pill ok">Ready</span></td><td class="mono">00:21:07</td><td class="muted">7 Dec, 4:42 p.m.</td><td class="acts"><button class="btn">Open</button><button class="btn">Move to case</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <table class="says">
+    <tr><th>What</th><th>Today</th><th>Proposed</th></tr>
+    <tr><td>A recording made here, then added to a case</td><td>stays in Recorded here with "In the case ..." under its title</td><td>leaves the list; counted in "N recordings you made are in a case", which opens them with their case</td></tr>
+    <tr><td>Send to a colleague, and Take back, for one that is in a case</td><td>on its row in Recorded here</td><td>on its row in the opened "in a case" list, so nothing is lost</td></tr>
+    <tr><td>The line for My recordings in the column on the left</td><td>"This session only, then gone"</td><td>"Yours, and in no case"</td></tr>
+    <tr><td>How long each part is kept</td><td>a sentence under each heading, worded differently</td><td>a pill beside each heading (kept, gone at sign-out) and one sentence under it</td></tr>
+    <tr><td>What a case shows</td><td colspan="2">unchanged: the recording is in the case's Recordings tab either way</td></tr>
+  </table>
+  <p class="note"><b>Left for you to say.</b> Whether the "in a case" line is wanted at all: without it the page is simpler still, and the recording is found in its case; with it, a person who recorded something last month and cannot remember the case can still find it from here. The drawing keeps it, closed until pressed.</p>
+</div>
+
+<script>
+function $(id) { return document.getElementById(id); }
+function toast(words) {
+  var old = document.querySelector(".toast"); if (old) { old.remove(); }
+  var t = document.createElement("div"); t.className = "toast"; t.textContent = words; document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 4200);
+}
+function seg(id, then) {
+  var box = $(id);
+  box.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) { return; }
+    [].forEach.call(box.children, function (one) { one.classList.toggle("on", one === b); });
+    then();
+  });
+}
+function val(id) { return $(id).querySelector(".on").dataset.v; }
+
+/* Figure 1. */
+function drawOne() {
+  var isNew = val("f1-when") === "new", fromTab = val("f1-from") === "tab";
+  $("f1-done-top").hidden = !isNew; $("f1-where").hidden = !isNew;
+  $("f1-done-foot").hidden = isNew;
+  $("f1-done-foot").classList.toggle("was", !isNew);
+  $("f1-where").textContent = fromTab ? "back to the case's Speakers tab" : "back to the recording";
+}
+$("f1-done-top").addEventListener("click", function () {
+  toast(val("f1-from") === "tab"
+    ? "Leaves at this step and opens the case's Speakers tab, where Name them was pressed. The page brings you back to this step next time."
+    : "Leaves at this step and opens the recording's page. The page brings you back to this step next time.");
+});
+$("f1-done-foot").addEventListener("click", function () { toast("Today: always opens the recording's page, wherever you came from."); });
+$("f1-back").addEventListener("click", function () { toast("Back is the step before, not the way out. It is as today."); });
+seg("f1-when", drawOne); seg("f1-from", drawOne); drawOne();
+
+/* Figure 2. */
+function drawTwo() {
+  var isNew = val("f2-when") === "new", inCase = val("f2-where") === "case";
+  var up = $("f2-upload");
+  up.hidden = isNew && !inCase;
+  up.textContent = isNew ? "Add recordings" : "Upload files";
+  up.title = inCase ? "Into Harbour Lane (made up)" : "";
+  $("f2-record").classList.toggle("primary", isNew && !inCase);
+  $("f2-home").classList.toggle("on", !inCase); $("f2-cases").classList.toggle("on", inCase);
+  $("f2-mine-line").textContent = isNew ? "Yours, and in no case" : "This session only, then gone";
+  var page = $("f2-page");
+  if (inCase) {
+    page.innerHTML = '<div class="casehead"><h3 style="margin:0">Harbour Lane (made up)</h3><span class="grow"></span><button class="btn primary" id="f2-add">Add recordings</button></div>'
+      + '<p class="muted small">Recordings 8 · Search · Notes · Clips · Speakers · Details</p>'
+      + '<div class="sect"><span class="muted small">The case\'s recordings (as today). ' + (isNew
+        ? 'The button on the left reads <b>Add recordings</b>, the same words and the same page as the one above.'
+        : 'The button on the left reads Upload files and the one above reads Add recordings; both open the same page.') + '</span></div>';
+  } else {
+    page.innerHTML = '<h3>Good evening</h3>'
+      + '<div class="sect"><div class="head"><b>Cases</b><span class="grow"></span><button class="btn">New case</button></div><p class="muted small" style="margin:6px 0 0">Every case you can open (as today).</p></div>'
+      + '<div class="sect"><div class="head"><b>This session</b><span class="grow"></span><button class="btn quiet">My recordings</button></div>'
+      + (isNew
+        ? '<div class="empty"><b>Nothing here this session</b>Files put through Bulk transcription are listed here until you sign out or put them in a case.<br><button class="btn" id="f2-act">Bulk transcription</button></div>'
+        : '<div class="empty"><b>Nothing uploaded this session</b>Upload files or record here; they are listed until you sign out or put them in a case.<br><button class="btn primary" id="f2-act">Upload files</button><br><span>Just want transcripts of some files? <a href="#">Bulk transcription</a> is made for that.</span></div>')
+      + '</div>';
+  }
+}
+$("f2-upload").addEventListener("click", function () {
+  toast(val("f2-where") === "case" ? "Opens the Upload page with this case chosen, as today." : "Today: opens the Upload page, for a case or for no case.");
+});
+$("f2-page").addEventListener("click", function (e) {
+  if (e.target.id === "f2-add") { toast("Opens the Upload page with this case chosen, as today."); }
+  if (e.target.id === "f2-act") { toast(val("f2-when") === "new" ? "Opens Bulk transcription." : "Today: opens the Upload page."); }
+});
+seg("f2-when", drawTwo); seg("f2-where", drawTwo); drawTwo();
+
+/* Figure 3. */
+var MINE = [
+  { title: "Dictation, plea letter (made up)", when: "7 Dec 2026 15:10", len: "02:14", memo: "Open the memo", sent: "", incase: "" },
+  { title: "Meeting with the investigator (made up)", when: "5 Dec 2026 10:02", len: "31:40", memo: "Write the summary", sent: "Pat Example", incase: "" },
+  { title: "Call with the clerk (made up)", when: "2 Dec 2026 09:15", len: "06:51", memo: "Open the memo", sent: "", incase: "Harbour Lane (made up)" },
+  { title: "Client interview, part one (made up)", when: "28 Nov 2026 14:30", len: "48:02", memo: "Open the summary", sent: "Sam Example", incase: "Harbour Lane (made up)" },
+  { title: "Scene notes, dictated (made up)", when: "21 Nov 2026 16:44", len: "04:09", memo: "Open the memo", sent: "", incase: "Quarry Road (made up)" }
+];
+var open = false;
+function drawThree() {
+  var isNew = val("f3-when") === "new";
+  $("f3-lead").textContent = isNew ? "What is yours and in no case. A recording you put in a case is listed with the case." : "";
+  $("f3-kept").hidden = !isNew; $("f3-gone").hidden = !isNew;
+  $("f3-life1").textContent = isNew
+    ? "Kept for as long as the office keeps a case, counted from the last time each was opened. Yours until you send it to a colleague or add it to a case."
+    : "Kept for as long as the office keeps a case, counted from the last time each was opened, and yours until you send it to a colleague.";
+  var body = $("f3-mine").querySelector("tbody"); body.innerHTML = "";
+  MINE.forEach(function (one, i) {
+    if (isNew && one.incase) { return; }
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td><b>" + one.title + "</b>" + (one.incase ? '<span class="under">In the case ' + one.incase + "</span>" : "") + "</td>"
+      + '<td class="muted">' + one.when + '</td><td class="mono">' + one.len + "</td>"
+      + '<td><button class="btn">' + one.memo + "</button></td>"
+      + "<td>" + (one.sent ? one.sent + ' <button class="btn quiet">Take back</button>' : '<span class="muted">nobody yet</span>') + "</td>"
+      + '<td class="acts"><button class="btn">Open</button><button class="btn">Send to</button>'
+      + (one.incase ? "" : '<button class="btn" data-move="' + i + '">Add to a case</button>') + '<button class="btn danger">Delete</button></td>';
+    body.appendChild(tr);
+  });
+  var away = MINE.filter(function (one) { return one.incase; });
+  $("f3-incase").hidden = !isNew || !away.length;
+  $("f3-incase-press").textContent = away.length + " recording" + (away.length === 1 ? "" : "s") + " you made " + (away.length === 1 ? "is" : "are") + " in a case";
+  var list = $("f3-incase-list"); list.hidden = !open; list.innerHTML = "";
+  away.forEach(function (one) {
+    var row = document.createElement("div"); row.className = "row";
+    row.innerHTML = "<span><b>" + one.title + '</b><span class="under">' + one.when + " · " + one.len + "</span></span>"
+      + '<span>in <a href="#">' + one.incase + "</a></span>"
+      + "<span>" + (one.sent ? "sent to " + one.sent : '<span class="muted">not sent</span>') + "</span>"
+      + '<span><button class="btn">Open</button> <button class="btn">Send to</button>' + (one.sent ? ' <button class="btn quiet">Take back</button>' : "") + "</span>";
+    list.appendChild(row);
+  });
+}
+$("f3-mine").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-move]"); if (!b) { return; }
+  if (val("f3-when") !== "new") { toast("Today: the row stays here after the move, with the case's name under its title."); return; }
+  var one = MINE[Number(b.dataset.move)];
+  one.incase = "Harbour Lane (made up)";
+  drawThree();
+  toast('"' + one.title + '" is in Harbour Lane now, and is listed with the case. It is counted in the line under this list.');
+});
+$("f3-incase-press").addEventListener("click", function () { open = !open; drawThree(); });
+seg("f3-when", drawThree); drawThree();
+</script>
+</html>

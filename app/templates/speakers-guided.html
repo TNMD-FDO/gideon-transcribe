@@ -19,6 +19,17 @@
     <div class="sg-top">
       <div class="sg-title"><span class="muted small">Speakers of</span> <b>{{ recording.title }}</b></div>
       {% if is_someone_elses %}{% if recording.case_id %}{% include "admin-pill.html" with owner=recording.user what="case" %}{% else %}{% include "admin-pill.html" with owner=recording.user what="recording" %}{% endif %}{% endif %}
+      {% comment %}The way back, on the top line (v1.258.0; the drawing phase-13-way-back-upload-my-recordings.html, figure 1): it was the last thing on the page, below the window's foot on a laptop, and it says where it goes.{% endcomment %}
+      {% if cards %}
+        <span class="grow"></span>
+        {% if in_window %}
+          <span class="small muted" id="sg-win-state"></span>
+          <button type="button" class="small" id="sg-done-window" title="Close this window; the recording's page is where you left it">Close this window</button>
+        {% else %}
+          <span class="small muted" id="sg-back-words">{{ back_words }}</span>
+          <a class="btn small" id="sg-done" href="{{ back_url }}" title="Leave the page at this step; it brings you back here">Done for now</a>
+        {% endif %}
+      {% endif %}
     </div>
 
     {% comment %}The no-type line (v1.147.1; one include since v1.149.0): why the check read the words alone, with the type picker right here.{% endcomment %}
@@ -71,12 +82,6 @@
             {% if not in_window %}<button type="button" class="small ghost" id="sg-window" data-href="{{ window_url }}">Open in a window</button>{% endif %}
           </div>
         </details>
-        {% if in_window %}
-          <span class="small muted" id="sg-win-state"></span>
-          <button type="button" class="small" id="sg-done-window" title="Close this window; the recording's page is where you left it">Close this window</button>
-        {% else %}
-          <a class="button small" id="sg-done" href="{{ back_url }}" title="Leave the page at this step; it brings you back here">Done for now</a>
-        {% endif %}
       </div>
     {% endif %}
   </div>

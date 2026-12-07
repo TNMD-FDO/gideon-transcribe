@@ -271,7 +271,7 @@ Home's section of what colleagues did in the Cases the person shares (v1.215.0, 
 _Avoid_: feed, activity stream, notifications, timeline (that is the viewer's), inbox, wall
 
 **Rail**:
-The column down the left of every page, from v1.86.0: the two actions at its top, Upload files and Record now (with the Record now setting on, or inside a Case with Live recording on), each carrying the Case the person is inside; then the places, each with its icon, its name and one line saying what it is for (Home "Your work, your cases, your team" from v1.215.0, "What is running, and what needs you" until then; Bulk transcription "Files in, transcripts out, nothing kept" (from v1.173.0); Cases "Kept for a matter, after sign-out"; My recordings "This session only, then gone"; Clips "Pieces cut for a hearing"; Panel "Settings, status, people"; Help "The guide, at this page"). The place the person is on is lit; an action is not a place and lights nothing. It folds to icons on a narrow window and on the incident page. The top bar keeps the brand, the person's name, Sign out and the theme.
+The column down the left of every page, from v1.86.0: the actions at its top, each carrying the Case the person is inside: Add recordings, inside a Case only (from v1.258.0; until then Upload files, on every page), and Record now (with the Record now setting on, or inside a Case with Live recording on); then the places, each with its icon, its name and one line saying what it is for (Home "Your work, your cases, your team" from v1.215.0, "What is running, and what needs you" until then; Bulk transcription "Files in, transcripts out, nothing kept" (from v1.173.0); Cases "Kept for a matter, after sign-out"; My recordings "Yours, and in no case" (from v1.258.0; "This session only, then gone" until then); Clips "Pieces cut for a hearing"; Panel "Settings, status, people"; Help "The guide, at this page"). The place the person is on is lit; an action is not a place and lights nothing. It folds to icons on a narrow window and on the incident page. The top bar keeps the brand, the person's name, Sign out and the theme.
 _Avoid_: sidebar, menu, nav, top bar (for the places)
 
 **Ready to download**:
@@ -287,7 +287,7 @@ Where sign-in landed from v1.29.0 to v1.85.2: one question, what do you want to 
 _Avoid_: the old word for Home
 
 **Recorded here**:
-The first part of the My recordings page, with the Record now setting on: everything the person recorded from the New recording page and kept on its own, newest first, each with Play, Open, the memo or summary, Send to, Add to a case, Delete; and under them what colleagues have sent, "Sent to you". Kept for as long as the office keeps a case. Phase 3. It was a tab of its own, called Record, and before that Dictations, each for one release.
+The first part of the My recordings page, with the Record now setting on: everything the person recorded from the New recording page and kept on its own, newest first, each with Play, Open, the memo or summary, Send to, Add to a case, Delete; and under them what colleagues have sent, "Sent to you". Kept for as long as the office keeps a case. From v1.258.0 a recording added to a Case leaves the list (it stayed, with the Case's name under its title), and one line under the list, "N recordings you made are in a case", opens those with their Case, Send to and Take back. Phase 3. It was a tab of its own, called Record, and before that Dictations, each for one release.
 _Avoid_: Record tab, Dictations page (the earlier names), recorder
 
 **Record now**:

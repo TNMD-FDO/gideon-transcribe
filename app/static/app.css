@@ -2480,6 +2480,8 @@ details.inline[open] summary::after { content: ": "; }
 /* The guided Speakers page (v1.148.0; the drawing phase-5-speakers-page-redesign.html): the guide, the question, its context, the foot. */
 .sg { display: flex; flex-direction: column; gap: 10px; }
 .sg-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* The way back on the top line (v1.258.0) lines up with the guide's own buttons under it. */
+.sg-top { padding-right: 14px; }
 .sg-title b { font-size: var(--t-large, 1.1em); }
 .sg-guide { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); align-items: center; }
 .sg-where { grid-column: 1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: var(--t-small); }
@@ -2673,6 +2675,12 @@ details.menu .menu-body form.row { margin: 0; }
 .person-card .chain-list li { grid-template-columns: 10.5rem minmax(0, 1fr) auto; align-items: center; }
 .person-card .heard-body li span:not(.t):not(.pill) { color: inherit; font-family: inherit; font-size: inherit; }
 .person-card .heard-body li .pill { font-family: var(--sans); font-size: var(--t-label); line-height: 18px; justify-self: start; }
+/* My recordings in one place (v1.258.0): the lead, and the line that opens
+   what the person recorded and then added to a case. */
+.mine-lead { margin: 0 0 10px; }
+.made-in-case { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.made-in-case > summary { cursor: pointer; padding: 9px 12px; font-size: var(--t-small); color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.made-in-case > table.tbl { margin: 0; border-top: 1px solid var(--line); }
 .to-name { margin-top: 20px; }
 .to-name .explain { margin: 0 0 8px; max-width: 110ch; }
 table.to-name-tbl { table-layout: fixed; font-size: var(--t-small); }

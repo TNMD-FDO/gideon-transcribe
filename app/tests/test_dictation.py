@@ -405,3 +405,59 @@ def test_the_digest_carries_the_dictations_block(ana, ben, monkeypatch, quiet_ta
     assert "Dictations deleting soon:" in body
     assert f"- {recording.title}: deletes in 3 days unless opened" in body
     assert "- (none)" in body
+
+
+# One place for a recording (v1.258.0) --------------------------------------------
+
+
+def test_a_recording_added_to_a_case_leaves_the_list_and_is_counted_under_it(
+    ana, ben, client
+):
+    # Until v1.258.0 a recording made here and added to a case stayed in
+    # Recorded here with the case's name under its title, and was in the case
+    # as well: in two places.
+    from core.cases import Case
+
+    settings_store.set_to("folder_management", True)
+    case = Case.objects.create(owner=ana, name="Harbour Lane")
+    kept = a_dictation(ana)
+    kept.title = "Dictation kept on its own"
+    kept.save()
+    moved = a_dictation(ana)
+    moved.title = "Dictation that went to a case"
+    moved.case = case
+    moved.save()
+    share = DictationShare.objects.create(recording=moved, person=ben, sent_by=ana)
+    signed_in(client, ana)
+    page = client.get(reverse("recordings")).content.decode()
+    assert "What is yours and in no case." in page
+    listed = page.split('id="my-dictations"')[1].split("</table>")[0]
+    assert "Dictation kept on its own" in listed
+    assert "Dictation that went to a case" not in listed
+    assert "In the case Harbour Lane" not in page
+    # One line under the list counts it, and opens it with its case; Send to
+    # and Take back are kept there, since they live nowhere else.
+    assert "1 recording you made is in a case</summary>" in page
+    fold = page.split('id="cased-dictations"')[1].split("</table>")[0]
+    assert "Dictation that went to a case" in fold
+    assert f'<a href="/case/{case.pk}">Harbour Lane</a>' in fold
+    assert f'data-share="{share.pk}"' in fold and "Take back" in fold
+    assert f'class="btn small send-to" data-recording="{moved.pk}"' in fold
+    assert "Add to a case" not in fold and "Delete" not in fold
+    # Each part says how long it is kept, beside its heading.
+    assert ">kept</span>" in page and ">gone at sign-out</span>" in page
+    # Home counts what is in no case, as the page lists it.
+    home = client.get(reverse("home")).content.decode()
+    assert "1 recorded here" in home
+    # The case lists it either way.
+    assert (
+        "Dictation that went to a case"
+        in client.get(reverse("case", args=[case.pk])).content.decode()
+    )
+
+
+def test_nothing_in_a_case_shows_no_line(ana, client):
+    a_dictation(ana)
+    signed_in(client, ana)
+    page = client.get(reverse("recordings")).content.decode()
+    assert 'id="made-in-case"' not in page and "in a case</summary>" not in page

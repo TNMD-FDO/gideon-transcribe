@@ -108,8 +108,25 @@ def _row(recording: Recording, viewer, mine: bool) -> dict:
 
 
 def tab_context(request) -> dict:
-    """What "Recorded here" on the My recordings page needs."""
-    mine = [_row(one, request.user, True) for one in dictation.mine(request.user)]
+    """What "Recorded here" on the My recordings page needs.
+
+    The list is what the person recorded and keeps in no case; what they
+    recorded and then added to a case is listed with the case, and counted in
+    one line under the list that opens them (v1.258.0: until then a recording
+    added to a case stayed in the list as well, and so was in two places).
+    """
+    rows = [_row(one, request.user, True) for one in dictation.mine(request.user)]
+    mine = [row for row in rows if not row["recording"].case_id]
+    in_a_case = [row for row in rows if row["recording"].case_id]
+    if in_a_case:
+        # A link to the case only where the person may still open it.
+        theirs = set(cases.cases_for(request.user).values_list("pk", flat=True))
+        for row in in_a_case:
+            case_id = row["recording"].case_id
+            row["case_url"] = (
+                reverse("case", args=[case_id]) if case_id in theirs else ""
+            )
+    new_id = request.GET.get("new", "")
     received = [
         {**_row(share.recording, request.user, False), "share": share}
         for share in dictation.sent_to(request.user)
@@ -117,9 +134,12 @@ def tab_context(request) -> dict:
     ]
     return {
         "mine": mine,
+        "in_a_case": in_a_case,
         "received": received,
-        # The recording just made, marked on top so the person finds it.
-        "new_id": request.GET.get("new", ""),
+        # The recording just made, marked on top so the person finds it; one
+        # made straight into a case opens the line that lists it.
+        "new_id": new_id,
+        "new_in_a_case": any(str(row["recording"].pk) == new_id for row in in_a_case),
         "by_email": dictation.by_email(),
         "send_words": (
             dictation.SEND_WORDS_WITH_FILE

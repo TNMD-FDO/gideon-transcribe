@@ -548,7 +548,7 @@
                 <div class="bar" title="{{ needs.done }} of {{ needs.recordings }} recording{{ needs.recordings|pluralize }} {{ needs.recordings|pluralize:"has,have" }} every speaker named"><i style="width: {{ needs.percent }}%"></i></div>
                 <div class="w">{% if needs.unnamed_recordings == 1 %}{{ needs.unnamed_voices }} unnamed speaker{{ needs.unnamed_voices|pluralize }} on it, {{ needs.unnamed_minutes }} min of talk.{% else %}{{ needs.unnamed_voices }} unnamed speakers between them, counted recording by recording: one person heard on forty recordings counts forty times. It is not a count of people.{% endif %}</div>
                 <div class="to">
-                  <a class="btn tiny primary" href="{% url 'speakers' needs.first_unnamed.pk %}" title="{{ needs.first_unnamed.title }}: the most talk among them">Name the next one</a>
+                  <a class="btn tiny primary" href="{% url 'speakers' needs.first_unnamed.pk %}?from=case" title="{{ needs.first_unnamed.title }}: the most talk among them">Name the next one</a>
                   <a class="btn tiny" href="#to-name">See the list</a>
                 </div>
               </div>
@@ -558,7 +558,7 @@
                 <div class="n">{{ needs.waiting }} sound{{ needs.waiting|pluralize:"s," }} like someone</div>
                 <div class="w">waiting to be decided on {{ needs.waiting|pluralize:"its call,their calls" }}</div>
                 <div class="to">
-                  {% with w=needs.waiting_rows.0 %}{% if w %}<a class="btn tiny" href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}" title="{{ w.recording.title }}, {{ w.speaker }}">Decide {{ needs.waiting|pluralize:"it,the first" }}</a>{% endif %}{% endwith %}
+                  {% with w=needs.waiting_rows.0 %}{% if w %}<a class="btn tiny" href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}&amp;from=case" title="{{ w.recording.title }}, {{ w.speaker }}">Decide {{ needs.waiting|pluralize:"it,the first" }}</a>{% endif %}{% endwith %}
                   {% if people_counts.waiting %}<button type="button" class="btn tiny" data-filter-press="waiting" data-filter-in="people">Show who</button>{% endif %}
                 </div>
               </div>
@@ -567,7 +567,7 @@
               <div class="need alarm">
                 <div class="n">{{ alarm.speaker }} on {{ alarm.recording.title|truncatechars:24 }}</div>
                 <div class="w">is {{ alarm.person }} by the case rule, but does not sound like them. Nothing is renamed.</div>
-                <div class="to"><a class="btn tiny" href="{% url 'speakers' alarm.recording.pk %}?pick={{ alarm.speaker|urlencode }}">Hear it on that call</a></div>
+                <div class="to"><a class="btn tiny" href="{% url 'speakers' alarm.recording.pk %}?pick={{ alarm.speaker|urlencode }}&amp;from=case">Hear it on that call</a></div>
               </div>
             {% endfor %}
             {% if two_channel_count %}
@@ -798,7 +798,7 @@
                           {% if v.waiting|length > 8 %}<input type="search" class="find" placeholder="Find among {{ v.waiting|length }}" aria-label="Find a call" autocomplete="off">{% else %}<b class="small">Calls that sound like them</b>{% endif %}
                           <ul>
                             {% for w in v.waiting %}
-                              <li data-find="{{ w.recording.title|lower }}"><a href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}" title="Open {{ w.recording.title }}'s Speakers page at {{ w.speaker }}">{{ w.recording.title }}</a><span>{{ w.speaker }}</span><span class="pill{% if w.rating == "high" %} ok{% else %} warn{% endif %}">{{ w.rating }}</span><span class="t">{% if w.others %}{{ w.others }} other{{ w.others|pluralize }} claim{{ w.others|pluralize:"s," }} it{% endif %}</span></li>
+                              <li data-find="{{ w.recording.title|lower }}"><a href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}&amp;from=case" title="Open {{ w.recording.title }}'s Speakers page at {{ w.speaker }}">{{ w.recording.title }}</a><span>{{ w.speaker }}</span><span class="pill{% if w.rating == "high" %} ok{% else %} warn{% endif %}">{{ w.rating }}</span><span class="t">{% if w.others %}{{ w.others }} other{{ w.others|pluralize }} claim{{ w.others|pluralize:"s," }} it{% endif %}</span></li>
                             {% endfor %}
                           </ul>
                           <p class="muted small m0">Each is decided on its call's Speakers page; a press on a call opens it at that speaker.</p>
@@ -843,11 +843,11 @@
                   <tbody>
                     {% for one in to_name %}
                       <tr data-kind="{% if one.named %}some{% else %}none{% endif %}" data-talk="{{ one.minutes }}" data-left="{{ one.left }}" data-find="{{ one.recording.title|lower }} {{ one.named|join:" "|lower }}">
-                        <td class="title"><a href="{% url 'speakers' one.recording.pk %}" title="{{ one.recording.title }}">{{ one.recording.title }}</a></td>
+                        <td class="title"><a href="{% url 'speakers' one.recording.pk %}?from=case" title="{{ one.recording.title }}">{{ one.recording.title }}</a></td>
                         <td class="named{% if not one.named %} muted{% endif %}"{% if one.named %} title="{{ one.named|join:", " }}"{% endif %}>{% if one.named %}{{ one.named|join:", " }}{% else %}nobody yet{% endif %}</td>
                         <td class="left">{{ one.left }} speaker{{ one.left|pluralize }}</td>
                         <td class="talk muted">{{ one.minutes }} min</td>
-                        <td class="acts"><a class="btn tiny" href="{% url 'speakers' one.recording.pk %}">Name them</a></td>
+                        <td class="acts"><a class="btn tiny" href="{% url 'speakers' one.recording.pk %}?from=case">Name them</a></td>
                       </tr>
                     {% endfor %}
                   </tbody>

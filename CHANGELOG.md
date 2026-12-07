@@ -17,6 +17,58 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.258.0, 2026-12-07
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Three tidies: the way back from Manage speakers is at the top of the page,
+Upload files is gone from Home, and My recordings lists a recording in one
+place.
+
+- **Done for now is where you can see it.** On the Speakers page it was the
+  last thing on the page, under the player; on a laptop screen that is
+  below the bottom of the window. It is now at the top right, beside the
+  recording's name, with a few words saying where it goes. It takes you
+  back to where you came from: the case's Speakers tab if you pressed Name
+  them (or any other link) there, otherwise the recording's page, which is
+  where it always went before. The step button called Back is unchanged.
+- **Upload files leaves Home.** Outside a case there is no Upload files
+  button in the column on the left any more. Transcripts of some files are
+  Bulk transcription's job, and files for a matter are added from its
+  case. Inside a case the button stays and reads **Add recordings**, the
+  same words as the case's own button; both open the same page as before.
+  Home's "This session" part, when empty, offers Bulk transcription. A
+  finished batch's page offers **Add more to this case** or **Bulk
+  transcription** where it said Upload more.
+- **What this takes away.** A recording type (jail call, interview and the
+  rest) can now only be given when adding to a case; Bulk transcription
+  has no type picker. The Upload page with no case still works at its
+  address, but nothing points at it.
+- **My recordings lists a recording in one place.** A recording you made
+  here and then added to a case used to stay in Recorded here, with the
+  case's name in small words under its title, and was in the case as
+  well. It now leaves the list, as an upload moved to a case always has.
+  One line under the list says, for example, "3 recordings you made are
+  in a case"; a press opens them with their case, Open, Send to and Take
+  back, so nothing is lost and a recording can still be found from here.
+- **Each part says how long it is kept.** A small label beside each
+  heading: **kept** for Recorded here, **gone at sign-out** for Uploaded
+  this session. The column on the left now describes My recordings as
+  "Yours, and in no case"; it said "This session only, then gone", which
+  was true of only half the page. Home's "N recorded here" counts the
+  same list the page shows.
+- **Checked.** New tests cover each change. Walked locally with made-up
+  recordings at 1366 by 768 (the Speakers page in both themes, and at
+  2560 wide; the rest in the dark theme): Done for now sits 132 pixels
+  down where it sat 824, and leads back to the case's Speakers tab; the column shows Record now alone on Home and Add
+  recordings inside a case; My recordings lists three recordings on their
+  own and opens two under "2 recordings you made are in a case". Not seen
+  on screen: Home's empty "This session" part (the practice account has an
+  upload); a test covers it.
+
 ## v1.257.1, 2026-12-07
 
 ```
