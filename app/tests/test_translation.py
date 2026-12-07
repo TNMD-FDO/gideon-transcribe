@@ -222,15 +222,17 @@ def test_an_unreadable_window_is_lost_and_a_missing_line_is_counted(
     admin, tmp_path, settings, monkeypatch
 ):
     engine_on(monkeypatch)
-    # Both rounds unreadable: nothing written, the run done with its count.
-    engine_translating(monkeypatch, answers=["not json", "not json"])
+    # Every pass unreadable (one window, one small window, then the three
+    # lines alone): nothing written, the run done with its count and why.
+    asked = engine_translating(monkeypatch, answers=["not json"] * 5)
     recording = a_spanish_call(admin, tmp_path, settings)
     transcript = recording.transcript
     row = translation.queue_run(recording)
     translation.run(row.pk)
     row.refresh_from_db()
-    assert row.state == assistant.DONE
+    assert row.state == assistant.DONE and len(asked) == 5
     assert row.reason_class == translation.LINES_MISSING and row.lines_missing == 3
+    assert row.left_why == {translation.UNREADABLE: 3}
     said, tone = translation.words(transcript)
     assert said == "English for 3 lines not written · Translate again"
     assert tone == "danger"
@@ -241,6 +243,227 @@ def test_an_unreadable_window_is_lost_and_a_missing_line_is_counted(
     # Translate again queues once more.
     again = translation.again(recording, by=admin)
     assert again is not None and again.how == "again"
+
+
+# A long Recording's lines are all written (v1.256.0) ----------------------------------
+
+
+def many_lines(count: int) -> tuple:
+    """A made-up call of short lines in Spanish, as an interview runs."""
+    return tuple(
+        (4.0 * index, "Marisol" if index % 2 else "Esteban", f"Sí, la {index}.", "es")
+        for index in range(count)
+    )
+
+
+def numbers_asked(window_text: str) -> list[int]:
+    return [one["n"] for one in english_for(window_text)]
+
+
+def engine_answering(monkeypatch, how):
+    """The engine answering as `how(numbers, call)` says: a list of the
+    answer's lines, or a (text, finish reason) pair for a cut answer. Keeps
+    each call's asked numbers and the room its answer was given."""
+    calls: list[dict] = []
+
+    def complete(messages, **options):
+        numbers = numbers_asked(messages[-1]["content"])
+        calls.append({"numbers": numbers, "room": options["max_completion_tokens"]})
+        told = how(numbers, len(calls))
+        text, finish = (
+            told if isinstance(told, tuple) else (json.dumps({"lines": told}), "stop")
+        )
+        return {
+            "text": text,
+            "finish_reason": finish,
+            "model": "qwen-chat",
+            "input_tokens": 10,
+            "output_tokens": 10,
+        }
+
+    monkeypatch.setattr(engine, "complete", complete)
+    return calls
+
+
+def english_of(numbers) -> list[dict]:
+    return [{"n": one, "english": f"English of line {one}"} for one in numbers]
+
+
+def test_the_answers_room_counts_the_wrapping_of_every_line():
+    # Thirty lines of one word: the words are a few tokens, the answer's
+    # wrapping of them many times that. Twice the words alone, as it was
+    # sized before, sat on the floor and cut the answer off.
+    short = [
+        prompts.Line(number=index, segment_id=index, start=0.0, speaker="A", text="Sí.")
+        for index in range(1, 31)
+    ]
+    words_alone = 2 * prompts.tokens("\n".join(one.text for one in short))
+    room = translation.answer_room(short)
+    assert words_alone < translation.ANSWER_FLOOR_TOKENS
+    assert room >= 30 * translation.WRAP_TOKENS > translation.ANSWER_FLOOR_TOKENS
+    # One long line: twice its words and its wrapping, over the floor.
+    long = [prompts.Line(1, 1, 0.0, "A", "palabra " * 400)]
+    assert translation.answer_room(long) == (
+        2 * prompts.tokens(long[0].text) + translation.WRAP_TOKENS
+    )
+
+
+def test_a_window_holds_thirty_lines_at_most_in_even_parts():
+    assert [len(one) for one in translation.in_parts(list(range(70)), 30)] == [
+        24,
+        23,
+        23,
+    ]
+    assert translation.in_parts(list(range(30)), 30) == [list(range(30))]
+    assert [len(one) for one in translation.in_parts(list(range(9)), 8)] == [5, 4]
+    assert translation.in_parts([1, 2, 3], 0) == [[1, 2, 3]]
+    lines = [
+        prompts.Line(number=index, segment_id=index, start=0.0, speaker="A", text="Sí.")
+        for index in range(1, 71)
+    ]
+    cut = translation.windows(lines, {one.segment_id for one in lines}, 4000, 30)
+    assert [len(one["asked"]) for one in cut] == [24, 23, 23]
+    # The context is the three lines either side, never an asked line.
+    assert [one.number for one in cut[1]["context"]] == [22, 23, 24, 48, 49, 50]
+
+
+def test_a_cut_answer_is_kept_as_far_as_it_went_and_the_rest_asked_again(
+    admin, tmp_path, settings, monkeypatch
+):
+    engine_on(monkeypatch)
+    seen: list[int] = []
+
+    def how(numbers, call):
+        seen.append(Translation.objects.get().lines_written)
+        if call == 1:
+            # Out of room after ten lines, in the middle of the eleventh.
+            whole = json.dumps({"lines": english_of(numbers[:10])})
+            return whole[:-2] + ', {"n": ' + str(numbers[10]) + ', "engl', "length"
+        return english_of(numbers)
+
+    calls = engine_answering(monkeypatch, how)
+    recording = a_spanish_call(admin, tmp_path, settings, lines=many_lines(70))
+    transcript = recording.transcript
+    row = translation.queue_run(recording)
+    translation.run(row.pk)
+    row.refresh_from_db()
+    assert row.state == assistant.DONE and row.reason_class == ""
+    assert row.lines == 70 and row.lines_written == 70 and row.lines_missing == 0
+    assert row.left_why == {} and not translation.awaits_any(transcript)
+    # Three windows of the first pass, then the fourteen lines the cut
+    # answer never reached, in two small windows.
+    assert [len(one["numbers"]) for one in calls] == [24, 23, 23, 7, 7]
+    assert all(
+        one["room"] >= len(one["numbers"]) * translation.WRAP_TOKENS for one in calls
+    )
+    assert row.windows == 3 and row.windows_done == 3
+    # The count the pages read moved as each window landed, in both passes.
+    assert seen == [0, 10, 33, 56, 63]
+    call = Row.objects.filter(event="AI assistant call").order_by("-at").first()
+    assert call.details["cut"] == 1 and call.details["passes"] == 2
+    assert call.details["missing"] == 0 and call.details["left_why"] == {}
+
+
+def test_a_line_the_engine_skips_is_asked_for_alone(
+    admin, tmp_path, settings, monkeypatch
+):
+    engine_on(monkeypatch)
+
+    def how(numbers, call):
+        # Two lines run together under the first one's number, as a model
+        # does with a sentence across lines: the second is never answered
+        # until it is asked for alone.
+        if len(numbers) > 1:
+            return english_of(numbers[:-1])
+        return english_of(numbers)
+
+    calls = engine_answering(monkeypatch, how)
+    recording = a_spanish_call(admin, tmp_path, settings, lines=many_lines(20))
+    row = translation.queue_run(recording)
+    translation.run(row.pk)
+    row.refresh_from_db()
+    assert [len(one["numbers"]) for one in calls] == [20, 1]
+    assert row.state == assistant.DONE and row.lines_missing == 0
+    assert row.lines_written == 20 and row.left_why == {}
+    call = Row.objects.filter(event="AI assistant call").order_by("-at").first()
+    assert call.details["passes"] == 2 and call.details["cut"] == 0
+
+
+def test_what_is_still_left_is_counted_by_why(admin, tmp_path, settings, monkeypatch):
+    engine_on(monkeypatch)
+
+    def how(numbers, call):
+        # One line never answered, one given no English, one given far too
+        # much to be a translation, whatever the window.
+        out = []
+        for one in numbers:
+            if one == 3:
+                continue
+            english = "" if one == 5 else f"English of line {one}"
+            if one == 7:
+                english = "far too long " * 40
+            out.append({"n": one, "english": english})
+        return out
+
+    calls = engine_answering(monkeypatch, how)
+    recording = a_spanish_call(admin, tmp_path, settings, lines=many_lines(12))
+    transcript = recording.transcript
+    row = translation.queue_run(recording)
+    translation.run(row.pk)
+    row.refresh_from_db()
+    # Every line, then the three left in one small window, then each alone.
+    assert [len(one["numbers"]) for one in calls] == [12, 3, 1, 1, 1]
+    assert row.state == assistant.DONE
+    assert row.reason_class == translation.LINES_MISSING
+    assert row.lines_written == 9 and row.lines_missing == 3
+    assert row.left_why == {
+        translation.SKIPPED: 1,
+        translation.EMPTY: 1,
+        translation.TOO_LONG: 1,
+    }
+    assert len(translation.to_do(transcript)) == 3
+    call = Row.objects.filter(event="AI assistant call").order_by("-at").first()
+    assert call.details["passes"] == 3 and call.details["left_why"] == row.left_why
+    assert "English of" not in json.dumps(call.details)
+
+
+def test_the_pass_a_line_at_a_time_is_for_a_few_lines_only(
+    admin, tmp_path, settings, monkeypatch
+):
+    engine_on(monkeypatch)
+    calls = engine_answering(monkeypatch, lambda numbers, call: ("not json", "stop"))
+    count = translation.ALONE_AT_MOST + 5
+    recording = a_spanish_call(admin, tmp_path, settings, lines=many_lines(count))
+    row = translation.queue_run(recording)
+    translation.run(row.pk)
+    row.refresh_from_db()
+    # Two windows, then six small ones, and no forty-five calls of one line.
+    assert [len(one["numbers"]) for one in calls] == [23, 22, 8, 8, 8, 7, 7, 7]
+    assert row.state == assistant.DONE and row.lines_missing == count
+    assert row.left_why == {translation.UNREADABLE: count}
+
+
+def test_a_window_too_much_for_the_engine_goes_as_two_halves(
+    admin, tmp_path, settings, monkeypatch
+):
+    engine_on(monkeypatch)
+    calls = engine_answering(monkeypatch, lambda numbers, call: english_of(numbers))
+    real_fits = prompts.fits
+
+    def fits(*texts, **options):
+        # An engine with a small window: five lines and their answer fit.
+        if len(numbers_asked(texts[-1])) > 5:
+            return False
+        return real_fits(*texts, **options)
+
+    monkeypatch.setattr(prompts, "fits", fits)
+    recording = a_spanish_call(admin, tmp_path, settings, lines=many_lines(12))
+    row = translation.queue_run(recording)
+    translation.run(row.pk)
+    row.refresh_from_db()
+    assert [len(one["numbers"]) for one in calls] == [3, 3, 3, 3]
+    assert row.state == assistant.DONE and row.lines_missing == 0
+    assert row.windows == 4 and row.windows_done == 4
 
 
 def test_the_run_waits_for_the_engine_and_a_problem_fails_it(

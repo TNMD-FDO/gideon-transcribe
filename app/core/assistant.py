@@ -618,6 +618,9 @@ class Translation(models.Model):
     lines = models.IntegerField(default=0)
     lines_written = models.IntegerField(default=0)
     lines_missing = models.IntegerField(default=0)
+    # Why the lines still missing were last left out, counted by reason
+    # (v1.256.0): {"skipped": 2, "empty": 1}. Counts only, never a line.
+    left_why = models.JSONField(default=dict, blank=True)
     windows = models.IntegerField(default=0)
     windows_done = models.IntegerField(default=0)
     # The time expectation (v1.95.0), noted at the ask and stamped at the start.

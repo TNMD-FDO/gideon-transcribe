@@ -54,6 +54,27 @@ READY_SHOWS_FOR = dt.timedelta(hours=1)
 ANSWER_FLOOR_TOKENS = 600
 # A window is cut at this share of the engine's window at most.
 WINDOW_SHARE = 4
+# The answer wraps every line: its number, the two names, the quotes and the
+# comma. On the office's engine that came to about 24 tokens a line, whatever
+# the line's length (measured 2026-12-07), which is three times the words of
+# a short line. Room for it is left a line at a time, with a margin.
+WRAP_TOKENS = 40
+# The passes of a run, each the most lines a window holds: every line first,
+# then what was left in small windows, then what is still left a line at a
+# time. Thirty lines a window is one answer every half minute or so, which
+# is what moves the percentage on the pages (v1.256.0).
+PASSES = (30, 8, 1)
+# The last pass costs a call a line: it is for a few stubborn lines, and is
+# not run over more than this many.
+ALONE_AT_MOST = 40
+
+# Why a line was left out of an answer, as the run counts it; never a word.
+CUT = "cut"  # the answer ran out of room before reaching the line
+UNREADABLE = "unreadable"  # the whole answer could not be read
+SKIPPED = "skipped"  # the answer left the line's number out
+EMPTY = "empty"  # the answer gave the line no English
+TOO_LONG = "too_long"  # the English was far longer than a translation
+NOT_REACHED = "not_reached"  # the run never asked for it
 
 
 # What a line reads as -----------------------------------------------------------------
@@ -261,33 +282,67 @@ def numbered(transcript) -> list[prompts.Line]:
     return prompts.lines_of(transcript, spoken=True)
 
 
-def windows(lines: list[prompts.Line], asked_ids: set, budget: int) -> list[dict]:
-    """The windows over the lines to write, each within the budget, each
-    carrying up to CONTEXT_LINES lines either side for the sentence to read
-    whole. A window is {"asked": [Line], "context": [Line]}."""
+def window_of(lines: list[prompts.Line], asked_here: list[prompts.Line]) -> dict:
+    """One window: the lines asked for, and up to CONTEXT_LINES lines either
+    side of them for the sentence to read whole."""
+    by_index = {one.segment_id: index for index, one in enumerate(lines)}
+    first = by_index[asked_here[0].segment_id]
+    last = by_index[asked_here[-1].segment_id]
+    inside = {one.segment_id for one in asked_here}
+    before = [
+        one
+        for one in lines[max(0, first - CONTEXT_LINES) : first]
+        if one.segment_id not in inside
+    ]
+    after = [
+        one
+        for one in lines[last + 1 : last + 1 + CONTEXT_LINES]
+        if one.segment_id not in inside
+    ]
+    return {"asked": asked_here, "context": before + after}
+
+
+def windows(
+    lines: list[prompts.Line], asked_ids: set, budget: int, most: int = 0
+) -> list[dict]:
+    """The windows over the lines to write, each within the budget and of
+    `most` lines at most (0 for any number), each carrying up to
+    CONTEXT_LINES lines either side for the sentence to read whole. A window
+    is {"asked": [Line], "context": [Line]}."""
     wanted_lines = [one for one in lines if one.segment_id in asked_ids]
     if not wanted_lines:
         return []
-    spans = assistant.digest_windows(wanted_lines, budget)
-    by_index = {one.segment_id: index for index, one in enumerate(lines)}
     out = []
-    for start, end in spans:
-        asked_here = wanted_lines[start:end]
-        first = by_index[asked_here[0].segment_id]
-        last = by_index[asked_here[-1].segment_id]
-        inside = {one.segment_id for one in asked_here}
-        before = [
-            one
-            for one in lines[max(0, first - CONTEXT_LINES) : first]
-            if one.segment_id not in inside
-        ]
-        after = [
-            one
-            for one in lines[last + 1 : last + 1 + CONTEXT_LINES]
-            if one.segment_id not in inside
-        ]
-        out.append({"asked": asked_here, "context": before + after})
+    for start, end in assistant.digest_windows(wanted_lines, budget):
+        for part in in_parts(wanted_lines[start:end], most):
+            out.append(window_of(lines, part))
     return out
+
+
+def in_parts(asked_here: list, most: int) -> list[list]:
+    """The lines in as few parts of `most` at most as hold them, the parts
+    even, so the last is never a stray line or two."""
+    if most <= 0 or len(asked_here) <= most:
+        return [asked_here]
+    count = -(-len(asked_here) // most)
+    size, spare = divmod(len(asked_here), count)
+    parts, at = [], 0
+    for index in range(count):
+        step = size + (1 if index < spare else 0)
+        parts.append(asked_here[at : at + step])
+        at += step
+    return parts
+
+
+def answer_room(asked_here: list[prompts.Line]) -> int:
+    """The cap on a window's answer: twice each line's words and the answer's
+    wrapping of it, with a floor. Before v1.256.0 the wrapping was not
+    counted, and a window of short lines had its answer cut off before the
+    end, twice over, so a long Recording finished with lines left out."""
+    return max(
+        ANSWER_FLOOR_TOKENS,
+        sum(2 * prompts.tokens(one.text) + WRAP_TOKENS for one in asked_here),
+    )
 
 
 def window_input(window: dict, language_of: dict) -> str:
@@ -308,28 +363,42 @@ def window_input(window: dict, language_of: dict) -> str:
     return "\n".join(out)
 
 
-def keep_lines(raw, window: dict) -> dict:
-    """The answer's lines that pass the checks: a number from this window's
-    asked lines, an English that is a non-empty string and not absurdly long.
-    {segment_id: english}."""
+def sort_answer(raw, window: dict, *, cut: bool = False) -> tuple[dict, dict]:
+    """The answer's lines that pass the checks, and why each other line asked
+    for was left: ({segment_id: english}, {segment_id: reason}). A line
+    passes with a number from this window's asked lines and an English that
+    is a non-empty string and not absurdly long. `cut` says the answer ran
+    out of room, which is then why a line it never reached is missing."""
     by_number = {one.number: one for one in window["asked"]}
     kept: dict = {}
-    if not isinstance(raw, list):
-        return kept
-    for one in raw:
+    left: dict = {}
+    for one in raw if isinstance(raw, list) else []:
         if not isinstance(one, dict):
             continue
         number = one.get("n")
         if not isinstance(number, int) or number not in by_number:
             continue
+        source = by_number[number]
+        if source.segment_id in kept:
+            continue
         english = one.get("english")
         if not isinstance(english, str) or not english.strip():
+            left[source.segment_id] = EMPTY
             continue
-        source = by_number[number]
         if len(english) > LONGEST_RATIO * len(source.text) + 40:
+            left[source.segment_id] = TOO_LONG
             continue
-        kept.setdefault(source.segment_id, english.strip())
-    return kept
+        kept[source.segment_id] = english.strip()
+        left.pop(source.segment_id, None)
+    for source in window["asked"]:
+        if source.segment_id not in kept and source.segment_id not in left:
+            left[source.segment_id] = CUT if cut else SKIPPED
+    return kept, left
+
+
+def keep_lines(raw, window: dict) -> dict:
+    """The answer's lines that pass the checks, {segment_id: english}."""
+    return sort_answer(raw, window)[0]
 
 
 def _write(transcript, kept: dict, sources: dict) -> int:
@@ -355,6 +424,17 @@ def _budget() -> int:
         ANSWER_FLOOR_TOKENS,
         min(settings_store.digest_window_tokens(), assistant.window() // WINDOW_SHARE),
     )
+
+
+def why_left(still: list, why: dict) -> dict:
+    """The lines still to write, counted by why each was last left out:
+    {reason: count}. A line the run never asked for (the engine failed first,
+    or the words changed under it) counts as not reached."""
+    counted: dict = {}
+    for one in still:
+        reason = why.get(one.pk, NOT_REACHED)
+        counted[reason] = counted.get(reason, 0) + 1
+    return counted
 
 
 # The run ------------------------------------------------------------------------------
@@ -404,6 +484,10 @@ def run(translation_id, attempt: int = 1) -> None:
     calls = 0
     written = 0
     lost = 0
+    cut = 0
+    passes = 0
+    # Why each line still to write was last left out; counts reach the row.
+    why: dict = {}
     try:
         if not offered():
             raise engine.Problem(engine.ERROR, "the AI assistant is off")
@@ -412,28 +496,45 @@ def run(translation_id, attempt: int = 1) -> None:
         )
         limit = assistant.time_limit(FEATURE)
         budget = _budget()
-        # Twice over: the lines to write, then once more for what the first
-        # pass left (a missing number, a rejected English, a lost window).
-        for round_number in (1, 2):
+        # Three passes (v1.256.0; two of the same size before): every line,
+        # then what the first pass left in small windows (an answer cut off,
+        # a missing number, a rejected English, a lost window), then what is
+        # still left a line at a time, when it is only a few.
+        for most in PASSES:
             todo = to_do(transcript)
             if not todo:
                 break
+            if most == 1 and len(todo) > ALONE_AT_MOST:
+                break
+            passes += 1
             lines = numbered(transcript)
             language_of = {one.pk: one.language for one in todo}
             sources = {one.pk: one.text for one in todo}
-            spans = windows(lines, set(sources), budget)
-            if round_number == 1:
+            spans = windows(lines, set(sources), budget, most)
+            if passes == 1:
                 run_row.windows = len(spans)
                 run_row.lines = len(todo)
                 run_row.save(update_fields=["windows", "lines"])
-            for window in spans:
+            while spans:
+                window = spans.pop(0)
                 user = window_input(window, language_of)
-                asked_text = "\n".join(one.text for one in window["asked"])
-                answer_cap = max(ANSWER_FLOOR_TOKENS, 2 * prompts.tokens(asked_text))
+                answer_cap = answer_room(window["asked"])
                 if not prompts.fits(
                     system, user, answer_cap=answer_cap, window=assistant.window()
                 ):
-                    raise engine.Problem(engine.TOO_LONG, "a window is too long")
+                    if len(window["asked"]) == 1:
+                        raise engine.Problem(engine.TOO_LONG, "a line is too long")
+                    # Too much for the engine's window with its answer: the
+                    # window goes as two halves instead of failing the run.
+                    half = len(window["asked"]) // 2
+                    spans[:0] = [
+                        window_of(lines, window["asked"][:half]),
+                        window_of(lines, window["asked"][half:]),
+                    ]
+                    if passes == 1:
+                        run_row.windows += 1
+                        run_row.save(update_fields=["windows"])
+                    continue
                 answer = engine.complete(
                     assistant._messages(system, user),
                     max_completion_tokens=answer_cap,
@@ -446,6 +547,11 @@ def run(translation_id, attempt: int = 1) -> None:
                 model = answer.get("model", "") or model
                 usage["input_tokens"] += answer.get("input_tokens", 0)
                 usage["output_tokens"] += answer.get("output_tokens", 0)
+                # An answer that ran out of room is kept as far as its last
+                # whole line; the lines after it go to the next pass.
+                cut_here = answer.get("finish_reason") == "length"
+                cut += cut_here
+                unreadable = False
                 try:
                     try:
                         parsed = json.loads(answer["text"])
@@ -455,20 +561,27 @@ def run(translation_id, attempt: int = 1) -> None:
                 except (ValueError, AttributeError):
                     # One unreadable window is a lost window, not a lost run.
                     lost += 1
+                    unreadable = True
                     log.warning(
                         "translation for %s: a window's answer was unreadable",
                         transcript.pk,
                     )
                     raw = []
-                kept = keep_lines(raw, window)
+                kept, left = sort_answer(raw, window, cut=cut_here)
+                if unreadable:
+                    left = {one: UNREADABLE for one in left}
                 written += _write(transcript, kept, sources)
-                if round_number == 1:
+                why.update(left)
+                # Every window moves the count the pages show, in every pass.
+                run_row.lines_written = written
+                if passes == 1:
                     run_row.windows_done += 1
-                    run_row.lines_written = written
-                    run_row.save(update_fields=["windows_done", "lines_written"])
-        missing = len(to_do(transcript))
+                run_row.save(update_fields=["windows_done", "lines_written"])
+        still = to_do(transcript)
+        missing = len(still)
         run_row.lines_written = written
         run_row.lines_missing = missing
+        run_row.left_why = why_left(still, why)
         run_row.state = DONE
         run_row.reason_class = LINES_MISSING if missing else ""
         run_row.finished_at = timezone.now()
@@ -493,12 +606,17 @@ def run(translation_id, attempt: int = 1) -> None:
             written=written,
             missing=missing,
             lost=lost,
+            cut=cut,
+            passes=passes,
+            left_why=run_row.left_why,
             how=run_row.how,
             **expectation.for_audit(run_row.expectation),
         )
     except engine.Problem as problem:
+        still = to_do(transcript)
         run_row.lines_written = written
-        run_row.lines_missing = len(to_do(transcript))
+        run_row.lines_missing = len(still)
+        run_row.left_why = why_left(still, why)
         run_row.state = FAILED
         run_row.reason_class = problem.reason
         run_row.finished_at = timezone.now()
@@ -518,6 +636,8 @@ def run(translation_id, attempt: int = 1) -> None:
             written=written,
             missing=run_row.lines_missing,
             lost=lost,
+            cut=cut,
+            passes=passes,
             how=run_row.how,
         )
     finally:
