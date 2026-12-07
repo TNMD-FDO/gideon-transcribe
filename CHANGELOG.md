@@ -17,6 +17,64 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.257.0, 2026-12-07
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A case's Speakers tab keeps its shape on a large case: it counts recordings
+to name instead of voices, a person's card is a few lines however many
+recordings they are heard on, and the recordings still to name are a table
+you can search.
+
+- **Why.** On a case with many calls the tab was hard to read. A person's
+  card listed every recording they are heard on, one after another, each
+  name cut short so they read alike, and every card grew as tall as the
+  longest. The recordings with unnamed speakers were one long list at the
+  foot. And the headline said, for example, "121 voices to name", which
+  reads as 121 people when it is the same few people counted again on
+  every call.
+- **The headline counts recordings.** The line under the tabs now reads
+  like "6 people are named in this case. 5 of 72 recordings have every
+  speaker named; 67 still have a speaker without a name." The first card
+  says **67 recordings to name**, with a bar for how many are done, and
+  says of the speakers that they are counted recording by recording and
+  are not a count of people. **Name the next one** opens the recording
+  with the most talk; **See the list** goes down to the table.
+- **A person's card is short.** It says "Heard on 38 recordings" in one
+  line. Press it and the list opens under the card with the whole names, a
+  find box, and the time of their first line on each; a name opens that
+  recording there, as the old chips did. **Find a person** beside the
+  chips narrows the cards.
+- **Recordings to name is a table.** Each row has the recording, who is
+  named on it so far, how many speakers are still unnamed, the minutes of
+  talk, and **Name them**. It shows ten rows at a time, and can be
+  filtered (nobody named, partly named), searched by title or by a
+  person's name, and ordered by most talk, most unnamed or title.
+- **Not changed.** What a card's menu does (rename, edit, merge, delete,
+  unlearn, keep for a unit), the voice line, the alarms, the rule for one
+  side of every call, the Numbers fold, and where a decision is made:
+  always on the recording's own Speakers page, never on this tab. The
+  pill on a recording's own page that says how many of its voices are
+  still to name is also as it was; it counts one recording.
+- **Drawn first.** The page was drawn with made-up data and put to the
+  maintainer before it was built
+  (`docs/spec/mockups/phase-5-speakers-tab-large-case.html`). Two phrases
+  differ from the drawing so that they are true on a case that is not all
+  calls: "recording by recording" where it said "call by call", and
+  **Show who** where it said "Show the four".
+- **Tried before the release** on the practice set-up, with a made-up
+  case of 72 calls, 6 people and 67 recordings to name: the tab is half
+  the height it was at a laptop's width, every card is the same height,
+  nothing runs past a card's edge, and every control was pressed (the
+  list under a card and its find box, the chips, the find boxes, the
+  three orders, Show 10 more, Show all). Seen in the dark theme at 1366
+  and 2560 wide and in the light theme at 1366. Not tried there: the card for voices that sound like
+  someone, which needs remembered voices the practice set-up does not
+  have; it is covered by tests.
+
 ## v1.256.0, 2026-12-07
 
 ```

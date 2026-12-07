@@ -354,7 +354,8 @@ def delete(person: Person, *, by, request=None) -> int:
 def speakers_in(case, name: str | None = None) -> dict:
     """Every Speaker of the Case's Transcripts and where they speak, in one
     grouped query (v1.134.0): {name casefolded: {recording id: {"first":
-    the first second, "own": how many of its lines are its own Side's}}}.
+    the first second, "own": how many of its lines are its own Side's,
+    "name": the name as the Transcript spells it}}}.
     What the rename box, the Speakers tab and the Speakers page count from.
     With `name`, that one Speaker's rows alone."""
     from django.db.models import Count, Min, Q
@@ -380,6 +381,7 @@ def speakers_in(case, name: str | None = None) -> dict:
             where[row["transcript__recording_id"]] = {
                 "first": float(row["first"] or 0.0),
                 "own": row["own"],
+                "name": row["speaker"].strip(),
             }
         else:
             held["first"] = min(held["first"], float(row["first"] or 0.0))

@@ -722,7 +722,7 @@ The optional part a Person plays in the matter (Defendant, Officer, Interpreter,
 _Avoid_: title, type (that is a Recording's)
 
 **Speakers tab**:
-The tab on the Case page that lists the Case's People, where each appears, and the Recordings whose Speakers are still unnamed; the one place a Person is renamed for the whole Case, merged, or deleted. The viewer's own Speakers panel names one Recording's Speakers only.
+The tab on the Case page that lists the Case's People, where each appears, and the Recordings whose Speakers are still unnamed; the one place a Person is renamed for the whole Case, merged, or deleted. Its headline counts Recordings to name, never Speakers as though each were a person (v1.257.0): an unnamed Speaker is counted once on every Recording it is heard on. The viewer's own Speakers panel names one Recording's Speakers only.
 _Avoid_: speaker management, people page, Speakers panel (that is the viewer's)
 
 **Last activity**:

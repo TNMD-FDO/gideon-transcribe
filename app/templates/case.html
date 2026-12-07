@@ -531,30 +531,35 @@
             cards, anyone with something waiting first; every action in one menu.
             The tab is an overview plus Unlearn: no proposal is accepted or declined
             here. The Preview opens in the right pane.
+            On a large case (v1.257.0, the drawing phase-5-speakers-tab-large-case.html):
+            three parts in a fixed order, what needs you, the people, the recordings
+            to name. The headline counts recordings, never speakers as though each
+            were a person; a card says how many recordings a person is heard on and
+            opens the list on a press; the recordings to name are a table, ten rows
+            at a time.
           {% endcomment %}
-          <p class="lead" style="margin: 12px 0 8px">{{ people_line }}</p>
+          <p class="lead people-lead">{{ people_line }}.</p>
           {% if people_said %}<p class="notice warn">{{ people_said }}</p>{% endif %}
 
           <div class="needs" id="needs">
-            {% if needs.unnamed_voices %}
+            {% if needs.unnamed_recordings %}
               <div class="need">
-                <div class="n">{{ needs.unnamed_voices }} voice{{ needs.unnamed_voices|pluralize }} to name</div>
-                <div class="w">on {{ needs.unnamed_recordings }} recording{{ needs.unnamed_recordings|pluralize }}, {{ needs.unnamed_minutes }} min of talk</div>
+                <div class="n">{{ needs.unnamed_recordings }} recording{{ needs.unnamed_recordings|pluralize }} to name</div>
+                <div class="bar" title="{{ needs.done }} of {{ needs.recordings }} recording{{ needs.recordings|pluralize }} {{ needs.recordings|pluralize:"has,have" }} every speaker named"><i style="width: {{ needs.percent }}%"></i></div>
+                <div class="w">{% if needs.unnamed_recordings == 1 %}{{ needs.unnamed_voices }} unnamed speaker{{ needs.unnamed_voices|pluralize }} on it, {{ needs.unnamed_minutes }} min of talk.{% else %}{{ needs.unnamed_voices }} unnamed speakers between them, counted recording by recording: one person heard on forty recordings counts forty times. It is not a count of people.{% endif %}</div>
                 <div class="to">
-                  {% for recording, count, minutes in unnamed|slice:":3" %}
-                    <a class="btn tiny{% if forloop.first %} primary{% endif %}" href="{% url 'speakers' recording.pk %}" title="{{ count }} unnamed, {{ minutes }} min of talk">{{ recording.title|truncatechars:28 }} · name them</a>
-                  {% endfor %}
+                  <a class="btn tiny primary" href="{% url 'speakers' needs.first_unnamed.pk %}" title="{{ needs.first_unnamed.title }}: the most talk among them">Name the next one</a>
+                  <a class="btn tiny" href="#to-name">See the list</a>
                 </div>
               </div>
             {% endif %}
             {% if needs.waiting %}
               <div class="need">
-                <div class="n">{{ needs.waiting }} sounds like</div>
+                <div class="n">{{ needs.waiting }} sound{{ needs.waiting|pluralize:"s," }} like someone</div>
                 <div class="w">waiting to be decided on {{ needs.waiting|pluralize:"its call,their calls" }}</div>
                 <div class="to">
-                  {% for w in needs.waiting_rows %}
-                    <a class="btn tiny" href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}">{{ w.recording.title|truncatechars:22 }} · {{ w.speaker }}</a>
-                  {% endfor %}
+                  {% with w=needs.waiting_rows.0 %}{% if w %}<a class="btn tiny" href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}" title="{{ w.recording.title }}, {{ w.speaker }}">Decide {{ needs.waiting|pluralize:"it,the first" }}</a>{% endif %}{% endwith %}
+                  {% if people_counts.waiting %}<button type="button" class="btn tiny" data-filter-press="waiting" data-filter-in="people">Show who</button>{% endif %}
                 </div>
               </div>
             {% endif %}
@@ -606,7 +611,8 @@
             <p class="notice warn mt10">Voices were forgotten on {{ voice.forgotten_at|date:"j M Y" }}, when the Admin turned Remember voices off. The names stayed; a print is learnt again the next time a speaker is named with the voice on.</p>
           {% endif %}
 
-          <div class="people-toolbar">
+          <div class="people-toolbar sect-head">
+            <h2 class="sect-h">People in this case</h2>
             <div class="chips" data-filter-for="people">
               <button type="button" class="chip on" data-filter="all">All {{ people_counts.all }}</button>
               <button type="button" class="chip" data-filter="voice">Voice known {{ people_counts.voice }}</button>
@@ -615,6 +621,7 @@
               {% if people_counts.waiting %}<button type="button" class="chip" data-filter="waiting">Something waiting {{ people_counts.waiting }}</button>{% endif %}
             </div>
             <span class="grow"></span>
+            {% if people %}<input type="search" class="find" data-find-for="people" placeholder="Find a person" aria-label="Find a person" autocomplete="off">{% endif %}
             <details class="add-person">
               <summary class="btn small">Add a person</summary>
               <form method="post" action="{% url 'add-person' case.pk %}" class="card row" style="gap: 8px; margin-top: 6px">
@@ -634,7 +641,7 @@
             <div class="people" id="people">
               {% for row in people %}
                 {% with v=row.voice b=row.book %}
-                <article class="person-card{% if row.waiting_count %} waiting{% endif %}{% if not v.has_print %} dim{% endif %}" data-kinds="{{ row.kinds }}" id="person-{{ row.person.pk }}">
+                <article class="person-card{% if row.waiting_count %} waiting{% endif %}{% if not v.has_print %} dim{% endif %}" data-kinds="{{ row.kinds }}" data-name="{{ row.person.name|lower }}" id="person-{{ row.person.pk }}">
                   <div class="h">
                     <span class="nm">{{ row.person.name }}</span>
                     {% if row.person.role %}<span class="pill small">{{ row.person.role }}</span>{% endif %}
@@ -725,18 +732,26 @@
                       {% elif v.unlearnt_at %}
                         <span class="muted">voice unlearnt {{ v.unlearnt_at|date:"j M" }}{% if v.unlearnt_by %} by {{ v.unlearnt_by }}{% endif %}</span>
                       {% else %}
-                        <span class="muted">no print yet · a print is made when a line of theirs is named with the voice on</span>
+                        <span class="muted" title="A print is made when a line of theirs is named with the voice on">no print yet</span>
                       {% endif %}
                     </div>
                   {% endif %}
 
-                  <div class="where">
-                    {% for recording, start in row.recordings %}
-                      <a class="rec" href="{% url 'viewer' recording.pk %}?t={{ start|floatformat:1 }}" title="Open {{ recording.title }} at their first line">{{ recording.title|truncatechars:26 }}</a>
-                    {% empty %}
-                      <span class="muted tiny">in 0 recordings</span>
-                    {% endfor %}
-                  </div>
+                  {% if row.heard %}
+                    <details class="heard">
+                      <summary title="Where {{ row.person.name }} is heard">Heard on {{ row.heard|length }} recording{{ row.heard|length|pluralize }}</summary>
+                      <div class="heard-body">
+                        {% if row.heard|length > 8 %}<input type="search" class="find" placeholder="Find among {{ row.heard|length }}" aria-label="Find a recording" autocomplete="off">{% endif %}
+                        <ul>
+                          {% for one in row.heard %}
+                            <li data-find="{{ one.recording.title|lower }}"><a href="{% url 'viewer' one.recording.pk %}?t={{ one.start|floatformat:1 }}" title="Open {{ one.recording.title }} at their first line">{{ one.recording.title }}</a><span>first at {{ one.clock }}</span></li>
+                          {% endfor %}
+                        </ul>
+                      </div>
+                    </details>
+                  {% else %}
+                    <span class="muted">Not heard on any recording yet</span>
+                  {% endif %}
 
                   {% if v.chain %}<div class="chain">{% for link in v.chain %}{{ link|capfirst }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</div>{% endif %}
                   {% if row.first_line %}<div class="chain">{{ row.first_line }}</div>{% endif %}
@@ -768,9 +783,59 @@
                 {% endwith %}
               {% endfor %}
             </div>
+            <p class="muted small" id="people-none" hidden>Nobody matches.</p>
           {% else %}
             <p class="muted small">No people yet. Name a speaker in a recording's viewer, accept a suggestion, or add one here.</p>
           {% endif %}
+
+          <div class="to-name" id="to-name">
+            <div class="people-toolbar sect-head">
+              <h2 class="sect-h">Recordings to name</h2>
+              {% if to_name %}
+                <div class="chips" id="to-name-chips">
+                  <button type="button" class="chip on" data-kind="all">All {{ to_name_counts.all }}</button>
+                  {% if to_name_counts.none and to_name_counts.some %}
+                    <button type="button" class="chip" data-kind="none">Nobody named {{ to_name_counts.none }}</button>
+                    <button type="button" class="chip" data-kind="some">Partly named {{ to_name_counts.some }}</button>
+                  {% endif %}
+                </div>
+                <span class="grow"></span>
+                <input type="search" class="find" id="to-name-find" placeholder="Find a recording or a name" aria-label="Find a recording or a name" autocomplete="off">
+                <select id="to-name-sort" aria-label="Order">
+                  <option value="talk">Most talk first</option>
+                  <option value="left">Most unnamed first</option>
+                  <option value="title">By title</option>
+                </select>
+              {% endif %}
+            </div>
+            {% if to_name %}
+              <p class="muted small explain">Each of these has at least one speaker still called Speaker 1, Speaker 2 and so on. Open one, name its voices on its Speakers page, and come back; it leaves this list when its last speaker has a name.</p>
+              <div class="scroll-x">
+                <table class="tbl to-name-tbl" id="to-name-tbl">
+                  <thead><tr><th>Recording</th><th class="named">Named so far</th><th class="left">Still unnamed</th><th class="talk">Talk</th><th class="acts"></th></tr></thead>
+                  <tbody>
+                    {% for one in to_name %}
+                      <tr data-kind="{% if one.named %}some{% else %}none{% endif %}" data-talk="{{ one.minutes }}" data-left="{{ one.left }}" data-find="{{ one.recording.title|lower }} {{ one.named|join:" "|lower }}">
+                        <td class="title"><a href="{% url 'speakers' one.recording.pk %}" title="{{ one.recording.title }}">{{ one.recording.title }}</a></td>
+                        <td class="named{% if not one.named %} muted{% endif %}"{% if one.named %} title="{{ one.named|join:", " }}"{% endif %}>{% if one.named %}{{ one.named|join:", " }}{% else %}nobody yet{% endif %}</td>
+                        <td class="left">{{ one.left }} speaker{{ one.left|pluralize }}</td>
+                        <td class="talk muted">{{ one.minutes }} min</td>
+                        <td class="acts"><a class="btn tiny" href="{% url 'speakers' one.recording.pk %}">Name them</a></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              <p class="muted small" id="to-name-none" hidden>No recording matches.</p>
+              <div class="to-name-more small muted" id="to-name-more" hidden>
+                <span id="to-name-shown"></span>
+                <button type="button" class="btn tiny" id="to-name-next">Show 10 more</button>
+                <button type="button" class="btn tiny ghost" id="to-name-all">Show all</button>
+              </div>
+            {% else %}
+              <p class="muted small">Every speaker in this case has a name.</p>
+            {% endif %}
+          </div>
 
           {% if voice.remember and voice.any_voice %}
             <details class="numbers-fold">
@@ -795,20 +860,6 @@
               </div>
             </details>
           {% endif %}
-
-          <details class="numbers-fold" {% if unnamed %}open{% endif %}>
-            <summary class="small muted">Unnamed speakers, by recording</summary>
-            {% if unnamed %}
-              <ul class="small">
-                {% for recording, count, minutes in unnamed %}
-                  <li><a href="{% url 'speakers' recording.pk %}">{{ recording.title }}</a>: {{ count }} unnamed<span class="muted small"> · {{ minutes }} min of talk</span></li>
-                {% endfor %}
-              </ul>
-              <p class="muted small">Longest talkers first. Open one, name its voices on its Speakers page, and come back.</p>
-            {% else %}
-              <p class="muted small">Every speaker in this case has a name.</p>
-            {% endif %}
-          </details>
 
         {% elif tab == "clips" %}
           <div class="row" style="margin: 12px 0 10px">

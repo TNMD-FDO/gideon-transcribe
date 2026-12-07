@@ -230,13 +230,132 @@ def test_the_tab_renders_the_people_and_the_unnamed(owner, a_case, client):
     assert page.status_code == 200
     text = page.content.decode()
     assert 'Speakers <span class="count">1</span>' in text
-    assert "1 person, 1 recording with unnamed speakers" in text
+    assert (
+        "1 person is named in this case. 0 of 1 recording has every speaker "
+        "named; 1 still has a speaker without a name."
+    ) in text
     assert "Detective Ruiz" in text and "Agent" in text and "Lead." in text
     assert f"/recording/{recording.pk}?t=0.0" in text
-    assert "1 unnamed" in text
+    assert "1 speaker</td>" in text
     # The other tabs count the people too, for the tab's label.
     front = client.get(f"/case/{a_case.pk}").content.decode()
     assert 'Speakers <span class="count">1</span>' in front
+
+
+# The tab on a large case (v1.257.0; the drawing
+# phase-5-speakers-tab-large-case.html) ---------------------------------------------
+
+
+@pytest.mark.django_db
+def test_the_headline_counts_recordings_not_speakers(owner, a_case, client):
+    """Six unnamed Speakers on three recordings were "6 voices to name",
+    which read as six people. The tile counts the recordings, and says the
+    Speakers are counted recording by recording."""
+    for n in range(3):
+        a_recording(owner, a_case, f"Call {n}")
+    named = a_recording(owner, a_case, "Named", speakers=("Ruiz", "Maria"))
+    signed_in(client, owner)
+    text = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    assert "voices to name" not in text and "voice to name" not in text
+    assert "3 recordings to name</div>" in text
+    assert "1 of 4 recordings have every speaker named" in text
+    assert 'style="width: 25%"' in text
+    assert (
+        "6 unnamed speakers between them, counted recording by recording: one "
+        "person heard on forty recordings counts forty times. It is not a "
+        "count of people."
+    ) in text
+    assert "0 people are named in this case. 1 of 4 recordings have every" in text
+    # Name the next one goes to the recording with the most talk, and the
+    # named recording is not in the list.
+    assert "Name the next one</a>" in text and 'href="#to-name"' in text
+    assert f"/recording/{named.pk}/speakers" not in text
+
+
+@pytest.mark.django_db
+def test_a_single_recording_to_name_says_so_plainly(owner, a_case, client):
+    a_recording(owner, a_case, "Only")
+    signed_in(client, owner)
+    text = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    assert "1 recording to name</div>" in text
+    assert "2 unnamed speakers on it" in text and "count of people" not in text
+
+
+@pytest.mark.django_db
+def test_a_card_says_how_many_recordings_and_lists_them_on_a_press(
+    owner, a_case, client
+):
+    """A card carried a chip for every recording, each name cut short. It
+    says the count in one line; the list is inside it, whole names with the
+    time of the first line, and a find box once it is long."""
+    made = [
+        a_recording(
+            owner, a_case, f"Interview room four, part {n:02d}", ("Ruiz", "Speaker 2")
+        )
+        for n in range(9)
+    ]
+    people.join_or_create(a_case, "Ruiz", by=owner, how="test")
+    people.join_or_create(a_case, "Nobody Yet", by=owner, how="test")
+    signed_in(client, owner)
+    text = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    assert 'class="where"' not in text
+    assert ">Heard on 9 recordings</summary>" in text
+    assert 'placeholder="Find among 9"' in text
+    assert (
+        f'<a href="/recording/{made[0].pk}?t=0.0" title="Open Interview room '
+        'four, part 00 at their first line">Interview room four, part 00</a>'
+        "<span>first at 0:00</span>"
+    ) in text
+    assert "Not heard on any recording yet" in text
+    assert 'data-name="ruiz"' in text and 'data-find-for="people"' in text
+
+
+@pytest.mark.django_db
+def test_the_recordings_to_name_are_a_table_with_who_is_named_so_far(
+    owner, a_case, client
+):
+    nobody = a_recording(owner, a_case, "Nobody named")
+    partly = a_recording(owner, a_case, "Partly named", ("Detective Ruiz", "Speaker 2"))
+    a_recording(owner, a_case, "All named", ("Detective Ruiz", "Maria"))
+    # The Call system is never a person: it is not among the named.
+    Segment.objects.create(
+        transcript=partly.transcript,
+        start=1.0,
+        end=4.0,
+        text="This call is recorded.",
+        speaker="Call system",
+        speaker_label="CALL_SYSTEM",
+    )
+    signed_in(client, owner)
+    shown = client.get(f"/case/{a_case.pk}?tab=speakers").context
+    rows = {one["recording"].pk: one for one in shown["to_name"]}
+    assert set(rows) == {nobody.pk, partly.pk}
+    assert rows[partly.pk]["named"] == ["Detective Ruiz"]
+    assert (rows[partly.pk]["left"], rows[nobody.pk]["left"]) == (1, 2)
+    assert rows[nobody.pk]["named"] == []
+    assert shown["to_name_counts"] == {"all": 2, "none": 1, "some": 1}
+    assert (shown["needs"]["recordings"], shown["needs"]["done"]) == (3, 1)
+    text = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    assert 'id="to-name-tbl"' in text and "Recordings to name</h2>" in text
+    assert "Unnamed speakers, by recording" not in text
+    assert ">Nobody named 1</button>" in text and ">Partly named 1</button>" in text
+    assert 'data-kind="some" data-talk="0" data-left="1"' in text
+    assert ">nobody yet</td>" in text and ">Name them</a>" in text
+    assert f'<a href="/recording/{partly.pk}/speakers" title="Partly named">' in text
+
+
+@pytest.mark.django_db
+def test_with_every_speaker_named_the_tab_says_so(owner, a_case, client):
+    a_recording(owner, a_case, "All named", ("Detective Ruiz", "Maria"))
+    people.join_or_create(a_case, "Detective Ruiz", by=owner, how="test")
+    signed_in(client, owner)
+    text = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    assert (
+        "1 person is named in this case. Every speaker on its 1 recording has a name."
+    ) in text
+    assert "to name</div>" not in text and 'id="to-name-tbl"' not in text
+    assert "Every speaker in this case has a name." in text
+    assert "Nothing waits on you in this case." in text
 
 
 @pytest.mark.django_db

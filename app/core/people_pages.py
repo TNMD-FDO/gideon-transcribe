@@ -17,7 +17,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from core import cases, people
+from core import call_system, cases, people
 from core.case_pages import _on_or_404, _their_case
 from core.people import Person
 
@@ -38,17 +38,26 @@ def tab_context(case, user=None) -> dict:
     recordings = {one.pk: one for one in Recording.objects.filter(pk__in=list(wanted))}
     rows = []
     for person in everyone:
+        where = person.recordings(spoken, recordings)
         rows.append(
             {
                 "person": person,
                 "first_line": (person.notes or "").strip().splitlines()[0]
                 if (person.notes or "").strip()
                 else "",
-                "recordings": person.recordings(spoken, recordings),
+                "recordings": where,
+                # Where they are heard, as the card's list reads it
+                # (v1.257.0): the recording, and the time of their first line.
+                "heard": [
+                    {"recording": recording, "start": start, "clock": _clock(start)}
+                    for recording, start in where
+                ],
                 "others": [one for one in everyone if one.pk != person.pk],
             }
         )
     unnamed = people.unnamed_by_recording(case, spoken)
+    named_on, heard_in = _named_on(spoken)
+    done = len(heard_in) - len(unnamed)
     # The Case remembers (v1.144.0): the Voice column, the alarms, the counts.
     from core import voice_prints
 
@@ -107,6 +116,11 @@ def tab_context(case, user=None) -> dict:
     needs = {
         "unnamed_voices": sum(one[1] for one in unnamed),
         "unnamed_recordings": len(unnamed),
+        # The headline counts recordings (v1.257.0): how many have speakers
+        # at all, and how many of those have every one named.
+        "recordings": len(heard_in),
+        "done": done,
+        "percent": round(100 * done / len(heard_in)) if heard_in else 0,
         "unnamed_minutes": 0,
         "first_unnamed": unnamed[0][0] if unnamed else None,
         "waiting": voice["waiting"],
@@ -120,11 +134,7 @@ def tab_context(case, user=None) -> dict:
         )[:3],
         "alarms": len(voice["side_alarms"]),
     }
-    line = (
-        f"{len(rows)} {'person' if len(rows) == 1 else 'people'}, "
-        f"{len(unnamed)} recording{'' if len(unnamed) == 1 else 's'} "
-        "with unnamed speakers"
-    )
+    line = _lead(len(rows), len(heard_in), len(unnamed))
     if voice["remember"] and voice["any_voice"]:
         line += (
             f". Voices are remembered for this case: {voice['with_print']} "
@@ -137,12 +147,69 @@ def tab_context(case, user=None) -> dict:
     return {
         "people": rows,
         "unnamed": unnamed,
+        "named_on": named_on,
         "roles": people.roles(),
         "people_line": line,
         "voice": voice,
         "people_counts": counts,
         "needs": needs,
     }
+
+
+def _clock(seconds: float) -> str:
+    """A time on a recording as the pages write it: 0:07, 12:40, 1:02:05."""
+    whole = int(seconds or 0)
+    hours, rest = divmod(whole, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
+
+
+def _named_on(spoken: dict) -> tuple[dict, set]:
+    """From speakers_in: {recording id: the names its Speakers carry}, and
+    the ids of every recording with a Speaker at all. A name is a Speaker
+    with lines of its own that no longer wears the app's label; the Call
+    system is never a person and is left out."""
+    from core.assistant import _is_a_label
+
+    named: dict = {}
+    heard: set = set()
+    system = call_system.NAME.casefold()
+    for key, where in spoken.items():
+        a_name = key != system and not _is_a_label(key.title())
+        for recording_id, row in where.items():
+            if not row["own"]:
+                continue
+            heard.add(recording_id)
+            if a_name:
+                name = row.get("name") or key.title()
+                named.setdefault(recording_id, []).append(name)
+    for names in named.values():
+        names.sort(key=str.casefold)
+    return named, heard
+
+
+def _lead(people_count: int, recordings: int, left: int) -> str:
+    """The line under the tabs (v1.257.0): it counts recordings, never
+    Speakers as though each were a person."""
+    line = (
+        f"{people_count} {'person is' if people_count == 1 else 'people are'} "
+        "named in this case"
+    )
+    if not recordings:
+        return line
+    if not left:
+        return (
+            f"{line}. Every speaker on its {recordings} "
+            f"recording{'' if recordings == 1 else 's'} has a name"
+        )
+    return (
+        f"{line}. {recordings - left} of {recordings} "
+        f"recording{'' if recordings == 1 else 's'} "
+        f"{'has' if recordings == 1 else 'have'} every speaker named; {left} still "
+        f"{'has' if left == 1 else 'have'} a speaker without a name"
+    )
 
 
 def _back(case) -> HttpResponse:

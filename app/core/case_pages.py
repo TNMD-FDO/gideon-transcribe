@@ -774,6 +774,22 @@ def _speakers_tab(case: Case, user=None) -> dict:
     # from the ordered list.
     shown["needs"]["unnamed_minutes"] = sum(one[2] for one in ordered)
     shown["needs"]["first_unnamed"] = ordered[0][0] if ordered else None
+    # Recordings to name (v1.257.0): a row each, with who is named so far.
+    shown["to_name"] = [
+        {
+            "recording": recording,
+            "left": count,
+            "minutes": minutes,
+            "named": shown["named_on"].get(recording.pk, []),
+        }
+        for recording, count, minutes in ordered
+    ]
+    nobody = sum(1 for one in shown["to_name"] if not one["named"])
+    shown["to_name_counts"] = {
+        "all": len(ordered),
+        "none": nobody,
+        "some": len(ordered) - nobody,
+    }
     return shown
 
 

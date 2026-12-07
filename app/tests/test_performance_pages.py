@@ -349,7 +349,10 @@ def test_the_speakers_tab_asks_a_handful_whatever_the_case(owner, client):
         )
     at_two_hundred, answer = queries_for(client, tab)
     page = answer.content.decode()
-    assert "15 people, 200 recordings with unnamed speakers" in page
+    assert (
+        "15 people are named in this case. 0 of 200 recordings have every "
+        "speaker named; 200 still have a speaker without a name."
+    ) in page
     # The tab's own questions are four; the rest is the case page under it,
     # which reads each setting it needs in a query of its own (twenty-three
     # of them) and counts every feature apart, the English to follow among

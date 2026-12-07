@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Case's Speakers tab on a large case: people as short cards, the naming left as one list</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #27683f; --ok-soft: #e4f2e9; --warn: #9a5b06; --warn-soft: #fbefd9;
+  --danger: #b3261e; --danger-soft: #f9e4e2;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-count: 20px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .tnum { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 20px 120px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .intro li { color: var(--muted); max-width: 120ch; }
+.intro p { margin: 6px 0; } .intro ol, .intro ul { margin: 6px 0; padding-left: 22px; } .intro b { color: var(--text); }
+h2.fig { font-size: var(--t-heading); margin: 34px 0 4px; }
+.frame { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 130ch; }
+.note b { color: var(--text); }
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.top .brand { font-weight: 600; font-size: var(--t-body); } .top .who { margin-left: auto; color: var(--muted); }
+.pp { padding: 14px 18px 18px; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.titlerow h3 { font-size: var(--t-heading); margin: 2px 0 10px; }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 12px; font-size: var(--t-small); color: var(--muted); }
+.tabs b, .tabs span { padding: 6px 0; } .tabs b { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; text-decoration: none; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.tiny { height: 24px; padding: 0 8px; }
+.btn.quiet { border-color: transparent; background: transparent; }
+.btn:hover { border-color: var(--accent); }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 1px 9px; font-size: var(--t-small); font-weight: 500; background: var(--surface-2); white-space: nowrap; line-height: 1.5; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); } .pill.warn { color: var(--warn); background: var(--warn-soft); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 2px 11px; font-size: var(--t-small); }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+input.find, select.sort { height: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 9px; font-size: var(--t-small); }
+input.find { width: 15rem; max-width: 100%; }
+
+/* The lead: one sentence that counts recordings, never voices as if they were people. */
+.lead { margin: 0 0 12px; }
+.lead b { font-weight: 600; }
+
+/* What needs you: the same strip as today, each tile one figure, one line, one way on. */
+.needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 0 0 18px; }
+.need { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: var(--t-small); }
+.need .n { font-size: var(--t-count); font-weight: 600; line-height: 1.15; }
+.need .n.small { font-size: var(--t-body); }
+.need .w { color: var(--muted); }
+.need .to { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.need.calm { border-style: dashed; }
+.bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); }
+
+/* A section: a heading, its tools on one line, then its body. */
+.sect { margin: 0 0 22px; }
+.sect-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.sect-head h4 { font-size: var(--t-body); margin: 0; }
+.sect-head .grow { flex: 1; }
+
+/* People: every card the same few lines, whatever the case's size. */
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.person { position: relative; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: var(--t-small); }
+.person.waiting { border-color: var(--accent); }
+.person .h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.person .nm { font-weight: 600; font-size: var(--t-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person .h .btn.quiet { margin-left: auto; }
+.person .voice { color: var(--muted); }
+.person .heard { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--accent); font-size: var(--t-small); text-decoration: underline; text-underline-offset: 2px; }
+.person .heard[disabled] { color: var(--muted); text-decoration: none; cursor: default; }
+.person .wait { border-top: 1px dashed var(--line); padding-top: 6px; }
+/* The list of where a person is heard: opened from the card, its own height, its own scroll. */
+.heard-list { position: absolute; left: -1px; top: calc(100% + 4px); width: 34rem; max-width: calc(100vw - 80px); z-index: 5; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 8px; }
+.heard-list.to-right { left: auto; right: -1px; }
+.heard-list .tools { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.heard-list .tools input { flex: 1; width: auto; }
+.heard-list ul { list-style: none; margin: 0; padding: 0; max-height: 15.5rem; overflow: auto; }
+.heard-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 4px 6px; border-radius: var(--radius); }
+.heard-list li:hover { background: var(--accent-soft); }
+.heard-list li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
+.heard-list li span { color: var(--muted); font-family: var(--mono); font-size: var(--t-label); align-self: center; }
+
+/* The naming left: a table, a recording a row, never more than a screenful at once. */
+.explain { margin: 0 0 8px; color: var(--muted); font-size: var(--t-small); max-width: 110ch; }
+table.list { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--t-small); }
+table.list th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+table.list td { padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.list tr:last-child td { border-bottom: 0; }
+table.list tr.lit td { background: var(--accent-soft); }
+table.list col.c-named { width: 26%; } table.list col.c-left { width: 9.5rem; } table.list col.c-talk { width: 6.5rem; } table.list col.c-go { width: 7.5rem; }
+table.list td.title a { color: var(--accent); }
+table.list td.go { text-align: right; overflow: visible; }
+.more { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: var(--t-small); color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-size: var(--t-small); box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 20; }
+table.says { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); margin-top: 10px; max-width: 130ch; }
+table.says th, table.says td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.says th { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>The Case's Speakers tab on a large case</h1>
+    <p>A drawing to judge before anything is built. Every name, title and figure here is <b>made up</b>: a case of 72 calls, six people, and <span class="n-recs">67</span> calls that still have a speaker without a name. The controls work: press the chips, type in the find boxes, change the order, press "Heard on 38 recordings".</p>
+    <p>What it mends, from what you said and what the page does today on a case this size:</p>
+    <ol>
+      <li><b>"<span class="n-voices">139</span> voices to name" reads as <span class="n-voices">139</span> people.</b> The headline now counts <b>recordings</b>, and the count of speakers says in so many words that it is counted call by call.</li>
+      <li><b>A person's card listed every recording as a chip</b> (38 look-alike names on one card, and every card stretched to the tallest). A card now says "Heard on 38 recordings" in one line; a press opens the list in its own box with a find box and its own scroll.</li>
+      <li><b>The unnamed recordings were one long bulleted list at the foot</b> (<span class="n-recs">67</span> lines here). They are now the page's second section, as a table that shows ten at a time, with find, a filter and an order.</li>
+      <li><b>The page had no shape.</b> It is now three parts in a fixed order: what needs you, the people, the recordings to name.</li>
+    </ol>
+  </div>
+
+  <h2 class="fig">Figure 1. The tab on a case of 72 calls</h2>
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="who">test · Admin</span></div>
+    <div class="pp">
+      <div class="eyebrow">Cases</div>
+      <div class="titlerow"><h3>Quarry Road calls (made up)</h3></div>
+      <div class="tabs"><span>Recordings 72</span><span>Search</span><span>Notes 0</span><span>Clips 0</span><b>Speakers 6</b><span>Details</span></div>
+
+      <p class="lead"><b>6 people</b> are named in this case. <b><span class="n-done">5</span> of 72 recordings</b> have every speaker named; <b><span class="n-recs">67</span></b> still have a speaker without a name.</p>
+
+      <div class="needs">
+        <div class="need">
+          <div class="n"><span class="n-recs">67</span> recordings to name</div>
+          <div class="bar" title="5 of 72 recordings have every speaker named"><i id="done-bar" style="width: 7%"></i></div>
+          <div class="w"><span class="n-voices">139</span> unnamed speakers between them, counted call by call: one person heard on forty calls counts forty times. It is not a count of people.</div>
+          <div class="to"><button class="btn tiny primary" id="next-one">Name the next one</button><a class="btn tiny" href="#to-name">See the list</a></div>
+        </div>
+        <div class="need">
+          <div class="n">4 sound like someone</div>
+          <div class="w">The case knows two voices. Four speakers on other calls sound like them and wait to be decided on their calls.</div>
+          <div class="to"><button class="btn tiny" data-says="Opens that call's Speakers page at the speaker">Decide the first</button><button class="btn tiny" id="show-waiting">Show the four</button></div>
+        </div>
+        <div class="need calm">
+          <div class="n small">On every call, <b>Side 1</b> is <b>Dana Whitlock</b></div>
+          <div class="w">Named on each two-channel call as it lands. 9 calls have both voices in one track and are not covered.</div>
+          <div class="to"><button class="btn tiny quiet" data-says="Removes the rule, as today">Remove the rule</button></div>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-head">
+          <h4>People in this case</h4>
+          <div class="chips" id="people-chips">
+            <button class="chip on" data-kind="all">All 6</button>
+            <button class="chip" data-kind="voice">Voice known 2</button>
+            <button class="chip" data-kind="novoice">No voice yet 4</button>
+            <button class="chip" data-kind="waiting">Something waiting 2</button>
+          </div>
+          <span class="grow"></span>
+          <input class="find" id="people-find" type="search" placeholder="Find a person" aria-label="Find a person">
+          <button class="btn" data-says="Opens the Add a person form, as today">Add a person</button>
+        </div>
+        <div class="people" id="people"></div>
+        <p class="muted small" id="people-none" hidden>Nobody matches.</p>
+      </div>
+
+      <div class="sect" id="to-name">
+        <div class="sect-head">
+          <h4>Recordings to name</h4>
+          <div class="chips" id="rec-chips"></div>
+          <span class="grow"></span>
+          <input class="find" id="rec-find" type="search" placeholder="Find a recording or a name" aria-label="Find a recording or a name">
+          <select class="sort" id="rec-sort" aria-label="Order">
+            <option value="talk">Most talk first</option>
+            <option value="left">Most unnamed first</option>
+            <option value="title">By title</option>
+          </select>
+        </div>
+        <p class="explain">Each of these has at least one speaker still called Speaker 1, Speaker 2 and so on. Open one, name its voices on its Speakers page, and come back; it leaves this list when its last speaker has a name.</p>
+        <table class="list">
+          <colgroup><col><col class="c-named"><col class="c-left"><col class="c-talk"><col class="c-go"></colgroup>
+          <thead><tr><th>Recording</th><th>Named so far</th><th>Still unnamed</th><th>Talk</th><th></th></tr></thead>
+          <tbody id="rec-rows"></tbody>
+        </table>
+        <div class="more"><span id="rec-shown"></span><button class="btn tiny" id="rec-more">Show 10 more</button><button class="btn tiny quiet" id="rec-all">Show all</button></div>
+      </div>
+
+      <p class="small muted">Numbers · Decided so far in this case (the fold stays as it is today)</p>
+    </div>
+  </div>
+  <p class="note"><b>What "Name the next one" does:</b> it opens the Speakers page of the first recording in the list's order, the one with the most talk, which is where naming pays most. Here it only lights that row. <b>"Name them"</b> on a row opens that recording's Speakers page, as the links do today.</p>
+
+  <h2 class="fig">What the page says, before and after</h2>
+  <table class="says">
+    <tr><th>Where</th><th>Today</th><th>In this drawing</th></tr>
+    <tr><td>The line under the tabs</td><td>6 people, <span class="n-recs">67</span> recordings with unnamed speakers</td><td>6 people are named in this case. <span class="n-done">5</span> of 72 recordings have every speaker named; <span class="n-recs">67</span> still have a speaker without a name.</td></tr>
+    <tr><td>The first tile</td><td><b><span class="n-voices">139</span> voices to name</b>, on <span class="n-recs">67</span> recordings, 110 min of talk, then three buttons carrying cut-off recording names</td><td><b><span class="n-recs">67</span> recordings to name</b>, a bar for how many are done, the <span class="n-voices">139</span> explained as counted call by call, and two buttons: Name the next one, See the list</td></tr>
+    <tr><td>A person's card</td><td>A chip for every recording they are heard on, each name cut at 26 letters</td><td>"Heard on 38 recordings"; a press opens the list with whole names and the time of their first line</td></tr>
+    <tr><td>The foot of the page</td><td>"Unnamed speakers, by recording": every recording as a bullet</td><td>The section Recordings to name: ten rows at a time, find, filter, order</td></tr>
+  </table>
+  <p class="note"><b>Not changed:</b> what a card's menu does (rename, edit, merge, delete, unlearn, keep for a unit), the voice line, the alarms, the rule for one side of every call, the Numbers fold, and where a decision is made (always on the recording's own Speakers page, never here). <b>A small case</b> keeps the same three parts; with three recordings the table is three rows and the Show more line is not there.</p>
+  <p class="note"><b>Left for you to say:</b> whether the people should stay as cards (as drawn) or become rows of a table like the recordings; with thirty or more people rows would read faster, with a handful cards read better. And whether "recordings to name" is the right headline word, or you would rather it said "calls" on a case that holds only calls.</p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// Made-up data, built here so the controls have something to work on.
+var CAST = [
+  { name: "Dana Whitlock", role: "Defendant", voice: "voice known · print from 6 recordings", kinds: "voice waiting", heard: 38, waiting: "Waiting: 3 calls sound like them" },
+  { name: "Ray Okafor", role: "Witness", voice: "voice known · print from 3 recordings", kinds: "voice waiting", heard: 26, waiting: "Waiting: 1 call sounds like them" },
+  { name: "Tess Arkwright", role: "Witness", voice: "no print yet", kinds: "novoice", heard: 3 },
+  { name: "Mr Brandt", role: "Attorney", voice: "no print yet", kinds: "novoice", heard: 2 },
+  { name: "Officer Lund", role: "Officer", voice: "no print yet", kinds: "novoice", heard: 1 },
+  { name: "Noel Farrow", role: "", voice: "no print yet", kinds: "novoice", heard: 0 }
+];
+var RECS = [];
+for (var n = 0; n < 72; n += 1) {
+  var day = 1 + (n * 2) % 27, hour = 1 + (n * 5) % 11, minute = (n * 7) % 60;
+  var named = [];
+  if (n % 6 !== 0) {
+    if ((n * 13) % 72 < 38) { named.push("Dana Whitlock"); }
+    if ((n * 7) % 72 < 26) { named.push("Ray Okafor"); }
+    if (n % 24 === 5) { named.push("Tess Arkwright"); }
+  }
+  var left = Math.max(0, 3 - named.length - (n % 4 === 0 ? 1 : 0)) + (n % 9 === 8 ? 1 : 0);
+  if (n % 14 === 3) { left = 0; }
+  RECS.push({
+    title: "QRY-Housing-Unit-B-Line-" + (3 + n % 4) + "-Outgoing-" + (3 + Math.floor(n / 28)) + "_" + day + "_2026-" + hour + "_" + (minute < 10 ? "0" : "") + minute + "_02-PM",
+    named: named.slice(0, 2), left: left, talk: 3 + (n * 5) % 19, first: (n * 11) % 50
+  });
+}
+var TO_NAME = RECS.filter(function (one) { return one.left > 0; });
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
+function say(text) {
+  var toast = document.getElementById("toast");
+  toast.textContent = text; toast.hidden = false;
+  clearTimeout(say.timer); say.timer = setTimeout(function () { toast.hidden = true; }, 2600);
+}
+document.addEventListener("click", function (event) {
+  var told = event.target.closest("[data-says]");
+  if (told) { say(told.dataset.says); }
+});
+function clock(seconds) { return "0:" + (seconds < 10 ? "0" : "") + seconds; }
+
+// People ---------------------------------------------------------------------------
+var peopleKind = "all";
+function drawPeople() {
+  var host = document.getElementById("people");
+  var find = document.getElementById("people-find").value.trim().toLowerCase();
+  host.textContent = "";
+  var shown = 0;
+  CAST.forEach(function (person) {
+    if (peopleKind !== "all" && person.kinds.split(" ").indexOf(peopleKind) < 0) { return; }
+    if (find && person.name.toLowerCase().indexOf(find) < 0) { return; }
+    shown += 1;
+    var card = el("article", "person" + (person.waiting ? " waiting" : ""));
+    var head = el("div", "h");
+    head.appendChild(el("span", "nm", person.name));
+    if (person.role) { head.appendChild(el("span", "pill", person.role)); }
+    var menu = el("button", "btn tiny quiet", "···");
+    menu.dataset.says = "The card's menu, as today: rename, edit, merge, delete, unlearn";
+    head.appendChild(menu);
+    card.appendChild(head);
+    card.appendChild(el("div", "voice", person.voice));
+    var heard = el("button", "heard", person.heard ? "Heard on " + person.heard + " recording" + (person.heard === 1 ? "" : "s") : "Not heard on any recording yet");
+    heard.type = "button";
+    if (!person.heard) { heard.disabled = true; }
+    heard.addEventListener("click", function (event) { event.stopPropagation(); openHeard(card, person); });
+    card.appendChild(heard);
+    if (person.waiting) {
+      var wait = el("div", "wait");
+      wait.appendChild(el("b", "", person.waiting));
+      wait.appendChild(document.createTextNode(" · decided on those calls"));
+      card.appendChild(wait);
+    }
+    host.appendChild(card);
+  });
+  document.getElementById("people-none").hidden = shown > 0;
+}
+function closeHeard() { var open = document.querySelector(".heard-list"); if (open) { open.remove(); } }
+function openHeard(card, person) {
+  var was = card.querySelector(".heard-list");
+  closeHeard();
+  if (was) { return; }
+  var box = el("div", "heard-list");
+  var tools = el("div", "tools");
+  var find = el("input", "find"); find.type = "search"; find.placeholder = "Find among " + person.heard; find.setAttribute("aria-label", "Find a recording");
+  var close = el("button", "btn tiny quiet", "Close");
+  tools.appendChild(find); tools.appendChild(close);
+  var list = el("ul");
+  var theirs = RECS.filter(function (one) { return one.named.indexOf(person.name) >= 0; }).slice(0, person.heard);
+  while (theirs.length < person.heard) { theirs.push(RECS[(theirs.length * 5 + 2) % RECS.length]); }
+  function fill() {
+    var word = find.value.trim().toLowerCase();
+    list.textContent = "";
+    theirs.forEach(function (one) {
+      if (word && one.title.toLowerCase().indexOf(word) < 0) { return; }
+      var row = el("li");
+      var link = el("a", "", one.title); link.href = "#"; link.title = "Open " + one.title + " at their first line";
+      link.addEventListener("click", function (event) { event.preventDefault(); say("Opens the recording at their first line, as the chips do today"); });
+      row.appendChild(link); row.appendChild(el("span", "", "first at " + clock(one.first)));
+      list.appendChild(row);
+    });
+  }
+  find.addEventListener("input", fill);
+  close.addEventListener("click", closeHeard);
+  box.addEventListener("click", function (event) { event.stopPropagation(); });
+  box.appendChild(tools); box.appendChild(list);
+  card.appendChild(box);
+  if (box.getBoundingClientRect().right > document.documentElement.clientWidth - 30) { box.classList.add("to-right"); }
+  fill();
+  find.focus();
+}
+document.addEventListener("click", closeHeard);
+document.addEventListener("keydown", function (event) { if (event.key === "Escape") { closeHeard(); } });
+document.getElementById("people-chips").addEventListener("click", function (event) {
+  var chip = event.target.closest(".chip"); if (!chip) { return; }
+  peopleKind = chip.dataset.kind;
+  this.querySelectorAll(".chip").forEach(function (one) { one.classList.toggle("on", one === chip); });
+  drawPeople();
+});
+document.getElementById("people-find").addEventListener("input", drawPeople);
+document.getElementById("show-waiting").addEventListener("click", function () {
+  peopleKind = "waiting";
+  document.querySelectorAll("#people-chips .chip").forEach(function (one) { one.classList.toggle("on", one.dataset.kind === "waiting"); });
+  drawPeople();
+  document.getElementById("people").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// Recordings to name ---------------------------------------------------------------
+var recKind = "all", recShown = 10, lit = null;
+function recList() {
+  var find = document.getElementById("rec-find").value.trim().toLowerCase();
+  var order = document.getElementById("rec-sort").value;
+  var rows = TO_NAME.filter(function (one) {
+    if (recKind === "none" && one.named.length) { return false; }
+    if (recKind === "some" && !one.named.length) { return false; }
+    if (find && (one.title + " " + one.named.join(" ")).toLowerCase().indexOf(find) < 0) { return false; }
+    return true;
+  });
+  rows.sort(function (a, b) {
+    if (order === "title") { return a.title < b.title ? -1 : 1; }
+    if (order === "left") { return b.left - a.left || b.talk - a.talk; }
+    return b.talk - a.talk || b.left - a.left;
+  });
+  return rows;
+}
+function drawRecs() {
+  var rows = recList();
+  var host = document.getElementById("rec-rows");
+  host.textContent = "";
+  rows.slice(0, recShown).forEach(function (one) {
+    var row = el("tr", one === lit ? "lit" : "");
+    var title = el("td", "title"); var link = el("a", "", one.title); link.href = "#"; link.title = one.title;
+    link.addEventListener("click", function (event) { event.preventDefault(); say("Opens that recording's Speakers page"); });
+    title.appendChild(link); row.appendChild(title);
+    var named = el("td", one.named.length ? "" : "muted", one.named.length ? one.named.join(", ") : "nobody yet"); named.title = named.textContent; row.appendChild(named);
+    row.appendChild(el("td", "tnum", one.left + " speaker" + (one.left === 1 ? "" : "s")));
+    row.appendChild(el("td", "tnum muted", one.talk + " min"));
+    var go = el("td", "go"); var button = el("button", "btn tiny", "Name them"); button.dataset.says = "Opens that recording's Speakers page"; go.appendChild(button); row.appendChild(go);
+    host.appendChild(row);
+  });
+  if (!rows.length) { var none = el("tr"); var cell = el("td", "muted", "No recording matches."); cell.colSpan = 5; none.appendChild(cell); host.appendChild(none); }
+  var showing = Math.min(recShown, rows.length);
+  document.getElementById("rec-shown").textContent = rows.length ? "Showing " + showing + " of " + rows.length : "";
+  document.getElementById("rec-more").hidden = showing >= rows.length;
+  document.getElementById("rec-all").hidden = showing >= rows.length;
+  document.getElementById("rec-more").textContent = "Show " + Math.min(10, rows.length - showing) + " more";
+}
+(function () {
+  var none = TO_NAME.filter(function (one) { return !one.named.length; }).length;
+  var chips = document.getElementById("rec-chips");
+  [["all", "All " + TO_NAME.length], ["none", "Nobody named " + none], ["some", "Partly named " + (TO_NAME.length - none)]].forEach(function (pair, index) {
+    var chip = el("button", "chip" + (index ? "" : " on"), pair[1]); chip.dataset.kind = pair[0]; chips.appendChild(chip);
+  });
+  chips.addEventListener("click", function (event) {
+    var chip = event.target.closest(".chip"); if (!chip) { return; }
+    recKind = chip.dataset.kind; recShown = 10;
+    chips.querySelectorAll(".chip").forEach(function (one) { one.classList.toggle("on", one === chip); });
+    drawRecs();
+  });
+})();
+document.getElementById("rec-find").addEventListener("input", function () { recShown = 10; drawRecs(); });
+document.getElementById("rec-sort").addEventListener("change", drawRecs);
+document.getElementById("rec-more").addEventListener("click", function () { recShown += 10; drawRecs(); });
+document.getElementById("rec-all").addEventListener("click", function () { recShown = 1000; drawRecs(); });
+document.getElementById("next-one").addEventListener("click", function () {
+  document.getElementById("rec-sort").value = "talk"; recKind = "all"; recShown = 10;
+  document.querySelectorAll("#rec-chips .chip").forEach(function (one) { one.classList.toggle("on", one.dataset.kind === "all"); });
+  document.getElementById("rec-find").value = "";
+  lit = recList()[0]; drawRecs();
+  document.getElementById("to-name").scrollIntoView({ behavior: "smooth", block: "center" });
+  say("In the app this opens that recording's Speakers page");
+});
+(function () {
+  var voices = TO_NAME.reduce(function (sum, one) { return sum + one.left; }, 0);
+  function put(cls, value) { document.querySelectorAll(cls).forEach(function (one) { one.textContent = value; }); }
+  put(".n-recs", TO_NAME.length); put(".n-voices", voices); put(".n-done", RECS.length - TO_NAME.length);
+  document.getElementById("done-bar").style.width = Math.round(100 * (RECS.length - TO_NAME.length) / RECS.length) + "%";
+})();
+drawPeople();
+drawRecs();
+</script>
+</html>

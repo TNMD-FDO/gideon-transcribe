@@ -118,7 +118,7 @@ def test_the_speakers_tab_and_the_voices_place_are_cards():
     for piece in (
         'class="needs" id="needs"',
         "to name</div>",
-        "sounds like</div>",
+        "like someone</div>",
         "Nothing waits on you in this case.",
         'data-filter-for="people"',
         'data-filter="waiting"',
@@ -133,7 +133,10 @@ def test_the_speakers_tab_and_the_voices_place_are_cards():
         "Keep for the {{ b.unit }}...",
         "Decided so far in this case",
         "Sounds like, per person",
-        "Unnamed speakers, by recording",
+        "Recordings to name",
+        "Heard on {{ row.heard|length }} recording",
+        'id="to-name-tbl"',
+        'data-filter-press="waiting"',
         "Add a person",
         "people-cards.js",
     ):

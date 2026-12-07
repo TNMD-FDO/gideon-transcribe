@@ -2635,6 +2635,40 @@ details.menu .menu-body .sep { border-top: 1px solid var(--line); margin: 2px 0;
 details.menu .menu-body form.row { margin: 0; }
 .numbers-fold { margin-top: 14px; }
 .numbers-fold summary { cursor: pointer; }
+/* The Speakers tab on a large case (v1.257.0; the drawing
+   phase-5-speakers-tab-large-case.html): a heading over each part, a card
+   the same few lines whatever the case's size, and the recordings to name
+   as a table. */
+.lead.people-lead { margin: 12px 0 8px; }
+.need .bar { margin: 1px 0; }
+.need .bar i { background: var(--ok); }
+.people-toolbar.sect-head { align-items: center; }
+.people-toolbar .sect-h { font-size: var(--t-body); font-weight: 600; margin: 0; }
+.people-toolbar .find { width: 15rem; max-width: 100%; min-height: 30px; font-size: var(--t-small); }
+.people-toolbar select { min-height: 30px; font-size: var(--t-small); width: auto; }
+.person-card .nm { overflow-wrap: anywhere; }
+.person-card:has(details[open]) { opacity: 1; z-index: 7; }
+.person-card details.heard > summary { list-style: none; cursor: pointer; width: fit-content; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.person-card details.heard > summary::-webkit-details-marker { display: none; }
+.person-card .heard-body { position: absolute; left: -1px; top: calc(100% + 4px); z-index: 6; width: 34rem; max-width: calc(100vw - 96px); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.person-card .heard-body.to-right { left: auto; right: -1px; }
+.person-card .heard-body .find { min-height: 28px; font-size: var(--t-small); }
+.person-card .heard-body ul { list-style: none; margin: 0; padding: 0; max-height: 15.5rem; overflow: auto; }
+.person-card .heard-body li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 3px 6px; border-radius: var(--radius); }
+.person-card .heard-body li:hover { background: var(--accent-soft); }
+.person-card .heard-body li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-card .heard-body li span { color: var(--muted); font-family: var(--mono); font-size: var(--t-label); align-self: center; white-space: nowrap; }
+.to-name { margin-top: 20px; }
+.to-name .explain { margin: 0 0 8px; max-width: 110ch; }
+table.to-name-tbl { table-layout: fixed; font-size: var(--t-small); }
+table.to-name-tbl td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.to-name-tbl th.named { width: 26%; }
+table.to-name-tbl th.left { width: 9.5rem; }
+table.to-name-tbl th.talk { width: 6.5rem; }
+table.to-name-tbl th.acts { width: 7.5rem; }
+table.to-name-tbl td.left, table.to-name-tbl td.talk { font-variant-numeric: tabular-nums; }
+table.to-name-tbl td.acts { overflow: visible; text-align: right; }
+.to-name-more { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .month { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .month .m { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 10px; }
 .month .m .n { font-size: var(--t-heading); font-weight: 600; }
