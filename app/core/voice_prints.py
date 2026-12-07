@@ -956,7 +956,9 @@ def tab_rows(case, people) -> dict:
     for person in people:
         kept = person.voice_print or {}
         parts = kept.get("parts") or {}
-        chain = []
+        # The Chain as rows (v1.257.1): the card lists it on a press, a
+        # recording a row, where one line wrote every title in running text.
+        chain_rows = []
         for rid, part in sorted(parts.items(), key=lambda kv: kv[1].get("at", "")):
             when = (part.get("at") or "")[:10]
             how = {
@@ -964,9 +966,14 @@ def tab_rows(case, people) -> dict:
                 VOICE: "matched by voice",
                 RULE: "the case rule confirmed",
             }.get(part.get("how"), "named")
-            chain.append(
-                f"{how} on {titles.get(rid, 'a recording')}"
-                + (f" ({when}, {part['by']})" if part.get("by") else f" ({when})")
+            chain_rows.append(
+                {
+                    "how": how,
+                    "recording": rid if rid in titles else "",
+                    "title": titles.get(rid, "a recording"),
+                    "when": when,
+                    "by": part.get("by") or "",
+                }
             )
         has_print = bool(kept.get("vector"))
         preview = None
@@ -987,7 +994,7 @@ def tab_rows(case, people) -> dict:
         per_person[person.pk] = {
             "has_print": has_print,
             "parts": len(parts),
-            "chain": chain,
+            "chain_rows": chain_rows,
             "heard": heard(person) if has_print else None,
             "waiting": waiting_by_person.get(person.pk, []),
             "unlearnt_at": person.voice_unlearnt_at,

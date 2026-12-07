@@ -2658,6 +2658,21 @@ details.menu .menu-body form.row { margin: 0; }
 .person-card .heard-body li:hover { background: var(--accent-soft); }
 .person-card .heard-body li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-card .heard-body li span { color: var(--muted); font-family: var(--mono); font-size: var(--t-label); align-self: center; white-space: nowrap; }
+/* The Waiting line and the Chain as lists on a press (v1.257.1; the drawing
+   phase-5-speakers-tab-waiting-line.html), and no word runs past a card's
+   edge: a file's name with no space in it breaks where it must. */
+.person-card { overflow-wrap: anywhere; }
+.person-card .voice details.heard, .person-card .wait details.heard { display: inline; }
+.person-card .wait details.heard > summary { display: inline; font-weight: 600; }
+.person-card .voice details.heard > summary { display: inline; }
+.person-card .waiting-list .heard-body { width: 40rem; }
+.person-card .waiting-list li { grid-template-columns: minmax(0, 1fr) 4.75rem 4.5rem 7.25rem; align-items: center; }
+/* A call's name is shown whole, on two lines when it must: cut short, the
+   calls of one line all read alike. */
+.person-card .waiting-list li a, .person-card .chain-list li a { white-space: normal; overflow: visible; }
+.person-card .chain-list li { grid-template-columns: 10.5rem minmax(0, 1fr) auto; align-items: center; }
+.person-card .heard-body li span:not(.t):not(.pill) { color: inherit; font-family: inherit; font-size: inherit; }
+.person-card .heard-body li .pill { font-family: var(--sans); font-size: var(--t-label); line-height: 18px; justify-self: start; }
 .to-name { margin-top: 20px; }
 .to-name .explain { margin: 0 0 8px; max-width: 110ch; }
 table.to-name-tbl { table-layout: fixed; font-size: var(--t-small); }

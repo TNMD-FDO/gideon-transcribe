@@ -726,7 +726,24 @@
                     <div class="voice">
                       {% if v.has_print %}
                         {% if v.heard %}<button type="button" class="tiny ghost hear-else" data-preview-recording="{{ v.heard.recording }}" data-preview-at="{{ v.heard.start }}" data-preview-person="{{ row.person.name }}" data-preview-role="{{ row.person.role }}" data-preview-speaker="{{ row.person.name }}" title="Hear {{ row.person.name }} on {{ v.heard.title }}">{% icon "play" %} hear them</button>{% endif %}
-                        <span>voice known · print from {{ v.parts }} recording{{ v.parts|pluralize }}</span>
+                        <span>voice known ·</span>
+                        {% comment %}The Chain (v1.257.1, the drawing phase-5-speakers-tab-waiting-line.html): how each recording came to teach the voice, a row each on a press, where one line wrote every title in running text and ran past the card's edge.{% endcomment %}
+                        {% if v.chain_rows %}
+                          <details class="heard chain-list">
+                            <summary title="How the voice was learnt">print from {{ v.parts }} recording{{ v.parts|pluralize }}</summary>
+                            <div class="heard-body">
+                              <b class="small">How the voice was learnt</b>
+                              <ul>
+                                {% for link in v.chain_rows %}
+                                  <li><span>{{ link.how|capfirst }} on</span>{% if link.recording %}<a href="{% url 'viewer' link.recording %}" title="Open {{ link.title }}">{{ link.title }}</a>{% else %}<span>{{ link.title }}</span>{% endif %}<span class="t">{{ link.when }}{% if link.by %}, {{ link.by }}{% endif %}</span></li>
+                                {% endfor %}
+                              </ul>
+                              <p class="muted small m0">This is what Unlearn would undo.</p>
+                            </div>
+                          </details>
+                        {% else %}
+                          <span>print from {{ v.parts }} recording{{ v.parts|pluralize }}</span>
+                        {% endif %}
                         {% if v.medium_at_best %}<span class="pill small">matches rate medium at best</span>{% endif %}
                         {% if b and b.state == "kept" %}<span class="pill small acc" title="since {{ b.since }}{% if b.by %}, by {{ b.by }}{% endif %}{% if b.mine %}; this case teaches the book{% endif %}">Kept for the {{ b.units|join:" and " }} unit{{ b.units|length|pluralize }}</span>{% endif %}
                       {% elif v.unlearnt_at %}
@@ -753,7 +770,6 @@
                     <span class="muted">Not heard on any recording yet</span>
                   {% endif %}
 
-                  {% if v.chain %}<div class="chain">{% for link in v.chain %}{{ link|capfirst }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</div>{% endif %}
                   {% if row.first_line %}<div class="chain">{{ row.first_line }}</div>{% endif %}
                   {% if b %}
                     {% if b.state == "kept" and b.mine %}
@@ -774,9 +790,20 @@
                   {% if v.called_out %}<div class="called-out">Matches to {{ row.person.name }} were turned down {{ voice.dismissals_to_call_out|default:3 }} times this month. If the print keeps being wrong, unlearn it and name them by hand once more.</div>{% endif %}
 
                   {% if v.waiting %}
-                    <div class="wait"><b>Waiting:</b> {{ v.waiting|length }} call{{ v.waiting|length|pluralize }} sound{{ v.waiting|length|pluralize:"s," }} like them, waiting:
-                      {% for w in v.waiting %}<a href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}">{{ w.recording.title }}, {{ w.speaker }}</a> ({{ w.rating }}){% if w.others %} <span class="muted">with {{ w.others }} other{{ w.others|pluralize }} claiming it</span>{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}
-                      &middot; decided on that call's Speakers page
+                    {% comment %}Waiting (v1.257.1): a count on the card and the calls on a press; every call was written here by its whole title, and a title with no space in it ran past the card's edge.{% endcomment %}
+                    <div class="wait"><b>Waiting:</b>
+                      <details class="heard waiting-list">
+                        <summary>{{ v.waiting|length }} call{{ v.waiting|length|pluralize }} sound{{ v.waiting|length|pluralize:"s," }} like them</summary>
+                        <div class="heard-body">
+                          {% if v.waiting|length > 8 %}<input type="search" class="find" placeholder="Find among {{ v.waiting|length }}" aria-label="Find a call" autocomplete="off">{% else %}<b class="small">Calls that sound like them</b>{% endif %}
+                          <ul>
+                            {% for w in v.waiting %}
+                              <li data-find="{{ w.recording.title|lower }}"><a href="{% url 'speakers' w.recording.pk %}?pick={{ w.speaker|urlencode }}" title="Open {{ w.recording.title }}'s Speakers page at {{ w.speaker }}">{{ w.recording.title }}</a><span>{{ w.speaker }}</span><span class="pill{% if w.rating == "high" %} ok{% else %} warn{% endif %}">{{ w.rating }}</span><span class="t">{% if w.others %}{{ w.others }} other{{ w.others|pluralize }} claim{{ w.others|pluralize:"s," }} it{% endif %}</span></li>
+                            {% endfor %}
+                          </ul>
+                          <p class="muted small m0">Each is decided on its call's Speakers page; a press on a call opens it at that speaker.</p>
+                        </div>
+                      </details>
                     </div>
                   {% endif %}
                 </article>

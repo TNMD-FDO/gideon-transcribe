@@ -17,6 +17,51 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.257.1, 2026-12-07
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A person's card on a case's Speakers tab stays short and inside its edges
+when many calls wait on their voice: the calls waiting, and the recordings
+that taught the voice, are lists that open on a press.
+
+- **Why.** v1.257.0 tidied the tab for a large case but missed the fault
+  that was first described as the recording list bleeding off the cards.
+  The check of that Release on the server found it: where the office
+  remembers voices, a card's **Waiting** line wrote every waiting call by
+  its whole name, one after another (23 calls on one card), and the line
+  under it that says how the voice was learnt did the same. A call's name
+  with no space or hyphen in it cannot wrap, so it ran past the card's
+  edge, and the card grew several screens tall.
+- **Waiting is one line.** The card says "**Waiting:** 23 calls sound like
+  them". A press opens the calls as a list under the card: the call, the
+  speaker on it, how strong the match is (high or medium), and whether
+  another person is claimed for the same voice. Past eight calls the list
+  has a find box. A press on a call opens its Speakers page at that
+  speaker, where the match is decided, exactly as before.
+- **How the voice was learnt is behind "print from N recordings".** That
+  count on the card is now a press. It opens each recording that taught
+  the voice, how (named by hand, matched by voice, or the case rule), when
+  and by whom, and says that this is what Unlearn would undo. The line of
+  running text is gone from the card.
+- **No word runs past a card.** A long name with no space in it now breaks
+  where it has to, on any person's card. In the two lists a recording's
+  name is shown whole, on two lines when it must be; the drawing cut it
+  short, but calls from one line share the start of their names and read
+  alike when cut.
+- **What did not change.** The card at the top that counts voices waiting,
+  a card's menu, Unlearn and its confirm box, where a match is decided,
+  and what is stored. Nothing is asked of the database that was not asked
+  before.
+- **Checked.** New tests cover a card with nine calls waiting and the list
+  of how a voice was learnt. Walked on a made-up case of 72 calls with
+  made-up remembered voices (23, 15, 8, 4 and 1 calls waiting, names of
+  about 50 letters with no space): every card 202 pixels tall and nothing
+  past an edge, dark at 1366 and 2560 wide and light at 1366.
+
 ## v1.257.0, 2026-12-07
 
 ```

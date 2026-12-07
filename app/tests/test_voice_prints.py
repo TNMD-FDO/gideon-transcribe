@@ -413,9 +413,19 @@ def test_the_case_tab_shows_the_voice_column_the_chain_and_the_counts(
     assert "1 sounds like" in body and "Something waiting 1" in body
     assert "print from 2 recordings" in body and "hear them" in body
     assert 'data-preview-person="Dana Reyes"' in body
-    assert "Named by hand on Call 1" in body and "Matched by voice on Call 2" in body
-    assert "1 call sounds like them, waiting" in body
+    # The Chain and the Waiting line as lists on a press (v1.257.1): a row a
+    # recording, never every title in running text on the card.
+    assert 'class="heard chain-list"' in body and "How the voice was learnt" in body
+    assert f'<span>Named by hand on</span><a href="/recording/{first.pk}"' in body
+    assert f'<span>Matched by voice on</span><a href="/recording/{second.pk}"' in body
+    assert '<span class="t">2026-10-20, pat</span>' in body
+    assert "This is what Unlearn would undo." in body
+    assert 'class="heard waiting-list"' in body
+    assert "<summary>1 call sounds like them</summary>" in body
+    assert "Calls that sound like them" in body and "Find among" not in body
     assert f"/recording/{waiting.pk}/speakers?pick=Speaker%201" in body
+    assert '<span class="pill ok">high</span>' in body
+    assert "sound like them, waiting:" not in body and 'class="chain">Named' not in body
     assert "Unlearn their voice" in body and "Unlearn Dana Reyes's voice?" in body
     assert "no print yet" in body
     assert "Decided so far in this case" in body and "Sounds like, per person" in body
@@ -430,6 +440,72 @@ def test_the_case_tab_shows_the_voice_column_the_chain_and_the_counts(
     for text in (offer, state):
         assert "vector" not in text
     assert "Sounds like" not in offer
+
+
+def test_a_card_with_many_calls_waiting_says_the_count_and_lists_them_on_a_press(
+    owner,
+    a_case,
+    remembering,
+    client,
+):
+    # v1.257.1: a card on a large case had every waiting call written on it by
+    # its whole title, and a title with no space in it ran past the card's edge.
+    learnt = a_recording(
+        owner, a_case, title="Call 0", speakers=("Dana Reyes", "Lee Ortiz")
+    )
+    dana = Person.objects.create(
+        case=a_case, name="Dana Reyes", voice_print=a_print((str(learnt.pk), part(1)))
+    )
+    lee = Person.objects.create(
+        case=a_case, name="Lee Ortiz", voice_print=a_print((str(learnt.pk), part(2)))
+    )
+    calls = [
+        a_recording(
+            owner,
+            a_case,
+            title=f"OUTBOUND_0000{n:02d}_made_up_call_with_no_space_in_its_name.wav",
+            speakers=("Speaker 1", "Speaker 2"),
+        )
+        for n in range(9)
+    ]
+    for n, call in enumerate(calls):
+        VoiceMatch.objects.create(
+            transcript=call.transcript,
+            speaker="Speaker 1",
+            person=dana,
+            rating="high" if n else "medium",
+        )
+    VoiceMatch.objects.create(
+        transcript=calls[0].transcript, speaker="Speaker 1", person=lee, rating="medium"
+    )
+    signed_in(client, owner)
+    body = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
+    card = body.split('data-name="dana reyes"')[1].split('data-name="lee ortiz"')[0]
+    assert "<summary>9 calls sound like them</summary>" in card
+    # Past eight the list has its own find; each call is a row with the
+    # speaker, how strong, and whether another person claims the same voice.
+    assert 'placeholder="Find among 9"' in card
+    listed = card.split('class="heard waiting-list"')[1]
+    assert listed.count("<li data-find=") == 9
+    for call in calls:
+        assert card.count(f">{call.title}</a>") == 1
+        assert f"/recording/{call.pk}/speakers?pick=Speaker%201" in card
+    assert card.count('<span class="pill ok">high</span>') == 8
+    assert card.count('<span class="pill warn">medium</span>') == 1
+    assert card.count("1 other claims it") == 1
+    assert "Each is decided on its call's Speakers page" in card.replace("&#x27;", "'")
+    # A print from one recording still opens its Chain.
+    assert "print from 1 recording</summary>" in card
+    rows = voice_prints.tab_rows(a_case, [dana, lee])
+    assert rows["per_person"][dana.pk]["chain_rows"] == [
+        {
+            "how": "named by hand",
+            "recording": str(learnt.pk),
+            "title": "Call 0",
+            "when": "2026-10-20",
+            "by": "pat",
+        }
+    ]
 
 
 def test_the_pages_carry_sounds_like():

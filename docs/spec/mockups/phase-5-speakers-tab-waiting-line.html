@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Case's Speakers tab: a card's Waiting line and its Chain as counts that open a list</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #27683f; --ok-soft: #e4f2e9; --warn: #9a5b06; --warn-soft: #fbefd9;
+  --danger: #b3261e; --danger-soft: #f9e4e2;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 20px 160px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .intro li { color: var(--muted); max-width: 120ch; }
+.intro p { margin: 6px 0; } .intro ol { margin: 6px 0; padding-left: 22px; } .intro b { color: var(--text); }
+h2.fig { font-size: var(--t-heading); margin: 34px 0 4px; }
+.frame { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); padding: 16px 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 130ch; }
+.note b { color: var(--text); }
+.btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; }
+.btn.quiet { border-color: transparent; background: transparent; }
+.btn:hover { border-color: var(--accent); }
+.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 9px; font-size: var(--t-small); font-weight: 500; background: var(--surface-2); white-space: nowrap; line-height: 1.5; }
+.pill.tiny { font-size: var(--t-label); padding: 0 7px; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); } .pill.warn { color: var(--warn); background: var(--warn-soft); }
+input.find { height: 28px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 9px; font-size: var(--t-small); }
+
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+.person { position: relative; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: var(--t-small); }
+.person.waiting { border-color: var(--accent); }
+.person .h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.person .nm { font-weight: 600; font-size: var(--t-body); }
+.person .h .btn.quiet { margin-left: auto; }
+.person .voice { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.person .chain { color: var(--muted); }
+.person .wait { border-top: 1px dashed var(--line); padding-top: 6px; }
+.person a { color: var(--accent); }
+/* Figure 1 only: the card as it is today, at the width a card has. */
+.today { width: 281px; }
+/* The presses on a card: one look for all three. */
+.press { border: 0; background: none; padding: 0; color: var(--accent); font-size: var(--t-small); text-decoration: underline; text-underline-offset: 2px; text-align: left; }
+.press.strong { font-weight: 600; }
+.pop { position: absolute; left: -1px; top: calc(100% + 4px); z-index: 5; width: 36rem; max-width: calc(100vw - 80px); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 8px; }
+.pop.to-right { left: auto; right: -1px; }
+.pop .tools { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.pop .tools b { font-size: var(--t-small); }
+.pop .tools input { flex: 1; }
+.pop .tools .grow { flex: 1; }
+.pop ul { list-style: none; margin: 0; padding: 0; max-height: 15.5rem; overflow: auto; }
+.pop li { display: grid; gap: 10px; padding: 4px 6px; border-radius: var(--radius); align-items: center; }
+.pop li.w { grid-template-columns: minmax(0, 1fr) 5rem 4.5rem 7.5rem; }
+.pop li.c { grid-template-columns: 8.5rem minmax(0, 1fr) auto; }
+.pop li.h { grid-template-columns: minmax(0, 1fr) auto; }
+.pop li:hover { background: var(--accent-soft); }
+.pop li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop li .t { color: var(--muted); font-family: var(--mono); font-size: var(--t-label); white-space: nowrap; }
+.pop li .sp { white-space: nowrap; }
+.pop .foot { margin: 6px 0 0; color: var(--muted); font-size: var(--t-small); }
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-size: var(--t-small); box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 20; }
+table.says { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); margin-top: 10px; max-width: 130ch; }
+table.says th, table.says td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.says th { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>A person's card: the Waiting line and the Chain</h1>
+    <p>A drawing to judge before anything is built. Every name, title and figure here is <b>made up</b>. It follows the check of v1.257.0 on the office's server, which found (as counts only) a card with 23 calls waiting and recording names of 51 letters with no space or hyphen in them.</p>
+    <p>Two lines on a card still name recordings in running text, and v1.257.0 left both as they were:</p>
+    <ol>
+      <li><b>Waiting:</b> every call that sounds like the person, each by its whole name.</li>
+      <li><b>The Chain:</b> how each recording came to carry the name ("named by hand on ... · matched by voice on ..."), one piece per recording that taught the voice.</li>
+    </ol>
+    <p>A recording's name with no space or hyphen cannot be broken across lines, so it runs past the card's edge. Figure 1 shows that as it happens today; figure 2 is the proposal, and its controls work.</p>
+  </div>
+
+  <h2 class="fig">Figure 1. Today: a card with 23 calls waiting</h2>
+  <div class="frame">
+    <article class="person waiting today">
+      <div class="h"><span class="nm">Dana Whitlock</span><span class="pill">Defendant</span><button class="btn quiet">···</button></div>
+      <div class="voice"><span class="btn">Play · hear them</span><span>voice known · print from 3 recordings</span></div>
+      <button class="press">Heard on 38 recordings</button>
+      <div class="chain" id="today-chain"></div>
+      <div class="wait" id="today-wait"></div>
+    </article>
+  </div>
+  <p class="note">The card is drawn at the width a card has at a laptop's screen. The names run out of it to the right, and the card is as tall as all 23 of them.</p>
+
+  <h2 class="fig">Figure 2. Proposed: each line a count, the list on a press</h2>
+  <div class="frame">
+    <div class="people" id="people"></div>
+  </div>
+  <p class="note"><b>Press the three underlined lines on Dana Whitlock's card.</b> "print from 3 recordings" opens how the voice was learnt (the Chain). "Heard on 38 recordings" is as v1.257.0 has it. "23 calls sound like them" opens the calls waiting: the call, the speaker on it, how strong the match is, and whether somebody else also claims that speaker. A press on a call opens its Speakers page at that speaker, where it is decided, as the links do today. One list is open at a time; Escape or a press elsewhere closes it.</p>
+
+  <h2 class="fig">What the card says, before and after</h2>
+  <table class="says">
+    <tr><th>Line</th><th>Today</th><th>In this drawing</th></tr>
+    <tr><td>The voice</td><td>voice known · print from 3 recordings</td><td>The same words; "print from 3 recordings" is a press that opens the Chain as a list: how, the recording, the date and who</td></tr>
+    <tr><td>The Chain</td><td>One long line under the card's recordings: "Named by hand on (whole name) (date, who) · Matched by voice on (whole name) ..."</td><td>Not on the card; in the list above</td></tr>
+    <tr><td>Waiting</td><td>"Waiting: 23 calls sound like them, waiting:" then every call by its whole name, speaker and strength, in running text</td><td>"<b>Waiting:</b> 23 calls sound like them"; a press opens the list, with a find box past eight</td></tr>
+  </table>
+  <p class="note"><b>Also in the build, not drawn because it is not seen:</b> a rule that lets any long word on a card break, so that a name can never run past a card's edge again wherever one turns up. <b>Not changed:</b> the tile at the top ("50 sound like someone", Decide the first, Show who), the card's menu, Unlearn's own box, and where a decision is made. The Chain's words in Unlearn's confirm box stay as they are.</p>
+  <p class="note"><b>Left for you to say:</b> whether the Chain belongs behind "print from 3 recordings" as drawn, or you would rather it had a line of its own on the card ("How the voice was learnt").</p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// Made-up data. Titles with no space or hyphen, as a file's name often is.
+function title(n) {
+  var day = 1 + (n * 2) % 27, hour = 1 + (n * 5) % 11, minute = (n * 7) % 60;
+  return "QRY_Housing_Unit_B_Line_" + (3 + n % 4) + "_Out_" + (3 + Math.floor(n / 28)) + "_" + day + "_2026_" + hour + "_" + (minute < 10 ? "0" : "") + minute + "_02_PM";
+}
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
+function say(text) {
+  var toast = document.getElementById("toast");
+  toast.textContent = text; toast.hidden = false;
+  clearTimeout(say.timer); say.timer = setTimeout(function () { toast.hidden = true; }, 2600);
+}
+var CAST = [
+  { name: "Dana Whitlock", role: "Defendant", parts: 3, heard: 38, waiting: 23 },
+  { name: "Ray Okafor", role: "Witness", parts: 2, heard: 26, waiting: 15 },
+  { name: "Tess Arkwright", role: "Witness", parts: 1, heard: 9, waiting: 8 },
+  { name: "Mr Brandt", role: "Attorney", parts: 1, heard: 3, waiting: 4 },
+  { name: "Officer Lund", role: "Officer", parts: 0, heard: 1, waiting: 0 }
+];
+var HOWS = ["named by hand", "matched by voice", "the case rule confirmed"];
+function waitingOf(person, index) {
+  var rows = [];
+  for (var i = 0; i < person.waiting; i += 1) {
+    rows.push({ title: title(index * 17 + i * 3 + 1), speaker: "Speaker " + (1 + (i + index) % 3), rating: (i + index) % 3 === 0 ? "medium" : "high", others: i % 7 === 4 ? 1 : 0 });
+  }
+  return rows;
+}
+function chainOf(person, index) {
+  var rows = [];
+  for (var i = 0; i < person.parts; i += 1) { rows.push({ how: HOWS[(i + index) % 3], title: title(index * 9 + i * 11 + 2), when: (3 + i * 4) + " Mar", by: i % 2 ? "pat" : "test" }); }
+  return rows;
+}
+
+// Figure 1: the lines as the page writes them today.
+(function () {
+  var dana = CAST[0];
+  var chain = chainOf(dana, 0).map(function (one) { return one.how.charAt(0).toUpperCase() + one.how.slice(1) + " on " + one.title + " (" + one.when + ", " + one.by + ")"; }).join(" · ");
+  document.getElementById("today-chain").textContent = chain;
+  var wait = document.getElementById("today-wait");
+  wait.appendChild(el("b", "", "Waiting:"));
+  wait.appendChild(document.createTextNode(" 23 calls sound like them, waiting: "));
+  waitingOf(dana, 0).forEach(function (one, i, all) {
+    var link = el("a", "", one.title + ", " + one.speaker); link.href = "#"; link.addEventListener("click", function (e) { e.preventDefault(); });
+    wait.appendChild(link);
+    wait.appendChild(document.createTextNode(" (" + one.rating + ")" + (one.others ? " with 1 other claiming it" : "") + (i < all.length - 1 ? "; " : "")));
+  });
+  wait.appendChild(document.createTextNode(" · decided on that call's Speakers page"));
+})();
+
+// Figure 2 ---------------------------------------------------------------------------
+function closePop() { var open = document.querySelector(".pop"); if (open) { open.remove(); } }
+function openPop(card, key, build) {
+  var was = card.querySelector(".pop");
+  var same = was && was.dataset.key === key;
+  closePop();
+  if (same) { return; }
+  var box = el("div", "pop"); box.dataset.key = key;
+  box.addEventListener("click", function (event) { event.stopPropagation(); });
+  build(box);
+  card.appendChild(box);
+  if (box.getBoundingClientRect().right > document.documentElement.clientWidth - 30) { box.classList.add("to-right"); }
+  var find = box.querySelector("input"); if (find) { find.focus(); }
+}
+function tools(box, heading, count) {
+  var bar = el("div", "tools");
+  var find = null;
+  if (count > 8) { find = el("input", "find"); find.type = "search"; find.placeholder = "Find among " + count; find.setAttribute("aria-label", "Find a recording"); bar.appendChild(find); }
+  else { bar.appendChild(el("b", "", heading)); bar.appendChild(el("span", "grow")); }
+  var close = el("button", "btn quiet", "Close"); close.addEventListener("click", closePop); bar.appendChild(close);
+  box.appendChild(bar);
+  return find;
+}
+function listOf(box, rows, find, draw) {
+  var list = el("ul");
+  function fill() {
+    var word = find ? find.value.trim().toLowerCase() : "";
+    list.textContent = "";
+    rows.forEach(function (one) { if (!word || one.title.toLowerCase().indexOf(word) >= 0) { list.appendChild(draw(one)); } });
+  }
+  if (find) { find.addEventListener("input", fill); }
+  box.appendChild(list);
+  fill();
+}
+function link(text, says) {
+  var a = el("a", "", text); a.href = "#"; a.title = text;
+  a.addEventListener("click", function (event) { event.preventDefault(); say(says); });
+  return a;
+}
+CAST.forEach(function (person, index) {
+  var card = el("article", "person" + (person.waiting ? " waiting" : ""));
+  var head = el("div", "h");
+  head.appendChild(el("span", "nm", person.name));
+  head.appendChild(el("span", "pill", person.role));
+  var menu = el("button", "btn quiet", "···"); menu.addEventListener("click", function () { say("The card's menu, as today"); });
+  head.appendChild(menu);
+  card.appendChild(head);
+
+  var voice = el("div", "voice");
+  if (person.parts) {
+    var hear = el("button", "btn", "Play · hear them"); hear.addEventListener("click", function () { say("Opens the Preview beside the cards, as today"); });
+    voice.appendChild(hear);
+    voice.appendChild(document.createTextNode("voice known ·"));
+    var learnt = el("button", "press", "print from " + person.parts + " recording" + (person.parts === 1 ? "" : "s"));
+    learnt.title = "How the voice was learnt";
+    learnt.addEventListener("click", function (event) {
+      event.stopPropagation();
+      openPop(card, "chain", function (box) {
+        var rows = chainOf(person, index);
+        tools(box, "How the voice was learnt", rows.length);
+        listOf(box, rows, null, function (one) {
+          var row = el("li", "c");
+          row.appendChild(el("span", "", one.how));
+          row.appendChild(link(one.title, "Opens the recording, as a name in the Chain could not today"));
+          row.appendChild(el("span", "t", one.when + ", " + one.by));
+          return row;
+        });
+        box.appendChild(el("p", "foot", "This is what Unlearn would undo."));
+      });
+    });
+    voice.appendChild(learnt);
+  } else {
+    voice.appendChild(el("span", "muted", "no print yet"));
+  }
+  card.appendChild(voice);
+
+  var heard = el("button", "press", "Heard on " + person.heard + " recording" + (person.heard === 1 ? "" : "s"));
+  heard.addEventListener("click", function (event) {
+    event.stopPropagation();
+    openPop(card, "heard", function (box) {
+      var rows = []; for (var i = 0; i < person.heard; i += 1) { rows.push({ title: title(index * 5 + i * 2), first: (i * 11) % 50 }); }
+      var find = tools(box, "Where they are heard", rows.length);
+      listOf(box, rows, find, function (one) {
+        var row = el("li", "h");
+        row.appendChild(link(one.title, "Opens the recording at their first line"));
+        row.appendChild(el("span", "t", "first at 0:" + (one.first < 10 ? "0" : "") + one.first));
+        return row;
+      });
+    });
+  });
+  card.appendChild(heard);
+
+  if (person.waiting) {
+    var wait = el("div", "wait");
+    wait.appendChild(el("b", "", "Waiting: "));
+    var calls = el("button", "press strong", person.waiting + " call" + (person.waiting === 1 ? " sounds" : "s sound") + " like them");
+    calls.addEventListener("click", function (event) {
+      event.stopPropagation();
+      openPop(card, "waiting", function (box) {
+        var rows = waitingOf(person, index);
+        var find = tools(box, "Calls that sound like them", rows.length);
+        listOf(box, rows, find, function (one) {
+          var row = el("li", "w");
+          row.appendChild(link(one.title, "Opens that call's Speakers page at " + one.speaker));
+          row.appendChild(el("span", "sp", one.speaker));
+          row.appendChild(el("span", "pill tiny " + (one.rating === "high" ? "ok" : "warn"), one.rating));
+          row.appendChild(el("span", "t", one.others ? "1 other claims it" : ""));
+          return row;
+        });
+        box.appendChild(el("p", "foot", "Each is decided on its call's Speakers page; a press on a call opens it at that speaker."));
+      });
+    });
+    wait.appendChild(calls);
+    card.appendChild(wait);
+  }
+  document.getElementById("people").appendChild(card);
+});
+document.addEventListener("click", closePop);
+document.addEventListener("keydown", function (event) { if (event.key === "Escape") { closePop(); } });
+</script>
+</html>
