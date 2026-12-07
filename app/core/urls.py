@@ -120,6 +120,13 @@ urlpatterns = [
         viewer.translate_again,
         name="translate_again",
     ),
+    # Where the English stands, for the page's pill while a run works
+    # (v1.256.0): counts and fixed words, never a line.
+    path(
+        "recording/<uuid:recording_id>/english",
+        viewer.english_state,
+        name="english_state",
+    ),
     # Whether the Playback copy is ready, for a viewer that opened before it was.
     path(
         "recording/<uuid:recording_id>/media",
@@ -569,6 +576,12 @@ urlpatterns = [
         "case/<uuid:case_id>/recordings.csv",
         case_pages.recordings_csv,
         name="case-list",
+    ),
+    # The English on its way, for the Recordings tab's rows (v1.256.0).
+    path(
+        "case/<uuid:case_id>/english",
+        case_pages.english_state,
+        name="case-english",
     ),
     path("case/<uuid:case_id>/restore", case_pages.restore_case, name="restore-case"),
     path("case/<uuid:case_id>/wipe", case_pages.wipe_case, name="wipe-case"),

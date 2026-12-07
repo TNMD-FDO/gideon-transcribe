@@ -1004,7 +1004,7 @@
             {% endif %}
           {% endif %}
           <div class="tbl-wrap">
-          <table class="tbl as-cards{% if may_direct and not tools_open %} tools-folded{% endif %}" id="recordings">
+          <table class="tbl as-cards{% if may_direct and not tools_open %} tools-folded{% endif %}" id="recordings" data-english-url="{% url 'case-english' case.pk %}">
             <thead>
               <tr>{% if may_direct %}<th style="width: 28px" class="col-tick"><input type="checkbox" id="tick-all" aria-label="Tick every recording shown"></th>{% endif %}<th>Recording</th>{% if any_type %}<th>Type</th>{% endif %}<th>State</th><th>Length</th><th>Speakers</th>{% if assignment_pills %}<th class="col-assigned">Assigned to</th>{% endif %}<th>Notes</th>{% if holds.has_video %}<th>Vision</th>{% endif %}{% if incidents_on %}<th>Incident</th>{% endif %}<th>Added</th><th></th></tr>
             </thead>
@@ -1015,7 +1015,7 @@
                   {% if may_direct %}<td class="col-tick"><input type="checkbox" class="tick" value="{{ recording.pk }}" aria-label="Tick {{ recording.title }}"></td>{% endif %}
                   <td class="name">{% if recording.transcript %}<a href="{% url 'viewer' recording.pk %}" class="plain"><span class="chev" aria-hidden="true">&#8250;</span> <b>{{ recording.title }}</b></a>{% else %}<b><span class="chev" aria-hidden="true">&#8250;</span> {{ recording.title }}</b>{% endif %}</td>
                   {% if any_type %}<td class="muted type">{{ recording.recording_type }}</td>{% endif %}
-                  <td class="state"><span class="pill {{ recording.state_tone }}">{{ recording.state_word }}</span>{% if recording.queue_line %} <span class="muted small">{{ recording.queue_line }}</span>{% endif %}{% if recording.summary_tonight_word %} <span class="muted small">{{ recording.summary_tonight_word|lower }}</span>{% endif %}{% if recording.refused_goes %} <span class="muted small">goes by itself on {{ recording.refused_goes|date:"j M" }}</span>{% endif %}</td>
+                  <td class="state"><span class="pill {{ recording.state_tone }}">{{ recording.state_word }}</span>{% if recording.english %}{% comment %}The English on its way (Phase 1 chapter 7, v1.256.0): the bar and the count of lines beside the pill; cases.js moves them.{% endcomment %} <span class="english-run">{% if recording.english.working %}<span class="english-bar"><i style="width: {{ recording.english.percent }}%"></i></span>{% endif %}<span class="muted small english-count">{{ recording.english.count }}</span></span>{% endif %}{% if recording.queue_line %} <span class="muted small">{{ recording.queue_line }}</span>{% endif %}{% if recording.summary_tonight_word %} <span class="muted small">{{ recording.summary_tonight_word|lower }}</span>{% endif %}{% if recording.refused_goes %} <span class="muted small">goes by itself on {{ recording.refused_goes|date:"j M" }}</span>{% endif %}</td>
                   <td class="mono">{% if recording.duration_seconds %}{{ recording.length }}{% endif %}</td>
                   <td class="muted">{{ recording.speakers_in_words }}</td>
                   {% if assignment_pills %}<td class="assigned col-assigned">{% if recording.assigned_words %}{{ recording.assigned_words }}{% if recording.reviewed_words %} <span class="pill ok small">{{ recording.reviewed_words }}</span>{% endif %}{% else %}<span class="muted">nobody</span>{% endif %}</td>{% endif %}

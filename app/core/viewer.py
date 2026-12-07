@@ -1778,6 +1778,26 @@ def translate_again(request: HttpRequest, recording_id) -> JsonResponse:
     return JsonResponse({"queued": queued is not None, "words": said})
 
 
+@login_required
+def english_state(request: HttpRequest, recording_id) -> JsonResponse:
+    """Where the English stands (Phase 1 chapter 7, v1.256.0): what the page
+    asks every few seconds while a run works, so the percentage moves
+    without the whole Transcript being sent each time. Counts and fixed
+    words only."""
+    recording = Recording.objects.filter(pk=recording_id).first()
+    if recording is None or not cases.standing(recording, request.user):
+        return JsonResponse({"error": "no such recording"}, status=404)
+    transcript = getattr(recording, "transcript", None)
+    if transcript is None:
+        return JsonResponse({"by_engine": False})
+    return JsonResponse(
+        {
+            "by_engine": translation.by_engine(transcript),
+            **translation.state_json(transcript),
+        }
+    )
+
+
 def details(request: HttpRequest, recording_id) -> JsonResponse:
     """The Provenance: where a Recording came from and how it was processed.
 

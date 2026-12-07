@@ -483,6 +483,21 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .pill.warn { color: var(--warn); background: var(--warn-soft); }
 .pill.danger { color: var(--danger); background: var(--danger-soft); }
 .pill.translate { color: var(--warn); background: var(--warn-soft); }
+/* The English on its way (Phase 1 chapter 7, v1.256.0): the percentage as a
+ * small bar beside its pill, on a Case's row and the Recording's head, and
+ * the strip over a Transcript whose run ended with lines left. */
+.english-bar { display: inline-block; vertical-align: middle; width: 84px; height: 6px; margin: 0 8px 0 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.english-bar i { display: block; height: 100%; width: 0; background: var(--warn); transition: width 0.5s ease; }
+.english-count { font-variant-numeric: tabular-nums; }
+/* On a Case's row the bar and its count keep one line between them, under
+ * the pill where the State column is narrow and beside it where it is not;
+ * the pill's few words keep theirs. */
+.english-run { display: inline-flex; align-items: center; white-space: nowrap; vertical-align: middle; }
+.english-run .english-bar { margin-left: 0; }
+.case-page #recordings td.state:has(.english-run) .pill { white-space: nowrap; }
+.english-left { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; padding: 9px 12px; border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius); background: var(--surface); }
+.english-left p { margin: 0; flex: 1; }
+.english-left button { flex: none; white-space: nowrap; }
 .pill.side { border: 1px dashed var(--line); background: transparent; }
 /* A Person's Role, after the name, in the viewer's Speakers panel. */
 .pill.role { font-size: var(--t-label); padding: 0 6px; margin-left: 4px; }

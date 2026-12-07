@@ -17,6 +17,72 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.256.0, 2026-12-07
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A long recording's English is no longer cut short, a Translation shows its
+percentage while it is written, and a recording with lines left says why
+and offers them again. The migration adds one small column and rewrites
+nothing.
+
+- **Why.** A long recording finished its Translation with "English for 86
+  lines not written", and the page gave no reason and no button. The
+  maintainer also asked to see how far along a Translation is, as a
+  percentage that moves, on the case where the recording sits.
+- **What had gone wrong.** The app gave each answer from the language
+  model room for twice the size of the words it sent. But the answer also
+  wraps every line in its number and its quotes, which for a short line
+  costs about three times as much as the words themselves. So each answer
+  ran out of room before its end. What it had finished was kept, the rest was sent again
+  in pieces of the same size, and those ran out of room the same way. It
+  was read from the run's own counts on the office's server and proven by
+  cutting the same pieces again: the same number of calls, and 75 of the
+  86 lines the same.
+- **Every line gets its English.** Each answer now has room for its
+  wrapping. Lines go thirty at a time instead of a hundred or so. What a
+  first pass leaves is asked for again eight lines at a time, and what is
+  still left one line at a time, with its neighbours for sense (when it is
+  forty lines or fewer). A piece too big for the language model is halved
+  instead of failing the whole run.
+- **A percentage while it is written.** A recording whose English is being
+  written says **English, 43%** with a small bar, on its row in the case,
+  on its own page, on Home and in My recordings. The case's row adds the
+  count ("304 of 708 lines"), and the figure moves by itself, about every
+  half minute. A recording waiting its turn still says **English to
+  follow**. Before this the case's row did not move at all unless
+  something else on the page was being prepared.
+- **When lines are left.** The recording's page says how many lines have
+  no English and why, in plain words (left out of the answers, given
+  nothing, given far too much to be a translation, or the run stopped
+  part-way). Each such line is marked **No English**. **Show the first**
+  takes you to the first one, and **Try these lines again** asks for them
+  once more; before, "Translate again" was written in a pill that could
+  not be pressed, and the button was on the Details tab (it is still
+  there too).
+- **For the recording that showed it.** After the upgrade its page will
+  say "86 lines have no English" with the button beside it. Press **Try
+  these lines again** once and they are written with the mended run.
+- **Also in this Release: a file waiting its turn is not dropped by the
+  ten-minute rule.** The rule removed any recording with nothing on disk
+  ten minutes after it was made. Files are sent three at a time, so in a
+  large batch or on a slow line a file could still be waiting its turn at
+  ten minutes, and its recording was removed before its bytes arrived. The
+  rule now leaves such a recording alone while another upload of its own
+  batch is still arriving. Found by reading the rule on 2026-12-07; not
+  seen happening.
+- **Tried before the release** on the practice set-up, with a made-up
+  call: the case's row moved from waiting to 42% to 73% to Ready by
+  itself; the recording's page showed the bar, then the strip with its
+  reasons when a run ended with two lines left; Show the first lit the
+  line, and Try these lines again queued a run and cleared the strip.
+  Seen in the dark theme at 1366 and 2560 wide. Not tried there: a real
+  Translation by the language model, which the practice set-up does not
+  have; the run's passes and counts are covered by tests.
+
 ## v1.255.1, 2026-12-07
 
 ```

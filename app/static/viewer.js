@@ -364,10 +364,15 @@
       // A line whose English is still to be written (ADR 0026) reads as
       // the words as spoken meanwhile, and says so on the English side.
       if (textMode === "english" && segment.awaits && translationState && translationState.by_engine) {
+        // A line the last run left out says so (v1.256.0): "English to
+        // follow" promises a run, and none is working on it.
+        var leftOut = !!translationState.left;
         var awaiting = document.createElement("span");
-        awaiting.className = "pill tiny";
-        awaiting.textContent = "English to follow";
-        awaiting.title = "The chat engine has not written this line's English yet; these are the words as spoken.";
+        awaiting.className = leftOut ? "pill tiny danger" : "pill tiny";
+        awaiting.textContent = leftOut ? "No English" : "English to follow";
+        awaiting.title = leftOut
+          ? "The language model gave no English for this line; these are the words as spoken. Try these lines again, above the transcript, asks for it once more."
+          : "The chat engine has not written this line's English yet; these are the words as spoken.";
         tags.appendChild(awaiting);
       } else if (textMode === "spoken" && segment.language && !segment.english && segment.language.indexOf("en") === 0 && translationState && translationState.by_engine) {
         var inEnglish = document.createElement("span");
@@ -424,7 +429,7 @@
   function signatureOf(segment, index) {
     return [
       segment.speaker || "", colours[segment.speaker] || "", segment.text || "", wordTiming ? "w" : "",
-      segment.english || "", segment.awaits ? "a" : "", textMode,
+      segment.english || "", segment.awaits ? "a" : "", (segment.awaits && translationState && translationState.left) ? "l" : "", textMode,
       segment.note || "", segment.note_by || "", segment.note_on || "", segment.corrected ? "c" : "",
       notesOf(segment, index).map(function (one) {
         return one.id + ":" + one.at + ":" + (one.note_by || "") + ":" + (one.note || "");
@@ -2496,8 +2501,14 @@
     });
     var spokenCount = segments.filter(function (one) { return one.language && one.language.indexOf("en") !== 0; }).length;
     if (textSwitchWords) {
+      // What still waits: on its way, or left by a run that has ended
+      // (v1.256.0), which "to follow" would promise wrongly.
+      var left = translationState && translationState.left;
+      var waitingWords = !anyWaiting ? "" : (left
+        ? " · " + left.count + (left.count === 1 ? " line has no English" : " lines have no English")
+        : " · English to follow");
       textSwitchWords.textContent = textMode === "english"
-        ? "Translated by the office's language model from the words as spoken · " + segments.length + " lines" + (anyWaiting ? " · English to follow" : "")
+        ? "Translated by the office's language model from the words as spoken · " + segments.length + " lines" + waitingWords
         : "The words as spoken, as the recogniser heard them · " + spokenCount + " lines in another language, " + (segments.length - spokenCount) + " in English";
     }
     if (englishState && translationState) {
@@ -2505,7 +2516,70 @@
       englishState.hidden = !translationState.words;
       englishState.className = "pill " + (translationState.tone || "");
     }
+    // The percentage as a bar beside the pill while a run works (v1.256.0).
+    if (englishBar) {
+      englishBar.hidden = !(translationState && translationState.working);
+      englishBar.firstElementChild.style.width = ((translationState && translationState.percent) || 0) + "%";
+    }
+    showLeftOut();
     if (translationState && translationState.pending) { watchTranslation(); }
+  }
+
+  // Lines left without an English (Phase 1 chapter 7, v1.256.0): the strip
+  // over the transcript says how many, why and where, in the server's
+  // words, and has the button that asks for them again.
+  var englishBar = document.getElementById("english-bar");
+  var leftStrip = document.getElementById("english-left");
+  var leftTry = document.getElementById("english-left-try");
+  var leftShow = document.getElementById("english-left-show");
+  function showLeftOut() {
+    if (!leftStrip) { return; }
+    var left = translationState && translationState.by_engine ? translationState.left : null;
+    leftStrip.hidden = !left;
+    if (!left) { return; }
+    document.getElementById("english-left-head").textContent = left.head || "";
+    document.getElementById("english-left-why").textContent = left.why || "";
+    document.getElementById("english-left-marked").textContent = left.marked || "";
+    document.getElementById("english-left-others").textContent = left.others || "";
+    leftTry.textContent = left.count === 1 ? "Try this line again" : "Try these lines again";
+    leftTry.disabled = !left.may_try;
+    leftTry.title = left.may_try
+      ? "Ask the language model for these lines once more, each by itself with its neighbours for sense."
+      : "The language model is off or away, so nothing can be asked of it now.";
+  }
+  if (leftShow) {
+    leftShow.addEventListener("click", function () {
+      var index = -1;
+      segments.some(function (segment, n) { if (segment.awaits) { index = n; return true; } return false; });
+      var row = index >= 0 && column ? column.children[index] : null;
+      if (!row) { return; }
+      if (window.VIEWER.openTab) { window.VIEWER.openTab("transcript"); }
+      row.scrollIntoView({ block: "center", behavior: "smooth" });
+      row.classList.add("lit");
+      window.setTimeout(function () { row.classList.remove("lit"); }, 2400);
+    });
+  }
+  if (leftTry) {
+    leftTry.addEventListener("click", function () {
+      leftTry.disabled = true;
+      fetch("/recording/" + window.VIEWER.recording + "/translate-again", {
+        method: "POST",
+        headers: { "X-CSRFToken": cookie("csrftoken") }
+      }).then(function (answer) { return answer.json(); })
+        .then(function (told) {
+          if (told.error) { UI.toast(told.error); leftTry.disabled = false; return; }
+          UI.toast(told.queued ? "The English is on its way." : (told.words || "English to follow"));
+          if (translationState) {
+            translationState.pending = true;
+            translationState.left = null;
+            translationState.tone = "warn";
+            translationState.words = told.words || "English to follow";
+          }
+          draw();
+          applyTextSwitch();
+        })
+        .catch(function () { leftTry.disabled = false; UI.toast("That could not be asked for."); });
+    });
   }
 
   if (textSwitch) {
@@ -2515,29 +2589,41 @@
     });
   }
 
-  // While the English is on its way the transcript is asked for again every
-  // little while; the rows whose English landed are built again in place.
+  // While the English is on its way the page asks where it stands every
+  // five seconds (v1.256.0; the whole transcript every fifteen before), a
+  // small answer of counts that moves the percentage. The transcript itself
+  // is asked for again only when more lines have landed or the run has
+  // ended, and the rows whose English landed are built again in place.
   function watchTranslation() {
     if (watchingTranslation) { return; }
     watchingTranslation = true;
     window.setTimeout(function () {
       watchingTranslation = false;
-      fetch("/recording/" + window.VIEWER.recording + "/segments")
+      var before = translationState || {};
+      fetch("/recording/" + window.VIEWER.recording + "/english")
         .then(function (answer) { return answer.json(); })
-        .then(function (body) {
-          var fresh = body.segments || [];
-          translationState = body.translation || null;
-          var sameCount = !!column && fresh.length === segments.length && fresh.length === column.children.length;
-          segments = fresh;
-          momentNotes = body.moment_notes || [];
-          wordTiming = body.word_timestamps;
-          if (sameCount) { redrawChanged(); } else { draw(); }
-          applyTextSwitch();
-          if (search && search.value.trim()) { look(); }
-          if (translationState && translationState.pending) { watchTranslation(); }
+        .then(function (state) {
+          if (!state || state.error) { return null; }
+          var landed = state.written !== before.written || state.state !== before.state || !!state.pending !== !!before.pending;
+          translationState = state;
+          if (!landed) { applyTextSwitch(); return null; }
+          return fetch("/recording/" + window.VIEWER.recording + "/segments")
+            .then(function (answer) { return answer.json(); })
+            .then(function (body) {
+              var fresh = body.segments || [];
+              translationState = body.translation || null;
+              var sameCount = !!column && fresh.length === segments.length && fresh.length === column.children.length;
+              segments = fresh;
+              momentNotes = body.moment_notes || [];
+              wordTiming = body.word_timestamps;
+              if (sameCount) { redrawChanged(); } else { draw(); }
+              applyTextSwitch();
+              if (search && search.value.trim()) { look(); }
+            });
         })
-        .catch(function () { if (translationState && translationState.pending) { watchTranslation(); } });
-    }, 15000);
+        .catch(function () { /* the next look tries again */ })
+        .then(function () { if (translationState && translationState.pending) { watchTranslation(); } });
+    }, 5000);
   }
 
   if (channel) {

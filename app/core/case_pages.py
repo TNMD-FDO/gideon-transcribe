@@ -47,6 +47,7 @@ from core import (
     sharing,
     sitting,
     summaries_tonight,
+    translation,
     uploads,
     usage,
     vision,
@@ -960,6 +961,15 @@ def _rows_for(case: Case, names: dict | None = None) -> list:
         if transcript is not None:
             # The transcript came with the recording; spare its way back.
             transcript.recording = one
+        # The English on its way (Phase 1 chapter 7, v1.256.0): the bar and
+        # the count beside the pill, for a row whose word is the English's.
+        one.english = (
+            translation.progress(transcript)
+            if transcript is not None
+            and one.state_tone == "warn"
+            and one.state_word.startswith("English")
+            else {}
+        )
         # Whether it has a picture, from the probe (v1.134.0), not the disk.
         is_eligible = bool(
             vision_on and transcript is not None and incidents.is_video(one)
@@ -983,6 +993,21 @@ def _rows_for(case: Case, names: dict | None = None) -> list:
         ).lower()
         rows.append(one)
     return rows
+
+
+@login_required
+def english_state(request: HttpRequest, case_id) -> JsonResponse:
+    """What the Recordings tab asks for every few seconds while a row's
+    English is being written (Phase 1 chapter 7, v1.256.0): the Recordings
+    with a Translation queued or working, each with its words, its
+    percentage and its count of lines. The page is what opens the Case (and
+    writes the Admin access row when it is not the Admin's own); this only
+    reads counts for somebody already on it, so it writes no row."""
+    _on_or_404()
+    case = get_object_or_404(Case, pk=case_id, deleted_on__isnull=True)
+    if not case.role_of(request.user):
+        raise Http404("not this person's case")
+    return JsonResponse(translation.case_state(case))
 
 
 @login_required

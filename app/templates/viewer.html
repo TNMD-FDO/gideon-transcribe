@@ -96,6 +96,8 @@
             {% comment %}The English from the words as spoken (ADR 0026): the pill, and the state while the English is on its way.{% endcomment %}
             <span class="pill translate" title="The speech was recognised in the language spoken and translated to English line by line by the office's language model. The words as spoken are kept: the switch in the transcript's head shows them.">Translated to English from {{ language_name }}</span>
             <span class="pill {{ english_state.1 }}" id="english-state"{% if not english_state.0 %} hidden{% endif %}>{{ english_state.0 }}</span>
+            {% comment %}The percentage as a bar beside the pill while a run works (v1.256.0); viewer.js moves it.{% endcomment %}
+            <span class="english-bar" id="english-bar" hidden><i></i></span>
           {% elif transcript.task_run == "translate" %}
             <span class="pill translate" title="The speech was recognised in that language and translated to English. The original-language text is not kept, and word timing is not available for translations.">Translated to English from {{ language_name }}</span>
           {% endif %}
@@ -505,6 +507,12 @@
             The speakers are being matched over the whole recording. The
             labels change here by themselves in a moment.
           </p>
+          {% comment %}Lines left without an English (Phase 1 chapter 7, v1.256.0): how many, why, where, and the button to try them again; viewer.js fills it from the run's counts.{% endcomment %}
+          <div id="english-left" class="english-left small" hidden>
+            <p><b id="english-left-head"></b> <span id="english-left-why"></span> <span id="english-left-marked"></span> <span class="pill tiny danger">No English</span>. <span id="english-left-others"></span></p>
+            <button type="button" class="small" id="english-left-show">Show the first</button>
+            <button type="button" class="small primary" id="english-left-try">Try these lines again</button>
+          </div>
           {% comment %}The English or the words as spoken (ADR 0026, v1.162.0): one text at a time, the English by default, remembered in the browser.{% endcomment %}
           <div id="text-switch" class="text-switch small" hidden>
             <span class="muted" id="text-switch-words"></span>

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translation: a percentage while the English is written, and what a Recording says when lines are left</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #27683f; --ok-soft: #e4f2e9; --warn: #9a5b06; --warn-soft: #fbefd9;
+  --danger: #b3261e; --danger-soft: #f9e4e2;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .mono { font-family: var(--mono); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 28px 20px 120px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .intro li { color: var(--muted); max-width: 115ch; }
+.intro p { margin: 6px 0; } .intro ol { margin: 6px 0; padding-left: 22px; } .intro b { color: var(--text); }
+h2.fig { font-size: var(--t-heading); margin: 34px 0 4px; }
+.frame { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 125ch; }
+.note b { color: var(--text); }
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.top .brand { font-weight: 600; font-size: var(--t-body); }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.top .who { margin-left: auto; color: var(--muted); }
+.pp { padding: 14px 18px 18px; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.titlerow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 10px; }
+.titlerow h3 { font-size: var(--t-heading); margin: 0 6px 0 0; }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 10px; font-size: var(--t-small); color: var(--muted); }
+.tabs b, .tabs span { padding: 6px 0; } .tabs b { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.tiny { height: 24px; padding: 0 8px; }
+.btn:hover { border-color: var(--accent); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 1px 9px; font-size: var(--t-small); font-weight: 500; background: var(--surface-2); color: var(--text); white-space: nowrap; line-height: 1.5; }
+.pill.ok, .pill.warn, .pill.danger { padding-left: 8px; }
+.pill.ok::before, .pill.warn::before, .pill.danger::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.danger { color: var(--danger); background: var(--danger-soft); }
+.pill.translate { color: var(--warn); background: var(--warn-soft); }
+.pill.tiny { font-size: var(--t-label); padding: 0 7px; }
+table.list { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table.list th { text-align: left; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+table.list td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.list tr:last-child td { border-bottom: 0; }
+td.state { white-space: nowrap; }
+/* The new part: the bar beside the pill. The app's own .bar, 6px. */
+.english-bar { display: inline-block; vertical-align: middle; width: 84px; height: 6px; margin: 0 8px 0 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.english-bar i { display: block; height: 100%; width: 0; background: var(--warn); transition: width .5s ease; }
+.tnum { font-variant-numeric: tabular-nums; }
+/* The transcript's lines. */
+.lines { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.ln { display: grid; grid-template-columns: 76px 96px 1fr auto; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.ln:last-child { border-bottom: 0; }
+.ln .t { font-family: var(--mono); font-size: var(--t-small); color: var(--muted); }
+.ln .who { font-weight: 600; font-size: var(--t-small); }
+.ln.spoken .words { font-style: italic; }
+.ln.lit { background: var(--danger-soft); }
+.switch { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--t-small); }
+.switch b, .switch span { padding: 3px 10px; } .switch b { background: var(--accent-soft); color: var(--accent); }
+.headline { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: var(--t-small); color: var(--muted); }
+.left-out { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; padding: 9px 12px; border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+.left-out p { margin: 0; flex: 1; } .left-out b { color: var(--text); }
+table.says { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); margin-top: 10px; }
+table.says td, table.says th { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.says th { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: var(--t-small); color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Translation: a percentage while the English is written, and what a Recording says when lines are left</h1>
+    <p>A drawing for the next Release, in the app's look. <b>Everything here is made up</b>: the case, the names, the lines and the figures. The figures move as they would on the server, only faster (a step every two seconds here; about every half minute there).</p>
+    <ol>
+      <li><b>The percentage</b> is the lines whose English is written out of the lines to write. It moves each time an answer lands, which from this Release is every thirty lines or fewer instead of every hundred or so.</li>
+      <li><b>The same words everywhere</b>: the Case's row, the Recording's head, Home, the Workspace list. They come from one place in the code, so the pages cannot disagree.</li>
+      <li><b>When lines are left</b> the Recording says how many, why in plain words, where they are, and has the button to try them again beside it (today the words "Translate again" sit in a pill that cannot be pressed; the button is on the Details tab).</li>
+    </ol>
+  </div>
+
+  <h2 class="fig">1. The Case's Recordings tab while a Translation runs</h2>
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Workspace</span><span>Search</span></span><span class="who">pat</span></div>
+    <div class="pp">
+      <div class="eyebrow">Case</div>
+      <div class="titlerow"><h3>Marsh Lane interview</h3></div>
+      <div class="tabs"><b>Recordings</b><span>Notes</span><span>Speakers</span><span>Documents</span><span>Chat</span><span>Details</span></div>
+      <table class="list">
+        <tr><th>Recording</th><th>State</th><th>Length</th><th>Speakers</th></tr>
+        <tr>
+          <td><b>Interview, part two</b></td>
+          <td class="state"><span class="pill warn tnum" id="row-pill">English, 0%</span><span class="english-bar" id="row-bar"><i></i></span><span class="muted small tnum" id="row-count">0 of 708 lines</span></td>
+          <td class="mono">1:52:10</td><td class="muted">3 speakers</td>
+        </tr>
+        <tr>
+          <td><b>Front desk call</b></td>
+          <td class="state"><span class="pill warn">English to follow</span> <span class="muted small">waiting its turn</span></td>
+          <td class="mono">0:14:02</td><td class="muted">2 speakers</td>
+        </tr>
+        <tr>
+          <td><b>Interview, part one</b></td>
+          <td class="state"><span class="pill ok">Ready</span></td>
+          <td class="mono">0:48:37</td><td class="muted">3 speakers</td>
+        </tr>
+        <tr>
+          <td><b>Lobby, afternoon</b></td>
+          <td class="state"><span class="pill danger">English for 3 lines not written</span></td>
+          <td class="mono">1:05:44</td><td class="muted">4 speakers</td>
+        </tr>
+      </table>
+      <div class="controls"><button class="btn tiny" id="again-1" type="button">Run the drawing again</button><span>In the app the row moves by itself: the page asks every five seconds while any row's English is being written, and stops asking when none is.</span></div>
+    </div>
+  </div>
+  <p class="note"><b>What is new in the row:</b> "English, 43%" in place of "English, 3 of 7"; the small bar; the count of lines beside it. <b>What stays:</b> "English to follow" while a Recording waits its turn, "Ready" when it is done, and the red pill when lines are left. Today this row does not move at all unless something else on the page is being prepared; that is mended with it.</p>
+
+  <h2 class="fig">2. The Recording's page while it runs</h2>
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Workspace</span><span>Search</span></span><span class="who">pat</span></div>
+    <div class="pp">
+      <div class="eyebrow">Marsh Lane interview</div>
+      <div class="titlerow">
+        <h3>Interview, part two</h3>
+        <span class="pill translate">Translated to English from Spanish</span>
+        <span class="pill warn tnum" id="head-pill">English, 0% · usually about 9 minutes</span>
+        <span class="english-bar" id="head-bar"><i></i></span>
+      </div>
+      <div class="headline"><span class="switch"><b>English</b><span>As spoken</span></span><span id="head-words">Translated by the office's language model from the words as spoken · 1,038 lines · English to follow</span></div>
+      <div class="lines" id="run-lines">
+        <div class="ln" data-at="10" data-english="Did you talk to the lawyer yesterday?"><span class="t">[00:41:06]</span><span class="who">Marisol</span><span class="words">¿Hablaste con el abogado ayer?</span><span class="tag"></span></div>
+        <div class="ln" data-at="10" data-english="Yes, he said the hearing is on the fourteenth."><span class="t">[00:41:10]</span><span class="who">Esteban</span><span class="words">Sí, dijo que la audiencia es el catorce.</span><span class="tag"></span></div>
+        <div class="ln"><span class="t">[00:41:16]</span><span class="who">Marisol</span><span class="words">Which papers?</span><span class="tag"></span></div>
+        <div class="ln" data-at="55" data-english="The blue folder, yes, and the title for the car."><span class="t">[01:02:20]</span><span class="who">Esteban</span><span class="words">La carpeta azul, sí, y el título del carro.</span><span class="tag"></span></div>
+        <div class="ln" data-at="90" data-english="Then we will see each other on Thursday."><span class="t">[01:44:51]</span><span class="who">Marisol</span><span class="words">Entonces nos vemos el jueves.</span><span class="tag"></span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>As now,</b> the page can be read at once in the language spoken, and each line turns to English in place as its answer lands. <b>New:</b> the head's pill says the percentage (it said "English, 3 of 7"), with the same small bar, and keeps the usual time beside it.</p>
+
+  <h2 class="fig">3. When lines are left</h2>
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Workspace</span><span>Search</span></span><span class="who">pat</span></div>
+    <div class="pp">
+      <div class="eyebrow">Marsh Lane interview</div>
+      <div class="titlerow">
+        <h3>Lobby, afternoon</h3>
+        <span class="pill translate">Translated to English from Spanish</span>
+        <span class="pill danger tnum" id="left-pill">English for 3 lines not written</span>
+        <span class="english-bar" id="left-bar" hidden><i></i></span>
+      </div>
+      <div class="left-out" id="left-out">
+        <p><b>3 lines have no English.</b> The language model was asked for them three times: 2 it left out of its answers, and for 1 it gave nothing. They read as spoken below and are marked <span class="pill danger tiny">No English</span>. The other 412 lines are written.</p>
+        <button class="btn tiny" type="button" id="show-first">Show the first</button>
+        <button class="btn tiny primary" type="button" id="try-again">Try these lines again</button>
+      </div>
+      <div class="headline"><span class="switch"><b>English</b><span>As spoken</span></span><span>Translated by the office's language model from the words as spoken · 630 lines</span></div>
+      <div class="lines" id="left-lines">
+        <div class="ln"><span class="t">[00:12:40]</span><span class="who">Rafael</span><span class="words">I left the keys at the desk before lunch.</span><span class="tag"></span></div>
+        <div class="ln spoken" id="first-left" data-english="Well, yes."><span class="t">[00:12:44]</span><span class="who">Inés</span><span class="words">Pues, sí.</span><span class="tag"><span class="pill danger tiny">No English</span></span></div>
+        <div class="ln"><span class="t">[00:12:47]</span><span class="who">Rafael</span><span class="words">And nobody signed for them?</span><span class="tag"></span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>Press "Try these lines again"</b> to see it run. In the app that sends only those lines, each one by itself with its neighbours for sense; the pill counts up as on any run and the strip goes when nothing is left. <b>"Show the first"</b> scrolls the transcript to the first marked line. A line is marked <b>No English</b> only when no run is working on it; while one is, it keeps today's "English to follow".</p>
+
+  <h2 class="fig">4. What the strip says, by what happened</h2>
+  <table class="says">
+    <tr><th>What happened to a line</th><th>What the strip says of it</th></tr>
+    <tr><td>The language model's answer did not include the line</td><td>"2 it left out of its answers"</td></tr>
+    <tr><td>It answered with an empty English</td><td>"for 1 it gave nothing"</td></tr>
+    <tr><td>Its English was many times longer than the words</td><td>"for 1 it gave far too much to be a translation"</td></tr>
+    <tr><td>Its answer stopped before reaching the line</td><td>"4 its answers stopped short of"</td></tr>
+    <tr><td>Its answer could not be read at all</td><td>"8 were in answers that could not be read"</td></tr>
+    <tr><td>The run stopped part-way (the model took too long, or went away)</td><td>The pill: "English for 108 lines not written"; the strip: "The run stopped before reaching them: the language model took too long to answer." and the same button</td></tr>
+  </table>
+  <p class="note"><b>What does not change:</b> a Recording still reads at once in the language spoken; the Batch mail still waits for the English; exports and their notices; "English ready" for an hour after a run. Nothing here is a setting.</p>
+</div>
+
+<script>
+(function () {
+  var TOTAL = 708;
+  var steps = [0, 4, 8, 13, 17, 21, 25, 30, 34, 38, 43, 47, 51, 55, 60, 64, 68, 72, 77, 81, 85, 90, 94, 97, 100];
+  var rowPill = document.getElementById("row-pill");
+  var rowBar = document.querySelector("#row-bar i");
+  var rowCount = document.getElementById("row-count");
+  var headPill = document.getElementById("head-pill");
+  var headBar = document.querySelector("#head-bar i");
+  var headWords = document.getElementById("head-words");
+  var lines = document.querySelectorAll("#run-lines .ln[data-at]");
+  var timer = null;
+  function show(percent) {
+    var done = percent >= 100;
+    var written = Math.round(TOTAL * percent / 100);
+    rowPill.className = "pill tnum " + (done ? "ok" : "warn");
+    rowPill.textContent = done ? "Ready" : "English, " + percent + "%";
+    rowBar.style.width = percent + "%";
+    rowBar.parentNode.hidden = done;
+    rowCount.textContent = done ? "" : written.toLocaleString("en-GB") + " of " + TOTAL + " lines";
+    headPill.className = "pill tnum " + (done ? "ok" : "warn");
+    headPill.textContent = done ? "English ready" : "English, " + percent + "% · usually about 9 minutes";
+    headBar.style.width = percent + "%";
+    headBar.parentNode.hidden = done;
+    headWords.textContent = "Translated by the office's language model from the words as spoken · 1,038 lines" + (done ? "" : " · English to follow");
+    Array.prototype.forEach.call(lines, function (line) {
+      var landed = percent >= Number(line.dataset.at);
+      if (!line.dataset.spoken) { line.dataset.spoken = line.querySelector(".words").textContent; }
+      line.classList.toggle("spoken", !landed);
+      line.querySelector(".words").textContent = landed ? line.dataset.english : line.dataset.spoken;
+      line.querySelector(".tag").innerHTML = landed ? "" : '<span class="pill warn tiny">English to follow</span>';
+    });
+  }
+  function run() {
+    var at = 0;
+    window.clearInterval(timer);
+    show(steps[0]);
+    timer = window.setInterval(function () {
+      at += 1;
+      show(steps[at]);
+      if (at >= steps.length - 1) { window.clearInterval(timer); }
+    }, 2000);
+  }
+  document.getElementById("again-1").addEventListener("click", run);
+  run();
+
+  // Figure 3: the three lines tried again, one at a time.
+  var leftPill = document.getElementById("left-pill");
+  var leftBar = document.querySelector("#left-bar i");
+  var strip = document.getElementById("left-out");
+  var first = document.getElementById("first-left");
+  document.getElementById("show-first").addEventListener("click", function () {
+    first.classList.add("lit");
+    first.scrollIntoView({ block: "center", behavior: "smooth" });
+    window.setTimeout(function () { first.classList.remove("lit"); }, 1800);
+  });
+  document.getElementById("try-again").addEventListener("click", function () {
+    var button = this;
+    var at = 0;
+    var marks = [0, 33, 67, 100];
+    button.disabled = true;
+    leftBar.parentNode.hidden = false;
+    first.querySelector(".tag").innerHTML = '<span class="pill warn tiny">English to follow</span>';
+    function step() {
+      var percent = marks[at];
+      if (percent >= 100) {
+        leftPill.className = "pill ok tnum";
+        leftPill.textContent = "English ready";
+        leftBar.parentNode.hidden = true;
+        strip.hidden = true;
+        first.classList.remove("spoken");
+        first.querySelector(".words").textContent = first.dataset.english;
+        first.querySelector(".tag").innerHTML = "";
+        return;
+      }
+      leftPill.className = "pill warn tnum";
+      leftPill.textContent = "English, " + percent + "%";
+      leftBar.style.width = percent + "%";
+      at += 1;
+      window.setTimeout(step, 1800);
+    }
+    step();
+  });
+}());
+</script>
+</html>

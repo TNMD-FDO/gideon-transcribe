@@ -20,9 +20,11 @@ from core import (
 )
 from core.assistant import Translation
 from core.audit import Row
+from core.cases import Case
 from core.jobs import Segment, Transcript
 from core.models import User
 from django.utils import timezone
+from tests.helpers import signed_in
 from tests.test_prepare import a_recording
 
 PASSWORD = "a-long-enough-password"
@@ -233,13 +235,13 @@ def test_an_unreadable_window_is_lost_and_a_missing_line_is_counted(
     assert row.state == assistant.DONE and len(asked) == 5
     assert row.reason_class == translation.LINES_MISSING and row.lines_missing == 3
     assert row.left_why == {translation.UNREADABLE: 3}
-    said, tone = translation.words(transcript)
-    assert said == "English for 3 lines not written · Translate again"
-    assert tone == "danger"
-    assert (
-        translation.words(transcript, brief=True)[0]
-        == "English for 3 lines not written"
+    # The same words on the head and on a row (v1.256.0; the head's used to
+    # end in "Translate again", which could not be pressed).
+    assert translation.words(transcript) == (
+        "English for 3 lines not written",
+        "danger",
     )
+    assert translation.words(transcript, brief=True) == translation.words(transcript)
     # Translate again queues once more.
     again = translation.again(recording, by=admin)
     assert again is not None and again.how == "again"
@@ -599,3 +601,242 @@ def test_the_landing_stores_each_lines_language(admin, tmp_path, settings):
     assert Transcript._meta.get_field  # the columns exist
     for name in ("language", "english", "english_of"):
         assert Segment._meta.get_field(name)
+
+
+# The percentage while a run works, and the strip when lines are left (v1.256.0) -------
+
+
+def a_run_at(recording, written: int, of: int, **more) -> Translation:
+    """A run as the worker leaves it part-way: working, so many lines in."""
+    return Translation.objects.create(
+        transcript=recording.transcript,
+        state=more.pop("state", assistant.RUNNING),
+        how="landed",
+        lines=of,
+        lines_written=written,
+        started_at=timezone.now(),
+        **more,
+    )
+
+
+def test_a_working_run_says_its_percentage_on_every_page(
+    admin, tmp_path, settings, monkeypatch
+):
+    from core import pages
+
+    engine_on(monkeypatch)
+    recording = a_spanish_call(admin, tmp_path, settings)
+    transcript = recording.transcript
+    row = a_run_at(recording, 304, 708)
+    # The row's words and the head's open the same way: the lines written of
+    # the lines to write, a whole number.
+    assert translation.words(transcript, brief=True) == ("English, 42%", "warn")
+    said, tone = translation.words(transcript)
+    assert said.startswith("English, 42% · ") and tone == "warn"
+    recording.being_replaced = False
+    recording.in_the_queue = False
+    assert pages.state_words(recording) == ("English, 42%", "warn")
+    assert translation.progress(transcript) == {
+        "working": True,
+        "percent": 42,
+        "count": "304 of 708 lines",
+    }
+    state = translation.state_json(transcript)
+    assert state["working"] and state["percent"] == 42
+    assert state["written"] == 304 and state["lines"] == 708 and state["left"] is None
+    # Never 100 while it works, and nothing to divide by is nothing done.
+    row.lines_written = 708
+    assert translation.percent(row) == 99
+    row.lines = 0
+    assert translation.percent(row) == 0 and translation.percent(None) == 0
+
+
+def test_a_waiting_run_says_what_it_waits_for(admin, tmp_path, settings, monkeypatch):
+    engine_on(monkeypatch)
+    recording = a_spanish_call(admin, tmp_path, settings)
+    transcript = recording.transcript
+    assert translation.progress(transcript) == {}
+    row = translation.queue_run(recording)
+    assert translation.progress(transcript) == {
+        "working": False,
+        "percent": 0,
+        "count": "waiting its turn",
+    }
+    row.reason_class = translation.ENGINE_AWAY
+    row.save(update_fields=["reason_class"])
+    assert translation.progress(transcript)["count"] == "waiting for the language model"
+    assert not translation.state_json(transcript)["working"]
+
+
+def test_the_strip_says_how_many_lines_are_left_and_why(
+    admin, tmp_path, settings, monkeypatch
+):
+    engine_on(monkeypatch)
+    recording = a_spanish_call(admin, tmp_path, settings)
+    transcript = recording.transcript
+    # Nothing while no run has ended with lines left.
+    assert translation.left_out(transcript) == {}
+    one = transcript.segments.get(start=6.0)
+    one.english = "Did you talk to the lawyer yesterday?"
+    one.english_of = translation.signature(one.text)
+    one.save(update_fields=["english", "english_of"])
+    row = a_run_at(
+        recording,
+        1,
+        3,
+        state=assistant.DONE,
+        lines_missing=2,
+        reason_class=translation.LINES_MISSING,
+        left_why={translation.EMPTY: 1, translation.SKIPPED: 1},
+    )
+    strip = translation.left_out(transcript)
+    assert strip["count"] == 2 and strip["head"] == "2 lines have no English."
+    assert strip["why"] == (
+        "The language model was asked for them three times: "
+        "1 it left out of its answers, and for 1 it gave nothing."
+    )
+    assert strip["marked"] == "They read as spoken below and are marked"
+    assert strip["others"] == "The other line is written." and strip["may_try"]
+    assert translation.state_json(transcript)["left"] == strip
+    # One line, one reason: said of it, not counted.
+    Translation.objects.filter(pk=row.pk).update(
+        lines_missing=1, left_why={translation.TOO_LONG: 1}
+    )
+    strip = translation.left_out(transcript)
+    assert strip["head"] == "1 line has no English."
+    assert strip["why"] == (
+        "The language model was asked for it three times: "
+        "it gave far too much for it to be a translation."
+    )
+    assert strip["marked"] == "It reads as spoken below and is marked"
+    # Too many for the pass a line at a time: asked for twice.
+    Translation.objects.filter(pk=row.pk).update(
+        lines_missing=1200, left_why={translation.UNREADABLE: 1199, translation.CUT: 1}
+    )
+    strip = translation.left_out(transcript)
+    assert strip["head"] == "1,200 lines have no English."
+    assert strip["why"] == (
+        "The language model was asked for them twice: 1 its answers stopped "
+        "short of, and 1,199 were in answers that could not be read."
+    )
+    # A run from before the reasons were kept says what is known.
+    Translation.objects.filter(pk=row.pk).update(lines_missing=86, left_why={})
+    assert translation.left_out(transcript)["why"] == (
+        "They were left out of the language model's answers."
+    )
+    # A run the engine stopped part-way says that, in the engine's own words.
+    Translation.objects.filter(pk=row.pk).update(
+        state=assistant.FAILED, reason_class=engine.TIMEOUT, lines_missing=2
+    )
+    assert translation.words(transcript) == (
+        "English for 2 lines not written",
+        "danger",
+    )
+    assert translation.left_out(transcript)["why"] == (
+        "The run stopped before reaching them. " + assistant.what_to_say(engine.TIMEOUT)
+    )
+    # The engine off: the strip stays, and its button cannot be pressed.
+    settings_store.set_to("assistant_available", False)
+    assert translation.left_out(transcript)["may_try"] is False
+    # A new run waiting or working: no strip, the pill has the word.
+    settings_store.set_to("assistant_available", True)
+    Translation.objects.filter(pk=row.pk).update(state=assistant.RUNNING)
+    assert translation.left_out(transcript) == {}
+
+
+def test_the_recordings_page_can_ask_where_the_english_stands(
+    admin, tmp_path, settings, monkeypatch, client
+):
+    engine_on(monkeypatch)
+    recording = a_spanish_call(admin, tmp_path, settings)
+    a_run_at(recording, 2, 3)
+    signed_in(client, admin)
+    told = client.get(f"/recording/{recording.pk}/english").json()
+    assert told["by_engine"] and told["working"] and told["pending"]
+    assert told["percent"] == 66 and told["written"] == 2 and told["lines"] == 3
+    assert told["words"].startswith("English, 66%")
+    # Counts and fixed words: never a line of the Recording.
+    assert "abogado" not in json.dumps(told)
+    # Somebody whose Recording it is not is told there is none.
+    other = User.objects.create_local_admin("other", PASSWORD)
+    other.is_local = False
+    other.save()
+    signed_in(client, other)
+    assert client.get(f"/recording/{recording.pk}/english").status_code == 404
+
+
+def test_the_cases_rows_move_while_the_english_is_written(
+    admin, tmp_path, settings, monkeypatch, client
+):
+    engine_on(monkeypatch)
+    settings_store.set_to("folder_management", True)
+    owner = User.objects.create_local_admin("owner", PASSWORD)
+    owner.is_local = False
+    owner.save()
+    case = Case.objects.create(owner=owner, name="Marsh Lane interview")
+    working = a_spanish_call(owner, tmp_path, settings)
+    waiting = a_spanish_call(owner, tmp_path, settings)
+    ready = a_spanish_call(owner, tmp_path, settings, translate=False)
+    for one in (working, waiting, ready):
+        one.case = case
+        one.save(update_fields=["case"])
+    a_run_at(working, 304, 708)
+    translation.queue_run(waiting)
+    signed_in(client, owner)
+    # The page draws the bar and the count beside the working row's pill,
+    # and the words of what a waiting row waits for.
+    page = client.get(f"/case/{case.pk}").content.decode()
+    assert f'data-english-url="/case/{case.pk}/english"' in page
+    assert (
+        'English, 42%</span> <span class="english-run"><span class="english-bar">'
+        '<i style="width: 42%"></i></span><span class="muted small english-count">'
+        "304 of 708 lines</span></span>" in page
+    )
+    assert (
+        '<span class="english-run"><span class="muted small english-count">'
+        "waiting its turn</span></span>" in page
+    )
+    assert page.count("english-count") == 2
+    # What the page asks for every five seconds: the rows on their way only.
+    told = client.get(f"/case/{case.pk}/english").json()["rows"]
+    assert set(told) == {str(working.pk), str(waiting.pk)}
+    assert told[str(working.pk)] == {
+        "words": "English, 42%",
+        "tone": "warn",
+        "working": True,
+        "percent": 42,
+        "count": "304 of 708 lines",
+    }
+    assert told[str(waiting.pk)]["words"] == "English to follow"
+    assert told[str(waiting.pk)]["count"] == "waiting its turn"
+    # A run that has ended leaves the answer, which is how the page knows to
+    # draw that row again.
+    Translation.objects.filter(transcript=working.transcript).update(
+        state=assistant.DONE, lines_written=708
+    )
+    assert set(client.get(f"/case/{case.pk}/english").json()["rows"]) == {
+        str(waiting.pk)
+    }
+    # An Admin on somebody's Case: asking again and again writes no row
+    # (opening the page is what is recorded), and a stranger is told nothing.
+    signed_in(client, admin)
+    before = Row.objects.count()
+    assert client.get(f"/case/{case.pk}/english").status_code == 200
+    assert Row.objects.count() == before
+    stranger = User.objects.create_local_admin("stranger", PASSWORD)
+    stranger.is_local = False
+    stranger.save()
+    signed_in(client, stranger)
+    assert client.get(f"/case/{case.pk}/english").status_code == 404
+
+
+def test_the_recordings_page_carries_the_bar_and_the_strip(
+    admin, tmp_path, settings, monkeypatch, client
+):
+    engine_on(monkeypatch)
+    recording = a_spanish_call(admin, tmp_path, settings)
+    signed_in(client, admin)
+    page = client.get(f"/recording/{recording.pk}").content.decode()
+    assert '<span class="english-bar" id="english-bar" hidden><i></i></span>' in page
+    assert 'id="english-left" class="english-left small" hidden' in page
+    assert "Try these lines again" in page and "Show the first" in page

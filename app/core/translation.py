@@ -676,19 +676,22 @@ def words(transcript, brief: bool = False) -> tuple[str, str]:
             )
         return "English to follow", "warn"
     if run_row.state == RUNNING:
-        said = f"English, {run_row.windows_done} of {run_row.windows or '?'}"
+        # The percentage (v1.256.0; "English, 3 of 7" windows before): the
+        # lines written of the lines to write, moving as each answer lands.
+        said = f"English, {percent(run_row)}%"
         if not brief:
             seconds, measured = expectation.expect(
                 FEATURE, int((run_row.expectation or {}).get("size_tokens") or 0)
             )
             said += " · " + expectation.words(seconds, measured)
         return said, "warn"
+    if run_row.lines_missing:
+        # Done or stopped with lines left: how many, here; why, and the
+        # button to try them again, in the strip beside it (`left_out`).
+        count = run_row.lines_missing
+        lines = "line" if count == 1 else "lines"
+        return f"English for {count} {lines} not written", "danger"
     if run_row.state == DONE:
-        if run_row.lines_missing:
-            count = run_row.lines_missing
-            lines = "line" if count == 1 else "lines"
-            said = f"English for {count} {lines} not written"
-            return (said if brief else said + " · Translate again"), "danger"
         fresh = run_row.finished_at and (
             timezone.now() - run_row.finished_at < READY_SHOWS_FOR
         )
@@ -699,10 +702,151 @@ def words(transcript, brief: bool = False) -> tuple[str, str]:
     return f"English not written: {why}", "danger"
 
 
+def percent(run_row) -> int:
+    """How far a run is, as a whole number: the lines whose English is
+    written of the lines it has to write. Never 100 while it works; the
+    page says Ready then, not a figure."""
+    if run_row is None or not run_row.lines:
+        return 0
+    return max(0, min(99, run_row.lines_written * 100 // run_row.lines))
+
+
+def progress(transcript) -> dict:
+    """A live run as a row shows it beside its pill (v1.256.0): the
+    percentage for the bar and the count in words; nothing when no run is
+    queued or working."""
+    run_row = latest(transcript)
+    if run_row is None or run_row.state not in (QUEUED, RUNNING):
+        return {}
+    if run_row.state == QUEUED:
+        waiting = (
+            "waiting for the language model"
+            if run_row.reason_class == ENGINE_AWAY
+            else "waiting its turn"
+        )
+        return {"working": False, "percent": 0, "count": waiting}
+    return {
+        "working": True,
+        "percent": percent(run_row),
+        "count": f"{run_row.lines_written:,} of {run_row.lines:,} lines",
+    }
+
+
+# What the strip says of each reason: for a single line left, for one line
+# among others, and for several; the count goes where the braces are.
+WHY_WORDS = {
+    SKIPPED: (
+        "it left it out of its answers",
+        "{n} it left out of its answers",
+        "{n} it left out of its answers",
+    ),
+    EMPTY: (
+        "it gave nothing for it",
+        "for {n} it gave nothing",
+        "for {n} it gave nothing",
+    ),
+    TOO_LONG: (
+        "it gave far too much for it to be a translation",
+        "for {n} it gave far too much to be a translation",
+        "for {n} it gave far too much to be a translation",
+    ),
+    CUT: (
+        "its answers stopped short of it",
+        "{n} its answers stopped short of",
+        "{n} its answers stopped short of",
+    ),
+    UNREADABLE: (
+        "it was in answers that could not be read",
+        "{n} was in answers that could not be read",
+        "{n} were in answers that could not be read",
+    ),
+    NOT_REACHED: (
+        "the run did not reach it",
+        "{n} the run did not reach",
+        "{n} the run did not reach",
+    ),
+}
+
+
+def why_words(left_why: dict, count: int) -> str:
+    """The reasons in a sentence's tail: "2 it left out of its answers, and
+    for 1 it gave nothing". Empty for a run from before reasons were kept."""
+    found = [
+        (reason, (left_why or {}).get(reason, 0))
+        for reason in WHY_WORDS
+        if (left_why or {}).get(reason, 0)
+    ]
+    if not found:
+        return ""
+    if count == 1 and len(found) == 1:
+        return WHY_WORDS[found[0][0]][0]
+    said = [
+        WHY_WORDS[reason][1 if number == 1 else 2].format(n=f"{number:,}")
+        for reason, number in found
+    ]
+    if len(said) == 1:
+        return said[0]
+    return ", ".join(said[:-1]) + ", and " + said[-1]
+
+
+def left_out(transcript) -> dict:
+    """The strip over a Transcript whose latest run ended with lines left
+    (v1.256.0): how many, why in plain words, and how many are written.
+    Nothing while a run waits or works, or when every line is written.
+    Counts and fixed words only."""
+    if transcript is None or not by_engine(transcript):
+        return {}
+    run_row = latest(transcript)
+    if run_row is None or run_row.state not in (DONE, FAILED):
+        return {}
+    count = run_row.lines_missing
+    if not count:
+        return {}
+    one = count == 1
+    them = "it" if one else "them"
+    if run_row.state == FAILED:
+        why = (
+            f"The run stopped before reaching {them}. "
+            f"{assistant.what_to_say(run_row.reason_class)}"
+        )
+    else:
+        listed = why_words(run_row.left_why, count)
+        times = "three times" if count <= ALONE_AT_MOST else "twice"
+        if listed:
+            why = f"The language model was asked for {them} {times}: {listed}."
+        elif one:
+            why = "It was left out of the language model's answers."
+        else:
+            why = "They were left out of the language model's answers."
+    rows = transcript.segments.filter(same_as_other_side=False)
+    written = sum(1 for row in rows if row.english and not awaits(row))
+    if not written:
+        others = ""
+    elif written == 1:
+        others = "The other line is written."
+    else:
+        others = f"The other {written:,} lines are written."
+    return {
+        "count": count,
+        "head": "1 line has no English."
+        if one
+        else f"{count:,} lines have no English.",
+        "why": why,
+        "marked": (
+            "It reads as spoken below and is marked"
+            if one
+            else "They read as spoken below and are marked"
+        ),
+        "others": others,
+        "may_try": offered(),
+    }
+
+
 def state_json(transcript) -> dict:
     """What the page polls for: the words and where the run stands."""
     said, tone = words(transcript)
     run_row = latest(transcript)
+    working = bool(run_row and run_row.state == RUNNING)
     return {
         "words": said,
         "tone": tone,
@@ -711,7 +855,35 @@ def state_json(transcript) -> dict:
         "done": run_row.windows_done if run_row else 0,
         "missing": run_row.lines_missing if run_row else 0,
         "pending": pending(transcript),
+        # The percentage and the count behind it (v1.256.0), while it works.
+        "working": working,
+        "percent": percent(run_row) if working else 0,
+        "written": run_row.lines_written if run_row else 0,
+        "lines": run_row.lines if run_row else 0,
+        # The strip when the latest run ended with lines left, else nothing.
+        "left": left_out(transcript) or None,
     }
+
+
+def case_state(case) -> dict:
+    """What a Case's Recordings tab asks for every few seconds while a row's
+    English is on its way (v1.256.0): each Recording with a run queued or
+    working, by its id, with the row's words, the bar and the count."""
+    rows = {}
+    live_runs = (
+        live()
+        .filter(transcript__recording__case=case)
+        .select_related("transcript", "transcript__recording")
+    )
+    for run_row in live_runs:
+        transcript = run_row.transcript
+        said, tone = words(transcript, brief=True)
+        rows[str(transcript.recording_id)] = {
+            "words": said,
+            "tone": tone,
+            **progress(transcript),
+        }
+    return {"rows": rows}
 
 
 def mail_line(recordings) -> str:

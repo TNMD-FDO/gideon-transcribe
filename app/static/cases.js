@@ -877,6 +877,70 @@
         .then(function () { window.setTimeout(tick, EVERY); });
     }
     window.setTimeout(tick, EVERY);
+
+    // The English on its way (Phase 1 chapter 7, v1.256.0): while a row's
+    // English is queued or being written, the page asks every five seconds
+    // for the percentage and the count of lines and moves the pill and the
+    // bar in place. A row that starts or finishes meanwhile is drawn again
+    // from the page itself, once, so its last word is the server's. Nothing
+    // is asked once no row's English is on its way.
+    var ENGLISH_EVERY = 5000;
+    var englishUrl = recordings.dataset.englishUrl;
+    function englishRows() {
+      return Array.prototype.filter.call(
+        recordings.querySelectorAll("tr.pick[data-recording]"),
+        function (row) { return !!row.querySelector("td.state .english-count"); }
+      );
+    }
+    function showEnglish(row, told) {
+      var cell = row.querySelector("td.state");
+      var pill = cell.querySelector(".pill");
+      var count = cell.querySelector(".english-count");
+      var bar = cell.querySelector(".english-bar");
+      if (pill) { pill.textContent = told.words; pill.className = "pill " + (told.tone || ""); }
+      if (told.working && !bar) {
+        bar = document.createElement("span");
+        bar.className = "english-bar";
+        bar.appendChild(document.createElement("i"));
+        count.parentNode.insertBefore(bar, count);
+      }
+      if (bar) {
+        bar.hidden = !told.working;
+        bar.firstChild.style.width = (told.percent || 0) + "%";
+      }
+      if (count) { count.textContent = told.count || ""; }
+    }
+    function refetch() {
+      return fetch(window.location.pathname + window.location.search, { credentials: "same-origin", headers: { "Accept": "text/html" } })
+        .then(function (answer) { return answer.ok ? answer.text() : ""; })
+        .then(function (html) {
+          if (html) { swap(new DOMParser().parseFromString(html, "text/html")); }
+        });
+    }
+    function englishTick() {
+      var rows = englishRows();
+      if (!englishUrl) { return; }
+      // No row on its way: nothing is asked of the server, and the table
+      // is looked at again in case the other loop drew one in.
+      if (!rows.length || document.hidden) { window.setTimeout(englishTick, ENGLISH_EVERY); return; }
+      fetch(englishUrl, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (answer) { return answer.ok ? answer.json() : null; })
+        .then(function (body) {
+          if (!body || !body.rows) { return null; }
+          var shown = {};
+          var changed = false;
+          rows.forEach(function (row) {
+            var told = body.rows[row.dataset.recording];
+            shown[row.dataset.recording] = true;
+            if (told) { showEnglish(row, told); } else { changed = true; }
+          });
+          Object.keys(body.rows).forEach(function (id) { if (!shown[id]) { changed = true; } });
+          return changed ? refetch() : null;
+        })
+        .catch(function () { /* the next tick tries again */ })
+        .then(function () { window.setTimeout(englishTick, ENGLISH_EVERY); });
+    }
+    window.setTimeout(englishTick, ENGLISH_EVERY);
   }
 }());
 
