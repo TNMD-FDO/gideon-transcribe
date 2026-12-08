@@ -17,6 +17,60 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.259.0, 2026-12-08
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Search and Proposed events each say what they do, a case of sound
+recordings gets Proposed events, and the assistant reads a call as a call.
+
+- **The Search tab says what Search does.** One small box under the search
+  box, there before a search and after one: "Search is lexical: it finds the
+  words you type, said or seen, anywhere in this case, and not what they
+  mean. 'House' finds 'house' and 'houses', but not 'home' or 'apartment'."
+  It takes the place of the long sentence that stood there before a search.
+  Search itself is unchanged.
+- **The Proposed events tab says what it does.** One small box in place of
+  its two opening sentences: the assistant goes through the case's
+  recordings and suggests moments that matter; type something in the box
+  and it tries to find what you mean, not only the word, with an example of
+  what it might find; keep a suggestion and it becomes a note on that
+  recording. Neither box says anything about the other tab.
+- **A case of sound recordings only has Proposed events.** Until now the tab
+  needed a video in the case. It reads words, so a case of calls or
+  interviews has it too: Propose events, the Look for box, Accept and
+  Dismiss all work there. Documents, Incidents and Map still wait for a
+  video.
+- **Each recording is read as what it is.** Propose events used one
+  instruction for every recording, written for a body camera (arrivals,
+  commands, searches, the camera stopping). There are now four, chosen
+  recording by recording from its Recording type: a Jail call or a Phone
+  call for what is said about the case; an Interview for what was asked and
+  answered and how it was run; a Body camera, or any other recording with a
+  picture, as before; and any other sound recording for what carries
+  weight. A case that holds all of them has each read its own way. An Admin
+  can read and change each on the Templates page, where three new ones
+  appear: **Proposed events: calls**, **Proposed events: interviews** and
+  **Proposed events: other sound recordings**. A Look for run is unchanged:
+  it still puts forward only what was looked for.
+
+Looked at and left: making Search itself find other words for the word
+typed. The Look for run already finds a thing by what it means, so Search
+stays a search for words, and now says so.
+
+Checked: the whole suite, with new tests for the two boxes, the tab on a
+case of sound recordings, which instruction a recording is read under, and
+a run over a camera and a call together. Seen locally in the browser on the
+practice cases: both boxes, in both themes and at 1366 wide, on a case of
+calls and on a case with video. Not tried: a real run by the assistant on a
+case of calls, which the local practice app cannot make; the first one on
+the server is the proof, and the lists of what matters on a call and in an
+interview are a first wording for the office to correct on the Templates
+page.
+
 ## v1.258.0, 2026-12-07
 
 ```

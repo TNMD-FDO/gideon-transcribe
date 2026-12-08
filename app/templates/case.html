@@ -60,6 +60,8 @@
             <button type="submit" class="btn">Search</button>
             {% if asked %}<a href="{% url 'case' case.pk %}?tab=search" class="btn ghost">Clear</a>{% endif %}
           </form>
+          {% comment %}What Search does, in one small box, there before a search and after it (v1.259.0; the drawing docs/spec/mockups/phase-7-search-look-for-line.html). It says nothing of any other tab.{% endcomment %}
+          <p class="tab-does" id="search-does"><b>Search is lexical:</b> it finds the words you type, said or seen, anywhere in this case, and not what they mean. &ldquo;House&rdquo; finds &ldquo;house&rdquo; and &ldquo;houses&rdquo;, but not &ldquo;home&rdquo; or &ldquo;apartment&rdquo;.</p>
           {% if search %}
             {% if search.short %}
               <p class="lead">Type at least two characters.</p>
@@ -97,8 +99,6 @@
               {% endfor %}
               {% if search.more %}<p class="muted small">Only the first {{ search.most }} hits of a kind are shown; narrow the words.</p>{% endif %}
             {% endif %}
-          {% else %}
-            <p class="muted">Words in every transcript, in what the cameras showed, and in every event, note, memo, summary and clip title of this case. Whole words, in any order; close matches (another form of a word, a near spelling) come after the exact hits; a phrase in quotes for an exact match alone.</p>
           {% endif %}
           <p class="muted small">Search terms are never written to the audit log.</p>
         {% comment %}
@@ -115,7 +115,8 @@
             chronology.js from proposed.json; Propose events reads every
             recording; Accept writes a note on the recording.
           {% endcomment %}
-          <p class="lead" style="margin: 14px 0 8px">What the assistant and the watch phrases put forward, by day and time on the recordings' clocks. Nothing here is on a recording until you accept it; accepted, it is a note on that recording in your name, and follows it onto the chronology and any incident it is in.</p>
+          {% comment %}What the tab does, in one small box (v1.259.0, the same drawing). A case of sound recordings only has the example without the camera; with the assistant's judgement off the tab holds the watch phrases alone, and says that.{% endcomment %}
+          <p class="tab-does" id="proposed-does">{% if proposals_by_assistant %}The assistant goes through this case's recordings and suggests moments that matter. Type something in the box and it tries to find what you mean, not only the word: for &ldquo;car&rdquo; it might find {% if holds.has_video %}someone talking about a truck, or an SUV pulling up on camera{% else %}someone talking about a truck or about getting a ride{% endif %}. Keep a suggestion and it becomes a note on that recording.{% else %}This case's recordings are read for the office's watch phrases, and each place one is said is suggested here. Keep a suggestion and it becomes a note on that recording.{% endif %}</p>
           <div id="case-proposed" class="chron" data-mode="proposed" data-case="{{ case.pk }}" data-json="{% url 'case-proposed' case.pk %}" data-act="{% url 'case-proposed-act' case.pk %}" data-running="{% url 'case-chronology-running' case.pk %}" data-export=""></div>
         {% elif tab == "documents" %}
           {% comment %}

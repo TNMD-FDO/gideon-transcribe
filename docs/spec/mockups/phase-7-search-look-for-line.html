@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Search does and what Proposed events does, said on each tab; and a call read as a call</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5; --accent-ink: #ffffff;
+  --ok: #27683f; --ok-soft: #e4f2e9; --warn: #9a5b06; --warn-soft: #fbefd9;
+  --danger: #b3261e; --mark: #fff0a8;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .mono { font-family: var(--mono); }
+.grow { flex: 1; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 20px 160px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p { color: var(--muted); max-width: 120ch; margin: 6px 0; } .intro b { color: var(--text); }
+h2.fig { font-size: var(--t-heading); margin: 40px 0 4px; }
+p.say { color: var(--muted); max-width: 125ch; margin: 4px 0; } p.say b { color: var(--text); }
+.frame { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 14px 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05); overflow-x: auto; min-height: 420px; }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 130ch; }
+.note b { color: var(--text); }
+.btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; text-decoration: none; color: var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--accent); }
+.btn:hover { border-color: var(--accent); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 9px; font-size: var(--t-small); font-weight: 500; background: var(--surface-2); white-space: nowrap; line-height: 1.5; border: 1px solid transparent; }
+.pill.on { background: var(--accent-soft); border-color: var(--accent); }
+.pill.ok { color: var(--ok); background: var(--ok-soft); } .pill.warn { color: var(--warn); background: var(--warn-soft); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 3px 12px; font-size: var(--t-small); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.ctl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 10px 0 0; font-size: var(--t-small); color: var(--muted); }
+table.says { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); margin-top: 10px; max-width: 130ch; }
+table.says th, table.says td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.says th { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+/* The case page inside a frame. */
+.casehead { display: flex; align-items: baseline; gap: 10px; }
+.casehead h3 { margin: 0; font-size: 19px; }
+.bar { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: 10px 0 0; }
+.bar button { border: 0; background: none; padding: 7px 12px; font-size: var(--t-small); font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.bar button.on { color: var(--text); border-bottom-color: var(--accent); }
+.bar button.fresh { color: var(--ok); }
+.bar button.fresh::after { content: " new"; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.box { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+.lead { margin: 12px 0 6px; font-weight: 600; }
+table.hits { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+table.hits td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.hits td.when { font-family: var(--mono); color: var(--accent); white-space: nowrap; width: 5.5rem; }
+table.hits td.who { color: var(--muted); white-space: nowrap; width: 9rem; }
+h4.head { margin: 14px 0 2px; font-size: var(--t-body); color: var(--accent); }
+mark { background: var(--mark); padding: 0 2px; border-radius: 2px; }
+.does { margin: 14px 0 4px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--t-small); max-width: 88ch; }
+.was { margin: 14px 0 4px; font-size: var(--t-small); color: var(--muted); max-width: 110ch; }
+.entry { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: 4px 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: var(--t-small); align-items: start; }
+.entry .when { font-family: var(--mono); color: var(--accent); }
+.entry .why { color: var(--muted); }
+.entry.done { opacity: .6; }
+.day { margin: 14px 0 0; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.plain { padding: 30px 0; color: var(--muted); font-size: var(--t-small); }
+.looks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; font-size: var(--t-small); }
+.looks h5 { margin: 0 0 4px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.looks ul { margin: 0; padding-left: 18px; } .looks li { margin: 2px 0; }
+.looks .told { grid-column: 1 / -1; margin: 0; padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius); }
+.looks .eg { grid-column: 1 / -1; }
+.flash { margin: 12px 0 0; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); font-size: var(--t-small); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>What Search does and what Proposed events does, said on each tab; and a call read as a call</h1>
+    <p>A drawing to judge before anything is built. Every case, name, line and figure here is <b>made up</b>. The controls work: press them. Search itself does not change. Each tab gets one small box that says what that tab does, in the words agreed; neither tab says anything about the other.</p>
+  </div>
+
+  <!-- ================= Figure 1 ================= -->
+  <h2 class="fig">Figure 1. The Search tab says what Search does</h2>
+  <p class="say"><b>Today.</b> Before anything is typed the tab carries a long sentence about whole words, close matches and quotes. Once a search is made the sentence goes, and nothing says why "house" did not find "home".</p>
+  <p class="say"><b>Proposed.</b> One small box under the search box, there before a search and after it: Search is lexical, with one example.</p>
+  <div class="ctl">
+    <span>Show:</span>
+    <span class="seg" data-fig="f1" data-key="when"><button data-v="today">Today</button><button data-v="new" class="on">Proposed</button></span>
+    <span>Typed:</span>
+    <span class="seg" data-fig="f1" data-key="q"><button data-v="">nothing yet</button><button data-v="house" class="on">house</button><button data-v="home">home</button></span>
+  </div>
+  <div class="frame" id="f1"></div>
+  <p class="note"><b>Left for you.</b> The box stays after a search, as drawn, so it is there when a search comes back short. It could show only before one, as today's sentence does.</p>
+
+  <!-- ================= Figure 2 ================= -->
+  <h2 class="fig">Figure 2. The Proposed events tab says what it does, on a case with video and on a case of sound recordings</h2>
+  <p class="say"><b>Today.</b> The tab opens with two sentences about the watch phrases, the recordings' clocks, the chronology and incidents. The box beside the button is hinted "Look for, this run only". A case with no video has no Proposed events tab at all (v1.214.0, your word then).</p>
+  <p class="say"><b>Proposed.</b> One small box at the top in the agreed words, with an example of what the assistant <b>might</b> find. On a case of sound recordings the tab is there too, and its example leaves the camera out. Press <b>Propose events</b> with the box empty, or type <b>car</b> and press <b>Look for it</b>.</p>
+  <div class="ctl">
+    <span>Show:</span>
+    <span class="seg" data-fig="f2" data-key="when"><button data-v="today">Today</button><button data-v="new" class="on">Proposed</button></span>
+    <span>The case holds:</span>
+    <span class="seg" data-fig="f2" data-key="kind"><button data-v="video">video</button><button data-v="calls" class="on">sound recordings only</button></span>
+  </div>
+  <div class="frame" id="f2"></div>
+  <p class="note"><b>Left for you.</b> (1) Proposed events alone on a case of sound recordings, as drawn, or Documents as well: a Comparison of a report against calls also reads words only. (2) Whether the tab keeps its name on a case of calls. (3) The hint inside the box stays "Look for, this run only", as today; say if it should change.</p>
+
+  <!-- ================= Figure 3 ================= -->
+  <h2 class="fig">Figure 3. What the assistant looks out for depends on what the recording is</h2>
+  <p class="say"><b>Today.</b> One instruction for every recording, written for a body camera.</p>
+  <p class="say"><b>Proposed.</b> Four instructions, chosen <b>recording by recording</b> from its Recording type, so a case that holds cameras, calls and an interview has each read its own way. A recording with no type is read as a camera when it has a picture and as "any other sound recording" when it has none. Each instruction is a template an Admin can read and change on the Templates page, as today's is. A Look for run stays what it is: it puts forward only what was looked for, whatever the recording.</p>
+  <div class="ctl">
+    <span>The recording is:</span>
+    <span class="seg" id="f3-kind"><button data-v="camera" class="on">a body camera or other video</button><button data-v="call">a jail call or phone call</button><button data-v="interview">an interview</button><button data-v="sound">any other sound recording</button></span>
+  </div>
+  <div class="frame" id="f3" style="min-height: 0"></div>
+  <p class="note"><b>Left for you.</b> These lists are my first try and you know the work: say what is missing or wrong in each, above all for calls. Also (1) whether a phone call is read as a jail call, as drawn; (2) whether a hearing, a meeting and a dictation are read as "any other sound recording", as drawn, or a dictation is left out of Propose events altogether.</p>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SEARCH_DOES = "<b>Search is lexical:</b> it finds the words you type, said or seen, anywhere in this case, and not what they mean. \u201cHouse\u201d finds \u201chouse\u201d and \u201chouses\u201d, but not \u201chome\u201d or \u201capartment\u201d.";
+  var SEARCH_WAS = "Words in every transcript, in what the cameras showed, and in every event, note, memo, summary and clip title of this case. Whole words, in any order; close matches (another form of a word, a near spelling) come after the exact hits; a phrase in quotes for an exact match alone.";
+  var PROPOSED_WAS = "What the assistant and the watch phrases put forward, by day and time on the recordings' clocks. Nothing here is on a recording until you accept it; accepted, it is a note on that recording in your name, and follows it onto the chronology and any incident it is in.";
+  function proposedDoes(kind) {
+    return "The assistant goes through this case's recordings and suggests moments that matter. Type something in the box and it tries to find what you mean, not only the word: for \u201ccar\u201d it might find " + (kind === "video" ? "someone talking about a truck, or an SUV pulling up on camera" : "someone talking about a truck or about getting a ride") + ". Keep a suggestion and it becomes a note on that recording.";
+  }
+
+  var CASES = {
+    video: {
+      name: "Harbour Street stop", holds: "12 recordings, 9 with video", takes: "usually about 3 minutes",
+      tabs: ["Recordings", "Search", "Proposed events", "Notes", "Documents", "Incidents", "Speakers", "Clips", "Details"],
+      tabsToday: null,
+      hits: {
+        house: [
+          { head: "Camera 2, Unit 14", rows: [["00:12:30", "Officer A", "Is this your <mark>house</mark>?"], ["00:14:02", "Officer B", "We knocked at both <mark>houses</mark> on the corner.", "close"]] },
+          { head: "Camera 5, Unit 9", rows: [["00:13:10", "Seen", "A two-storey <mark>house</mark> with its porch light on stands behind the car."]] }
+        ],
+        home: [
+          { head: "Camera 5, Unit 9", rows: [["00:15:20", "Passenger", "I was only walking <mark>home</mark>."]] }
+        ]
+      },
+      found: {
+        car: [
+          ["14 March", "21:04:10", "Camera 2, Unit 14", "The driver said the truck belonged to his brother.", "Said, in other words: \"the truck is my brother's, not mine\"."],
+          ["14 March", "21:06:30", "Camera 5, Unit 9", "A dark SUV pulled up behind the patrol car.", "Seen, and not said: it stays there until the end."],
+          ["14 March", "21:11:02", "Camera 2, Unit 14", "An officer read a licence plate over the radio.", "Bears on which vehicle was stopped."]
+        ],
+        "": [
+          ["14 March", "21:04:10", "Camera 2, Unit 14", "The car was stopped and an officer walked to the driver's door.", "The start of the stop."],
+          ["14 March", "21:05:02", "Camera 2, Unit 14", "An officer asked to search the car and the driver said no.", "A question about consent and its answer."],
+          ["14 March", "21:07:45", "Camera 2, Unit 14", "The driver handed over his licence and an insurance card.", "A thing handed over."],
+          ["14 March", "21:19:40", "Camera 5, Unit 9", "The camera's sound was muted for about forty seconds.", "The camera muted while officers talked."]
+        ]
+      }
+    },
+    calls: {
+      name: "Pike calls", holds: "34 recordings, sound only", takes: "usually about 4 minutes",
+      tabs: ["Recordings", "Search", "Proposed events", "Notes", "Speakers", "Clips", "Details"],
+      tabsToday: ["Recordings", "Search", "Notes", "Speakers", "Clips", "Details"],
+      hits: {
+        house: [ { head: "Call 0412", rows: [["00:03:55", "Caller", "Is mum still at the <mark>house</mark>?"]] } ],
+        home: [ { head: "Call 0409", rows: [["00:06:02", "Caller", "When I get <mark>home</mark> I will sort it out."]] } ]
+      },
+      found: {
+        car: [
+          ["2 April", "00:04:18", "Call 0409", "The caller said his cousin had borrowed the truck that week.", "Said, in other words: \"he had the truck all that week, not me\"."],
+          ["5 April", "00:02:51", "Call 0412", "The caller asked who had given him a ride that night.", "Said, without the word: \"who drove me, do you remember?\""]
+        ],
+        "": [
+          ["2 April", "00:02:40", "Call 0409", "The caller asked his sister to pass a message to a named man.", "A request that someone do something."],
+          ["2 April", "00:05:12", "Call 0409", "The caller said he was not at the house that night.", "An account of where he was."],
+          ["5 April", "00:01:05", "Call 0412", "A third person was brought onto the call.", "Who else heard the call from here on."],
+          ["5 April", "00:08:30", "Call 0412", "The caller said his lawyer had told him of a court date.", "Talk of what was said with his lawyer."]
+        ]
+      }
+    }
+  };
+
+  var state = {
+    f1: { kind: "video", when: "new", q: "house", tab: "Search", look: "", run: "idle", rows: [] },
+    f2: { kind: "calls", when: "new", q: "", tab: "Proposed events", look: "", run: "idle", rows: [] }
+  };
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function tabsOf(s) {
+    var c = CASES[s.kind];
+    return s.when === "today" && c.tabsToday ? c.tabsToday : c.tabs;
+  }
+
+  function searchTab(s) {
+    var c = CASES[s.kind], groups = c.hits[s.q] || [], total = 0, html = "";
+    groups.forEach(function (g) { total += g.rows.length; });
+    html += "<div class='row' style='margin: 14px 0 0'><input class='box' style='width: 22rem' value='" + esc(s.q) + "' placeholder='Search this case' readonly aria-label='Search this case'><button class='btn' type='button'>Search</button>" + (s.q ? "<button class='btn ghost' type='button'>Clear</button>" : "") + "</div>";
+    if (s.when === "new") { html += "<p class='does' data-does>" + SEARCH_DOES + "</p>"; }
+    else if (!s.q) { html += "<p class='was' data-was>" + esc(SEARCH_WAS) + "</p>"; }
+    if (s.q) {
+      html += "<p class='lead'>" + total + " hit" + (total === 1 ? "" : "s") + " for \u201c" + esc(s.q) + "\u201d</p>";
+      if (total) {
+        html += "<div class='row'><span class='pill on'>All (" + total + ")</span></div>";
+        groups.forEach(function (g) {
+          html += "<h4 class='head'>" + esc(g.head) + "</h4><table class='hits'><tbody>";
+          g.rows.forEach(function (r) {
+            html += "<tr><td class='when'>" + r[0] + "</td><td class='who'>" + esc(r[1]) + (r[3] ? " <span class='pill'>close</span>" : "") + "</td><td>" + r[2] + "</td></tr>";
+          });
+          html += "</tbody></table>";
+        });
+      } else {
+        html += "<p class='lead'>Nothing in this case says that.</p>";
+      }
+    }
+    html += "<p class='muted small' style='margin-top: 14px'>Search terms are never written to the audit log.</p>";
+    return html;
+  }
+
+  function proposedTab(s) {
+    var c = CASES[s.kind], busy = s.run === "running", html = "";
+    html += s.when === "new" ? "<p class='does' data-does>" + proposedDoes(s.kind) + "</p>" : "<p class='was' data-was>" + esc(PROPOSED_WAS) + "</p>";
+    html += "<div class='row' style='margin-top: 10px'><button class='btn primary' type='button' data-act='run'" + (busy ? " disabled" : "") + ">" + (s.look.trim() ? "Look for it" : "Propose events") + "</button>";
+    html += "<input class='box' style='width: 18rem' data-look maxlength='300' placeholder='Look for, this run only' aria-label='Look for, this run only' value='" + esc(s.look) + "'" + (busy ? " disabled" : "") + ">";
+    html += "<span class='muted small'>" + (busy ? "Reading every recording, " + c.takes + "..." : (s.run === "done" ? esc(s.said || "") : "")) + "</span></div>";
+    if (!s.rows.length && !busy) {
+      html += "<p class='plain'>" + (s.run === "done" ? "Nothing found." : "Nothing waiting.") + "</p>";
+    }
+    var day = "";
+    s.rows.forEach(function (r, i) {
+      if (r.day !== day) { day = r.day; html += "<p class='day'>" + esc(day) + "</p>"; }
+      html += "<div class='entry" + (r.state ? " done" : "") + "'><span class='when'>" + r.at + "</span><div><b>" + esc(r.text) + "</b> <span class='pill'>" + esc(r.src) + "</span><div class='muted'>" + esc(r.on) + "</div><div class='why'>" + esc(r.why) + "</div></div><div class='row'>";
+      if (r.state) {
+        html += "<span class='pill " + (r.state === "accepted" ? "ok" : "") + "'>" + (r.state === "accepted" ? "a note on " + esc(r.on) : "dismissed") + "</span>";
+      } else {
+        html += "<button class='btn primary' type='button' data-act='accept' data-i='" + i + "'>Accept</button><button class='btn' type='button' data-act='dismiss' data-i='" + i + "'>Dismiss</button>";
+      }
+      html += "</div></div>";
+    });
+    return html;
+  }
+
+  function draw(id) {
+    var s = state[id], c = CASES[s.kind], host = document.getElementById(id), tabs = tabsOf(s);
+    if (tabs.indexOf(s.tab) < 0) { s.tab = "Recordings"; }
+    var html = "<div class='casehead'><h3>" + esc(c.name) + "</h3><span class='muted small'>" + esc(c.holds) + "</span></div><div class='bar'>";
+    tabs.forEach(function (t) {
+      var fresh = c.tabsToday && c.tabsToday.indexOf(t) < 0;
+      html += "<button type='button' data-tab='" + t + "' class='" + (t === s.tab ? "on" : "") + (fresh ? " fresh" : "") + "'>" + t + "</button>";
+    });
+    html += "</div>";
+    if (s.tab === "Search") { html += searchTab(s); }
+    else if (s.tab === "Proposed events") { html += proposedTab(s); }
+    else if (id === "f2" && s.when === "today" && c.tabsToday) { html += "<p class='plain'>" + esc(s.tab) + ", as today. This case has no Proposed events tab today: it holds sound recordings only.</p>"; }
+    else { html += "<p class='plain'>" + esc(s.tab) + ", as today.</p>"; }
+    host.innerHTML = html;
+  }
+
+  function act(id, target) {
+    var s = state[id], c = CASES[s.kind], what = target.dataset.act;
+    if (target.dataset.tab) { s.tab = target.dataset.tab; }
+    else if (what === "run") {
+      var words = s.look.trim().toLowerCase();
+      s.run = "running";
+      draw(id);
+      window.setTimeout(function () {
+        var found = c.found[words] || [];
+        var src = words ? "looked for" : "assistant";
+        s.rows = s.rows.filter(function (r) { return r.state === "accepted"; }).concat(found.map(function (f) { return { day: f[0], at: f[1], on: f[2], text: f[3], why: f[4], src: src, state: "" }; }));
+        s.said = found.length + " moment" + (found.length === 1 ? "" : "s") + (words ? " found on what you looked for." : " put forward.");
+        s.run = "done"; s.look = "";
+        draw(id);
+      }, 1600);
+      return;
+    }
+    else if (what === "accept") { s.rows[+target.dataset.i].state = "accepted"; }
+    else if (what === "dismiss") { s.rows[+target.dataset.i].state = "dismissed"; }
+    else { return; }
+    draw(id);
+  }
+
+  ["f1", "f2"].forEach(function (id) {
+    var host = document.getElementById(id);
+    host.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (b && !b.disabled) { act(id, b); }
+    });
+    host.addEventListener("input", function (e) {
+      if (e.target.matches("[data-look]")) {
+        state[id].look = e.target.value;
+        var run = host.querySelector("[data-act='run']");
+        if (run) { run.textContent = e.target.value.trim() ? "Look for it" : "Propose events"; }
+      }
+    });
+    draw(id);
+  });
+
+  var LOOKS = {
+    camera: {
+      told: "You are reading one camera of an incident. Propose the moments that could matter to the case: what a member of staff would put on the chronology and could point to in the record.",
+      yes: ["A person or a vehicle arriving, leaving or being stopped", "A command, a warning, an advisement of rights", "A question about consent or a search, and its answer", "A search, a restraint, a use of force, a weapon drawn, shown or mentioned, an injury", "A statement that carries weight: an admission, a denial, a threat", "A thing handed over, found, seized or taken", "The camera starting, stopping or being muted"],
+      no: ["The picture changing, the camera moving", "Driving with nothing happening", "Weather, scenery, clothing on its own", "Small talk, radio chatter that changes nothing"],
+      eg: ["An officer asked to search the car and the driver said no.", "The driver handed over his licence and an insurance card."],
+      note: "This is today's instruction, unchanged."
+    },
+    call: {
+      told: "You are reading one recorded call. Propose the moments that could matter to the case: what was said that a member of staff would want marked on this call.",
+      yes: ["Talk about the charge, the facts or the evidence", "An admission, a denial, an account of where someone was or what they did", "A person named: a witness, a co-defendant, the person said to be harmed", "A request that someone do something: call a person, pass a message, move, keep or get rid of a thing, money", "A threat, pressure, or a wish that someone not talk or not come to court", "A thing talked about without being named, said as the words have it and never guessed at", "What the caller says his lawyer said, a court date, an offer", "Another person joining the call or the phone being handed on", "What the caller says of his health, an injury, or how he is held"],
+      no: ["The phone system's own recorded notices", "Greetings and goodbyes", "Family news and small talk that touches nothing in the case", "Guessing what a guarded phrase means"],
+      eg: ["The caller asked his sister to pass a message to a named man.", "The caller said he was not at the house that night."],
+      note: "New. Nothing seen, no arrivals, no camera."
+    },
+    interview: {
+      told: "You are reading one interview. Propose the moments that could matter to the case: what was asked, what was answered, and how the interview was run.",
+      yes: ["Rights read or explained, and the answer given", "A request for a lawyer, to stop, or to leave", "A promise, a threat or pressure from the person asking", "The account given, and each place it changes", "An admission, a denial", "A thing shown or played to the person, and what they said of it", "A break, a person entering or leaving, the recording stopping", "What is said of the person's state: tired, unwell, in drink, not understanding, needing an interpreter"],
+      no: ["Introductions and form filling with nothing in them", "The same question and answer repeated without change", "Small talk"],
+      eg: ["The man asked whether he needed a lawyer and the detective went on to the next question.", "The account of the evening changed: first he walked home, then he was driven."],
+      note: "New."
+    },
+    sound: {
+      told: "You are reading one sound recording. Propose the moments that could matter to the case: what was said that a member of staff would want marked.",
+      yes: ["A statement that carries weight: an admission, a denial, a threat, a promise", "A person, a place, a date or a thing named that bears on the case", "A decision made or an instruction given", "An account of what happened, and where it changes", "Someone joining or leaving, the recording stopping"],
+      no: ["Greetings, housekeeping and small talk", "Anything said twice, the second time"],
+      eg: ["The witness said she saw the car leave before the others arrived."],
+      note: "New. For a hearing, a meeting, a dictation, and a sound recording with no type."
+    }
+  };
+  function drawLooks(kind) {
+    var k = LOOKS[kind], html = "<div class='looks'><p class='told'><b>What the assistant is told it is doing.</b> " + esc(k.told) + " <span class='muted'>" + esc(k.note) + "</span></p>";
+    html += "<div><h5>Looks out for</h5><ul>" + k.yes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
+    html += "<div><h5>Leaves out</h5><ul>" + k.no.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
+    html += "<div class='eg'><h5>So it puts forward things like</h5>" + k.eg.map(function (x) { return "<div class='entry' style='grid-template-columns: minmax(0, 1fr)'><b>" + esc(x) + "</b></div>"; }).join("") + "</div></div>";
+    document.getElementById("f3").innerHTML = html;
+  }
+  document.getElementById("f3-kind").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) { return; }
+    this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    drawLooks(b.dataset.v);
+  });
+  drawLooks("camera");
+
+  document.querySelectorAll(".seg[data-fig]").forEach(function (seg) {
+    seg.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) { return; }
+      seg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      var s = state[seg.dataset.fig];
+      s[seg.dataset.key] = b.dataset.v;
+      if (seg.dataset.key === "kind") { s.look = ""; s.run = "idle"; s.rows = []; s.tab = "Proposed events"; }
+      draw(seg.dataset.fig);
+    });
+  });
+})();
+</script>

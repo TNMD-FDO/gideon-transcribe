@@ -72,6 +72,12 @@ class PromptTemplate(models.Model):
     DIGEST = "digest"
     SPEAKER_CHECK = "speaker_check"
     INCIDENT_EVENTS = "incident_events"
+    # Proposed events by what the recording is (v1.259.0): the case's run
+    # reads a call, an interview and any other sound recording each under
+    # its own instruction; the one above stays the camera's.
+    EVENTS_CALL = "events_call"
+    EVENTS_INTERVIEW = "events_interview"
+    EVENTS_SOUND = "events_sound"
     INCIDENT_MEMO = "incident_memo"
     MEMO_SHEET = "memo_sheet"
     INCIDENT_CHAT = "incident_chat"
@@ -87,6 +93,12 @@ class PromptTemplate(models.Model):
         DIGEST: ("Digest", prompts.DIGEST),
         SPEAKER_CHECK: ("Speaker check", prompts.SPEAKER_CHECK),
         INCIDENT_EVENTS: ("Proposed events", prompts.INCIDENT_EVENTS),
+        EVENTS_CALL: ("Proposed events: calls", prompts.EVENTS_CALL),
+        EVENTS_INTERVIEW: ("Proposed events: interviews", prompts.EVENTS_INTERVIEW),
+        EVENTS_SOUND: (
+            "Proposed events: other sound recordings",
+            prompts.EVENTS_SOUND,
+        ),
         INCIDENT_MEMO: ("Incident memo", prompts.INCIDENT_MEMO),
         MEMO_SHEET: ("Memo facts sheet", prompts.MEMO_SHEET),
         INCIDENT_CHAT: ("Incident chat", prompts.INCIDENT_CHAT),

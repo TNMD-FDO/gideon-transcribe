@@ -66,7 +66,16 @@ def keys(case, **more):
     return [t["key"] for t in case_bar.bar(case, on="recordings", **more)["tabs"]]
 
 
-AUDIO_ONLY = ["recordings", "search", "notes", "clips", "speakers", "details"]
+# Proposed events reads words, so a case of sound recordings has it (v1.259.0).
+AUDIO_ONLY = [
+    "recordings",
+    "search",
+    "proposed",
+    "notes",
+    "clips",
+    "speakers",
+    "details",
+]
 VIDEO = [
     "recordings",
     "search",
@@ -99,7 +108,7 @@ def test_the_helper_reads_the_three_states(person, a_case):
 
 def test_the_tabs_follow_what_the_case_holds(person, a_case, client):
     signed_in(client, person)
-    # Audio only: six tabs, no Add path files, hidden addresses fall to
+    # Audio only: seven tabs, no Add path files, hidden addresses fall to
     # Recordings with a notice.
     recording(person, a_case, "Call 1", video=False)
     assert keys(a_case) == AUDIO_ONLY
@@ -107,10 +116,12 @@ def test_the_tabs_follow_what_the_case_holds(person, a_case, client):
     assert 'id="case-add-paths"' not in page and "?tab=incidents" not in page
     page = client.get(f"/case/{a_case.pk}?tab=details").content.decode()
     assert "sound recordings only" in page
+    # Proposed events opens on a case of sound recordings (v1.259.0).
+    got = client.get(f"/case/{a_case.pk}?tab=proposed").content.decode()
+    assert 'id="proposed-does"' in got and "it has no Proposed events tab" not in got
     for tab, name in (
         ("incidents", "Incidents"),
         ("documents", "Documents"),
-        ("proposed", "Proposed events"),
     ):
         got = client.get(f"/case/{a_case.pk}?tab={tab}", follow=True)
         text = got.content.decode()

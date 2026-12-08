@@ -42,9 +42,10 @@ def bar(
     empty on the case page itself. The case page hands the counts it has
     already gathered in `counts`, so it asks nothing twice; a deeper page
     gives none and the helper counts. What the case holds (Phase 12
-    chapter 12, v1.214.0) narrows the tabs: Proposed events, Documents and
-    Incidents need a video in the case, Map a path file read; `holds` is
-    `cases.holds(case)` when the page has it already."""
+    chapter 12, v1.214.0) narrows the tabs: Documents and Incidents need a
+    video in the case, Map a path file read; `holds` is `cases.holds(case)`
+    when the page has it already. Proposed events needed a video too until
+    v1.259.0: it reads words, so every case has it."""
     from core import cases
 
     given = counts or {}
@@ -67,7 +68,7 @@ def bar(
         ),
         _tab("search", "Search", "search", f"{base}?tab=search", None, on),
     ]
-    if proposals.tab_offered() and has_video:
+    if proposals.tab_offered():
         tabs.append(
             _tab(
                 "proposed",

@@ -283,14 +283,16 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
     # places, which sat in a right column on every tab, as a tab of their own.
     # The order (Phase 10 chapter 4, v1.169.0): Recordings, Search, Proposed
     # events, Notes, Documents, Incidents, Clips, Speakers, Details.
-    from core import proposals
+    from core import incident_assistant, proposals
 
     # What the case holds (Phase 12 chapter 12, v1.214.0), read once: a
-    # video lets the Proposed events, Documents and Incidents tabs show and
-    # offers Add path files; a path file read unlocks the Map and the rest.
+    # video lets the Documents and Incidents tabs show and offers Add path
+    # files; a path file read unlocks the Map and the rest.
     held = cases.holds(case)
     has_video = held["has_video"]
-    proposed_on = proposals.tab_offered() and has_video
+    # Proposed events reads words, so a case of sound recordings has it too
+    # (v1.259.0, the maintainer's word; until then it needed a video).
+    proposed_on = proposals.tab_offered()
     # The Map tab (Phase 12 chapter 1): the setting read once for the page.
     maps_on = camera_paths.on() and held["has_path"]
     tabs = (
@@ -313,15 +315,11 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
                 "No camera in this case has a path file yet, so there is no map "
                 "to show.",
             )
-        elif asked_tab in ("proposed", "documents", "incidents") and not has_video:
+        elif asked_tab in ("documents", "incidents") and not has_video:
             messages.info(
                 request,
                 "This case holds sound recordings only, so it has no "
-                + {
-                    "proposed": "Proposed events",
-                    "documents": "Documents",
-                    "incidents": "Incidents",
-                }[asked_tab]
+                + {"documents": "Documents", "incidents": "Incidents"}[asked_tab]
                 + " tab; it appears once a video is in the case.",
             )
     # The Map is a page of its own (chapter 6.10, v1.210.0): the tab's
@@ -528,6 +526,12 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
             "paths_door": bool(camera_paths.on() and role and has_video),
             # What the case holds, for the Details tab's words.
             "holds": held,
+            # Whether the assistant proposes, or the watch phrases alone: the
+            # Proposed events tab's box says what the tab does (v1.259.0).
+            # Asked on that tab alone, so no other tab pays for the settings.
+            "proposals_by_assistant": (
+                tab == "proposed" and incident_assistant.proposals_on()
+            ),
             "maps_setting_on": camera_paths.on(),
             **(
                 _map_context(case, request.user)

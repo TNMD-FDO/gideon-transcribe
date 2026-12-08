@@ -357,8 +357,10 @@ def test_the_speakers_tab_asks_a_handful_whatever_the_case(owner, client):
     # which reads each setting it needs in a query of its own (twenty-three
     # of them) and counts every feature apart, the English to follow among
     # them since v1.162.0 (one count, whatever the case). Flat is the point
-    # here.
-    assert at_two_hundred < 95, (at_twenty, at_two_hundred)
+    # here. One more from v1.259.0: a case of sound recordings has the
+    # Proposed events tab, whose count of waiting proposals is one query,
+    # whatever the case.
+    assert at_two_hundred < 96, (at_twenty, at_two_hundred)
     assert at_two_hundred <= at_twenty + 2, (at_twenty, at_two_hundred)
 
 

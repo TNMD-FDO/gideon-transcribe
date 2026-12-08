@@ -96,7 +96,7 @@ def test_the_tab_is_in_the_bar_in_order_and_hides_with_the_proposer(
     person, a_case, client
 ):
     signed_in(client, person)
-    # The tab needs a video in the case (chapter 12, v1.214.0).
+    # A video in the case, so that Incidents is in the bar too.
     video(person, a_case, "BWC2-1")
     page = client.get(f"/case/{a_case.pk}").content.decode()
     # The bar, in the order given: Recordings, Search, Proposed events,
@@ -362,3 +362,146 @@ def test_the_tab_carries_the_rail_for_the_recordings_with_no_clock(
     assert told["day"] is None and len(told["unplaced"]) == 1
     assert [one["title"] for one in told["rail"]] == ["Call"]
     assert told["rail"][0]["notes"] == 1 and told["rail_all"] == told["rail"]
+
+
+def sound(person, case, title, kind="", lines=()):
+    """A sound recording of a Recording type, with a transcript of its lines."""
+    recording = Recording.objects.create(
+        batch=Batch.objects.create(user=person),
+        user=person,
+        case=case,
+        title=title,
+        original_filename=f"{title}.wav",
+        media_state=MediaState.READY,
+        duration_seconds=600.0,
+        playback_ready=True,
+        recording_type=kind,
+        probe={"streams": [{"codec_type": "audio"}]},
+    )
+    if lines:
+        transcript = Transcript.objects.create(recording=recording, language="en")
+        for start, text in lines:
+            Segment.objects.create(
+                transcript=transcript,
+                start=start,
+                end=start + 4,
+                text=text,
+                speaker="Speaker 1",
+                speaker_label="SPEAKER_1",
+            )
+    return recording
+
+
+def test_the_tab_says_what_it_does_and_a_case_of_sound_recordings_has_it(
+    person, a_case, client
+):
+    """v1.259.0: one small box says what the tab does, with an example of
+    what the assistant might find; a case with no video has the tab, and its
+    example leaves the camera out; the box says nothing of any other tab."""
+    signed_in(client, person)
+    sound(person, a_case, "Call 0409", "Jail call")
+    page = client.get(f"/case/{a_case.pk}").content.decode()
+    assert "tab=proposed" in page and "tab=incidents" not in page
+    page = client.get(f"/case/{a_case.pk}?tab=proposed").content.decode()
+    box = page[page.index('id="proposed-does"') :]
+    box = box[: box.index("</p>")]
+    assert "suggests moments that matter" in box
+    assert "tries to find what you mean, not only the word" in box
+    assert "about getting a ride" in box and "on camera" not in box
+    assert "becomes a note on that recording" in box
+    assert "Search" not in box
+    assert 'id="case-proposed"' in page
+    # With a video in the case the example has the camera.
+    video(person, a_case, "BWC2-1")
+    page = client.get(f"/case/{a_case.pk}?tab=proposed").content.decode()
+    assert "an SUV pulling up on camera" in page
+    assert "about getting a ride" not in page
+    # The watch phrases alone: the box says that, and promises no meaning.
+    settings_store.set_to("incidents_propose", False)
+    settings_store.set_to("incidents_watch_phrases", "gun")
+    page = client.get(f"/case/{a_case.pk}?tab=proposed").content.decode()
+    box = page[page.index('id="proposed-does"') :]
+    box = box[: box.index("</p>")]
+    assert "watch phrases" in box and "what you mean" not in box
+
+
+def test_which_instruction_a_recording_is_read_under(person, a_case):
+    """v1.259.0: by its Recording type first, then by whether it has a
+    picture."""
+    from core.assistant import PromptTemplate
+
+    read = proposals.instruction_for
+    assert read(sound(person, a_case, "a", "Jail call")) == PromptTemplate.EVENTS_CALL
+    assert read(sound(person, a_case, "b", "phone  call")) == PromptTemplate.EVENTS_CALL
+    assert (
+        read(sound(person, a_case, "c", "Interview")) == PromptTemplate.EVENTS_INTERVIEW
+    )
+    for kind in ("", "Hearing", "Meeting", "Dictation", "Other", "A type we added"):
+        assert read(sound(person, a_case, "d", kind)) == PromptTemplate.EVENTS_SOUND
+    # A body camera by its type, even with no picture read from it; any
+    # other recording with a picture as a camera, the office's own type too.
+    assert (
+        read(sound(person, a_case, "e", "Body camera"))
+        == PromptTemplate.INCIDENT_EVENTS
+    )
+    plain = video(person, a_case, "No type")
+    assert read(plain) == PromptTemplate.INCIDENT_EVENTS
+    plain.recording_type = "A type we added"
+    assert read(plain) == PromptTemplate.INCIDENT_EVENTS
+    # The type wins over the picture: an interview filmed is an interview.
+    plain.recording_type = "Interview"
+    assert read(plain) == PromptTemplate.EVENTS_INTERVIEW
+    # Each instruction is a template of its own, on the Templates page.
+    names = {PromptTemplate.DEFAULTS[key][0] for key in PromptTemplate.DEFAULTS}
+    assert {
+        "Proposed events",
+        "Proposed events: calls",
+        "Proposed events: interviews",
+        "Proposed events: other sound recordings",
+    } <= names
+
+
+def test_the_run_reads_a_call_as_a_call_and_a_camera_as_a_camera(
+    person, a_case, monkeypatch
+):
+    """v1.259.0: the case's run gives each recording the instruction for
+    what it is, and the audit row names every template read under."""
+    from core import prompts
+    from core.assistant import PromptTemplate
+
+    settings_store.set_to("incidents_watch_phrases", "")
+    settings_store.set_to("incidents_second_look", False)
+    video(person, a_case, "BWC2-1", lines=((10.0, "Step out of the vehicle."),))
+    sound(
+        person, a_case, "Call 0409", "Jail call", lines=((5.0, "Tell him I called."),)
+    )
+    asked = engine_answering(
+        monkeypatch, [json.dumps({"events": []}), json.dumps({"events": []})]
+    )
+    assert proposals.ask_for_run(a_case, by=person)
+    proposals.propose_for_case(a_case.pk)
+    assert ProposalRun.objects.get(case=a_case).state == "done"
+    assert len(asked) == 2
+    systems = {}
+    for one in asked:
+        system, user = (m["content"] for m in one["messages"][:2])
+        systems["call" if "Call 0409" in user else "camera"] = system
+    assert "reading one recorded call" in systems["call"]
+    assert "reading one camera of an incident" not in systems["call"]
+    assert "reading one camera of an incident" in systems["camera"]
+    assert prompts.EVENTS_CALL in systems["call"]
+    row = Row.objects.filter(event="AI assistant call").latest("at")
+    templates = row.details["templates"]
+    assert "Proposed events v" in templates and "Proposed events: calls v" in templates
+    assert "interviews" not in templates
+    # A Look for run reads each under its own instruction too, and adds the
+    # one thing looked for to what it is given.
+    asked.clear()
+    assert proposals.ask_for_run(a_case, by=person, look_for="a car")
+    proposals.propose_for_case(a_case.pk)
+    assert len(asked) == 2
+    for one in asked:
+        system, user = (m["content"] for m in one["messages"][:2])
+        assert "This run looks for one thing alone: a car" in user
+        if "Call 0409" in user:
+            assert PromptTemplate.named(PromptTemplate.EVENTS_CALL).text in system

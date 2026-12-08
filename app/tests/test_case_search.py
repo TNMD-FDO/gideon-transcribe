@@ -357,3 +357,25 @@ def test_a_cited_line_reaches_the_event_box_by_its_moment_not_its_words(
     # Words in the address are never read (v1.133.0).
     page = client.get(f"{incident.url()}?t={at}&event=Old%20words").content.decode()
     assert "Old words" not in page
+
+
+def test_the_tab_says_what_search_does_before_a_search_and_after(
+    person, a_case, client
+):
+    """v1.259.0: one small box says Search is lexical, with one example; it
+    is there before a search and after one, and says nothing of another tab."""
+    video(person, a_case, "BWC2-1", lines=((5.0, "Speaker 1", "Is this your house?"),))
+    signed_in(client, person)
+    for address in ("?tab=search", "?tab=search&q=house", "?tab=search&q=home"):
+        page = client.get(f"/case/{a_case.pk}{address}").content.decode()
+        box = page[page.index('id="search-does"') :]
+        box = box[: box.index("</p>")]
+        assert "Search is lexical:" in box and "not what they mean" in box
+        assert "&ldquo;home&rdquo;" in box
+        assert "Proposed events" not in box and "assistant" not in box
+        # The long sentence it replaces is gone.
+        assert "Whole words, in any order" not in page
+    assert (
+        "1 hit for"
+        in client.get(f"/case/{a_case.pk}?tab=search&q=house").content.decode()
+    )

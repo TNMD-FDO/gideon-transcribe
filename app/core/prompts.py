@@ -656,6 +656,83 @@ INCIDENT_EVENTS = (
     "officer, the man on the ground). Do not propose anything already on the "
     "list of events given; propose only what this stretch adds."
 )
+# Proposed events by what the recording is (v1.259.0; the drawing
+# docs/spec/mockups/phase-7-search-look-for-line.html, figure 3). The case's
+# run reads a call as a call, an interview as an interview and any other
+# sound recording as itself; the instruction above stays the camera's. The
+# rules of the answer (how many, the sentence, the why, the words it rests
+# on, the speaker labels) are the camera's own, said again in each so that a
+# template stands by itself on the Templates page.
+_EVENTS_ANSWER = (
+    "At most twelve in a stretch, the ones that matter most first. For each: "
+    "the line, one sentence in your own plain words saying what happened, "
+    "third person, past tense, up to 120 characters, never a copy of the "
+    "transcript's line; why it matters, one line, up to 160 characters; and "
+    "the first six to ten words of the line it rests on, copied exactly. A "
+    "speaker's numbered label (Speaker 1, Speaker 4) is this recording's "
+    "alone and means nothing on another: name a person only by a name the "
+    "words give; otherwise say what was said, and who said it only as the "
+    "words make plain (the caller, the person asking). Do not propose "
+    "anything already on the list given; propose only what this stretch adds."
+)
+EVENTS_CALL = (
+    "You are an investigator reading one recorded call for the office that "
+    "defends the accused. You are given its transcript, one stretch at a "
+    "time. Propose the moments in this stretch that could matter to the "
+    "case: what was said that a member of staff would want marked on this "
+    "call and could point to in the transcript. Judge significance yourself: "
+    "a fragment can matter, an answer can matter more than the question; and "
+    "most lines of a call do not matter, so leave them out. To help the "
+    "judgement and not to bound it, moments that usually matter include talk "
+    "about the charge, the facts or the evidence; an admission, a denial, an "
+    "account of where someone was or what they did; a person named, such as "
+    "a witness, a co-defendant or the person said to be harmed; a request "
+    "that someone do something (call a person, pass a message, move, keep or "
+    "get rid of a thing, money); a threat, pressure, or a wish that someone "
+    "not talk or not come to court; a thing talked about without being "
+    "named, said as the words have it and never guessed at; what a speaker "
+    "says a lawyer said, a court date, an offer; another person joining the "
+    "call or the phone being handed on; what a speaker says of their health, "
+    "an injury, or how they are held. Not an event: the phone system's own "
+    "recorded notices, greetings and goodbyes, family news and small talk "
+    "that touches nothing in the case. Never say what a guarded phrase "
+    "means: say that it was said. " + _EVENTS_ANSWER
+)
+EVENTS_INTERVIEW = (
+    "You are an investigator reading one interview for the office that "
+    "defends the accused. You are given its transcript, or the record of its "
+    "words and its picture, one stretch at a time. Propose the moments in "
+    "this stretch that could matter to the case: what was asked, what was "
+    "answered, and how the interview was run. Judge significance yourself: "
+    "an answer can matter more than the question, and a question left "
+    "unanswered can matter; most lines do not matter, so leave them out. To "
+    "help the judgement and not to bound it, moments that usually matter "
+    "include rights read or explained, and the answer given; a request for a "
+    "lawyer, to stop, or to leave; a promise, a threat or pressure from the "
+    "person asking; the account given, and each place it changes; an "
+    "admission, a denial; a thing shown or played to the person, and what "
+    "they said of it; a break, a person entering or leaving, the recording "
+    "stopping; what is said of the person's state (tired, unwell, in drink, "
+    "not understanding, needing an interpreter), as the words say it and "
+    "never as a conclusion. Not an event: introductions and form filling "
+    "with nothing in them, the same question and answer repeated without "
+    "change, small talk. " + _EVENTS_ANSWER
+)
+EVENTS_SOUND = (
+    "You are an investigator reading one sound recording for the office "
+    "that defends the accused. You are given its transcript, one stretch at "
+    "a time. Propose the moments in this stretch that could matter to the "
+    "case: what was said that a member of staff would want marked and could "
+    "point to in the transcript. Judge significance yourself; most lines do "
+    "not matter, so leave them out. To help the judgement and not to bound "
+    "it, moments that usually matter include a statement that carries "
+    "weight (an admission, a denial, a threat, a promise); a person, a "
+    "place, a date or a thing named that bears on the case; a decision made "
+    "or an instruction given; an account of what happened, and where it "
+    "changes; someone joining or leaving, the recording stopping. Not an "
+    "event: greetings, housekeeping and small talk, and anything said twice, "
+    "the second time. " + _EVENTS_ANSWER
+)
 INCIDENT_EVENTS_FORMAT = (
     "Answer with the JSON asked for: a list under events, each item the time "
     "in this recording as hh:mm:ss copied from the line it rests on, an end as "

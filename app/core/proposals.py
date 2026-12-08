@@ -388,6 +388,33 @@ def readable(case) -> list:
     ]
 
 
+# Which instruction a recording is read under (v1.259.0): by its Recording
+# type first, then by whether it has a picture. A call is not a camera, and
+# what matters on it is not what matters on a stop.
+CALL_TYPES = ("jail call", "phone call")
+INTERVIEW_TYPES = ("interview",)
+CAMERA_TYPES = ("body camera",)
+
+
+def instruction_for(recording) -> str:
+    """The key of the Proposed events template this recording is read
+    under by the case's run: a Jail call or a Phone call as a call, an
+    Interview as an interview, a Body camera or any other recording with a
+    picture as a camera (the instruction every recording had until
+    v1.259.0), and any other sound recording as itself. A type the office
+    added to its list is told by the picture alone."""
+    from core.assistant import PromptTemplate
+
+    kind = " ".join(str(recording.recording_type or "").lower().split())
+    if kind in CALL_TYPES:
+        return PromptTemplate.EVENTS_CALL
+    if kind in INTERVIEW_TYPES:
+        return PromptTemplate.EVENTS_INTERVIEW
+    if kind in CAMERA_TYPES or incidents.is_video(recording):
+        return PromptTemplate.INCIDENT_EVENTS
+    return PromptTemplate.EVENTS_SOUND
+
+
 def run_possible(case) -> bool:
     return tab_offered() and bool(readable(case))
 
@@ -516,10 +543,15 @@ def propose_for_case(case_id, attempt: int = 1) -> None:
         return
     started = time.monotonic()
     ground = PromptTemplate.named(PromptTemplate.GROUND_RULES)
-    template = PromptTemplate.named(PromptTemplate.INCIDENT_EVENTS)
-    templates_line = (
-        f"ground-rules v{ground.version}; Proposed events v{template.version}"
-    )
+    # Each recording under the instruction for what it is (v1.259.0); the
+    # audit row names every template the run read under, with its version.
+    used: dict[str, PromptTemplate] = {}
+    systems: dict[str, str] = {}
+
+    def templates_line() -> str:
+        named = "; ".join(f"{one.name} v{one.version}" for one in used.values())
+        return f"ground-rules v{ground.version}" + (f"; {named}" if named else "")
+
     run.state = RUNNING
     run.expectation = expectation.started(run.expectation)
     run.save(update_fields=["state", "expectation"])
@@ -562,7 +594,7 @@ def propose_for_case(case_id, attempt: int = 1) -> None:
                 object_id=case.pk,
                 object_label=case.name,
                 feature=incident_assistant.FEATURE_EVENTS,
-                templates=templates_line,
+                templates=templates_line(),
                 model=model,
                 input_tokens=usage["input_tokens"],
                 output_tokens=usage["output_tokens"],
@@ -645,9 +677,6 @@ def propose_for_case(case_id, attempt: int = 1) -> None:
         problem = assistant._unreachable()
         if problem:
             raise problem
-        system = prompts.system_message(
-            ground.text, template.text, prompts.INCIDENT_EVENTS_FORMAT
-        )
         context = settings_store.incident_events_context()
         answer_cap = settings_store.incident_events_answer_cap()
         window_seconds = settings_store.incident_events_window()
@@ -672,6 +701,13 @@ def propose_for_case(case_id, attempt: int = 1) -> None:
             if not body_lines:
                 continue
             read += 1
+            key = instruction_for(recording)
+            if key not in systems:
+                used[key] = PromptTemplate.named(key)
+                systems[key] = prompts.system_message(
+                    ground.text, used[key].text, prompts.INCIDENT_EVENTS_FORMAT
+                )
+            system = systems[key]
             mine = made_on.setdefault(str(recording.pk), [])
             for window in incident_assistant._windows(body_lines, window_seconds):
                 windows += 1
