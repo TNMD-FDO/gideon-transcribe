@@ -17,6 +17,31 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.260.1, 2026-12-08
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The list that asks who a speaker is floats in front of the page.
+
+- **Nothing moves out of the way.** Pressing a speaker in the Speakers
+  strip, a speaker's name on a line, or a line's **speaker** button opens
+  the list in front of the page, beside what you pressed. Until now the
+  list was put into the transcript under the line, so the lines below it
+  jumped down and jumped back when it closed. The transcript now stays
+  exactly where it is, on opening and on closing.
+- **Where it sits.** Under the name you pressed where there is room, over
+  it near the foot of the screen, always inside the window, scrolling
+  inside itself when the case has many people. The line you pressed is
+  outlined while the list is open, so it is plain which one is in hand.
+- **The one-line list too.** **Only this line is somebody else's?** and
+  **Back to the whole speaker** swap the two lists in the same spot.
+- **From the Speakers tab.** **Name the next one** and **Name them** still
+  bring the transcript to the first speaker without a name; the list then
+  opens beside that line.
+
 ## v1.260.0, 2026-12-08
 
 ```

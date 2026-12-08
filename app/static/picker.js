@@ -28,8 +28,10 @@
 //     oneLine: function () {...} (with whole: a link at the foot, "Only this
 //       line is somebody else's?", calls it),
 //     back: function () {...} (on a line's own list: "Back to the whole speaker"),
-//     under: element (with whole: what stays pinned above the list it opens
-//       in; the line it was opened from is brought to just below it),
+//     float: element (v1.260.1: the sheet floats in front of the page by
+//       this element, under it where there is room and over it where there
+//       is not, kept within the window; nothing on the page moves to make
+//       room for it; the phone sheet as before),
 //     onPick: function (name, role) { return Promise }  (name "" means a new speaker)
 //   })
 (function () {
@@ -116,6 +118,27 @@
     var h = box.offsetHeight || 0;
     var vw = window.innerWidth;
     var vh = window.innerHeight;
+    if (opened.floats) {
+      // In front of the page by what was pressed (v1.260.1): under it where
+      // the list fits or has a fair room, over it where the room above is
+      // the larger, and never taller than the room it has, scrolling inside
+      // itself.
+      box.style.maxHeight = "";
+      h = box.offsetHeight || 0;
+      var under = vh - r.bottom - 14;
+      var over = r.top - 14;
+      var up = h > under && under < 320 && over > under;
+      var room = Math.max(200, up ? over : under);
+      if (h > room) { box.style.maxHeight = room + "px"; h = room; }
+      box.classList.toggle("over", up);
+      var x = Math.max(8, Math.min(r.left - 12, vw - w - 8));
+      var y = up ? r.top - h - 6 : r.bottom + 6;
+      if (y + h > vh - 8) { y = vh - h - 8; }
+      if (y < 8) { y = 8; }
+      box.style.left = x + "px";
+      box.style.top = y + "px";
+      return;
+    }
     var beside = vw >= 1500 && r.right + 12 + w <= vw - 8;
     box.classList.toggle("beside", beside);
     box.classList.toggle("below", !beside);
@@ -129,32 +152,6 @@
     box.style.top = top + "px";
   }
 
-  // The whole speaker's list in view (v1.260.0): the list it sits in is
-  // scrolled so the line it was opened from shows just under whatever stays
-  // pinned above (the recording page's Speakers strip), and the list is
-  // kept to the room left below, scrolling inside itself. Only that list
-  // moves; the page does not.
-  function settle(box, anchor, under) {
-    var pane = box.parentElement;
-    while (pane && pane !== document.body) {
-      var flow = window.getComputedStyle(pane).overflowY;
-      if ((flow === "auto" || flow === "scroll") && pane.scrollHeight > pane.clientHeight + 1) { break; }
-      pane = pane.parentElement;
-    }
-    if (!pane || pane === document.body) { box.scrollIntoView({ block: "nearest" }); return; }
-    var frame = pane.getBoundingClientRect();
-    var top = frame.top;
-    var pinned = under && pane.contains(under) && window.getComputedStyle(under).position === "sticky";
-    var inside = pinned && under.contains(box);
-    if (pinned && !inside) { top = Math.max(top, under.getBoundingClientRect().bottom); }
-    if (!inside) {
-      var first = anchor && pane.contains(anchor) ? anchor : box;
-      pane.scrollTop += first.getBoundingClientRect().top - top - 4;
-    }
-    var room = Math.min(frame.bottom, window.innerHeight) - box.getBoundingClientRect().top - 8;
-    if (room >= 220) { box.style.maxHeight = room + "px"; }
-  }
-
   function close() {
     if (!opened) { return; }
     document.removeEventListener("keydown", onKey, true);
@@ -163,9 +160,11 @@
     document.removeEventListener("scroll", place, true);
     if (opened.box.parentNode) { opened.box.parentNode.removeChild(opened.box); }
     var anchor = opened.options.anchor || null;
+    var floated = !!opened.floats;
     opened = null;
-    // The page may move again, and returns to the line in hand (v1.142.1).
-    document.dispatchEvent(new CustomEvent("picker-close", { detail: { anchor: anchor } }));
+    // The page may move again, and returns to the line in hand (v1.142.1);
+    // a sheet that floated moved nothing, so there is nothing to return to.
+    document.dispatchEvent(new CustomEvent("picker-close", { detail: { anchor: anchor, floated: floated } }));
   }
 
   function onOutside(event) {
@@ -449,9 +448,12 @@
     opened = { box: box, options: options, data: data, lit: 0, cycle: {} };
     var anchor = options.anchor;
     var beside = options.beside && window.innerWidth >= 600 ? options.beside : null;
-    if (beside) {
+    var floatAt = !beside && options.float && options.float.isConnected && window.innerWidth >= 600 ? options.float : null;
+    if (beside || floatAt) {
       document.body.appendChild(box);
-      opened.placeAt = beside;
+      opened.placeAt = beside || floatAt;
+      opened.floats = !!floatAt;
+      if (floatAt) { box.classList.add("floats"); }
       place();
       window.addEventListener("resize", place);
       document.addEventListener("scroll", place, true);
@@ -468,7 +470,7 @@
       var hinted = all.findIndex(function (one) { return one.dataset.name === options.suggested && !one.classList.contains("now"); });
       if (hinted >= 0) { first = hinted; }
     }
-    light(first < 0 ? 0 : first, !!whole);
+    light(first < 0 ? 0 : first, !!whole || !!floatAt);
     // Voices first (v1.145.0): a name the words point at, matching no row,
     // opens Someone new with it typed, so taking the hint is one press.
     if (options.prefill && !all.some(function (one) { return one.dataset.name === options.prefill; })) {
@@ -500,9 +502,8 @@
     window.setTimeout(function () { document.addEventListener("click", onOutside, true); }, 0);
     // The page holds still while the picker is open (v1.142.1): following
     // would scroll to a sample as it plays and take the row with it.
-    document.dispatchEvent(new CustomEvent("picker-open", { detail: { anchor: anchor || null } }));
-    if (whole && !beside) { settle(box, anchor, options.under || null); }
-    else if (!beside) { box.scrollIntoView({ block: "nearest" }); }
+    document.dispatchEvent(new CustomEvent("picker-open", { detail: { anchor: anchor || null, floated: !!floatAt } }));
+    if (!beside && !floatAt) { box.scrollIntoView({ block: "nearest" }); }
   }
 
   function open(options) {

@@ -245,10 +245,10 @@ def test_the_pages_open_the_one_list_and_the_tab_opens_the_transcript(
 
 def test_the_scripts_and_the_specification_carry_the_one_list():
     page = (HERE / "static" / "viewer.js").read_text(encoding="utf-8")
-    assert "function whoIs(name, index, fromChip)" in page
+    assert "function whoIs(name, index, chip)" in page
     assert 'asked.get("name") === "next"' in page and "function nameNext" in page
     # The three ways in: the chip, the name on a line, the line's button.
-    assert "whoIs(chip.dataset.name, firstLineOf(chip.dataset.name), true)" in page
+    assert "whoIs(chip.dataset.name, null, chip)" in page
     assert '.closest(".who .name.who-is")' in page
     assert (
         'speakerButton.title = systemNames[segment.speaker] ? "Give this line' in page
@@ -270,10 +270,20 @@ def test_the_scripts_and_the_specification_carry_the_one_list():
         assert words in picker, words
     css = (HERE / "static" / "app.css").read_text(encoding="utf-8")
     assert ".picker .alike.very" in css and "#speakers-undo-line.fresh" in css
+    # In front of the page (v1.260.1): the list is not put into the
+    # transcript, so nothing moves to make room for it, and the page does
+    # not scroll back when it closes.
+    assert (
+        "float: by," in page and 'float: row ? row.querySelector(".who .name")' in page
+    )
+    assert "if (!floated && holdRow && holdRow.isConnected)" in page
+    assert "opened.floats = !!floatAt;" in picker and "function settle(" not in picker
+    assert ".picker.floats { position: fixed;" in css and ".seg.in-hand" in css
     spec = (ROOT / "docs" / "spec" / "SPEC-PHASE-5.md").read_text(encoding="utf-8")
     assert "**Who a whole speaker is (v1.260.0;" in spec
     assert "**What a naming did (v1.260.0).**" in spec
     assert "**From the tab to the transcript (v1.260.0).**" in spec
+    assert "**The list floats in front of the page (v1.260.1).**" in spec
     assert (
         ROOT / "docs" / "spec" / "mockups" / "phase-5-naming-in-the-app.html"
     ).exists()

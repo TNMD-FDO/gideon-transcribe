@@ -2857,6 +2857,10 @@ button.corrections-pill:disabled { cursor: default; opacity: 0.8; }
    alike two voices sound is said in words with a bar beside them; the list
    scrolls inside itself on a case with many people. */
 .picker.who-is { max-height: min(72vh, 640px); overflow-y: auto; }
+/* In front of the page (v1.260.1): the list a recording's page opens floats
+   by the line or the chip it was pressed on; nothing moves to make room. */
+.picker.floats { position: fixed; z-index: 45; margin: 0; width: 520px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; box-shadow: var(--shadow), 0 0 0 1px var(--accent-soft); }
+.seg.in-hand { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
 .picker.who-is .opt { grid-template-columns: 22px 10px minmax(120px, 1fr) minmax(0, auto) auto; }
 .picker.who-is .opt .facts { overflow: hidden; text-overflow: ellipsis; }
 .picker .q .hear-speaker { font-size: var(--t-label); min-height: 22px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center; }

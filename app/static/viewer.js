@@ -50,10 +50,16 @@
   document.addEventListener("picker-open", function (event) {
     holding = true;
     holdRow = event.detail && event.detail.anchor ? event.detail.anchor : null;
+    // The line the list is about (v1.260.1): the list floats in front, so
+    // the line itself says which one is in hand.
+    if (holdRow) { holdRow.classList.add("in-hand"); }
   });
-  document.addEventListener("picker-close", function () {
+  document.addEventListener("picker-close", function (event) {
     holding = false;
-    if (holdRow && holdRow.isConnected) { holdRow.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    if (holdRow) { holdRow.classList.remove("in-hand"); }
+    // A list that floated moved nothing, so the transcript stays where it is.
+    var floated = event.detail && event.detail.floated;
+    if (!floated && holdRow && holdRow.isConnected) { holdRow.scrollIntoView({ block: "center", behavior: "smooth" }); }
     holdRow = null;
   });
   var matches = [];
@@ -1713,7 +1719,7 @@
       if (!chip || chip.classList.contains("system")) { return; }
       // The list opens under the speaker's first line, where there is room
       // for it and their words are in view; the strip above stays one line.
-      if (window.Picker) { whoIs(chip.dataset.name, firstLineOf(chip.dataset.name), true); return; }
+      if (window.Picker) { whoIs(chip.dataset.name, null, chip); return; }
       UI.prompt({ title: "Rename " + chip.dataset.name, body: "Every line this speaker spoke takes the new name.", value: chip.dataset.name, ok: "Rename" })
         .then(function (now) {
           if (!now || now === chip.dataset.name) { return; }
@@ -2383,29 +2389,58 @@
     return null;
   }
 
-  // fromChip: opened from the Speakers strip, so no one line is in hand and
-  // the list carries no link for one.
-  function whoIs(name, index, fromChip) {
+  // The list floats in front of the page by what was pressed (v1.260.1):
+  // a chip beside Speakers, or the speaker's name on the line. Nothing on
+  // the page moves to make room for it.
+  // chip: opened from the Speakers strip, so no one line is in hand and the
+  // list carries no link for one.
+  function whoIs(name, index, chip) {
     if (!window.Picker || !name || systemNames[name]) { return; }
-    var onLine = typeof index === "number";
+    var onLine = !chip && typeof index === "number";
     var segment = onLine ? segments[index] : null;
     var row = onLine && column ? column.querySelector('.seg[data-index="' + index + '"]') : null;
     var castBox = document.getElementById("cast");
-    if (!row && castBox && castBox.classList.contains("folded")) { foldCast(false); }
+    var by = chip || (row ? row.querySelector(".who .name") || row : null);
+    if (!by && castBox) {
+      if (castBox.classList.contains("folded")) { foldCast(false); }
+      by = castBox.querySelector(".row");
+    }
     window.Picker.open({
       recording: window.VIEWER.recording,
-      anchor: row || (castBox ? castBox.querySelector(".row") : null),
+      anchor: row,
+      float: by,
       whole: name,
-      under: castBox,
-      at: segment && !fromChip ? segment.start : undefined,
+      at: segment ? segment.start : undefined,
       play: function (start, end) { window.VIEWER.playRange(start, end); },
       newGo: "Add and name this speaker",
-      oneLine: onLine && !fromChip ? function () { pickSpeakerFor(index, true); } : null,
+      oneLine: row ? function () { pickSpeakerFor(index, true); } : null,
       onPick: function (to, role) {
         if (!to || to === name) { return; }
         return rename(name, to, role);
       }
     });
+  }
+
+  // A line brought into view inside the transcript alone, just under the
+  // Speakers strip when that stays pinned; the page itself stays put.
+  function showLine(row) {
+    var pane = row.parentElement;
+    while (pane && pane !== document.body) {
+      var flow = window.getComputedStyle(pane).overflowY;
+      if ((flow === "auto" || flow === "scroll") && pane.scrollHeight > pane.clientHeight + 1) { break; }
+      pane = pane.parentElement;
+    }
+    if (!pane || pane === document.body) { row.scrollIntoView({ block: "center" }); return; }
+    var frame = pane.getBoundingClientRect();
+    var top = frame.top;
+    var castBox = document.getElementById("cast");
+    if (castBox && pane.contains(castBox) && window.getComputedStyle(castBox).position === "sticky") {
+      top = Math.max(top, castBox.getBoundingClientRect().bottom);
+    }
+    var at = row.getBoundingClientRect();
+    if (at.top < top + 4 || at.bottom > Math.min(frame.bottom, window.innerHeight) - 4) {
+      pane.scrollTop += at.top - top - 4;
+    }
   }
 
   // Opened by the case's Speakers tab (v1.260.0): ?name=next brings the
@@ -2414,9 +2449,12 @@
     var chip = document.querySelector(".speakerchip[data-unnamed]");
     if (!chip) { UI.toast("Every speaker on this recording has a name."); return; }
     var name = chip.dataset.name;
-    // The list brings its own line into view, scrolling the transcript
-    // alone; the page itself stays where it is.
-    whoIs(name, firstLineOf(name));
+    // The speaker's first line is brought into view, scrolling the
+    // transcript alone, and the list opens by it.
+    var index = firstLineOf(name);
+    var row = index !== null && column ? column.querySelector('.seg[data-index="' + index + '"]') : null;
+    if (row) { showLine(row); }
+    whoIs(name, index);
   }
   window.VIEWER.nameNext = nameNext;
 
@@ -2429,6 +2467,7 @@
     window.Picker.open({
       recording: window.VIEWER.recording,
       anchor: row,
+      float: row ? row.querySelector(".who .name") || row : null,
       back: fromWhole ? function () { whoIs(segment.speaker, index); } : null,
       question: "Whose line is this?",
       quote: "“" + (segment.text || "").slice(0, 80) + "”",
