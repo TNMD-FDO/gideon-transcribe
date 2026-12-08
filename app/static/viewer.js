@@ -267,13 +267,14 @@
       editButton.innerHTML = icon("correct") + "<span class='w'> edit</span>";
       actions.appendChild(editButton);
 
-      // Whose line is this (v1.142.0): the speaker picker on the line, where
-      // the number keys of the Speakers window never reached.
+      // The speaker picker on the line (v1.142.0). Since v1.260.0 the button
+      // asks who the whole speaker is, as the name on the line and the chip
+      // above do; one line alone is a link at the foot of that list.
       if (window.Picker && segment.speaker) {
         var speakerButton = document.createElement("button");
         speakerButton.type = "button";
         speakerButton.className = "ghost tiny speaker-row";
-        speakerButton.title = "Give this line to another speaker";
+        speakerButton.title = systemNames[segment.speaker] ? "Give this line to a speaker" : "Say who this speaker is";
         speakerButton.innerHTML = icon("person") + "<span class='w'> speaker</span>";
         actions.appendChild(speakerButton);
       }
@@ -318,6 +319,12 @@
       var name = document.createElement("span");
       name.className = "name";
       name.textContent = segment.speaker || "";
+      // Pressed, it asks who the speaker is (v1.260.0).
+      if (window.Picker && segment.speaker && !systemNames[segment.speaker]) {
+        name.classList.add("who-is");
+        name.title = "Say who this speaker is";
+        name.setAttribute("role", "button");
+      }
       if (segment.corrected) {
         var mark = document.createElement("span");
         mark.className = "corrected-mark";
@@ -1249,7 +1256,12 @@
       if (event.target.closest(".clip-row")) { markFrom(index); return; }
       if (event.target.closest("[data-note-act='remove']")) { removeNote(index); return; }
       if (event.target.closest(".note-row") || event.target.closest(".note-line")) { noteOn(index); return; }
-      if (event.target.closest(".speaker-row")) { pickSpeakerFor(index); return; }
+      // The name, and the speaker button, ask who the whole speaker is
+      // (v1.260.0); the Call system is nobody, so its line is only given away.
+      if (event.target.closest(".speaker-row") || event.target.closest(".who .name.who-is")) {
+        if (systemNames[segments[index].speaker]) { pickSpeakerFor(index); } else { whoIs(segments[index].speaker, index); }
+        return;
+      }
       if (event.target.closest(".where-row")) { whereOn(index); return; }
       if (event.target.closest(".where-line")) { if (!event.target.closest("a")) { event.stopPropagation(); } return; }
       if (row.querySelector("textarea")) { return; }
@@ -1692,73 +1704,22 @@
 
   var chips = document.getElementById("speakers");
   if (chips) {
-    // Inside a case the rename box lists the case's people as the name is
-    // typed; elsewhere the browser's own prompt does, as it always did.
-    var renameBox = document.getElementById("rename-box");
-    var renaming = null;
-    // The case's people under the field: all of them until the person types
-    // something other than the speaker's current name, then those that
-    // contain what was typed.
-    function showPeople() {
-      var list = document.getElementById("people-pick");
-      if (!list) { return; }
-      var typed = document.getElementById("rename-input").value.trim().toLowerCase();
-      var narrowing = typed && typed !== (renaming || "").toLowerCase();
-      var shown = 0;
-      list.querySelectorAll("li").forEach(function (row) {
-        var name = row.querySelector(".pick").dataset.name.toLowerCase();
-        var on = !narrowing || name.indexOf(typed) !== -1;
-        row.hidden = !on;
-        if (on) { shown += 1; }
-      });
-      var none = document.getElementById("people-none");
-      if (none) { none.hidden = shown > 0; }
-    }
+    // A press on a speaker asks who they are (v1.260.0): the one list the
+    // name on a line and the line's speaker button open. The rename box
+    // that sat under the chips inside a case, and the browser's prompt
+    // outside one, are withdrawn for it.
     chips.addEventListener("click", function (event) {
       var chip = event.target.closest(".speakerchip");
-      if (!chip) { return; }
-      if (renameBox) {
-        renaming = chip.dataset.name;
-        document.getElementById("rename-label").textContent = "Rename " + renaming + " to";
-        var box = document.getElementById("rename-input");
-        box.value = renaming;
-        renameBox.hidden = false;
-        showPeople();
-        box.focus();
-        box.select();
-        return;
-      }
+      if (!chip || chip.classList.contains("system")) { return; }
+      // The list opens under the speaker's first line, where there is room
+      // for it and their words are in view; the strip above stays one line.
+      if (window.Picker) { whoIs(chip.dataset.name, firstLineOf(chip.dataset.name), true); return; }
       UI.prompt({ title: "Rename " + chip.dataset.name, body: "Every line this speaker spoke takes the new name.", value: chip.dataset.name, ok: "Rename" })
         .then(function (now) {
           if (!now || now === chip.dataset.name) { return; }
           rename(chip.dataset.name, now);
         });
     });
-    if (renameBox) {
-      document.getElementById("rename-save").addEventListener("click", function () {
-        var now = document.getElementById("rename-input").value.trim();
-        if (!now || now === renaming) { renameBox.hidden = true; return; }
-        rename(renaming, now);
-      });
-      document.getElementById("rename-cancel").addEventListener("click", function () {
-        renameBox.hidden = true;
-      });
-      document.getElementById("rename-input").addEventListener("keydown", function (event) {
-        if (event.key === "Enter") { event.preventDefault(); document.getElementById("rename-save").click(); }
-        if (event.key === "Escape") { renameBox.hidden = true; }
-      });
-      document.getElementById("rename-input").addEventListener("input", showPeople);
-      var picks = document.getElementById("people-pick");
-      if (picks) {
-        picks.addEventListener("click", function (event) {
-          var pick = event.target.closest(".pick");
-          if (!pick) { return; }
-          var now = pick.dataset.name;
-          if (now === renaming) { renameBox.hidden = true; return; }
-          rename(renaming, now);
-        });
-      }
-    }
 
     var dragged = null;
     chips.addEventListener("dragstart", function (event) {
@@ -1896,27 +1857,47 @@
   }
   window.VIEWER.walkTo = walkTo;
 
-  function rename(from, to) {
-    fetch("/recording/" + window.VIEWER.recording + "/speakers", {
+  // The page comes back with the line above the transcript lit (v1.260.0):
+  // what the change did, where the eye already is.
+  function reloadTold() {
+    try { window.sessionStorage.setItem("speakers-told", window.VIEWER.recording); } catch (ignored) { /* the line is still there, unlit */ }
+    window.location.reload();
+  }
+
+  function rename(from, to, role) {
+    return fetch("/recording/" + window.VIEWER.recording + "/speakers", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-CSRFToken": cookie("csrftoken")
       },
-      body: JSON.stringify({ from: from, to: to })
+      body: JSON.stringify({ from: from, to: to, role: role || "" })
     }).then(function (answer) {
-      if (answer.ok) { window.location.reload(); return; }
+      if (answer.ok) { reloadTold(); return; }
       return answer.json().then(function (said) {
         UI.toast((said && (said.error || said.why)) || "The name was not changed.", { problem: true, icon: "warning" });
       });
     }).catch(function () { UI.toast("The app did not answer. Try again.", { problem: true, icon: "warning" }); });
   }
 
+  // Back from a naming (v1.260.0): the line that says what it did is lit,
+  // and shown even where the speakers are folded away.
+  (function () {
+    var told = null;
+    try {
+      told = window.sessionStorage.getItem("speakers-told");
+      window.sessionStorage.removeItem("speakers-told");
+    } catch (ignored) { told = null; }
+    var line = document.getElementById("speakers-undo-line");
+    if (line && told && told === String(window.VIEWER.recording) && !line.hidden) { line.classList.add("fresh"); }
+  }());
+
   // Undo the last rename or merge: the lines it moved take their old name.
   var undoButton = document.getElementById("speakers-undo");
   if (undoButton) {
     undoButton.addEventListener("click", function () {
-      var what = document.getElementById("speakers-undo-what").textContent;
+      var said = document.getElementById("speakers-undo-what");
+      var what = said.dataset.what || said.textContent;
       UI.confirm({ title: "Undo " + what + "?", body: "The lines that were moved take their old name back. Nothing else changes.", ok: "Undo" })
         .then(function (yes) {
           if (!yes) { return; }
@@ -2306,7 +2287,7 @@
   // openWhereAsked() opens that one when it runs.
   (function () {
     var asked = new URLSearchParams(window.location.search);
-    if (asked.get("clip") || asked.get("panel")) { openTab("transcript", true); return; }
+    if (asked.get("clip") || asked.get("panel") || asked.get("name")) { openTab("transcript", true); return; }
     var was = null;
     try {
       was = window.localStorage.getItem("tab");
@@ -2391,8 +2372,56 @@
 
   // The transcript fetched again after a line changed hands in a window:
   // the rows redrawn, the highlight and any search put back.
-  // The speaker picker on a line (v1.142.0).
-  function pickSpeakerFor(index) {
+  // Who a speaker is (v1.260.0; the drawing phase-5-naming-in-the-app.html):
+  // one list from three places, a chip beside Speakers, the name on a line
+  // and the line's speaker button. It names every line of the speaker on
+  // this recording; from a line, a link at its foot gives that one line away.
+  function firstLineOf(name) {
+    for (var i = 0; i < segments.length; i += 1) {
+      if (segments[i].speaker === name) { return i; }
+    }
+    return null;
+  }
+
+  // fromChip: opened from the Speakers strip, so no one line is in hand and
+  // the list carries no link for one.
+  function whoIs(name, index, fromChip) {
+    if (!window.Picker || !name || systemNames[name]) { return; }
+    var onLine = typeof index === "number";
+    var segment = onLine ? segments[index] : null;
+    var row = onLine && column ? column.querySelector('.seg[data-index="' + index + '"]') : null;
+    var castBox = document.getElementById("cast");
+    if (!row && castBox && castBox.classList.contains("folded")) { foldCast(false); }
+    window.Picker.open({
+      recording: window.VIEWER.recording,
+      anchor: row || (castBox ? castBox.querySelector(".row") : null),
+      whole: name,
+      under: castBox,
+      at: segment && !fromChip ? segment.start : undefined,
+      play: function (start, end) { window.VIEWER.playRange(start, end); },
+      newGo: "Add and name this speaker",
+      oneLine: onLine && !fromChip ? function () { pickSpeakerFor(index, true); } : null,
+      onPick: function (to, role) {
+        if (!to || to === name) { return; }
+        return rename(name, to, role);
+      }
+    });
+  }
+
+  // Opened by the case's Speakers tab (v1.260.0): ?name=next brings the
+  // transcript to the first speaker without a name, with the list open.
+  function nameNext() {
+    var chip = document.querySelector(".speakerchip[data-unnamed]");
+    if (!chip) { UI.toast("Every speaker on this recording has a name."); return; }
+    var name = chip.dataset.name;
+    // The list brings its own line into view, scrolling the transcript
+    // alone; the page itself stays where it is.
+    whoIs(name, firstLineOf(name));
+  }
+  window.VIEWER.nameNext = nameNext;
+
+  // One line given to somebody else (v1.142.0).
+  function pickSpeakerFor(index, fromWhole) {
     var segment = segments[index];
     var row = column ? column.children[index] : null;
     if (!segment || !window.Picker) { return; }
@@ -2400,6 +2429,7 @@
     window.Picker.open({
       recording: window.VIEWER.recording,
       anchor: row,
+      back: fromWhole ? function () { whoIs(segment.speaker, index); } : null,
       question: "Whose line is this?",
       quote: "“" + (segment.text || "").slice(0, 80) + "”",
       current: segment.speaker,
@@ -2414,8 +2444,7 @@
           body: JSON.stringify({ speaker: name, role: role || "" })
         }).then(function (answer) { return answer.json(); }).then(function (said) {
           if (said.error) { UI.toast(said.error, { problem: true, icon: "warning" }); return; }
-          reloadSegments();
-          window.location.reload();
+          reloadTold();
         });
       }
     });
@@ -2989,6 +3018,10 @@
     // its clip's start with the clips sheet open, and a citation will reach a
     // segment the same way.
     var asked = new URLSearchParams(window.location.search);
+
+    // From the case's Speakers tab (v1.260.0): the first speaker without a
+    // name, with the list that asks who they are open under their line.
+    if (asked.get("name") === "next") { window.setTimeout(nameNext, 0); }
 
     // Not named "at": that is the binary search over the segments, which is
     // exactly what finds the row to bring into view.

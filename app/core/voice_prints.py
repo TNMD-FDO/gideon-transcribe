@@ -542,6 +542,79 @@ def suggested_names(transcript) -> dict[str, str]:
     return {label: name for label, name in out.items() if seen[label] == 1}
 
 
+# How alike, for the list that asks who a Speaker is (v1.260.0) ------------------------
+
+VERY, BIT, UNSURE, NOT = "very", "bit", "unsure", "not"
+
+
+def _own_print(transcript, name: str) -> dict | None:
+    """The Speaker's print on this recording: the run's, under the label or
+    the name, else the part this recording taught the Person of that name."""
+    found = print_of(transcript, name)
+    if found is not None:
+        return found
+    recording = transcript.recording
+    if recording.case_id is None:
+        return None
+    from core import people
+
+    person = people.find(recording.case, name)
+    part = ((getattr(person, "voice_print", None) or {}).get("parts") or {}).get(
+        str(recording.pk)
+    )
+    return part if part and part.get("vector") else None
+
+
+def alike(transcript, name: str) -> dict:
+    """How alike a Speaker's voice on this recording and each Person's kept
+    voice sound: Person id -> {"word", "bar"}. The word is VERY or BIT by
+    the same rule a match is rated by (the score, the print's own
+    confidence, how much of the voice was heard, a print taught on another
+    kind of recording never above BIT), NOT under the alarm's line, and
+    UNSURE between. The bar is the score out of a hundred, for a picture
+    and nothing else. Empty where the switch is off, the recording is
+    outside a Case, or it keeps no print of the Speaker. It orders a list
+    for a person to choose from; it names nobody."""
+    from core.people import Person
+
+    recording = transcript.recording
+    if not on() or recording.case_id is None or not name:
+        return {}
+    kept = _own_print(transcript, name)
+    if kept is None:
+        return {}
+    newest = transcript.speaker_checks.exclude(prints={}).order_by("-created").first()
+    midpoint = (
+        ((newest.second_look or {}).get("calibration") or {}).get("midpoint")
+        if newest
+        else None
+    )
+    medium_line = max(MEDIUM_COS, float(midpoint)) if midpoint else MEDIUM_COS
+    out: dict = {}
+    for person in Person.objects.filter(case_id=recording.case_id):
+        theirs = (person.voice_print or {}).get("vector")
+        if not theirs:
+            continue
+        score = _cos(kept["vector"], theirs)
+        parts = (person.voice_print or {}).get("parts") or {}
+        crosses = cross_kind(kinds_taught(person), recording)
+        word = _rating(score, len(parts), float(kept.get("seconds", 0)), medium_line)
+        if word == HIGH and not crosses:
+            said = VERY
+        elif word:
+            said = BIT
+        elif score < AGAINST_COS and not crosses:
+            said = NOT
+        else:
+            said = UNSURE
+        out[person.pk] = {
+            "word": said,
+            "bar": max(0, min(100, round(score * 100))),
+            "score": score,
+        }
+    return out
+
+
 # Deciding -----------------------------------------------------------------------------
 
 

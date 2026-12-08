@@ -17,6 +17,61 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.260.0, 2026-12-08
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Naming a speaker in a transcript is one list, opened three ways, and it is
+tied to the case's Speakers tab.
+
+- **One list from three places.** On a recording's page, a speaker in the
+  Speakers strip, a speaker's name on a line, and the **speaker** button on
+  a line all open the same list: "Who is Speaker 1?", with how many lines
+  are theirs and **Hear this speaker**. Picking names every line of that
+  speaker on this recording. Until now the strip opened a rename box, a
+  name on a line did nothing, and the button moved one line.
+- **The case's people, best voice match first.** Inside a case the list
+  shows the case's people. Where the app keeps voices for that kind of
+  recording, the people whose voice can be compared come first, the most
+  alike at the top, each with a few words and a bar: "sounds very like",
+  "sounds a bit like", "hard to tell" or "does not sound like", and a
+  **Hear** to listen for yourself. Everyone else follows by name under "no
+  voice to compare yet". The words only put the list in order: nobody is
+  named until a person picks. **Someone new** adds a person to the case.
+- **One line only.** Opened from a line, the foot of the list has **Only
+  this line is somebody else's?**, for a single line put under the wrong
+  speaker, and **Back to the whole speaker** returns from it.
+- **The page says what a naming did.** After a pick the line above the
+  transcript says so: "Speaker 1 is now Pat Doe on this recording: 3 lines.
+  Pat Doe is heard on 2 recordings in this case. 3 speakers left to name
+  here.", with **Undo** and **See the Speakers tab**. For one line: "The
+  line at 1:08 is now Speaker 4's. Pat Doe keeps 10 lines here."
+- **From the Speakers tab to the transcript.** On a case's Speakers tab,
+  **Name the next one** and **Name them** open the recording's transcript
+  at its first speaker without a name, with the list already open. Until
+  now they opened the guided Speakers page, which is still reached from
+  **Manage speakers**; the tab's Decide and Hear it on that call buttons
+  still open it.
+
+Gone: the rename box under the Speakers strip. The list takes its place,
+and **Someone new** is where a name is typed.
+
+Not in this release: a kept voice for every kind of recording. A body
+camera keeps none today, so its list is the case's people by name with no
+words about voices; that waits on a trial by ear. Speaker suggestions and
+its settings are untouched.
+
+Checked: the whole suite, with new tests for how alike two voices are
+said to be, the list's order, the line that says what a naming did, and
+the tab's links. Seen locally in the browser on the practice case at 1366
+by 768 and in both themes: the three ways in, the one-line link and back,
+a pick, the line above the transcript, the Speakers tab changing with it,
+and Undo. Not tried: the list on the office's own recordings, where the
+first naming on a jail call is the proof that the order by voice helps.
+
 ## v1.259.0, 2026-12-08
 
 ```

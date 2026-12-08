@@ -414,10 +414,59 @@ def heard_elsewhere(recording, name: str) -> dict | None:
     return {"recording": str(rid), "title": title, "start": start, "end": end}
 
 
-def picker(recording, transcript, speakers: list[dict]) -> dict:
+def whole_speaker(recording, transcript, made: list[dict], whose: str) -> dict | None:
+    """What the picker lists when it asks who a whole Speaker is (v1.260.0;
+    the drawing phase-5-naming-in-the-app.html): every Person of the Case,
+    those whose kept voice can be compared with this Speaker's first, most
+    alike first, then the rest by name. Each says whether they are on this
+    recording already, in how many of the Case's recordings they speak, and
+    where their voice can be heard. Outside a Case the list is empty and the
+    picker offers the recording's other Speakers."""
+    from core import people, voice_prints
+    from core.people import Person
+
+    card = next((one for one in made if one["name"] == whose), None)
+    if card is None or card["system"]:
+        return None
+    here = {one["name"].strip().casefold() for one in made}
+    everyone = []
+    if recording.case_id:
+        alike = voice_prints.alike(transcript, whose)
+        for person in Person.objects.filter(case_id=recording.case_id).order_by("name"):
+            key = person.name.strip().casefold()
+            voice = alike.get(person.pk)
+            everyone.append(
+                {
+                    "name": person.name,
+                    "role": person.role,
+                    "recordings": people.known_in(recording, person.name),
+                    "also_called": list(person.also_called or []),
+                    "sample": heard_elsewhere(recording, person.name),
+                    "here": key in here,
+                    "now": key == whose.strip().casefold(),
+                    "voice": (
+                        {"word": voice["word"], "bar": voice["bar"]} if voice else None
+                    ),
+                    "_score": voice["score"] if voice else None,
+                }
+            )
+        # Python's sort keeps the alphabet inside each half.
+        everyone.sort(key=lambda one: (one["_score"] is None, -(one["_score"] or 0.0)))
+        for one in everyone:
+            del one["_score"]
+    return {
+        "speaker": whose,
+        "named": card["named"],
+        "lines": card["lines"],
+        "everyone": everyone,
+    }
+
+
+def picker(recording, transcript, speakers: list[dict], whose: str = "") -> dict:
     """What the picker offers, in its three groups: the speakers on this
     recording with their samples, the Case's People not yet on it with where
-    their voice can be heard, and the Admin's roles for someone new."""
+    their voice can be heard, and the Admin's roles for someone new. Asked
+    about one Speaker (whose), it also carries the whole Speaker's list."""
     from core import people
     from core.people import Person
 
@@ -429,6 +478,7 @@ def picker(recording, transcript, speakers: list[dict]) -> dict:
             "colour": card["colour"],
             "role": card["role"],
             "system": card["system"],
+            "named": card["named"],
             "lines": card["lines"],
             "samples": card["samples"],
             "by_voice": card["by_voice"],
@@ -467,6 +517,7 @@ def picker(recording, transcript, speakers: list[dict]) -> dict:
         "people": listed,
         "wearers": wearers,
         "roles": people.roles(),
+        "whole": whole_speaker(recording, transcript, made, whose) if whose else None,
     }
 
 

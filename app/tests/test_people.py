@@ -341,10 +341,8 @@ def test_the_recordings_to_name_are_a_table_with_who_is_named_so_far(
     assert ">Nobody named 1</button>" in text and ">Partly named 1</button>" in text
     assert 'data-kind="some" data-talk="0" data-left="1"' in text
     assert ">nobody yet</td>" in text and ">Name them</a>" in text
-    assert (
-        f'<a href="/recording/{partly.pk}/speakers?from=case" title="Partly named">'
-        in text
-    )
+    # The row opens the transcript at its first unnamed speaker (v1.260.0).
+    assert f'<a href="/recording/{partly.pk}?name=next" title="Partly named">' in text
 
 
 @pytest.mark.django_db
@@ -373,7 +371,7 @@ def test_the_tab_is_gone_while_folder_management_is_off(owner, a_case, client):
 
 
 @pytest.mark.django_db
-def test_the_role_shows_in_the_viewer_and_the_rename_box_offers_the_people(
+def test_the_role_shows_in_the_viewer_and_the_list_offers_the_people(
     owner, a_case, client
 ):
     recording = a_recording(owner, a_case, speakers=("Detective Ruiz", "Speaker 2"))
@@ -381,16 +379,16 @@ def test_the_role_shows_in_the_viewer_and_the_rename_box_offers_the_people(
     signed_in(client, owner)
     text = client.get(f"/recording/{recording.pk}").content.decode()
     assert '<span class="pill role">Agent</span>' in text
-    assert 'id="rename-box"' in text and 'id="people-pick"' in text
-    # The people are listed in the open, one button each, not in the
-    # browser's own suggestion list (which hid them behind the current name).
+    # The rename box that listed the people under the chips is withdrawn
+    # (v1.260.0) for the list that asks who a whole speaker is; the people
+    # reach the page through that list's own answer.
+    assert 'id="rename-box"' not in text and 'id="people-pick"' not in text
     assert "datalist" not in text
-    assert (
-        '<button type="button" class="pick" data-name="Detective Ruiz">'
-        'Detective Ruiz <span class="pill role">Agent</span> '
-        '<span class="muted">in 1 recording</span></button>'
-    ) in text
-    assert f"/case/{a_case.pk}?tab=speakers" in text
+    said = client.get(f"/recording/{recording.pk}/picker?for=Speaker 2").json()
+    assert [
+        (one["name"], one["role"], one["recordings"], one["here"])
+        for one in said["whole"]["everyone"]
+    ] == [("Detective Ruiz", "Agent", 1, True)]
 
 
 @pytest.mark.django_db

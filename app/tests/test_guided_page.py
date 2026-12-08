@@ -134,9 +134,13 @@ def test_done_for_now_is_on_the_top_line_and_leads_back_where_they_came_from(
     assert f'href="/case/{a_case.pk}?tab=speakers"' in top
     assert "back to the case&#x27;s Speakers tab" in top
     assert f'backUrl: "/case/{a_case.pk}?tab=speakers"' in page
-    # The tab's links say where the person came from.
+    # The tab's naming links open the transcript since v1.260.0 (the one
+    # list that asks who a speaker is); its Decide and Hear it on that call
+    # links still come here and say where the person came from.
     tab = client.get(f"/case/{a_case.pk}?tab=speakers").content.decode()
-    assert f'href="/recording/{recording.pk}/speakers?from=case"' in tab
+    assert f'href="/recording/{recording.pk}?name=next"' in tab
+    template = (HERE / "templates" / "case.html").read_text(encoding="utf-8")
+    assert "&amp;from=case" in template
     # In its own window the top line carries Close this window instead.
     window = client.get(f"/recording/{recording.pk}/window/speakers").content.decode()
     top = window.split('class="sg-top"')[1].split('id="guide"')[0]

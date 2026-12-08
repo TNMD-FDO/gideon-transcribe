@@ -405,7 +405,8 @@
                 <ul id="speakers" class="speakerchips grow">
                   {% for speaker in speakers %}
                     <li class="speakerchip{% if speaker.system %} system{% endif %}" draggable="{% if speaker.system %}false{% else %}true{% endif %}"
-                        data-name="{{ speaker.name }}"
+                        data-name="{{ speaker.name }}"{% if speaker.unnamed %} data-unnamed="1"{% endif %}
+                        {% if not speaker.system %}title="Say who this speaker is"{% endif %}
                         style="--speaker: {{ speaker.colour }}">
                       <span class="dot"></span>{{ speaker.name }}{% if speaker.role %} <span class="pill role">{{ speaker.role }}</span>{% endif %}
                     </li>
@@ -438,44 +439,23 @@
             {% if speakers %}
               <div class="hint" id="cast-hint" hidden>
                 {% icon "info" %}
-                <span class="grow">Click a name to change it. Drag one speaker onto another when two labels are the same person.</span>
+                <span class="grow">Press a speaker here, or a name on a line, to say who they are: the case's people are listed, the voices most alike first. Drag one speaker onto another when two labels are the same person.</span>
                 <button type="button" class="ghost tiny close-hint">Got it</button>
               </div>
-              {% if in_case %}
-                {% comment %}
-                  Inside a case the rename box lists the case's People under
-                  the field, in the open: one click names the speaker after
-                  one of them, and typing narrows the list or makes a new
-                  person. The browser's own suggestion list (a datalist) was
-                  used until v1.36.1; it filters by the field's text, which
-                  holds the speaker's current name, so it offered nothing
-                  until the field was cleared. The box changes this recording
-                  only; the Speakers tab renames everywhere.
-                {% endcomment %}
-                <div id="rename-box" class="card" hidden style="margin: 6px 0">
-                  <label for="rename-input" class="small" id="rename-label">Rename</label>
-                  <div class="row gap6">
-                    <input type="text" id="rename-input" maxlength="60" class="grow" autocomplete="off" placeholder="Type a name, or pick one below">
-                    <button type="button" class="primary small" id="rename-save">Save</button>
-                    <button type="button" class="ghost small" id="rename-cancel">Cancel</button>
-                  </div>
-                  {% if people %}
-                    <p class="small muted" style="margin: 8px 0 2px">People in this case</p>
-                    <ul id="people-pick" class="people-pick">
-                      {% for one in people %}
-                        <li><button type="button" class="pick" data-name="{{ one.name }}">{{ one.name }}{% if one.role %} <span class="pill role">{{ one.role }}</span>{% endif %} <span class="muted">in {{ one.count }} recording{{ one.count|pluralize }}</span></button></li>
-                      {% endfor %}
-                    </ul>
-                    <p class="small muted m0 mt4" id="people-none" hidden>Nobody in this case matches; Save makes a new person.</p>
-                  {% else %}
-                    <p class="small muted m0 mt8">This case has no people yet; Save makes the first.</p>
-                  {% endif %}
-                  <p class="muted small m0 mt6">Changes this recording only. To rename in every recording, use the <a href="{% url 'case' recording.case_id %}?tab=speakers">case's Speakers tab</a>.</p>
-                </div>
-              {% endif %}
-              <p class="small muted" id="speakers-undo-line"{% if not last_change %} hidden{% endif %}>
+              {% comment %}
+                The rename box that sat here (Phase 2; listed the case's
+                People from v1.36.1) is withdrawn (v1.260.0): a press on a
+                speaker opens the one list that asks who they are, the
+                same list a name on a line and a line's speaker button open.
+              {% endcomment %}
+              {% comment %}
+                What the last change did (v1.260.0): after a speaker is named
+                or a line changes hands the line says so in the case's terms,
+                with the way to the Speakers tab; Undo as before.
+              {% endcomment %}
+              <p class="small muted{% if last_change_told %} told{% endif %}" id="speakers-undo-line"{% if not last_change %} hidden{% endif %}>
                 <button type="button" class="ghost tiny" id="speakers-undo">Undo</button>
-                <span id="speakers-undo-what">{{ last_change }}</span>
+                <span id="speakers-undo-what" data-what="{{ last_change }}">{% if last_change_told %}{{ last_change_told.words }}{% if last_change_told.tab_url %} <a href="{{ last_change_told.tab_url }}">See the Speakers tab</a>{% endif %}{% else %}{{ last_change }}{% endif %}</span>
               </p>
             {% endif %}
             {% if assistant.suggestions %}

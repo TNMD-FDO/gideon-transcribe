@@ -78,6 +78,7 @@ def speakers_of(transcript, case_people: list[dict]) -> list[dict]:
     # The Case's People once (v1.134.0), for the roles and the rename box.
     roles = {one["name"].strip().casefold(): one["role"] for one in case_people}
     from core import call_system
+    from core.assistant import _is_a_label as is_a_label
 
     return [
         {
@@ -89,6 +90,8 @@ def speakers_of(transcript, case_people: list[dict]) -> list[dict]:
             # The Role badge, inside a Case, when the name is a Person's.
             "role": roles.get(name.strip().casefold(), ""),
             "system": call_system.is_system(name),
+            # Still the engine's own label, no name given yet (v1.260.0).
+            "unnamed": is_a_label(name) and not call_system.is_system(name),
         }
         for number, name in enumerate(names)
     ]
@@ -109,7 +112,13 @@ def picker(request: HttpRequest, recording_id) -> JsonResponse:
     from core import speakers_page
 
     speakers = speakers_of(transcript, _people_of(recording))
-    return JsonResponse(speakers_page.picker(recording, transcript, speakers))
+    # Asked who one whole Speaker is (v1.260.0): the Case's People by voice.
+    whose = (request.GET.get("for") or "").strip()
+    if whose not in {one["name"] for one in speakers}:
+        whose = ""
+    return JsonResponse(
+        speakers_page.picker(recording, transcript, speakers, whose=whose)
+    )
 
 
 def colour_for(index: int) -> str:
@@ -440,6 +449,9 @@ def _page_context(request: HttpRequest, recording: Recording) -> dict:
         "assignment": _assignment_context(recording, request.user),
         # What Undo in the Speakers panel would undo, in words.
         "last_change": last_change_line(transcript) if transcript else "",
+        # What that change did, said for the page (v1.260.0): the line above
+        # the transcript after a Speaker is named or a line changes hands.
+        "last_change_told": last_change_told(transcript) if transcript else {},
         "being_replaced": being_replaced(recording),
         # The last Process again failed after this transcript was made
         # (v1.141.1): said on the page, since the earlier transcript staying
@@ -1484,6 +1496,83 @@ def last_change_line(transcript) -> str:
     if last.get("merged"):
         return f"the merge of {last['from']} into {last['to']}"
     return f"renaming {last['from']} to {last['to']}"
+
+
+def _count(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def last_change_told(transcript) -> dict:
+    """What the last naming did, for the line above the transcript
+    (v1.260.0; the drawing phase-5-naming-in-the-app.html): the Speaker's
+    lines that took the name, in how many of the Case's recordings that
+    Person now speaks, how many Speakers here still have no name, and the
+    way to the Case's Speakers tab. For one line given away: the line's
+    time, whose it is now, and what the Speaker it left keeps. Nothing for
+    a split or a swap, which keep their own words (last_change_line)."""
+    from core import call_system, people
+    from core.assistant import _is_a_label
+
+    changes = transcript.speaker_changes or []
+    if not changes:
+        return {}
+    last = changes[-1]
+    if last.get("split_line") or last.get("split") or last.get("swap"):
+        return {}
+    was, now = last.get("from", ""), last.get("to", "")
+    moved = last.get("segments") or []
+    if not was or not now:
+        return {}
+    recording = transcript.recording
+    tab_url = (
+        reverse("case", args=[recording.case_id]) + "?tab=speakers"
+        if recording.case_id
+        else ""
+    )
+    if last.get("line"):
+        segment = transcript.segments.filter(pk__in=moved).first()
+        at = f" at {_clock(segment.start)}" if segment is not None else ""
+        kept = transcript.segments.filter(speaker=was, same_as_other_side=False).count()
+        words = f"The line{at} is now {now}'s. " + (
+            f"{was} keeps {_count(kept, 'line', 'lines')} here."
+            if kept
+            else f"{was} has no line left here."
+        )
+        return {"words": words, "tab_url": tab_url}
+    lines = _count(len(moved), "line", "lines")
+    if last.get("merged"):
+        words = (
+            f"{was} and {now} are one speaker on this recording now, {now}: "
+            f"{lines} joined."
+        )
+    else:
+        words = f"{was} is now {now} on this recording: {lines}."
+    if recording.case_id:
+        person = people.find(recording.case, now)
+        if person is not None:
+            heard = (
+                person.segments().values("transcript__recording_id").distinct().count()
+            )
+            words += (
+                f" {now} is heard on {_count(heard, 'recording', 'recordings')} "
+                "in this case."
+            )
+    names = (
+        transcript.segments.filter(same_as_other_side=False)
+        .exclude(speaker="")
+        .order_by("speaker")
+        .values_list("speaker", flat=True)
+        .distinct()
+    )
+    left = sum(
+        1 for one in names if _is_a_label(one) and not call_system.is_system(one)
+    )
+    words += (
+        f" {_count(left, 'speaker', 'speakers')} left to name here."
+        if left
+        else " Every speaker here has a name."
+    )
+    return {"words": words, "tab_url": tab_url}
 
 
 @login_required

@@ -20,6 +20,16 @@
 //     newGo: "Add and give this line", newHint: "..." (the Someone new box),
 //     at: seconds into the recording (v1.237.0: the line's own moment, so the
 //       officers whose cameras were near it then are offered first),
+//     whole: "Speaker 2" (v1.260.0: the list asks who that whole speaker is;
+//       inside a case the case's people, those whose kept voice can be
+//       compared with the speaker's first, most alike first, then the rest by
+//       name; outside a case the recording's other speakers; onPick names
+//       every line of the speaker),
+//     oneLine: function () {...} (with whole: a link at the foot, "Only this
+//       line is somebody else's?", calls it),
+//     back: function () {...} (on a line's own list: "Back to the whole speaker"),
+//     under: element (with whole: what stays pinned above the list it opens
+//       in; the line it was opened from is brought to just below it),
 //     onPick: function (name, role) { return Promise }  (name "" means a new speaker)
 //   })
 (function () {
@@ -32,15 +42,22 @@
   var opened = null;   // { box, options, data, items, lit, cycle }
   var cache = {};      // recording id -> { at, data }
 
-  function fetchOffer(recording) {
-    var kept = cache[recording];
+  // What is offered, kept a quarter of a minute; asked about one whole
+  // speaker (v1.260.0) the answer carries that speaker's list as well.
+  function fetchOffer(recording, whole) {
+    var slot = recording + "|" + (whole || "");
+    var kept = cache[slot];
     if (kept && Date.now() - kept.at < 15000) { return Promise.resolve(kept.data); }
-    return fetch("/recording/" + recording + "/picker", { credentials: "same-origin" })
+    return fetch("/recording/" + recording + "/picker" + (whole ? "?for=" + encodeURIComponent(whole) : ""), { credentials: "same-origin" })
       .then(function (answer) { return answer.json(); })
-      .then(function (data) { cache[recording] = { at: Date.now(), data: data }; return data; });
+      .then(function (data) { cache[slot] = { at: Date.now(), data: data }; return data; });
   }
 
-  function forget(recording) { delete cache[recording]; }
+  function forget(recording) {
+    Object.keys(cache).forEach(function (slot) {
+      if (slot.indexOf(recording + "|") === 0) { delete cache[slot]; }
+    });
+  }
 
   // Who was here when the line was said (v1.237.0): asked of the camera's
   // own file, only for a line (a moment) and only where the files give
@@ -112,6 +129,32 @@
     box.style.top = top + "px";
   }
 
+  // The whole speaker's list in view (v1.260.0): the list it sits in is
+  // scrolled so the line it was opened from shows just under whatever stays
+  // pinned above (the recording page's Speakers strip), and the list is
+  // kept to the room left below, scrolling inside itself. Only that list
+  // moves; the page does not.
+  function settle(box, anchor, under) {
+    var pane = box.parentElement;
+    while (pane && pane !== document.body) {
+      var flow = window.getComputedStyle(pane).overflowY;
+      if ((flow === "auto" || flow === "scroll") && pane.scrollHeight > pane.clientHeight + 1) { break; }
+      pane = pane.parentElement;
+    }
+    if (!pane || pane === document.body) { box.scrollIntoView({ block: "nearest" }); return; }
+    var frame = pane.getBoundingClientRect();
+    var top = frame.top;
+    var pinned = under && pane.contains(under) && window.getComputedStyle(under).position === "sticky";
+    var inside = pinned && under.contains(box);
+    if (pinned && !inside) { top = Math.max(top, under.getBoundingClientRect().bottom); }
+    if (!inside) {
+      var first = anchor && pane.contains(anchor) ? anchor : box;
+      pane.scrollTop += first.getBoundingClientRect().top - top - 4;
+    }
+    var room = Math.min(frame.bottom, window.innerHeight) - box.getBoundingClientRect().top - 8;
+    if (room >= 220) { box.style.maxHeight = room + "px"; }
+  }
+
   function close() {
     if (!opened) { return; }
     document.removeEventListener("keydown", onKey, true);
@@ -131,12 +174,15 @@
 
   function items() { return opened ? Array.prototype.slice.call(opened.box.querySelectorAll(".opt[data-name], .opt[data-new]")) : []; }
 
-  function light(index) {
+  // still: light the row without bringing it into view, for a list that is
+  // about to be placed (v1.260.0); the browser's own bringing into view can
+  // move the whole page as well as the list.
+  function light(index, still) {
     var all = items();
     if (!all.length) { return; }
     opened.lit = Math.max(0, Math.min(all.length - 1, index));
     all.forEach(function (one, n) { one.classList.toggle("focus", n === opened.lit); });
-    all[opened.lit].scrollIntoView({ block: "nearest" });
+    if (!still) { all[opened.lit].scrollIntoView({ block: "nearest" }); }
   }
 
   function onKey(event) {
@@ -182,7 +228,7 @@
       "<input type='text' maxlength='60' placeholder='Their name' aria-label='Name'>" +
       (opened.data.in_case && roles.length ? "<select aria-label='Role'><option value=''>no role</option>" + roles.map(function (r) { return "<option>" + escape(r) + "</option>"; }).join("") + "</select>" : "") +
       "<button type='button' class='primary small new-go'>" + escape(opened.options.newGo || "Add and give this line") + "</button>" +
-      "<span class='small muted hint'>" + escape(opened.options.newHint || (opened.data.in_case ? "Makes the person in the case and a speaker on this call. A name already in the case joins that person." : "A new speaker on this recording.")) + "</span>" +
+      "<span class='small muted hint'>" + escape(opened.options.newHint || (opened.options.whole ? (opened.data.in_case ? "Makes the person in the case and names every line of this speaker here. A name already in the case joins that person." : "Names every line of this speaker on this recording.") : (opened.data.in_case ? "Makes the person in the case and a speaker on this call. A name already in the case joins that person." : "A new speaker on this recording."))) + "</span>" +
       "</div>";
     var input = box.querySelector(".newbox input");
     place();
@@ -200,22 +246,24 @@
     });
   }
 
-  function playFor(opt, data) {
-    // The three samples, one at a time (1/3, 2/3, 3/3), from the host's player.
-    var name = opt.dataset.name;
-    var card = (data.on_call || []).filter(function (one) { return one.name === name; })[0];
+  // The three samples of a speaker on this recording, one at a time (1/3,
+  // 2/3, 3/3), from the host's player.
+  function playSamples(name, count) {
+    var card = (opened.data.on_call || []).filter(function (one) { return lower(one.name) === lower(name); })[0];
     if (!card || !card.samples || !card.samples.length || !opened.options.play) { return; }
     var n = (opened.cycle[name] || 0) % card.samples.length;
     var sample = card.samples[n];
     // Half a second either side (v1.141.0), on both pages alike.
     opened.options.play(Math.max(0, sample.start - 0.5), sample.end + 0.5);
     opened.cycle[name] = n + 1;
-    var count = opt.querySelector(".n");
     if (count) { count.textContent = ((n + 1) % card.samples.length + 1) + "/" + card.samples.length; }
   }
 
+  function playFor(opt) { playSamples(opt.dataset.name, opt.querySelector(".n")); }
+
   function previewFor(opt, data, from) {
-    var person = (data.people || []).filter(function (one) { return one.name === opt.dataset.name; })[0];
+    var listed = (data.people || []).concat((data.whole && data.whole.everyone) || []);
+    var person = listed.filter(function (one) { return one.name === opt.dataset.name; })[0];
     if (!person || !person.sample) { return; }
     if (window.Preview && window.Preview.open) {
       // The Preview as the page's panel (v1.151.0): with the person, so the
@@ -238,13 +286,24 @@
     var pills = (entry.role ? " <span class='pill role'>" + escape(entry.role) + "</span>" : "") +
       (entry.system ? " <span class='pill'>not a person</span>" : "") +
       (extra || "");
-    return "<div class='opt" + (entry.now ? " now" : "") + "' data-name='" + escape(entry.name) + "'" + (key ? " data-key='" + key + "'" : "") + ">" +
+    return "<div class='opt" + (entry.now ? " now" : "") + "' data-name='" + escape(entry.name) + "'" + (key ? " data-key='" + key + "'" : "") + (entry.title ? " title='" + escape(entry.title) + "'" : "") + ">" +
       "<kbd>" + (key || "") + "</kbd>" +
       "<span class='dot' style='--speaker: " + escape(entry.colour || "") + "'></span>" +
       "<span class='nm' style='--speaker: " + escape(entry.colour || "") + "'>" + escape(entry.name) + pills + "</span>" +
-      "<span class='facts'>" + escape(entry.facts || "") + "</span>" +
+      "<span class='facts'>" + (entry.factsHtml || escape(entry.facts || "")) + "</span>" +
       "<span class='hear'>" + (entry.hear || "") + "</span></div>";
   }
+
+  // How alike two voices sound, in words and a bar (v1.260.0): the words are
+  // the app's judgement by its own rule, the bar a picture of the score.
+  var ALIKE = { very: "sounds very like", bit: "sounds a bit like", unsure: "hard to tell", not: "does not sound like" };
+  function alikeHtml(voice) {
+    if (!voice || !ALIKE[voice.word]) { return ""; }
+    return "<span class='alike " + voice.word + "'>" + ALIKE[voice.word] +
+      " <i title='How alike the two voices sound'><b style='width: " + (parseInt(voice.bar, 10) || 0) + "%'></b></i></span>";
+  }
+
+  function playIcon() { return window.UI && window.UI.icon ? window.UI.icon("play") : "play"; }
 
   function build(options, data, told) {
     var here = hereOf(told || null);
@@ -253,11 +312,69 @@
       return isHere(here, name) ? " <span class='pill here'>" + escape(lower(name) === here.own ? "this camera's officer" : "here, " + awayWords(here.metres[lower(name)])) + "</span>" : "";
     }
     var box = document.createElement("div");
-    box.className = "picker" + (options.compact ? " compact" : "");
+    var whole = options.whole ? data.whole : null;
+    box.className = "picker" + (options.compact ? " compact" : "") + (whole ? " who-is" : "");
     box.setAttribute("role", "dialog");
     var exclude = (options.exclude || []);
     var key = 0;
     var parts = [];
+    if (whole) {
+      // Who a whole speaker is (v1.260.0): the question, how much of the
+      // recording is theirs, and their own voice to hear before choosing.
+      var own = (data.on_call || []).filter(function (one) { return one.name === whole.speaker; })[0];
+      parts.push("<div class='q'><b>" + escape(whole.named ? "Who is this speaker? Now " + whole.speaker : "Who is " + whole.speaker + "?") + "</b>" +
+        " <span class='small muted quote'>" + whole.lines + (whole.lines === 1 ? " line" : " lines") + " on this recording</span>" +
+        (own && own.samples && own.samples.length && options.play ? "<button type='button' class='hear-speaker' title='Play a sample of this speaker; press again for the next'>" + playIcon() + " Hear this speaker</button>" : "") +
+        "<button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>");
+      var everyone = whole.everyone || [];
+      var inList = {};
+      everyone.forEach(function (one) { inList[lower(one.name)] = true; });
+      var personRow = function (one) {
+        key += 1;
+        var facts = [];
+        if (one.voice) { facts.push(alikeHtml(one.voice)); }
+        facts.push(escape(one.now ? "is this speaker now" : one.here ? "already on this recording" : one.recordings ? "in " + one.recordings + (one.recordings === 1 ? " recording" : " recordings") : "not heard yet"));
+        // Also called is the row's own hint here: the row keeps to the
+        // voice and where the person is heard, so the name stays readable.
+        var called = one.also_called && one.also_called.length ? one.name + ", also called " + one.also_called.join(", ") : "";
+        var card = one.here ? (data.on_call || []).filter(function (other) { return lower(other.name) === lower(one.name); })[0] : null;
+        var hear = "";
+        if (!one.now && card && card.samples && card.samples.length && options.play) {
+          hear = "<button type='button' class='hear-one' title='Play a sample of this voice on this recording; press again for the next'>" + playIcon() + "<span class='n'>1/" + card.samples.length + "</span></button>";
+        } else if (!one.now && one.sample) {
+          hear = "<button type='button' class='hear-else' title='Hear this person in another recording of the case, to compare'>" + playIcon() + " Hear</button>";
+        }
+        return row({ name: one.name, colour: card ? card.colour : "", role: one.role, now: one.now, factsHtml: facts.join(" \u00b7 "), hear: hear, title: called }, key <= 9 ? String(key) : "", (one.now ? " <span class='pill'>now</span>" : "") + herePill(one.name));
+      };
+      if (data.in_case) {
+        var byVoice = everyone.filter(function (one) { return !!one.voice; });
+        var rest = everyone.filter(function (one) { return !one.voice; });
+        // A name on this recording that the case has no person for yet.
+        (data.on_call || []).forEach(function (one) {
+          if (one.named && !one.system && one.name !== whole.speaker && !inList[lower(one.name)]) {
+            rest.push({ name: one.name, role: one.role, here: true, now: false, voice: null });
+          }
+        });
+        if (byVoice.length) {
+          parts.push("<div class='grp'><div class='gh'>In this case, best voice match first</div>" + byVoice.map(personRow).join("") + "</div>");
+        }
+        if (rest.length) {
+          parts.push("<div class='grp'><div class='gh'>In this case, no voice to compare yet</div>" + rest.map(personRow).join("") + "</div>");
+        }
+        if (!everyone.length && !rest.length) {
+          parts.push("<div class='grp'><div class='small muted'>This case has no people yet. Someone new makes the first.</div></div>");
+        }
+      } else {
+        var others = (data.on_call || []).filter(function (one) { return !one.system && one.name !== whole.speaker; }).map(function (one) {
+          key += 1;
+          var hear = one.samples && one.samples.length && options.play ? "<button type='button' class='hear-one' title='Play a sample of this voice; press again for the next'>" + playIcon() + "<span class='n'>1/" + one.samples.length + "</span></button>" : "";
+          return row({ name: one.name, colour: one.colour, role: one.role, facts: one.lines + (one.lines === 1 ? " line" : " lines") + " \u00b7 the same person", hear: hear }, key <= 9 ? String(key) : "", "");
+        });
+        if (others.length) {
+          parts.push("<div class='grp'><div class='gh'>On this recording</div>" + others.join("") + "</div>");
+        }
+      }
+    } else {
     parts.push("<div class='q'><b>" + escape(options.question || "Whose line is this?") + "</b>" +
       (options.quote ? " <span class='small muted quote'>" + escape(options.quote) + "</span>" : "") +
       "<button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>");
@@ -277,6 +394,9 @@
         return row({ name: one.name, colour: "", role: one.role, facts: facts, hear: hear }, key <= 9 ? String(key) : "", suggestedPill(options, one.name) + herePill(one.name));
       });
       parts.push("<div class='grp'><div class='gh'>In this case, not yet on this call</div>" + (people.join("") || "<div class='small muted'>Everyone in the case is on this call already.</div>") + "</div>");
+    }
+    }
+    if (data.in_case) {
       // The names the cameras' own files give (Phase 12 chapter 4): the
       // wearer of a body camera, the driver of a unit; a name to take, never
       // a voice the app matched.
@@ -317,7 +437,12 @@
       parts.push("<div class='grp'><div class='gh'>Or</div><div class='opt' data-new='speaker'><kbd></kbd><span class='dot'></span><span class='nm'>A new speaker on this call</span><span class='facts'>the next free label, to be named later</span><span class='hear'></span></div></div>");
     }
     parts.push("<div class='opt add' data-new='box'><span class='plus'>+</span><span class='nm'>Someone new</span><span class='facts'>" + (data.in_case ? "a person not yet in the case" : "a speaker not on this recording") + "</span></div>");
-    if (options.manageUrl) {
+    if (whole) {
+      parts.push("<div class='manage small muted'>" + (data.in_case ? "Names every line of this speaker on this recording, and the case's Speakers tab at the same moment." : "Names every line of this speaker on this recording.") +
+        (options.oneLine ? " <a href='#' data-scope='line'>Only this line is somebody else's?</a>" : "") + "</div>");
+    } else if (options.back) {
+      parts.push("<div class='manage small muted'>Gives this one line to whoever you choose; the speaker's other lines stay as they are. <a href='#' data-scope='speaker'>Back to the whole speaker</a></div>");
+    } else if (options.manageUrl) {
       parts.push("<div class='manage small muted'>Doesn't sound right? <a href='" + escape(options.manageUrl) + "'>Manage speakers</a> is where a sample can be corrected.</div>");
     }
     box.innerHTML = parts.join("");
@@ -343,7 +468,7 @@
       var hinted = all.findIndex(function (one) { return one.dataset.name === options.suggested && !one.classList.contains("now"); });
       if (hinted >= 0) { first = hinted; }
     }
-    light(first < 0 ? 0 : first);
+    light(first < 0 ? 0 : first, !!whole);
     // Voices first (v1.145.0): a name the words point at, matching no row,
     // opens Someone new with it typed, so taking the hint is one press.
     if (options.prefill && !all.some(function (one) { return one.dataset.name === options.prefill; })) {
@@ -355,9 +480,19 @@
       var hearOne = event.target.closest(".hear-one");
       var hearElse = event.target.closest(".hear-else");
       var opt = event.target.closest(".opt");
+      // The whole speaker or this one line (v1.260.0): the other list.
+      var scope = event.target.closest("[data-scope]");
+      if (scope) {
+        event.preventDefault();
+        var other = scope.dataset.scope === "line" ? options.oneLine : options.back;
+        close();
+        if (other) { other(); }
+        return;
+      }
+      if (event.target.closest(".hear-speaker")) { playSamples(whole.speaker, null); return; }
       if (event.target.closest(".x")) { close(); return; }
       if (event.target.closest(".newbox")) { return; }
-      if (hearOne && opt) { playFor(opt, data); return; }
+      if (hearOne && opt) { playFor(opt); return; }
       if (hearElse && opt) { previewFor(opt, data, hearElse); return; }
       if (opt) { choose(opt); }
     });
@@ -366,13 +501,18 @@
     // The page holds still while the picker is open (v1.142.1): following
     // would scroll to a sample as it plays and take the row with it.
     document.dispatchEvent(new CustomEvent("picker-open", { detail: { anchor: anchor || null } }));
-    if (!beside) { box.scrollIntoView({ block: "nearest" }); }
+    if (whole && !beside) { settle(box, anchor, options.under || null); }
+    else if (!beside) { box.scrollIntoView({ block: "nearest" }); }
   }
 
   function open(options) {
     close();
-    return fetchOffer(options.recording).then(function (data) {
+    return fetchOffer(options.recording, options.whole).then(function (data) {
       if (data.error) { if (window.UI && window.UI.toast) { window.UI.toast(data.error, { problem: true, icon: "warning" }); } return; }
+      if (options.whole && !data.whole) {
+        if (window.UI && window.UI.toast) { window.UI.toast("That speaker is not on this recording any more. Load the page again.", { problem: true, icon: "warning" }); }
+        return;
+      }
       return fetchHere(options, data).then(function (told) { build(options, data, told); });
     });
   }

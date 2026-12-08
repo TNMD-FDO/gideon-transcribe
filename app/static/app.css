@@ -2852,6 +2852,30 @@ button.corrections-pill:disabled { cursor: default; opacity: 0.8; }
 .picker .newbox .hint { grid-column: 1 / -1; }
 .picker .manage { padding-top: 6px; border-top: 1px dashed var(--line); }
 .picker .manage a { color: var(--accent); }
+/* Who a whole speaker is (v1.260.0; the drawing phase-5-naming-in-the-app.html):
+   the list a chip, a name on a line and a line's speaker button all open. How
+   alike two voices sound is said in words with a bar beside them; the list
+   scrolls inside itself on a case with many people. */
+.picker.who-is { max-height: min(72vh, 640px); overflow-y: auto; }
+.picker.who-is .opt { grid-template-columns: 22px 10px minmax(120px, 1fr) minmax(0, auto) auto; }
+.picker.who-is .opt .facts { overflow: hidden; text-overflow: ellipsis; }
+.picker .q .hear-speaker { font-size: var(--t-label); min-height: 22px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center; }
+.picker .alike { display: inline-flex; align-items: center; gap: 6px; }
+.picker .alike i { display: inline-block; width: 44px; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.picker .alike i b { display: block; height: 100%; background: var(--muted); }
+.picker .alike.very { color: var(--ok); font-weight: 600; }
+.picker .alike.very i b { background: var(--ok); }
+.picker .alike.bit { color: var(--warn); }
+.picker .alike.bit i b { background: var(--warn); }
+/* A speaker's name on a line is pressed to say who they are. */
+.seg .who .name.who-is { cursor: pointer; border-radius: var(--radius); }
+.seg .who .name.who-is:hover { text-decoration: underline; background: var(--accent-soft); }
+/* The line above the transcript that says what a naming did in the case:
+   lit when the page comes back from the change, and shown then even where
+   the speakers are folded away. */
+#speakers-undo-line.told a { color: var(--accent); white-space: nowrap; }
+#speakers-undo-line.fresh { color: var(--text); background: var(--ok-soft); border-radius: var(--radius); padding: 6px 8px; margin: 6px 0; line-height: 1.5; }
+.cast.folded #speakers-undo-line.fresh { display: block; }
 .sp-card .sample-pair { display: inline-flex; gap: 2px; align-items: center; }
 .sp-card .not-voice { padding: 0 4px; }
 .sp-card .mixed-line { margin: 6px 0 0 16px; }

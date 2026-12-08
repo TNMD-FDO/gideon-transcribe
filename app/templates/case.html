@@ -549,7 +549,7 @@
                 <div class="bar" title="{{ needs.done }} of {{ needs.recordings }} recording{{ needs.recordings|pluralize }} {{ needs.recordings|pluralize:"has,have" }} every speaker named"><i style="width: {{ needs.percent }}%"></i></div>
                 <div class="w">{% if needs.unnamed_recordings == 1 %}{{ needs.unnamed_voices }} unnamed speaker{{ needs.unnamed_voices|pluralize }} on it, {{ needs.unnamed_minutes }} min of talk.{% else %}{{ needs.unnamed_voices }} unnamed speakers between them, counted recording by recording: one person heard on forty recordings counts forty times. It is not a count of people.{% endif %}</div>
                 <div class="to">
-                  <a class="btn tiny primary" href="{% url 'speakers' needs.first_unnamed.pk %}?from=case" title="{{ needs.first_unnamed.title }}: the most talk among them">Name the next one</a>
+                  <a class="btn tiny primary" href="{% url 'viewer' needs.first_unnamed.pk %}?name=next" title="{{ needs.first_unnamed.title }}: the most talk among them. Opens its transcript at the first speaker without a name">Name the next one</a>
                   <a class="btn tiny" href="#to-name">See the list</a>
                 </div>
               </div>
@@ -837,18 +837,18 @@
               {% endif %}
             </div>
             {% if to_name %}
-              <p class="muted small explain">Each of these has at least one speaker still called Speaker 1, Speaker 2 and so on. Open one, name its voices on its Speakers page, and come back; it leaves this list when its last speaker has a name.</p>
+              <p class="muted small explain">Each of these has at least one speaker still called Speaker 1, Speaker 2 and so on. Open one and its transcript comes up at the first of them, asking who they are: pick one of this case's people, or add someone new. It leaves this list when its last speaker has a name.</p>
               <div class="scroll-x">
                 <table class="tbl to-name-tbl" id="to-name-tbl">
                   <thead><tr><th>Recording</th><th class="named">Named so far</th><th class="left">Still unnamed</th><th class="talk">Talk</th><th class="acts"></th></tr></thead>
                   <tbody>
                     {% for one in to_name %}
                       <tr data-kind="{% if one.named %}some{% else %}none{% endif %}" data-talk="{{ one.minutes }}" data-left="{{ one.left }}" data-find="{{ one.recording.title|lower }} {{ one.named|join:" "|lower }}">
-                        <td class="title"><a href="{% url 'speakers' one.recording.pk %}?from=case" title="{{ one.recording.title }}">{{ one.recording.title }}</a></td>
+                        <td class="title"><a href="{% url 'viewer' one.recording.pk %}?name=next" title="{{ one.recording.title }}">{{ one.recording.title }}</a></td>
                         <td class="named{% if not one.named %} muted{% endif %}"{% if one.named %} title="{{ one.named|join:", " }}"{% endif %}>{% if one.named %}{{ one.named|join:", " }}{% else %}nobody yet{% endif %}</td>
                         <td class="left">{{ one.left }} speaker{{ one.left|pluralize }}</td>
                         <td class="talk muted">{{ one.minutes }} min</td>
-                        <td class="acts"><a class="btn tiny" href="{% url 'speakers' one.recording.pk %}?from=case">Name them</a></td>
+                        <td class="acts"><a class="btn tiny" href="{% url 'viewer' one.recording.pk %}?name=next" title="Opens the transcript at the first speaker without a name, with the list that asks who they are">Name them</a></td>
                       </tr>
                     {% endfor %}
                   </tbody>
