@@ -135,6 +135,29 @@ def test_the_map_script_runs_the_incidents_clock_pattern():
     assert "function flagsAt(cam, local)" in script
 
 
+def test_the_map_draws_cameras_that_arrive_while_it_is_open():
+    """v1.261.2: the quiet reading after path files are added set the list
+    and the strip again but never the map, so a camera that gained a path
+    file had no path, no trail and no marker until the page was opened
+    again. The quiet reading now sets the map's own layers again too."""
+    script = static("map.js")
+    quiet = script.split("if (!quiet || !map) { layout(); } else {")[1].split("\n")[0]
+    assert "syncLayers();" in quiet and "fitAll();" in quiet
+    assert quiet.index("syncLayers();") < quiet.index("tick();")
+    sync = script.split("function syncLayers() {")[1].split("\n  }\n")[0]
+    assert "paths.setData(pathsCollection());" in sync
+    assert "addTrail(cam);" in sync and "drawMarkers();" in sync
+    # Every camera has its number from the reading, not from the first
+    # drawing alone: a camera read again still has its trail.
+    prepare = script.split("function prepare() {")[1].split("\n  }\n")[0]
+    assert "cam.n = i + 1;" in prepare
+    # The page's own count line and its tab's number follow too.
+    assert "drawLead();" in quiet
+    assert 'document.getElementById("map-lead-count")' in script
+    template = (HERE / "templates" / "case-map.html").read_text(encoding="utf-8")
+    assert 'id="map-lead-count"' in template
+
+
 def test_the_map_script_follows_the_preview_and_lets_go_when_it_closes():
     script = static("map.js")
     assert "window.Preview.media()" in script and "window.Preview.asked()" in script

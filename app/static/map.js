@@ -171,6 +171,7 @@
     var url = host.dataset.json + (S.day ? "?day=" + encodeURIComponent(S.day) : "");
     if (!quiet) { host.innerHTML = "<p class='muted small'>Reading the paths...</p><div class='skeleton' aria-hidden='true'><i></i><i></i><i></i></div>"; }
     return fetch(url, { credentials: "same-origin" }).then(function (a) { return a.json(); }).then(function (told) {
+      var drawn = drawnKey();
       S.told = told; S.day = told.day || ""; S.loaded = true;
       prepare();
       // Pick mode: every camera of the day is drawn from the first reading, the ticked lit.
@@ -178,7 +179,7 @@
       // The address may name a camera or an incident on another day than
       // the one the server chose: decided once, before the first drawing.
       if (!S.dayChosen) { S.dayChosen = true; var wanted = wantedDay(); if (wanted) { S.day = wanted; } }
-      if (!quiet || !map) { layout(); } else { drawList(); drawStrip(); tick(); refreshLayers(); }
+      if (!quiet || !map) { layout(); } else { drawList(); drawStrip(); syncLayers(); tick(); refreshLayers(); drawLead(); if (drawnKey() !== drawn) { fitAll(); } }
     }).catch(function () { host.innerHTML = "<p class='muted small'>The paths could not be read. Reload the page.</p>"; });
   }
 
@@ -204,12 +205,30 @@
       S.cams.push(cam); S.byId[cam.id] = cam;
     });
     Object.keys(twinsOf).forEach(function (id) { if (S.byId[id]) { S.byId[id].streams = twinsOf[id]; } });
+    // Its number names a camera's trail and its whole path on the map; given
+    // here (v1.261.2) so a camera read again still has one.
+    S.cams.forEach(function (cam, i) { cam.n = i + 1; });
     S.scope = null;
     if (S.incident) {
       (S.told.incidents || []).forEach(function (inc) { if (inc.id === S.incident) { S.scope = inc; } });
     }
     if (REC) { recHidden(); }
   }
+  // The Map page's own line above the map and the number on its tab, which
+  // the server wrote as the page opened: set again after a quiet reading
+  // (v1.261.2), so "4 with a path file" does not stand over six.
+  function drawLead() {
+    var lead = document.getElementById("map-lead-count");
+    if (!lead || !S.told) { return; }
+    var have = (S.told.cameras || []).length, all = have + (S.told.videos_without_path || []).length;
+    if (!have) { return; }
+    lead.textContent = plural(all, "camera") + ", " + have + " with a path file.";
+    var count = document.querySelector("#case-tabs a.tab.on .count");
+    if (count) { count.textContent = have; }
+  }
+  // The cameras the map draws, as one word: a quiet reading that changes it
+  // fits the map again so a camera that just arrived is in view.
+  function drawnKey() { return S.cams.filter(function (c) { return c.fixes.length; }).map(function (c) { return c.id; }).sort().join(","); }
   function inGap(cam, a, b) { return (cam.gaps || []).some(function (g) { return g[0] >= a && g[1] <= b && g[1] - g[0] > GAP / 2; }); }
   function scoped(cam) { return !S.scope || S.scope.cameras.indexOf(cam.id) >= 0; }
   function ofDay(cam) { return cam.onClock && cam.date === S.day; }
@@ -595,12 +614,7 @@
     // addLayer refuses a null filter where setFilter takes one as "none".
     if (hiddenFilter()) { pathsLayer.filter = hiddenFilter(); }
     map.addLayer(pathsLayer);
-    S.cams.forEach(function (cam) {
-      if (!cam.fixes.length) { return; }
-      map.addSource("map-trail-" + cam.n, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({ id: "map-trail-" + cam.n, type: "line", source: "map-trail-" + cam.n, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colourOf(cam), "line-width": 3.5, "line-opacity": 1 } });
-      trailIndex[cam.id] = -2;
-    });
+    S.cams.forEach(function (cam) { if (cam.fixes.length) { addTrail(cam); } });
     map.addSource("map-events", { type: "geojson", data: eventsCollection() });
     map.addLayer({ id: "map-events", type: "circle", source: "map-events", paint: {
       "circle-radius": ["case", ["==", ["get", "key"], S.selected ? S.selected.key : ""], 8, ["==", ["get", "kind"], "camera"], 5, 5],
@@ -615,6 +629,38 @@
     map.addLayer({ id: "map-events-hit", type: "circle", source: "map-events", paint: { "circle-radius": 12, "circle-opacity": 0, "circle-stroke-opacity": 0 } });
     if (REC) { addSaidLayers(); }
     drawMarkers();
+  }
+  // A camera's trail, under the event pips where they are already drawn.
+  function addTrail(cam) {
+    var id = "map-trail-" + cam.n;
+    map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: id, type: "line", source: id, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": colourOf(cam), "line-width": 3.5, "line-opacity": 1 } }, map.getLayer("map-events") ? "map-events" : undefined);
+    trailIndex[cam.id] = -2;
+  }
+  // After a quiet reading (v1.261.2) the cameras may not be the ones the map
+  // was built from. A path file added while the page was open gave its
+  // camera a row and a lane but no path, no trail and no marker until the
+  // page was opened again; and every camera was read into a new object, so
+  // after a note was kept no trail followed. The whole paths are set again,
+  // each camera has a trail in its own colour, a trail left without a camera
+  // is emptied, the markers are made again and the lit path stays lit.
+  function syncLayers() {
+    if (!map || !mapReady) { return; }
+    var paths = map.getSource("map-paths"); if (!paths) { return; }
+    var none = { type: "FeatureCollection", features: [] };
+    map.removeFeatureState({ source: "map-paths" });
+    paths.setData(pathsCollection());
+    var kept = {};
+    trailIndex = {};
+    S.cams.forEach(function (cam) {
+      if (!cam.fixes.length) { return; }
+      var id = "map-trail-" + cam.n; kept[id] = true;
+      if (map.getLayer(id)) { map.setPaintProperty(id, "line-color", colourOf(cam)); map.getSource(id).setData(none); } else { addTrail(cam); }
+    });
+    ((map.getStyle() || {}).layers || []).forEach(function (one) { if (/^map-trail-\d+$/.test(one.id) && !kept[one.id]) { var left = map.getSource(one.id); if (left) { left.setData(none); } } });
+    drawMarkers();
+    var lit = S.lit ? S.byId[S.lit] : null;
+    if (lit) { light(lit); } else { S.lit = null; }
   }
   function refreshLayers() {
     if (!map || !mapReady) { return; }

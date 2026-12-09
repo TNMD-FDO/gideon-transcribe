@@ -69,7 +69,7 @@ JUMP_METRES_PER_SECOND = 70.0
 HOME_FIX_TIMES = 3
 FLAGS = ("mic", "low battery", "lights", "siren", "brakes", "crash", "aux", "bookmark")
 CAR_KEYS = ("patrolSpeed", "lights", "siren", "brakes")
-READ_VERSION = 2
+READ_VERSION = 3
 # The file name's twelve digits, which the exporting camera writes as UTC.
 NAME_MINUTE = re.compile(r"_(\d{12})_")
 TIMING = re.compile(
@@ -373,6 +373,19 @@ def _flag(value) -> int:
         return 0
 
 
+# What an export writes in the officer's place when no officer was assigned
+# to the camera: not a name (v1.261.2).
+NOBODY_WORDS = {"unassigned"}
+
+
+def _officer(text) -> str:
+    """The wearer or driver as the file names them; nobody where the export's
+    own word for a camera with no officer stands in the name's place, so the
+    word is never a camera's name on a page or offered as a speaker's."""
+    name = " ".join(str(text or "").split())[:200]
+    return "" if name.casefold() in NOBODY_WORDS else name
+
+
 def parse(text: str) -> Parsed:
     """The file read into a Parsed: pure, no rows touched. Refuses what is
     not a path file at all; a file with no fix is kept for its readings."""
@@ -401,7 +414,7 @@ def parse(text: str) -> Parsed:
                     "That file is not a camera's path file: its readings carry "
                     "no position and no camera flags."
                 )
-            parsed.wearer = " ".join(str(reading.get("officer") or "").split())[:200]
+            parsed.wearer = _officer(reading.get("officer"))
             parsed.unit = " ".join(str(reading.get("vehicle") or "").split())[:80]
             parsed.department = " ".join(str(reading.get("department") or "").split())[
                 :200

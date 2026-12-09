@@ -16,7 +16,7 @@
   <div class="page roomy workbench map-page-body" data-case="{{ case.pk }}">
     <link rel="stylesheet" href="{% static 'vendor/maplibre-gl.css' %}">
     <div class="map-page-lead">
-      <p class="lead grow m0 small">{% if map_count %}{{ map_videos }} camera{{ map_videos|pluralize }}, {{ map_count }} with a path file.{% else %}No camera has a path file yet. <span class="muted">A path file comes beside a body-worn or in-car video, with the video's name and the ending .vtt; add a folder's worth with Add path files and they find their videos by name.</span>{% endif %}</p>
+      <p class="lead grow m0 small" id="map-lead-count">{% if map_count %}{{ map_videos }} camera{{ map_videos|pluralize }}, {{ map_count }} with a path file.{% else %}No camera has a path file yet. <span class="muted">A path file comes beside a body-worn or in-car video, with the video's name and the ending .vtt; add a folder's worth with Add path files and they find their videos by name.</span>{% endif %}</p>
       {% if paths_door %}<label class="btn small" id="case-add-paths" data-add="{% url 'case-paths-add' case.pk %}" data-map="{% url 'case-map-page' case.pk %}" title="A folder's worth of .vtt path files: each finds its video by name; the rest wait here for theirs">{% icon "upload" %} Add path files<input type="file" accept=".vtt,text/vtt" multiple hidden></label>{% endif %}
     </div>
     <div id="map-help-words" hidden>

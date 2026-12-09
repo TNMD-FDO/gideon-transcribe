@@ -147,7 +147,7 @@ def test_the_readings_the_row_and_the_chat_say_what_was_left_out(person, a_case)
     assert "(7 left out as jumps)" in camera_paths.words(path)
     lines = camera_paths.readings_words(path, None)
     assert any("7 fixes left out as jumps" in line for line in lines)
-    assert camera_paths.READ_VERSION == 2 and path.read_version == 2
+    assert camera_paths.READ_VERSION == 3 and path.read_version == 3
 
 
 def test_the_minute_task_reads_the_old_paths_again(person, a_case, monkeypatch):

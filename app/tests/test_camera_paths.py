@@ -369,6 +369,36 @@ def test_the_zero_comes_from_the_path_file_then_the_clock_then_the_name(person, 
     assert camera_paths.zero_of(nameless, path) is None
 
 
+def test_a_file_that_names_its_wearer_unassigned_names_nobody(person, a_case):
+    """v1.261.2: an export writes "Unassigned" where no officer was assigned
+    to the camera. It was shown as the camera's name and offered as a
+    speaker's; now the file names nobody, and an older reading is read
+    again."""
+    cues = [(t, t + 1, body_reading(t, officer=" unassigned ")) for t in range(30)]
+    parsed = camera_paths.parse(vtt(cues).decode())
+    assert parsed.wearer == "" and parsed.fix_count == 30
+    named = camera_paths.parse(body_file().decode())
+    assert named.wearer == "Pat Doe"
+    # Part of a name is a name: only the word alone means nobody.
+    cues = [(t, t + 1, body_reading(t, officer="Unassigned Pool 4")) for t in range(5)]
+    assert camera_paths.parse(vtt(cues).decode()).wearer == "Unassigned Pool 4"
+
+    recording = video(person, a_case, "BWC7-1")
+    cues = [(t, t + 1, body_reading(t, officer="Unassigned")) for t in range(120)]
+    path, _ = added(recording, vtt(cues), by=person)
+    assert path.wearer == ""
+    assert camera_paths.wearers_of(a_case) == []
+    assert camera_paths.who_of(path) == "BWC7-1"
+    assert camera_paths.names_of(a_case)[str(recording.pk)]["name"] == ""
+    # A file read before this release is queued to be read again.
+    camera_paths.CameraPath.objects.filter(pk=path.pk).update(
+        read_version=2, wearer="Unassigned"
+    )
+    camera_paths.read(path.pk)
+    path.refresh_from_db()
+    assert path.wearer == "" and path.read_version == camera_paths.READ_VERSION
+
+
 def test_a_name_in_local_time_is_not_flagged_against_its_videos_clock(
     person, a_case, settings
 ):

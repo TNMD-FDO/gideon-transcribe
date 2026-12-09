@@ -17,6 +17,34 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.261.2, 2026-12-09
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Map draws path files added while it is open, and "Unassigned" is no
+longer a camera's name.
+
+- **The Map after Add path files.** When path files were added with the
+  Map open, the new cameras appeared in the list and on the strip but not
+  on the map itself: no path, no marker. They showed only after the page
+  was reloaded. The map now redraws as the Add box closes, and moves to
+  take the new cameras in. The line above the map and the number on the
+  Map tab follow as well.
+- **Trails after a note.** For the same reason, once a note was kept from
+  the Map the coloured trails stopped following their cameras until the
+  page was reloaded. They follow again.
+- **"Unassigned" names nobody.** Some exports write the word Unassigned
+  where the officer's name would be, for a camera no officer was assigned
+  to. The app showed that word as the camera's name and offered it as a
+  speaker's name. Such a file now names nobody: the camera goes by its
+  unit, or by its video's title where the file has no unit, and the word
+  is not offered for a speaker.
+- **Nothing to add again.** Path files already on the server are read
+  again by themselves within a few minutes of the upgrade.
+
 ## v1.261.1, 2026-12-09
 
 ```
