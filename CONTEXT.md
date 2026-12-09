@@ -614,7 +614,7 @@ One entry on a Chronology: a time of day on the Incident clock, a line of text, 
 _Avoid_: mark (that is a live recording's), moment (that is a description), bookmark, flag; shadow, mirror, copy, link (for a note event)
 
 **Proposed event**:
-A moment on a Recording the assistant's judgement, the Watch phrases, a Look for run or the Comparison put forward, with a sentence and why it matters, waiting for a person's Accept or Dismiss on the Incident's Proposed events layer (and, from the second release of Phase 10 chapter 4, the case's Proposed events tab); the code and the database call the row a Proposal. It touches nothing until accepted; accepted, it is a Note on that Recording in the acceptor's name, saying where it came from. Until v1.167.0 an Event row marked proposed. Phase 10 chapter 4, v1.168.0.
+A moment on a Recording the assistant's judgement, the Watch phrases, a Look for run or the Comparison put forward, with a sentence and why it matters, waiting for a person's Accept or Dismiss on the Incident's Proposed events layer (and, from the second release of Phase 10 chapter 4, the case's Proposed events tab); the code and the database call the row a Proposal. It touches nothing until accepted; accepted, it is a Note on that Recording in the acceptor's name, saying where it came from. Remove that Note whole and it waits again (v1.260.3). Until v1.167.0 an Event row marked proposed. Phase 10 chapter 4, v1.168.0.
 _Avoid_: suggestion, candidate, auto event, AI event, proposal (on a page; the row's name in code)
 
 **Path**:

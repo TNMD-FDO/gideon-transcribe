@@ -231,6 +231,144 @@ def test_the_acts_write_notes_or_put_away_and_wait_for_the_run(person, a_case, c
         assert "weapon" not in json.dumps(row.details).lower()
 
 
+def test_the_note_is_written_on_the_line_the_words_are_on(person, a_case):
+    """The assistant copies a line's time, which is printed in whole seconds:
+    a line that starts at 83.7 reads [00:01:23], and 83.0 is still inside
+    the line above. The note goes on the line carrying the words the
+    proposal rests on, never the one the whole second falls in."""
+    call = sound(
+        person,
+        a_case,
+        "Call 1",
+        "Jail call",
+        lines=(
+            (79.2, "We can talk about that when you get here."),
+            (83.7, "Put the money on my books by Friday."),
+            (100.1, "Yeah."),
+            (100.5, "No."),
+            (100.8, "The lease is in her name now."),
+            (200.0, "Nothing about any of it."),
+        ),
+    )
+    one = proposal(a_case, call, at=83.0, rests_on="Put the money on my books")
+    assert proposals.line_for(call, 83.0, one.rests_on).start == 83.7
+    proposals.accept(one, by=person)
+    one.refresh_from_db()
+    assert Segment.objects.get(start=83.7).note == "A weapon was mentioned."
+    assert Segment.objects.get(start=79.2).note == ""
+    # The proposal points at the line and stands at its true start, so the
+    # tab's Open the note lands on it.
+    assert one.note_segment.start == 83.7 and one.at == 83.7
+    assert "?t=83.7&note=1" in proposals.day_rows(a_case)[0]["note_url"]
+    # A link's time is never before its line starts: the Recording page
+    # lights the last line started by then, so 28.22 as 28.2 lit the line
+    # above.
+    from core import exports
+
+    assert exports.link_time(28.22) == "28.3" and exports.link_time(28.2) == "28.2"
+    assert exports.link_time(30.0) == "30.0" and exports.link_time(0) == "0.0"
+    assert exports.link_time(83.7) == "83.7" and exports.link_time(None) == "0.0"
+    # Three short lines inside one second: the third is the one.
+    two = proposal(a_case, call, at=100.0, rests_on="The lease is in her name")
+    proposals.accept(two, by=person)
+    assert Segment.objects.get(start=100.8).note == "A weapon was mentioned."
+    assert Segment.objects.get(start=100.1).note == ""
+    # Words on no line nearby (the record's own, or a thing seen): the line
+    # being spoken at the moment, as before.
+    three = proposal(a_case, call, at=201.0, rests_on="An SUV pulls up")
+    assert proposals.line_for(call, 201.0, three.rests_on) is None
+    proposals.accept(three, by=person)
+    assert Segment.objects.get(start=200.0).note == "A weapon was mentioned."
+
+
+def test_an_accepted_event_waits_again_when_its_note_is_removed(person, a_case):
+    """Remove the note an accepted event became and the event waits again
+    (v1.260.3): Accept and Dismiss are offered once more. It no longer shows
+    an accepted pill and a link to a note that is gone."""
+    from core import notes
+
+    call = sound(
+        person,
+        a_case,
+        "Call 1",
+        "Jail call",
+        lines=((30.2, "Put the money on my books by Friday."),),
+    )
+    one = proposal(a_case, call, at=30.0, rests_on="Put the money on my books")
+    joined = proposal(
+        a_case, call, at=30.0, text="Second.", rests_on="Put the money on my books"
+    )
+    silent = proposal(a_case, call, at=300.0, text="Third.", rests_on="")
+    for each in (one, joined, silent):
+        proposals.accept(each, by=person)
+    line = Segment.objects.get(start=30.2)
+    assert line.note == "A weapon was mentioned.\n\nSecond."
+    rows = {row["id"]: row for row in proposals.day_rows(a_case)}
+    assert rows[str(one.pk)]["state"] == "accepted" and rows[str(one.pk)]["note_url"]
+    # A note only changed leaves its events accepted.
+    notes.set_note(line, "My own words.", by=person)
+    one.refresh_from_db()
+    assert one.state == "accepted" and one.note_segment_id == line.pk
+    # Removed whole: both events that joined on the line wait again.
+    notes.set_note(line, "", by=person)
+    for each in (one, joined):
+        each.refresh_from_db()
+        assert each.state == "waiting" and each.note_segment_id is None
+        assert each.decided is None and each.decided_by is None
+    rows = {row["id"]: row for row in proposals.day_rows(a_case)}
+    assert rows[str(one.pk)]["state"] == "waiting"
+    assert rows[str(one.pk)]["became"] == "" and rows[str(one.pk)]["note_url"] == ""
+    # The note at a moment, removed the same way.
+    silent.refresh_from_db()
+    assert silent.state == "accepted" and silent.note_moment_id
+    notes.set_moment_note(silent.note_moment, "", by=person)
+    silent.refresh_from_db()
+    assert silent.state == "waiting" and silent.note_moment_id is None
+    assert not MomentNote.objects.exists()
+    # And it can be accepted again, onto the same line.
+    proposals.accept(one, by=person)
+    one.refresh_from_db()
+    assert one.state == "accepted" and one.note_segment_id == line.pk
+    assert Segment.objects.get(pk=line.pk).note == "A weapon was mentioned."
+    # Another person's note on the line is nobody's proposal: nothing moves.
+    other = sound(person, a_case, "Call 2", lines=((10.0, "Hello."),))
+    notes.set_note(Segment.objects.get(start=10.0), "Mine.", by=person)
+    notes.set_note(Segment.objects.get(start=10.0), "", by=person)
+    assert Proposal.objects.filter(recording=other).count() == 0
+    assert Proposal.objects.filter(state="accepted").count() == 1
+
+
+def test_the_upgrade_puts_right_the_rows_left_accepted_with_no_note(person, a_case):
+    import importlib
+
+    from django.apps import apps as live_apps
+
+    step = importlib.import_module("core.migrations.0121_proposals_wait_again")
+    call = sound(
+        person,
+        a_case,
+        "Call 1",
+        lines=((30.2, "Put the money on my books."), (60.0, "The lease is hers.")),
+    )
+    stale = proposal(a_case, call, at=30.0, rests_on="Put the money on my books")
+    kept = proposal(a_case, call, at=60.0, rests_on="The lease is hers")
+    carried = proposal(a_case, call, at=90.0, rests_on="")
+    for each in (stale, kept):
+        proposals.accept(each, by=person)
+    # As it stood before v1.260.3: the note cleared, the row left accepted.
+    Segment.objects.filter(start=30.2).update(note="")
+    # A transcript processed again loses the pointer and keeps the note.
+    Proposal.objects.filter(pk=carried.pk).update(state="accepted")
+    step.wait_again(live_apps, None)
+    stale.refresh_from_db()
+    kept.refresh_from_db()
+    carried.refresh_from_db()
+    assert stale.state == "waiting" and stale.note_segment_id is None
+    assert stale.decided is None
+    assert kept.state == "accepted" and kept.note_segment_id
+    assert carried.state == "accepted"
+
+
 def test_the_run_reads_every_recording_and_keeps_clear_of_what_stands(
     person, a_case, monkeypatch
 ):

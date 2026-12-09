@@ -603,7 +603,7 @@ def clips_line(incident, numbers: dict) -> str:
 def events_json(incident) -> list[dict]:
     from django.urls import reverse
 
-    from core import notes
+    from core import exports, notes
 
     cameras = list(incident.cameras.select_related("recording"))
     names = {str(one.pk): one.camera_id() for one in cameras}
@@ -625,7 +625,10 @@ def events_json(incident) -> list[dict]:
         line_url = ""
         if segment is not None:
             home = segment.recording_id if moment else segment.transcript.recording_id
-            line_url = reverse("viewer", args=[home]) + f"?t={segment.start:.1f}&note=1"
+            line_url = (
+                reverse("viewer", args=[home])
+                + f"?t={exports.link_time(segment.start)}&note=1"
+            )
         rows.append(
             {
                 "id": str(event.pk),

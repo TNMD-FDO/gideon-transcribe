@@ -1100,14 +1100,20 @@ def _placed(incident, state: str) -> list:
 def _propose(incident, camera, source: str, fields: dict) -> _Placed:
     """One proposal kept: a Proposal row on the camera's recording, its time
     seconds into the recording (v1.168.0); the run reads it on the clock."""
+    # Kept at the start of the line it rests on (v1.260.3), not at the whole
+    # second the line is printed with.
+    at = proposals.true_start(
+        camera.recording,
+        max(0.0, fields["at"] - camera.starts_at),
+        fields.get("rests_on", ""),
+    )
+    until = None if fields.get("until") is None else fields["until"] - camera.starts_at
     proposals.Proposal.objects.create(
         case=incident.case,
         recording=camera.recording,
         incident=incident,
-        at=max(0.0, fields["at"] - camera.starts_at),
-        until=(
-            None if fields.get("until") is None else fields["until"] - camera.starts_at
-        ),
+        at=at,
+        until=until if until is not None and until > at else None,
         text=fields["text"],
         why=fields.get("why", ""),
         rests_on=fields.get("rests_on", ""),

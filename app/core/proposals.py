@@ -159,6 +159,50 @@ def waiting_count(incident) -> int:
     )
 
 
+# The line a proposal rests on ------------------------------------------------------
+
+# How far either side of its time a proposal's words are looked for.
+LINE_NEAR_SECONDS = 15.0
+
+
+def line_for(recording, at: float, rests_on: str):
+    """The line a proposal rests on, found by its words and not by its time
+    alone (v1.260.3). The assistant copies a line's time as it is printed,
+    in whole seconds: a line that starts at 83.7 reads [00:01:23], and 83.0
+    is still inside the line above, which is where the note went. So: the
+    line carrying the words the proposal rests on, the one printed with its
+    second first, else the nearest within LINE_NEAR_SECONDS; None when no
+    line nearby carries them (words from the record, or a thing seen)."""
+    from core import incident_assistant, translation
+
+    transcript = getattr(recording, "transcript", None)
+    wanted = incident_assistant._folded(rests_on or "")[
+        : incident_assistant.RESTS_CHECK
+    ]
+    if transcript is None or not wanted:
+        return None
+    carrying = [
+        one
+        for one in transcript.segments.filter(
+            same_as_other_side=False,
+            start__gte=at - LINE_NEAR_SECONDS,
+            start__lte=at + LINE_NEAR_SECONDS,
+        ).order_by("start", "id")
+        if wanted in incident_assistant._folded(translation.reading(one))
+    ]
+    if not carrying:
+        return None
+    same_second = [one for one in carrying if int(one.start) == int(at)]
+    return (same_second or sorted(carrying, key=lambda one: abs(one.start - at)))[0]
+
+
+def true_start(recording, at: float, rests_on: str) -> float:
+    """A proposal's moment as it is kept: the start of the line it rests on
+    when that line is found, else the time the assistant gave."""
+    line = line_for(recording, at, rests_on)
+    return float(line.start) if line is not None else at
+
+
 # Writing the note ------------------------------------------------------------------
 
 
@@ -228,7 +272,14 @@ def accept(proposal: Proposal, *, by, request=None, text: str | None = None):
     if proposal.rests_on and hasattr(proposal.recording, "transcript"):
         from core import notes
 
-        segment = notes.spoken_at(proposal.recording.transcript, proposal.at)
+        # The line carrying its words (v1.260.3); the line being spoken at
+        # the moment only when no line nearby carries them.
+        segment = line_for(proposal.recording, proposal.at, proposal.rests_on)
+        if segment is not None:
+            # A row kept before v1.260.3 stands a part of a second early.
+            proposal.at = float(segment.start)
+        else:
+            segment = notes.spoken_at(proposal.recording.transcript, proposal.at)
     kind, home = write_note(
         proposal.recording,
         proposal.at,
@@ -246,7 +297,14 @@ def accept(proposal: Proposal, *, by, request=None, text: str | None = None):
     else:
         proposal.note_moment = home
     proposal.save(
-        update_fields=["state", "decided_by", "decided", "note_segment", "note_moment"]
+        update_fields=[
+            "at",
+            "state",
+            "decided_by",
+            "decided",
+            "note_segment",
+            "note_moment",
+        ]
     )
     _row(proposal, "proposal accepted", by, request, how=kind)
     return proposal
@@ -261,6 +319,31 @@ def dismiss(proposal: Proposal, *, by, request=None) -> None:
     proposal.decided = timezone.now()
     proposal.save(update_fields=["state", "decided_by", "decided"])
     _row(proposal, "proposal dismissed", by, request)
+
+
+def note_removed(*, segment=None, moment=None) -> int:
+    """The note an accepted proposal became has been removed whole, so the
+    proposal waits again (v1.260.3, the maintainer's word): Accept and
+    Dismiss are offered once more and nothing is lost. Until then the row
+    kept its accepted pill and a link to a note that was gone, and kept the
+    assistant from proposing at that moment again. A note only changed
+    leaves its proposal accepted. Called by the two doors a note leaves by;
+    returns how many wait again."""
+    if segment is None and moment is None:
+        return 0
+    rows = Proposal.objects.filter(state=ACCEPTED)
+    rows = (
+        rows.filter(note_segment=segment)
+        if segment is not None
+        else rows.filter(note_moment=moment)
+    )
+    return rows.update(
+        state=WAITING,
+        decided_by=None,
+        decided=None,
+        note_segment=None,
+        note_moment=None,
+    )
 
 
 def _row(proposal: Proposal, event: str, by, request, **details) -> None:
@@ -627,12 +710,16 @@ def propose_for_case(case_id, attempt: int = 1) -> None:
         )
 
     def keep(lone: _Lone, source: str, fields: dict) -> None:
+        # Kept at the start of the line it rests on (v1.260.3), not at the
+        # whole second the line is printed with.
+        at = true_start(lone.recording, fields["at"], fields.get("rests_on", ""))
+        until = fields.get("until")
         Proposal.objects.create(
             case=case,
             recording=lone.recording,
             incident=None,
-            at=fields["at"],
-            until=fields.get("until"),
+            at=at,
+            until=until if until is not None and until > at else None,
             text=fields["text"],
             why=fields.get("why", ""),
             rests_on=fields.get("rests_on", ""),
@@ -863,7 +950,7 @@ def day_rows(case) -> list[dict]:
     source words, what it became, and the incident it was proposed for."""
     from django.urls import reverse
 
-    from core import notes
+    from core import exports, notes
 
     rows = []
     for one in (
@@ -880,8 +967,11 @@ def day_rows(case) -> list[dict]:
             became = f"a note on {_title(one.recording)} by {who}" + (
                 f", {when}" if when else ""
             )
+            # At the line the note is on (v1.260.3), wherever the row stands.
+            lands = one.note_segment.start if one.note_segment_id else one.at
             note_url = (
-                reverse("viewer", args=[one.recording_id]) + f"?t={one.at:.1f}&note=1"
+                reverse("viewer", args=[one.recording_id])
+                + f"?t={exports.link_time(lands)}&note=1"
             )
         rows.append(
             {

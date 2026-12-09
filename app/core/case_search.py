@@ -389,7 +389,10 @@ def search(case, asked: str, kind: str = "") -> dict:
                 _hit(
                     exports.clock(one.start),
                     marked(shown, words, also, near, heard),
-                    url=f"{reverse('viewer', args=[recording.pk])}?t={one.start:.1f}",
+                    url=(
+                        f"{reverse('viewer', args=[recording.pk])}"
+                        f"?t={exports.link_time(one.start)}"
+                    ),
                     who=one.speaker,
                     under=(
                         "in the words as spoken"
@@ -531,7 +534,7 @@ def search(case, asked: str, kind: str = "") -> dict:
                     else mark_safe(escape(one.text)),
                     url=(
                         f"{reverse('viewer', args=[recording.pk])}"
-                        f"?t={one.start:.1f}&note=1"
+                        f"?t={exports.link_time(one.start)}&note=1"
                     ),
                     who="Note" + (f", {one.note_by.shown_name}" if one.note_by else ""),
                     under=marked(one.note, words, also, near, heard),

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 import logging
+import math
 import re
 import zipfile
 from urllib.parse import quote
@@ -142,6 +143,16 @@ def clock(seconds: float) -> str:
     """[hh:mm:ss], hours always shown, matching the way Citations are written."""
     whole = max(0, int(seconds or 0))
     return f"{whole // 3600:02d}:{(whole % 3600) // 60:02d}:{whole % 60:02d}"
+
+
+def link_time(start: float) -> str:
+    """A line's start as a link to the Recording page carries it (?t=): to a
+    tenth of a second and never before the line starts (v1.260.3). The page
+    lights the last line that has started by the time it is given, so a
+    start rounded down (28.22 written as 28.2) lit the line above, and a
+    note opened from the Notes tab, a Search hit or a proposed event showed
+    under the wrong line or not at all."""
+    return f"{math.ceil(round(max(0.0, float(start or 0.0)) * 10, 6)) / 10:.1f}"
 
 
 LANGUAGE_NAMES = {

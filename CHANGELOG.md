@@ -17,6 +17,42 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.260.3, 2026-12-09
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Accepting a proposed event puts its note on the right line, and an event
+whose note is removed waits again.
+
+- **The note goes on the line the words were said on.** Accept was
+  putting the note on the line above, about half the time. The assistant
+  gives each event the time printed beside the line it read, and that time
+  is in whole seconds: a line that starts at 1:23.7 is printed as 1:23,
+  and 1:23.0 is still inside the line before it. Accept now finds the line
+  that carries the words the event rests on, and falls back to the time
+  only when no line nearby carries them (an event resting on something
+  seen, for instance). Events already waiting are put right as they are
+  accepted; no run has to be made again. A new run keeps each event at its
+  line's true start.
+- **Remove the note and the event waits again.** An accepted event whose
+  note was removed kept its green "accepted" mark and an "Open the note"
+  link to a note that was gone, and kept the assistant from proposing
+  anything at that moment again. Now, when the whole note is removed, the
+  event goes back to waiting on the Proposed events tab and on the
+  incident, with Accept and Dismiss as before. A note that is only changed
+  leaves its event accepted.
+- **A link to a note lights the line the note is on.** "Open the note" on
+  a proposed event, a note on the Notes tab, a note on an incident's
+  chronology and a hit on the Search tab could open the recording with the
+  line above lit, for the same reason: the link's time was rounded and
+  could fall before the line began. The link's time is now never before
+  its line starts.
+- **The migration** puts right the events left accepted with no note on
+  their line before this release: they wait again. It changes no table.
+
 ## v1.260.2, 2026-12-08
 
 ```

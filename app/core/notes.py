@@ -154,6 +154,11 @@ def set_note(
         segment.note_from = origin
     segment.save(update_fields=["note", "note_by", "note_changed", "note_from"])
     reflect_line(segment)
+    if not wanted:
+        # A proposed event accepted into this note waits again (v1.260.3).
+        from core import proposals
+
+        proposals.note_removed(segment=segment)
     recording = segment.transcript.recording
     audit.write(
         audit.Category.EDITS,
@@ -321,6 +326,11 @@ def set_moment_note(
             "note_on": "",
         }
         _moment_row(one, "Note removed", by=by, request=request, where=where)
+        # A proposed event accepted into this note waits again (v1.260.3),
+        # asked before the note goes and its pointer with it.
+        from core import proposals
+
+        proposals.note_removed(moment=one)
         # Its events on the chronologies go with it.
         one.delete()
         return told
@@ -580,7 +590,7 @@ def _line_rows(case, links: dict | None = None) -> list[dict]:
                 "created": recording.created,
                 "at": one.start,
                 "when": exports.clock(one.start),
-                "url": f"{viewer}?t={one.start:.1f}&note=1",
+                "url": f"{viewer}?t={exports.link_time(one.start)}&note=1",
                 "page_url": _page_url(recording, f"line:{one.pk}"),
                 "all_cameras": incidents.url_at(links.get(recording.pk), one.start),
                 # On the map (Phase 12 chapter 1): where the camera was.
