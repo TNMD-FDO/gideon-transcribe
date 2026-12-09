@@ -279,6 +279,13 @@ def test_the_scripts_and_the_specification_carry_the_one_list():
     assert "if (!floated && holdRow && holdRow.isConnected)" in page
     assert "opened.floats = !!floatAt;" in picker and "function settle(" not in picker
     assert ".picker.floats { position: fixed;" in css and ".seg.in-hand" in css
+    # Scrolled, the list stays where it was scrolled to (v1.260.2): its own
+    # scrolling does not place it again, and a placing gives the scroll back.
+    assert "opened.box.contains(event.target)) { return; }" in picker
+    assert 'document.addEventListener("scroll", onScroll, true);' in picker
+    assert 'document.addEventListener("scroll", place, true);' not in picker
+    assert "if (box.scrollTop !== scrolled) { box.scrollTop = scrolled; }" in picker
+    assert "overscroll-behavior: contain;" in css
     spec = (ROOT / "docs" / "spec" / "SPEC-PHASE-5.md").read_text(encoding="utf-8")
     assert "**Who a whole speaker is (v1.260.0;" in spec
     assert "**What a naming did (v1.260.0).**" in spec

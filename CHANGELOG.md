@@ -17,6 +17,23 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.260.2, 2026-12-08
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The list that asks who a speaker is can be scrolled.
+
+- **It no longer springs back to its top.** On a case with more people
+  than fit, scrolling down the list threw it back to the top, again and
+  again, so the names lower down could hardly be reached. Each turn of
+  the wheel made the list measure itself afresh, and measuring let go of
+  how far it had been scrolled. It now stays where you scroll it.
+- **Scrolling stops at the list.** At the end of the list the wheel no
+  longer carries on into the transcript behind it.
+
 ## v1.260.1, 2026-12-08
 
 ```

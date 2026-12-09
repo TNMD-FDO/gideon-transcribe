@@ -123,6 +123,10 @@
       // the list fits or has a fair room, over it where the room above is
       // the larger, and never taller than the room it has, scrolling inside
       // itself.
+      // Measured at its full height, then given back how far it had been
+      // scrolled (v1.260.2): measuring let go of that, and the list sprang
+      // to its top.
+      var scrolled = box.scrollTop;
       box.style.maxHeight = "";
       h = box.offsetHeight || 0;
       var under = vh - r.bottom - 14;
@@ -137,6 +141,7 @@
       if (y < 8) { y = 8; }
       box.style.left = x + "px";
       box.style.top = y + "px";
+      if (box.scrollTop !== scrolled) { box.scrollTop = scrolled; }
       return;
     }
     var beside = vw >= 1500 && r.right + 12 + w <= vw - 8;
@@ -152,12 +157,20 @@
     box.style.top = top + "px";
   }
 
+  // The page scrolled under the sheet: it is placed again. The sheet's own
+  // scrolling is nothing to place it for (v1.260.2): placing it on every
+  // turn of the wheel inside it threw the list back to its top.
+  function onScroll(event) {
+    if (opened && event && event.target && event.target.nodeType === 1 && opened.box.contains(event.target)) { return; }
+    place();
+  }
+
   function close() {
     if (!opened) { return; }
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("click", onOutside, true);
     window.removeEventListener("resize", place);
-    document.removeEventListener("scroll", place, true);
+    document.removeEventListener("scroll", onScroll, true);
     if (opened.box.parentNode) { opened.box.parentNode.removeChild(opened.box); }
     var anchor = opened.options.anchor || null;
     var floated = !!opened.floats;
@@ -456,7 +469,7 @@
       if (floatAt) { box.classList.add("floats"); }
       place();
       window.addEventListener("resize", place);
-      document.addEventListener("scroll", place, true);
+      document.addEventListener("scroll", onScroll, true);
     }
     else if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(box, anchor.nextSibling); }
     else { document.body.appendChild(box); box.classList.add("floating"); }

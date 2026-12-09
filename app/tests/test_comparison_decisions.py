@@ -28,6 +28,7 @@ from core.audit import Row
 from core.cases import Case
 from core.comparison import Comparison
 from core.models import User
+from django.utils import timezone
 from tests import test_case_comparison as scene
 from tests.helpers import signed_in, stamp
 
@@ -678,7 +679,10 @@ def test_comparison_to_word_prints_the_decision_under_its_claim(
     }
     made.save(update_fields=["carried"])
     words, _ = scene.word_of(comparison.word(made, "A. Asker"))
-    day = f"{dt.date.today().day} {dt.date.today():%B %Y}"
+    # The day as the app prints it, by its own time zone: the workstation's
+    # own date is a day behind it in the evening, west of Greenwich.
+    today = timezone.localdate()
+    day = f"{today.day} {today:%B %Y}"
     assert f"Decided by {person.shown_name}, {day}: Agrees." in words
     assert (
         f"Decided by {person.shown_name}, {day}: Agrees (the app marked it Differs). "
