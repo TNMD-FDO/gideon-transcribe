@@ -369,6 +369,42 @@ def test_the_zero_comes_from_the_path_file_then_the_clock_then_the_name(person, 
     assert camera_paths.zero_of(nameless, path) is None
 
 
+def test_a_name_in_local_time_is_not_flagged_against_its_videos_clock(
+    person, a_case, settings
+):
+    """v1.261.1: the take-in's check reads the minute in the name both ways,
+    as UTC and as written. In an office nine hours from UTC, a file named in
+    the local time its camera shows sat nine hours from its video's clock
+    when read as UTC alone, and every file of such a case was flagged."""
+    settings.TIME_ZONE = "Asia/Tokyo"
+    words = "The minute in its name sits over an hour"
+
+    def flagged(name, time):
+        recording = video(
+            person,
+            a_case,
+            name,
+            name=f"{name}.mp4",
+            stamp={"at": 0.0, "date": "11/06/2025", "time": time, "camera": ""},
+        )
+        parsed = camera_paths.parse(body_file().decode())
+        told = camera_paths.warnings_for(recording, parsed, f"{name}.vtt")
+        return any(one.startswith(words) for one in told)
+
+    # Named as written: 20:27 in the name, 20:27 on the picture's clock.
+    assert not flagged("BWC1-1_202511062027_a", "20:27:10")
+    # Named in UTC: 11:27 UTC is 20:27 on this office's clock.
+    assert not flagged("BWC2-1_202511061127_b", "20:27:10")
+    # Neither reading is near: another hour of the day altogether.
+    assert flagged("BWC3-1_202511061527_c", "20:27:10")
+    # The as-written reading is the name's digits on the office's own clock.
+    when = camera_paths.name_moment_as_written("BWC1-1_202511062027_a.vtt")
+    assert (when.hour, when.minute) == (20, 27)
+    assert when.utcoffset() == dt.timedelta(hours=9)
+    assert camera_paths.name_moment_as_written("nothing-here.vtt") is None
+    assert camera_paths.name_moment_as_written("x_209913990000_y.vtt") is None
+
+
 def test_the_file_names_minute_is_read_as_utc():
     when = camera_paths.name_moment_of("BWC2-1_202511062027_abc.vtt")
     assert when == dt.datetime(2025, 11, 6, 20, 27, tzinfo=dt.UTC)

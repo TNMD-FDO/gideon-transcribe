@@ -17,6 +17,33 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.261.1, 2026-12-09
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A path file named in local time is no longer flagged against its video.
+
+- **What went wrong.** When path files are added, the app checks the time
+  in each file's name against its video's clock and flags a file that sits
+  over an hour away. It read the name as a UTC time only. Most cameras'
+  exports name their files that way, but some name them in the local time
+  the camera shows. For a case from such an export the name and the clock
+  agreed to the minute, yet every file whose video already had a clock
+  came back **Flagged**, and a flagged file that is not ticked **Add
+  anyway** is not added.
+- **What changed.** The check now reads the time in the name both ways, as
+  UTC and as it is written, and flags a file only when neither is within
+  an hour of the video's clock. A file from another day or another hour is
+  still flagged.
+- **What to do.** Path files that were flagged for this reason and not
+  added have to be chosen again with **Add path files**; the app did not
+  keep them. Nothing already on a map moves.
+- **Not changed.** Where a video has no other clock and is placed by its
+  file's name, the name is still read as UTC.
+
 ## v1.261.0, 2026-12-09
 
 ```

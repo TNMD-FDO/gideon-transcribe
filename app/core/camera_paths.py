@@ -556,6 +556,21 @@ def name_moment_of(filename: str) -> dt.datetime | None:
     return timezone.localtime(when.replace(tzinfo=dt.UTC))
 
 
+def name_moment_as_written(filename: str) -> dt.datetime | None:
+    """The same twelve digits taken as they stand, a minute on the office's
+    own clock (v1.261.1): most exports name their files in UTC, and some in
+    the local time their cameras show. Used only to check a file against
+    its video at the take-in, never to place a recording."""
+    match = NAME_MINUTE.search(str(filename or ""))
+    if not match:
+        return None
+    try:
+        when = dt.datetime.strptime(match.group(1), "%Y%m%d%H%M")
+    except ValueError:
+        return None
+    return timezone.make_aware(when, timezone.get_current_timezone())
+
+
 # Adding and removing ------------------------------------------------------------------
 
 
@@ -630,7 +645,7 @@ def _fill(path: CameraPath, parsed: Parsed) -> None:
 def warnings_for(recording, parsed: Parsed, filename: str) -> list[str]:
     """What is odd but not refused: the names differ, the lengths differ,
     the file's unit is not the camera the picture names, the name's minute
-    sits far from the recording's clock."""
+    sits far from the recording's clock whichever way it is read."""
     from core import case_chronology
 
     out = []
@@ -657,7 +672,16 @@ def warnings_for(recording, parsed: Parsed, filename: str) -> list[str]:
             dt.datetime.combine(date, dt.time()) + dt.timedelta(seconds=second),
             timezone.get_current_timezone(),
         )
-        if abs((named - clock).total_seconds()) > 3600:
+        # Either reading of the name may be the camera's (v1.261.1): a UTC
+        # minute, or the minute as written. Read as UTC alone, every file
+        # of a case whose export names its files in local time sat hours
+        # from its video and was flagged, though name and clock agreed.
+        readings = [named, name_moment_as_written(filename)]
+        if all(
+            abs((one - clock).total_seconds()) > 3600
+            for one in readings
+            if one is not None
+        ):
             out.append(
                 "The minute in its name sits over an hour from the recording's clock."
             )
