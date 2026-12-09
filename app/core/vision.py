@@ -318,7 +318,12 @@ def enrich_tonight(case, *, by, recording=None) -> int:
 
 
 def enrich_now(case, *, by, recording=None, how: str = "now") -> int:
-    """An Admin's: the work queued now, whatever the position."""
+    """An Admin's: the work queued now, whatever the position. A summary
+    waiting for tonight goes with its video (v1.261.0): it is written as
+    soon as the vision ends, since the Admin has chosen to spend the engine
+    on this now."""
+    from core import summaries_tonight
+
     count = 0
     rows = unenriched(case, recording)
     rows += [
@@ -331,6 +336,7 @@ def enrich_now(case, *, by, recording=None, how: str = "now") -> int:
         transcript.recording.save(update_fields=["vision_wanted"])
         if assistant.queue_preparation(transcript.recording):
             _log_queued(transcript.recording, by=by, how=how)
+            summaries_tonight.follow_vision(transcript.recording)
             count += 1
     return count
 

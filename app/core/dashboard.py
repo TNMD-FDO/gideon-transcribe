@@ -251,7 +251,7 @@ def counts_for(cases, user=None) -> dict:
         out[row["recording__case_id"]][key] += row["n"]
     # Tonight's summaries (Phase 9 chapter 5).
     for row in (
-        summaries_tonight.waiting()
+        summaries_tonight.for_the_night()
         .filter(recording__case_id__in=ids)
         .order_by()
         .values("recording__case_id")

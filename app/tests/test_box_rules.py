@@ -231,6 +231,7 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.260.1 (one release since the v1.260.0 entry" in ours
     assert "at v1.260.2 (one release since the v1.260.1 entry" in ours
     assert "at v1.260.3 (one release since the v1.260.2 entry" in ours
+    assert "at v1.261.0 (one release since the v1.260.3 entry" in ours
     assert "taken on 2026-12-02 at this release, at 2026-12-02.1" in ours
     assert "at slice-4-2 ticket 27's land (GIDEON's restore drill" in ledger
     assert "at v0.4.12 (ten landed tickets since v0.4.11" in ledger

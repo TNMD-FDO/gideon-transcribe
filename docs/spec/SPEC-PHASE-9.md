@@ -321,13 +321,14 @@ Written 2026-10-04. Phase 1 chapter 17 ruled out "Summarise all": summaries were
 
 - `mind_the_night` gains a second branch: inside the window, when the night's vision work is not running, the oldest tonight summary is handed to the summary worker; one at a time by default, two at a time when the setting below says so. A recording whose vision is also tonight waits until its picture is done, so its summary is written from the words and the picture together. When the window closes with summaries waiting, each is marked not reached and tried the next night, as a video is.
 - **The window** is the Vision page's, Overnight from and Overnight until; the page's wording says "the overnight window: vision, then summaries".
+- **An Admin's Enrich now takes the summary with it (v1.261.0).** When an Admin presses Enrich now on a video, or allows a request for vision now (Phase 4 chapter 5), a summary of that video waiting for tonight is marked to follow its vision. It is handed to the summary worker as soon as the vision ends, whatever the hour, and no longer waits for the night: the Admin has chosen to spend the engine on this video now, and a row that says Enriched with vision beside a summary that says tonight reads as a fault. No more are in flight than Summaries at once overnight allows, counted together with the night's own; the next starts as one finishes, at the end of a video's vision, and on the minute tick; none is handed over while the engine is away. A video whose vision failed has its summary written from the words alone, as at night; one whose vision went back to tonight (the engine away) keeps its summary until that vision is done. While it waits the case's row says "summary after its vision", then "summary in its turn", and the card says "Written as soon as this video is enriched with vision." and "Written next, in its turn."; it is never marked not reached, and the case's line and the pill count only what the night will write. Every other summary marked for tonight is the night's, as before.
 - **The mail.** The Batch-finished mail gains one line when summaries are scheduled, "Each recording's summary will be written tonight". No new mail.
 - **How heavy.** A 15-minute call is about 3,000 to 4,000 tokens read and up to 1,600 written; the app's starting figure is 90 seconds a summary (the Expectation's own) and once the office has three runs behind it the real median is used. The window is ten hours. One at a time, 800 calls take about two nights; two at a time, one night. The real figure is read from the office's expectation rows after the first night and written in the box ledger's log, since GIDEON owns the engine.
 
 ### In and out
 
 - **In**: the tick, the mark, the case page's offer, the tonight state, the night's branch, the waiting on vision, not reached, the mail's line, the pills.
-- **Out**: summaries written in the daytime by this flow (New summary is as it was); a summary of a session recording tonight; a second window.
+- **Out**: summaries written in the daytime by this flow (New summary is as it was), but for the one that follows an Admin's Enrich now (v1.261.0); a summary of a session recording tonight; a second window.
 
 ### What changes from earlier phases
 
@@ -344,6 +345,7 @@ Category AI: **Summaries scheduled** (the count, the case), and the summary rows
 
 ### Left to the build
 
+- How a summary that follows an Admin's Enrich now is kept and counted. Decided in v1.261.0: one mark on the Summary, set by Enrich now and by an allowed request for each video whose work was queued; no audit row of its own (the Video enriched row and the summary's own row are the record); the mark is not set on a summary whose video was enriched by day before v1.261.0, which waits for the night as it did.
 - The exact order between vision and summaries inside the window (vision first, then summaries, or interleaved), within "one or two at a time and the summary waits for its picture". Decided in v1.120.0: vision first; a summary is handed over only on a minute when no video is queued or being enriched, and a recording whose own vision is tonight keeps its summary until its picture is done.
 
 ## 6. Gideon reads what fits

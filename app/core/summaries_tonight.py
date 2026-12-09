@@ -15,6 +15,11 @@ moment one finishes, and a recording whose own vision is still to come waits
 for its picture, so its summary is written from the words and the picture
 together. When the window closes with summaries waiting, each is marked not
 reached and tried the next night.
+
+One way out of the night (v1.261.0): an Admin's Enrich now takes a video's
+waiting summary with it. The summary is marked to follow its vision and is
+handed over as soon as that vision ends, whatever the hour, still no more in
+flight than the setting allows.
 """
 
 from __future__ import annotations
@@ -159,8 +164,14 @@ def missing_in(case) -> list:
     ]
 
 
+def for_the_night():
+    """The ones the night will write: not those following an Admin's Enrich
+    now, which are written as their vision ends (v1.261.0)."""
+    return waiting().filter(after_vision=False)
+
+
 def count_tonight(case) -> int:
-    return waiting().filter(recording__case=case).count()
+    return for_the_night().filter(recording__case=case).count()
 
 
 def schedule_missing(case, *, by, request=None) -> int:
@@ -214,6 +225,12 @@ def words(summary: Summary | None) -> str:
     """What a case row says about a summary waiting for tonight."""
     if summary is None or summary.state != TONIGHT:
         return ""
+    if summary.after_vision:
+        return (
+            "Summary after its vision"
+            if _vision_to_come(summary)
+            else "Summary in its turn"
+        )
     if summary.reason_class == NOT_REACHED:
         return "Summary not reached last night; tonight again"
     return "Summary tonight"
@@ -240,6 +257,58 @@ def _waits_for_its_picture(summary: Summary) -> bool:
         assistant.QUEUED,
         assistant.PREPARING,
     )
+
+
+def _vision_to_come(summary: Summary) -> bool:
+    """The recording's vision is tonight, queued or running, read from the
+    transcript's own state: what a page of hundreds of rows can ask."""
+    transcript = getattr(summary.recording, "transcript", None)
+    return transcript is not None and transcript.prepare_state in (
+        vision.TONIGHT,
+        assistant.QUEUED,
+        assistant.PREPARING,
+    )
+
+
+# An Admin's Enrich now -------------------------------------------------------------
+
+
+def follow_vision(recording) -> int:
+    """An Admin's Enrich now takes the recording's waiting summary with it
+    (v1.261.0): it follows its vision and no longer waits for the night."""
+    if not on():
+        return 0
+    return Summary.objects.filter(recording=recording, state=TONIGHT).update(
+        after_vision=True, reason_class=""
+    )
+
+
+def following():
+    return waiting().filter(after_vision=True)
+
+
+def hand_over_following() -> int:
+    """The summaries following an Admin's Enrich now whose vision has ended,
+    oldest first, handed over whatever the hour: no more in flight than the
+    night's setting allows, and none while the engine is away. Called as a
+    video's vision ends, as a summary finishes, and every minute. Returns
+    how many were handed over."""
+    if not on() or not following().exists():
+        return 0
+    room = at_once() - running_now()
+    if room <= 0 or not engine.is_reachable():
+        return 0
+    handed = 0
+    for summary in following():
+        if handed >= room:
+            break
+        if getattr(summary.recording, "transcript", None) is None:
+            continue
+        if _waits_for_its_picture(summary):
+            continue
+        hand_over(summary)
+        handed += 1
+    return handed
 
 
 def hand_over(summary: Summary) -> None:
@@ -284,9 +353,13 @@ def mind_the_night(vision_did: str = "", now=None) -> str:
     what it did, in a word."""
     if not on():
         return "off"
+    # The ones an Admin's Enrich now took with it, whatever the hour.
+    hand_over_following()
     if not vision.in_window(now):
         if vision.just_closed(now):
-            waiting().exclude(reason_class=NOT_REACHED).update(reason_class=NOT_REACHED)
+            for_the_night().exclude(reason_class=NOT_REACHED).update(
+                reason_class=NOT_REACHED
+            )
         return "outside"
     if vision_did in ("queued", "busy"):
         # The night's vision work comes first.
@@ -303,12 +376,14 @@ def carry_on(now=None) -> int:
     """One of the night's summaries has finished (v1.134.0): the next waiting
     one starts now, under the tick's own rules (inside the window, the
     vision work not running, the engine answering), rather than at the next
-    minute. Returns how many were handed over."""
+    minute. The ones following an Admin's Enrich now go first, and at any
+    hour (v1.261.0). Returns how many were handed over."""
+    handed = hand_over_following()
     if not on() or not vision.in_window(now) or vision.busy():
-        return 0
+        return handed
     if running_now() >= at_once() or not engine.is_reachable():
-        return 0
-    return hand_over_waiting()
+        return handed
+    return handed + hand_over_waiting()
 
 
 # The mail --------------------------------------------------------------------------
@@ -328,6 +403,10 @@ def mail_line(recordings) -> str:
 
 def when_written(summary: Summary) -> str:
     """For the card: when the night's writing is due."""
+    if summary.after_vision:
+        if _vision_to_come(summary):
+            return "Written as soon as this video is enriched with vision."
+        return "Written next, in its turn."
     start, _ = settings_store.vision_window()
     if summary.reason_class == NOT_REACHED:
         return f"Not reached last night; written tonight from {start}."

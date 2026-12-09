@@ -433,6 +433,9 @@ class Summary(models.Model):
     state = models.CharField(max_length=10, choices=SUMMARY_STATES, default=QUEUED)
     # Written by the night's run, Summaries tonight (Phase 9 chapter 5).
     overnight = models.BooleanField(default=False)
+    # An Admin's Enrich now took this one with it (v1.261.0): written as soon
+    # as its video's vision ends, whatever the hour, not in the night's turn.
+    after_vision = models.BooleanField(default=False)
     # The time expectation given at the ask (v1.95.0): the size measured,
     # the office's figure, when it was asked for and when the worker began.
     expectation = models.JSONField(default=dict, blank=True)
@@ -2393,6 +2396,11 @@ def prepare(transcript, *, asked_by=None) -> bool:
     from core import vision
 
     vision.note_progress(recording)
+    # A summary an Admin's Enrich now took with it is written now that the
+    # vision has ended, not at night (v1.261.0).
+    from core import summaries_tonight
+
+    summaries_tonight.hand_over_following()
     return not reason
 
 

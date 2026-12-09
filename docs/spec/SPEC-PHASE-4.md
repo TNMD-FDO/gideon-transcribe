@@ -153,7 +153,7 @@ Written 2026-09-14, after the maintainer had judged the first memos and turned t
 - **The line above the list**, while any video is not yet enriched: "3 videos not yet enriched with vision", with the buttons below for all of them at once; the Prepare them now of chapter 6 is withdrawn in favour of these.
 - **Enrich tonight** (overnight only), on a row and on the line: marks the video, or all of them, tonight. Anyone with the case may press it; it costs nothing by day. Its confirm is one line: "Enriched tonight, between 20:00 and 06:00; the people on this case get an email when it is done."
 - **Ask for it now** (overnight and only-when-asked), on a row and on the line: records a Vision request, with an optional line of why, and the row reads Requested now, waiting for an Admin. Anyone with the case may ask; one open request per case or video at a time. A request is for a case's videos as they stand when it is made, or for one video.
-- **Enrich now**, an Admin's only, on a row and on the line: queues the work now, whatever the position. The row reads Enriching now.
+- **Enrich now**, an Admin's only, on a row and on the line: queues the work now, whatever the position. The row reads Enriching now. A summary of the video waiting for tonight follows it and is written as the vision ends (Phase 9 chapter 5, v1.261.0); the line's box says so: "A summary waiting for tonight is written as its video is done."
 - **Declined**: the row reads "Not yet enriched with vision; the request was declined" with the Admin's line if there is one, until the next request or the vision itself. No mail for a decline.
 - **Shares.** Anyone the case is shared with sees the state and may press Enrich tonight and Ask for it now; Enrich now stays an Admin's on any case.
 

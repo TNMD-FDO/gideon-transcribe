@@ -17,6 +17,41 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.261.0, 2026-12-09
+
+```
+Models: unchanged
+Database: migrates
+```
+
+An Admin's Enrich now takes a video's waiting summary with it.
+
+- **The summary is written as its video is done, not at night.** A video
+  uploaded with **Write each recording's summary tonight** ticked has a
+  summary waiting for the overnight window. When an Admin pressed
+  **Enrich now** on it, the vision work ran by day but the summary still
+  waited for tonight, so the row said Enriched with vision while the
+  Summary tab said Written tonight. The summary now follows its video: as
+  soon as the vision ends it is written, from the words and the vision
+  together. The same holds when an Admin allows a request for vision now.
+- **One at a time, as at night.** No more of these are being written at
+  once than **Summaries at once overnight** allows (one as shipped), the
+  next starting as one finishes, and none is handed over while the engine
+  is away. A video whose vision could not be done has its summary written
+  from the words alone, as at night.
+- **What the pages say.** While its vision runs the case row reads
+  "summary after its vision" and the Summary tab "Written as soon as this
+  video is enriched with vision"; once the vision is done and another is
+  being written, "summary in its turn" and "Written next, in its turn".
+  The box that asks before Enrich now says the summaries follow. The case
+  page's count of summaries tonight, and the pill, count only the ones the
+  night will write.
+- **What does not change.** A summary whose video no Admin enriched by day
+  still waits for the night, and so does every call's. A summary already
+  waiting for tonight on a video an Admin enriched before this release
+  waits for tonight as before.
+- The database gains one column (migration 0122); nothing is rewritten.
+
 ## v1.260.3, 2026-12-09
 
 ```

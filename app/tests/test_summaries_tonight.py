@@ -334,3 +334,136 @@ def test_the_card_says_when_and_the_batch_mail_gains_its_line(
     state = client.get(f"/recording/{call.pk}/assistant").json()
     assert state["summaries"][0]["state"] == "tonight"
     assert state["summaries"][0]["due"].startswith("Written tonight")
+
+
+# An Admin's Enrich now takes the summary with it (v1.261.0) ---------------------------
+
+
+@pytest.fixture
+def no_vision_work(monkeypatch):
+    monkeypatch.setattr(tasks.prepare_video, "defer", lambda **kw: None)
+
+
+@pytest.mark.django_db
+def test_an_admins_enrich_now_takes_the_waiting_summary_with_it(
+    admin, a_case, tmp_path, settings, deferred, no_vision_work
+):
+    settings_store.set_to("vision_runs", "overnight")
+    video = a_recording(admin, tmp_path, settings, case=a_case, title="Cam 1")
+    other = a_recording(admin, tmp_path, settings, case=a_case, title="Cam 2")
+    for one in (video, other):
+        one.summary_wanted = True
+        one.save(update_fields=["summary_wanted"])
+        vision.mark_tonight(one.transcript)
+        summaries_tonight.on_transcript(one)
+    call = a_call(admin, tmp_path, settings, a_case, "Call 0409")
+    summaries_tonight.on_transcript(call)
+    assert summaries_tonight.count_tonight(a_case) == 3
+
+    # The Admin enriches one video now: its summary follows it, and only its.
+    assert vision.enrich_now(a_case, by=admin, recording=video) == 1
+    mine = Summary.objects.get(recording=video)
+    assert mine.state == TONIGHT and mine.after_vision is True
+    assert Summary.objects.get(recording=other).after_vision is False
+    assert Summary.objects.get(recording=call).after_vision is False
+    # The case's line and the pill count what the night will write.
+    assert summaries_tonight.count_tonight(a_case) == 2
+    assert "Summaries tonight: 2" in [
+        one["words"] for one in dashboard.pills(a_case, admin)
+    ]
+
+    # While its vision runs it waits, and says what for.
+    assert summaries_tonight.words(mine) == "Summary after its vision"
+    assert summaries_tonight.when_written(mine) == (
+        "Written as soon as this video is enriched with vision."
+    )
+    assert summaries_tonight.mind_the_night("off", at(12)) == "outside"
+    assert not deferred
+
+    # The vision ends by day: the summary is handed over, not kept for night.
+    video.transcript.prepare_state = assistant.DONE
+    video.transcript.save(update_fields=["prepare_state"])
+    assert summaries_tonight.mind_the_night("off", at(12, 1)) == "outside"
+    mine.refresh_from_db()
+    assert mine.state == QUEUED and mine.expectation.get("key") == "summary"
+    assert deferred == [{"summary_id": str(mine.pk)}]
+    # The others still wait for tonight.
+    assert Summary.objects.get(recording=other).state == TONIGHT
+    assert Summary.objects.get(recording=call).state == TONIGHT
+    assert summaries_tonight.words(Summary.objects.get(recording=call)) == (
+        "Summary tonight"
+    )
+
+
+@pytest.mark.django_db
+def test_the_following_summaries_go_one_at_a_time_and_never_past_the_engine(
+    admin, a_case, tmp_path, settings, deferred, no_vision_work
+):
+    settings_store.set_to("vision_runs", "overnight")
+    videos = [
+        a_recording(admin, tmp_path, settings, case=a_case, title=f"Cam {n}")
+        for n in (1, 2)
+    ]
+    for one in videos:
+        one.summary_wanted = True
+        one.save(update_fields=["summary_wanted"])
+        vision.mark_tonight(one.transcript)
+        summaries_tonight.on_transcript(one)
+    # The whole case, as the case page's button presses it.
+    assert vision.enrich_now(a_case, by=admin) == 2
+    for one in videos:
+        one.transcript.prepare_state = assistant.DONE
+        one.transcript.save(update_fields=["prepare_state"])
+
+    # The engine away: nothing is handed over, nothing fails.
+    import core.summaries_tonight as module
+
+    module.engine.is_reachable = lambda: False
+    assert summaries_tonight.hand_over_following() == 0
+    module.engine.is_reachable = lambda: True
+
+    # One in flight, as the night's setting says; the other says so.
+    assert summaries_tonight.hand_over_following() == 1
+    assert summaries_tonight.hand_over_following() == 0
+    first, second = (Summary.objects.get(recording=one) for one in videos)
+    assert first.state == QUEUED and second.state == TONIGHT
+    assert summaries_tonight.words(second) == "Summary in its turn"
+    assert summaries_tonight.when_written(second) == "Written next, in its turn."
+    # The first finishes: the next starts then, by day.
+    Summary.objects.filter(pk=first.pk).update(state=DONE)
+    assert summaries_tonight.carry_on(at(12)) == 1
+    second.refresh_from_db()
+    assert second.state == QUEUED and len(deferred) == 2
+
+
+@pytest.mark.django_db
+def test_a_following_summary_is_written_as_its_vision_ends_and_is_never_not_reached(
+    admin, a_case, tmp_path, settings, deferred, no_vision_work, monkeypatch
+):
+    settings_store.set_to("vision_runs", "overnight")
+    video = a_recording(admin, tmp_path, settings, case=a_case, title="Cam 1")
+    video.summary_wanted = True
+    video.save(update_fields=["summary_wanted"])
+    vision.mark_tonight(video.transcript)
+    summaries_tonight.on_transcript(video)
+    assert vision.enrich_now(a_case, by=admin) == 1
+    mine = Summary.objects.get(recording=video)
+
+    # The window closes while its vision still runs: it is not the night's,
+    # so it is not marked not reached.
+    assert summaries_tonight.mind_the_night("off", at(6, 1)) == "outside"
+    mine.refresh_from_db()
+    assert mine.state == TONIGHT and mine.reason_class == ""
+
+    # The vision ends, here with nothing to show for it: the end of the work
+    # itself hands the summary over, written from the words alone.
+    monkeypatch.setattr(assistant, "playable_video", lambda recording: False)
+    assert assistant.prepare(video.transcript, asked_by=admin) is False
+    mine.refresh_from_db()
+    assert mine.state == QUEUED
+    assert deferred == [{"summary_id": str(mine.pk)}]
+
+    # Summary off: an Admin's Enrich now marks nothing.
+    settings_store.set_to("summary_available", False)
+    assert summaries_tonight.follow_vision(video) == 0
+    assert summaries_tonight.hand_over_following() == 0

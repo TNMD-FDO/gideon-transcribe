@@ -820,7 +820,7 @@ The first part of a Summary (the lines after its Overview or Summary heading, el
 _Avoid_: abstract, digest (that is the Digest), index, embedding
 
 **Summaries tonight**:
-The Upload page's tick, "Write each recording's summary tonight", and the night's run of them: each marked Recording's Summary written in the overnight window with its type's template, oldest first, one or two at a time, not reached meaning tonight again (ADR 0017). Phase 9 chapter 5.
+The Upload page's tick, "Write each recording's summary tonight", and the night's run of them: each marked Recording's Summary written in the overnight window with its type's template, oldest first, one or two at a time, not reached meaning tonight again (ADR 0017). An Admin's Enrich now takes a video's waiting Summary with it: written as the vision ends, not at night (v1.261.0). Phase 9 chapter 5.
 _Avoid_: bulk summary, Summarise all, batch summaries
 
 **Scope**:
