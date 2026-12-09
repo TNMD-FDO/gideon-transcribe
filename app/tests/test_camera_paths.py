@@ -369,6 +369,37 @@ def test_the_zero_comes_from_the_path_file_then_the_clock_then_the_name(person, 
     assert camera_paths.zero_of(nameless, path) is None
 
 
+def test_a_word_on_the_picture_is_not_taken_for_a_unit(person, a_case):
+    """v1.261.3: the take-in compares the unit inside the file with the
+    camera name read off the picture. A plain word read off the picture is
+    no unit, so it is not compared; a name with a digit in it still is."""
+    words = "The unit inside it reads"
+    parsed = camera_paths.parse(car_file().decode())
+    assert parsed.unit == "9082"
+
+    def flagged(title, camera):
+        recording = video(
+            person,
+            a_case,
+            title,
+            seconds=300.0,
+            stamp={"at": 0.0, "date": "", "time": "", "camera": camera},
+        )
+        told = camera_paths.warnings_for(recording, parsed, f"{title}.vtt")
+        return any(one.startswith(words) for one in told)
+
+    # A word printed on the picture: nothing to compare.
+    assert not flagged("CAR1", "FRONT")
+    assert not flagged("CAR2", "Rear Seat")
+    # The same unit, however it is spaced: not flagged.
+    assert not flagged("CAR3", "90-82")
+    # Another unit: still flagged.
+    assert flagged("CAR4", "5540")
+    assert flagged("CAR5", "Unit 5540")
+    # No name read at all: nothing to compare, as before.
+    assert not flagged("CAR6", "")
+
+
 def test_a_file_that_names_its_wearer_unassigned_names_nobody(person, a_case):
     """v1.261.2: an export writes "Unassigned" where no officer was assigned
     to the camera. It was shown as the camera's name and offered as a

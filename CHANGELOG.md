@@ -17,6 +17,26 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.261.3, 2026-12-09
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A word on the picture no longer has a good path file flagged.
+
+- **What went wrong.** When path files are added, the app compares the
+  unit inside each file with the camera name it read off the video's
+  picture, and flags a file where the two differ. On some videos what it
+  read off the picture was a plain word printed there, not a unit. A word
+  can never match a unit number, so the right file for that video came
+  back **Flagged** every time.
+- **What changed.** The comparison is made only where the name read off
+  the picture has a number in it. A plain word is left out of it.
+- **Still flagged.** A file whose unit differs from a real-looking unit on
+  the picture, say 5540 against 9082, is flagged as before.
+
 ## v1.261.2, 2026-12-09
 
 ```

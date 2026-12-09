@@ -657,8 +657,9 @@ def _fill(path: CameraPath, parsed: Parsed) -> None:
 
 def warnings_for(recording, parsed: Parsed, filename: str) -> list[str]:
     """What is odd but not refused: the names differ, the lengths differ,
-    the file's unit is not the camera the picture names, the name's minute
-    sits far from the recording's clock whichever way it is read."""
+    the file's unit is not the camera the picture names (where that name
+    has a digit in it), the name's minute sits far from the recording's
+    clock whichever way it is read."""
     from core import case_chronology
 
     out = []
@@ -673,7 +674,11 @@ def warnings_for(recording, parsed: Parsed, filename: str) -> list[str]:
             f"{_minutes(length)}."
         )
     camera = str((recording.stamp or {}).get("camera") or "").strip()
-    if camera and parsed.unit and _unit_key(camera) != _unit_key(parsed.unit):
+    # A name with no digit in it is a word printed on the picture, not a
+    # unit (v1.261.3): it cannot say the file is another camera's, and it
+    # had two good in-car files flagged against their own videos.
+    names_a_unit = any(one.isdigit() for one in camera)
+    if names_a_unit and parsed.unit and _unit_key(camera) != _unit_key(parsed.unit):
         out.append(
             f"The unit inside it reads {parsed.unit} and the clock read from "
             f"the picture says {camera}."
