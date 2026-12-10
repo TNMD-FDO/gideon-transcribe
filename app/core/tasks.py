@@ -638,8 +638,19 @@ def or_failed(model, pk, *, state="state", reason="reason_class", states=None):
 def write_summary(summary_id: str, attempt: int = 1) -> None:
     from core import assistant
 
-    with or_failed(assistant.Summary, summary_id):
-        assistant.write_summary(summary_id, attempt)
+    try:
+        with or_failed(assistant.Summary, summary_id):
+            assistant.write_summary(summary_id, attempt)
+    finally:
+        # A recording that was to go to a colleague once its memo is written
+        # ("Then send it to", v1.264.0) goes now, or says why not. Nothing
+        # here may change how the summary itself ended.
+        try:
+            from core import dictation
+
+            dictation.after_memo(summary_id)
+        except Exception:  # noqa: BLE001 - the summary stands whatever happens
+            log.exception("the sending after summary %s did not run", summary_id)
 
 
 @app.task(queue="llm", name="answer_turn")

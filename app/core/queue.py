@@ -981,6 +981,15 @@ def fail(job: Job, reason_class: str) -> Job:
     job.finished = timezone.now()
     job.save()
     _the_batch_may_have_finished(job)
+    if job.kind != SPEAKERS:
+        # A recording that was to go to a colleague once finished ("Then send
+        # it to", v1.264.0) does not go, and says so.
+        try:
+            from core import dictation
+
+            dictation.transcript_failed(job.recording)
+        except Exception:  # noqa: BLE001 - the failure is written whatever happens
+            log.exception("recording %s: not-sent was not noted", job.recording_id)
     if job.kind == SPEAKERS:
         # The Transcript stays as the stretches made it; the Details say why
         # the labels are per stretch (v1.94.0).

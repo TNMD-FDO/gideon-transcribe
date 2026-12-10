@@ -17,6 +17,50 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.264.0, 2026-12-10
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A recording made from Record now can be sent to a colleague by itself once
+it is finished.
+
+- **A second tick before Record.** Under "When the recording is
+  finished:" there is now **Then send it to**, with a box for one
+  colleague's name. Under it the page says exactly what they will get, by
+  email and on their My recordings page. It is not ticked unless you tick
+  it or type a name.
+- **The name is checked first.** Pressing Record checks the colleague
+  before the microphone is asked for. A colleague can be sent to once they
+  have signed in to the app, the same rule as Send to.
+- **Two ways to stop.** While it records, the button reads **Stop and
+  send**, with **Stop, do not send** beside it to keep that one recording
+  to yourself.
+- **You can leave.** After Stop and send the page says the recording is
+  safe on the server and that you can leave. It is sent once it is ready:
+  once its memo is written, if that was ticked too.
+- **On My recordings.** While it waits the row names the colleague and
+  offers **Do not send**. Once sent it reads "(sent by itself)" beside
+  their name, with Take back as always.
+- **Nothing is sent unless everything is there.** If the transcript or
+  the memo cannot be made, if the colleague can no longer be sent
+  recordings, or if the recording ended any way other than your own Stop
+  and send (the page closed, the longest recording reached), nothing goes.
+  Home says so with the reason, and so does the row, until you press
+  **Got it** or send it by hand.
+- **The audit log.** The "Dictation sent" row says when the app sent it by
+  itself, and still names the person who chose the colleague.
+- **Where it is offered.** From Record now, for a recording kept on its
+  own. A recording made inside a case does not have the tick.
+- **The database.** Two new columns on recordings and one on the record of
+  each sending. Nothing existing is rewritten.
+
+The specification's Phase 3 had Send to as a press after the recording,
+with its words read in a dialog; that is amended at the maintainer's word:
+the colleague can be named, and the words read, before Record.
+
 ## v1.263.0, 2026-12-10
 
 ```

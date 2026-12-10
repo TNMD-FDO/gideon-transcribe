@@ -51,16 +51,61 @@
     return (chosen && chosen.dataset.product) || "memo";
   }
   function memoWanted() { return !!(memoTick && memoTick.checked && !memoTick.disabled); }
-  function stopSays() {
-    return memoWanted() ? "the " + product() + " is written automatically, and waits for you on My recordings." : "";
+  // "Then send it to" (v1.264.0): the tick, the colleague typed beside it,
+  // and the words about what they will get, which follow the memo tick and
+  // what the office's mail carries.
+  var sendTick = document.getElementById("record-send");
+  var sendWho = document.getElementById("record-send-who");
+  var whenFinished = document.getElementById("when-finished");
+  function sendWanted() { return !!(sendTick && sendTick.checked && !sendTick.disabled); }
+  function typedWho() { return sendWho ? sendWho.value.trim() : ""; }
+  function sendWords() {
+    var facts = whenFinished ? whenFinished.dataset : {};
+    var memo = memoWanted();
+    var kept = memo ? "The recording, its transcript and its " + product() : "The recording and its transcript";
+    if (facts.byEmail) {
+      return "They will get an email with " + (memo ? "the " + product() + ", as a Word file, and " : "") +
+        "the recording itself attached (a recording over " + (facts.attachMb || "20") + " MB is left out, and the email says so). " +
+        kept + " will also be under Sent to you on their My recordings page.";
+    }
+    return "They will see this recording" + (memo ? ", its transcript, and its " + product() : " and its transcript") +
+      " under Sent to you on their My recordings page" + (facts.mail ? ", and they will be mailed that it is there." : ".");
+  }
+  function stopSays(who) {
+    var name = who || typedWho() || "your colleague";
+    if (memoWanted() && sendWanted()) { return "the " + product() + " is written and sent to " + name + ". You can leave the page as soon as you have stopped."; }
+    if (memoWanted()) { return "the " + product() + " is written automatically, and waits for you on My recordings."; }
+    if (sendWanted()) { return "the recording and its transcript go to " + name + " as soon as the transcript is ready."; }
+    return "";
   }
   function sayWhatStopDoes() {
+    var words = document.getElementById("record-send-words");
+    if (words) { words.textContent = sendWords(); }
     var line = document.getElementById("stop-says");
     if (!line) { return; }
-    line.textContent = memoWanted() ? "When you press Stop: " + stopSays() : "";
-    line.hidden = !memoWanted();
+    var says = stopSays();
+    line.textContent = says ? "When you press Stop: " + says : "";
+    line.hidden = !says;
   }
   if (memoTick) { memoTick.addEventListener("change", sayWhatStopDoes); }
+  if (sendTick) { sendTick.addEventListener("change", sayWhatStopDoes); }
+  if (sendWho) {
+    // Typing a name is asking for it to be sent; clearing it is not.
+    sendWho.addEventListener("input", function () {
+      if (sendTick && !sendTick.disabled) { sendTick.checked = !!typedWho(); }
+      sayWhatStopDoes();
+    });
+  }
+  // The colleague is settled before the microphone is asked for, so a name
+  // that cannot be sent to never costs a recording.
+  function settleColleague() {
+    if (CASE || !sendWanted()) { return Promise.resolve(null); }
+    if (!typedWho()) { return Promise.reject(new Error("Type the colleague to send it to, or untick Then send it to.")); }
+    return post("/record/colleague", { who: typedWho() }).then(function (answer) {
+      if (!answer.ok) { throw new Error(answer.said.why || "That colleague cannot be sent this."); }
+      return { username: answer.said.username, name: answer.said.name };
+    });
+  }
   var apartTick = document.getElementById("record-diarize");
   if (apartTick) { apartTick.addEventListener("change", function () { apartTick.dataset.touched = "1"; }); }
   document.querySelectorAll("input[name='style']").forEach(function (radio) {
@@ -355,11 +400,17 @@
     stopTest();
 
     var withComputer = document.getElementById("record-computer").checked || style() === "call";
+    var colleague = null;
 
-    // The microphone first, so that a refused microphone makes no recording;
-    // then the computer's sound, when asked for, which the browser offers
-    // only as part of sharing a screen: the picture is dropped at once.
-    navigator.mediaDevices.getUserMedia({ audio: micConstraints() })
+    // The colleague first (v1.264.0), then the microphone, so that a refused
+    // microphone makes no recording; then the computer's sound, when asked
+    // for, which the browser offers only as part of sharing a screen: the
+    // picture is dropped at once.
+    settleColleague()
+      .then(function (who) {
+        colleague = who;
+        return navigator.mediaDevices.getUserMedia({ audio: micConstraints() });
+      })
       .then(function (got) {
         stream = got;
         if (!withComputer) { return null; }
@@ -384,7 +435,8 @@
           translate: document.getElementById("record-translate").checked,
           with_computer: !!computer,
           diarize: document.getElementById("record-diarize").checked,
-          memo: !caseId && memoWanted()
+          memo: !caseId && memoWanted(),
+          send_to: colleague ? colleague.username : ""
         });
       })
       .then(function (answer) {
@@ -392,13 +444,17 @@
           stopStream();
           throw new Error(answer.said.why || "The recording could not start.");
         }
-        recording = { id: answer.said.id, title: answer.said.title, filename: answer.said.filename, caseUrl: answer.said.case, memo: !caseId && memoWanted(), product: product() };
-        // What Stop will do, said while recording too (v1.263.0).
+        recording = { id: answer.said.id, title: answer.said.title, filename: answer.said.filename, caseUrl: answer.said.case, memo: !caseId && memoWanted(), product: product(), sendTo: answer.said.send_to || "" };
+        // What Stop will do, said while recording too (v1.263.0), and the
+        // two ways to stop when it is to be sent (v1.264.0).
         var afterLine = document.getElementById("during-after");
         if (afterLine) {
-          afterLine.textContent = recording.memo ? "When you stop: " + stopSays() : "";
-          afterLine.hidden = !recording.memo;
+          var says = recording.sendTo || recording.memo ? stopSays(recording.sendTo) : "";
+          afterLine.textContent = says ? "When you stop: " + says : "";
+          afterLine.hidden = !says;
         }
+        document.getElementById("stop").textContent = recording.sendTo ? "Stop and send" : "Stop";
+        document.getElementById("stop-only").hidden = !recording.sendTo;
         LONGEST = answer.said.longest_seconds || LONGEST;
         begin();
       })
@@ -504,6 +560,7 @@
       },
       onSuccess: function () {
         uploadDone = true;
+        mayLeave();
         if (ended) { watch(); }
       }
     });
@@ -644,8 +701,10 @@
   });
 
   document.getElementById("stop").addEventListener("click", function () { endNow("stop"); });
+  // "Stop, do not send" (v1.264.0): this one stays with the person.
+  document.getElementById("stop-only").addEventListener("click", function () { endNow("stop", true); });
 
-  function endNow(how) {
+  function endNow(how, hold) {
     if (ended || !recorder) { return; }
     ended = true;
     var seconds = elapsed();
@@ -656,14 +715,30 @@
     recorder = null;
     document.getElementById("after-title").textContent = recording.title;
     document.getElementById("open-case").href = recording.caseUrl;
+    // What happens next, in the order it happens (v1.263.0, v1.264.0).
+    var sent = !!recording.sendTo && !hold;
     var memoLine = document.getElementById("after-memo");
     if (memoLine) {
-      memoLine.textContent = recording.memo ? "Then the " + recording.product + " is written automatically. It will be on My recordings." : "";
+      memoLine.textContent = recording.memo ? "Then the " + recording.product + " is written automatically." + (sent ? "" : " It will be on My recordings.") : "";
       memoLine.hidden = !recording.memo;
+    }
+    var sendLine = document.getElementById("after-send");
+    if (sendLine) {
+      sendLine.textContent = sent
+        ? "Then it is sent to " + recording.sendTo + ". Take back is on My recordings."
+        : (recording.sendTo ? "Nothing is sent: you pressed Stop, do not send. It waits for you on My recordings." : "");
+      sendLine.hidden = !recording.sendTo;
+    }
+    var failLine = document.getElementById("after-fail");
+    if (failLine) {
+      failLine.textContent = sent
+        ? "If the transcript" + (recording.memo ? " or the " + recording.product : "") + " cannot be made, nothing is sent, and Home tells you so."
+        : "";
+      failLine.hidden = !sent;
     }
     show(after);
     finishMark();
-    sendTheEnd({ how: how, pauses: pauses, seconds: Math.round(seconds * 10) / 10, computer_ended_at: computerEndedAt, taps: taps, marks: marks }, 0);
+    sendTheEnd({ how: how, hold: !!hold, pauses: pauses, seconds: Math.round(seconds * 10) / 10, computer_ended_at: computerEndedAt, taps: taps, marks: marks }, 0);
   }
 
   // The end is tried again until the app has it (v1.132.0): a failed post
@@ -672,6 +747,8 @@
     post("/record/" + recording.id + "/ended", facts)
       .then(function (got) {
         if (!got.ok && got.said && got.said.why) { problem("after-problem", got.said.why); return; }
+        endTold = true;
+        mayLeave();
         if (uploadDone || facts.how !== "stop") { watch(); }
       })
       .catch(function () {
@@ -710,6 +787,14 @@
   // After: the queue line, until the transcript opens ----------------------------
 
   var watching = null;
+  // Everything recorded is on the server and the app has been told how it
+  // ended: the rest happens there, whether this page stays open or not, so
+  // only now does the page say it can be left (v1.264.0).
+  var endTold = false;
+  function mayLeave() {
+    var leave = document.getElementById("after-leave");
+    if (leave && endTold && uploadDone) { leave.hidden = false; }
+  }
   function watch() {
     if (watching) { return; }
     var line = document.getElementById("after-line");

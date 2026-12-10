@@ -677,6 +677,7 @@ urlpatterns = [
     path("record/new", live_pages.record, name="record-new"),
     path("record/start", live_pages.start, name="record-start"),
     path("record/people", live_pages.people, name="record-people"),
+    path("record/colleague", live_pages.colleague, name="record-colleague"),
     # Dictations (Phase 3): the tab, the Dictate page, and a row's acts.
     # The old addresses, kept as redirects for a bookmark.
     path("dictations", dictation_pages.dictations, name="dictations"),
@@ -703,6 +704,11 @@ urlpatterns = [
         "dictation/<uuid:recording_id>/take-back",
         dictation_pages.take_back,
         name="dictation-take-back",
+    ),
+    path(
+        "dictation/<uuid:recording_id>/hold",
+        dictation_pages.hold,
+        name="dictation-hold",
     ),
     path(
         "record/<uuid:recording_id>/upload",

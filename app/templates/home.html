@@ -21,6 +21,10 @@
     {% endif %}
     {% if storage_warning %}<p class="notice warn">{{ storage_warning }}</p>{% endif %}
     {% if quota_notice %}<p class="notice">{{ quota_notice }}</p>{% endif %}
+    {% comment %}A recording that was to be sent by itself once finished, and was not (v1.264.0).{% endcomment %}
+    {% for one in not_sent %}
+      <p class="notice warn not-sent">The recording <b>{{ one.title }}</b> was not sent to {{ one.name }}. {{ one.why }} It is on <a href="{% url 'recordings' %}">My recordings</a>.</p>
+    {% endfor %}
 
     {% if ready %}
       <section class="home-sect ready" id="ready-to-download">

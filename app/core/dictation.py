@@ -53,6 +53,9 @@ class DictationShare(models.Model):
     last_opened = models.DateTimeField(null=True, blank=True)
     # Whether the Memo rode with the mail, for the row and the page.
     attached = models.BooleanField(default=False)
+    # Sent by the app as the recording finished ("Then send it to",
+    # v1.264.0), not by a press on My recordings.
+    automatic = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
@@ -182,16 +185,23 @@ def on_transcript(recording: Recording) -> bool:
     Process again, a press that came first) is left alone. A refusal (the
     assistant turned off meanwhile) leaves the row with its button.
     """
-    if not recording.memo_wanted or not recording.is_dictation:
+    if not recording.is_dictation or not hasattr(recording, "transcript"):
         return False
-    if recording.summaries.exists():
-        return False
-    try:
-        write_memo(recording, recording.user)
-    except Refused as why:
-        log.info("no automatic memo for recording %s: %s", recording.pk, why)
-        return False
-    return True
+    asked = False
+    if recording.memo_wanted and not recording.summaries.exists():
+        try:
+            write_memo(recording, recording.user)
+            asked = True
+        except Refused as why:
+            log.info("no automatic memo for recording %s: %s", recording.pk, why)
+            # What was to be sent was the memo with it: nothing goes.
+            _not_sent(recording, _memo_not_written(recording))
+    # "Then send it to" without the memo ticked: it goes as soon as the
+    # transcript is there. With the memo ticked it goes when the memo is
+    # written (after_memo, below).
+    if recording.send_to_id and not recording.memo_wanted:
+        send_by_itself(recording)
+    return asked
 
 
 def write_memo(recording: Recording, by, request=None):
@@ -237,8 +247,9 @@ class Refused(Exception):
 # Send to ----------------------------------------------------------------------------
 
 
-def candidates(recording: Recording):
-    """The colleagues a Dictation may be sent to: the Share list's rule."""
+def colleagues(user):
+    """The colleagues this person may send a recording to: the Share list's
+    rule. A colleague is here once they have signed in to the app."""
     from core.models import User
 
     return (
@@ -248,20 +259,36 @@ def candidates(recording: Recording):
             blocked_at__isnull=True,
             is_local=False,
         )
-        .exclude(pk=recording.user_id)
-        .exclude(dictations_received__recording=recording)
+        .exclude(pk=getattr(user, "pk", user))
         .order_by("display_name", "username")
+    )
+
+
+def candidates(recording: Recording):
+    """The colleagues a Dictation may be sent to: those it has not gone to."""
+    return colleagues(recording.user_id).exclude(
+        dictations_received__recording=recording
     )
 
 
 def find(recording: Recording, typed: str):
     """One candidate for what was typed, the Share dialog's way."""
+    return _pick(candidates(recording), typed)
+
+
+def find_colleague(user, typed: str):
+    """The colleague named on the New recording page before Record
+    (v1.264.0): the same rule and the same words, before there is a
+    recording to send."""
+    return _pick(colleagues(user), typed)
+
+
+def _pick(people, typed: str):
     from django.db.models import Q
 
     typed = (typed or "").strip()
     if not typed:
         raise Refused("Type a colleague's name.")
-    people = candidates(recording)
     found = people.filter(username__iexact=typed).first()
     if found is None:
         named = list(people.filter(display_name__iexact=typed)[:2])
@@ -292,13 +319,21 @@ def find(recording: Recording, typed: str):
 
 
 @transaction.atomic
-def send(recording: Recording, person, actor, request=None) -> DictationShare:
+def send(
+    recording: Recording, person, actor, request=None, automatic: bool = False
+) -> DictationShare:
     """Send one Dictation to one colleague: the share, the row, the mail."""
     from core import mail
 
     share, made = DictationShare.objects.get_or_create(
-        recording=recording, person=person, defaults={"sent_by": actor}
+        recording=recording,
+        person=person,
+        defaults={"sent_by": actor, "automatic": automatic},
     )
+    # A press settles whatever the app was still to send, or could not:
+    # the person has seen to it themselves.
+    if not automatic and (recording.send_to_id or recording.send_problem):
+        Recording.objects.filter(pk=recording.pk).update(send_to=None, send_problem="")
     if not made:
         return share
     # With the switch on, the mail carries what there is: the memo or summary
@@ -316,10 +351,159 @@ def send(recording: Recording, person, actor, request=None) -> DictationShare:
         object_label=recording.original_filename,
         recipient=person.username,
         attached=attach,
+        automatic=automatic,
     )
     note_used(recording, by=actor)
     mail.dictation_sent(recording, actor, person, attach_memo=attach)
     return share
+
+
+# Sent by itself ("Then send it to", v1.264.0) ---------------------------------------
+#
+# A colleague named on the New recording page before Record. The recording
+# goes to them once it is finished: as its memo or summary is written when
+# that was ticked too, as its transcript lands when it was not. It goes in
+# the person's own name, by the same Send to, to the same kind of colleague.
+# It goes once, and only when everything it was to carry is there: a
+# transcript that fails, or a memo that cannot be written, sends nothing,
+# and the row and Home say so until the person has seen to it.
+
+
+ENDED_WITHOUT_THE_PRESS = (
+    "The recording ended without Stop and send, so nothing was sent."
+)
+TRANSCRIPT_NOT_MADE = "The transcript could not be made, so nothing was sent."
+
+
+def _memo_not_written(recording: Recording) -> str:
+    return f"The {product_of(recording)} could not be written, so nothing was sent."
+
+
+def _not_sent(recording: Recording, why: str) -> None:
+    """Write down why it did not go; nothing when nobody was to get it."""
+    if not recording.send_to_id or recording.send_problem:
+        return
+    recording.send_problem = why[:200]
+    Recording.objects.filter(pk=recording.pk).update(
+        send_problem=recording.send_problem
+    )
+
+
+def send_by_itself(recording: Recording) -> bool:
+    """Send the finished recording to the colleague named before Record."""
+    person = recording.send_to
+    if person is None or recording.send_problem:
+        return False
+    if not on():
+        _not_sent(recording, "Record now is off, so nothing was sent.")
+        return False
+    if recording.is_live and (recording.live or {}).get("ended") != "stop":
+        # Only the person's own press sends it: a recording that ended by
+        # the page closing, the limit, the disk or the microphone going away
+        # may not be what they meant to send.
+        _not_sent(recording, ENDED_WITHOUT_THE_PRESS)
+        return False
+    if not colleagues(recording.user_id).filter(pk=person.pk).exists():
+        _not_sent(recording, f"{person.shown_name} can no longer be sent recordings.")
+        return False
+    send(recording, person, recording.user, automatic=True)
+    recording.send_to = None
+    Recording.objects.filter(pk=recording.pk).update(send_to=None, send_problem="")
+    return True
+
+
+def after_memo(summary_id) -> None:
+    """A memo or summary has finished, written or not. When it is the one
+    the tick asked for and a colleague waits for it, it goes, or the reason
+    it did not is written down."""
+    from core import assistant
+
+    summary = (
+        assistant.Summary.objects.filter(pk=summary_id)
+        .select_related("recording", "recording__send_to", "recording__user")
+        .first()
+    )
+    if summary is None:
+        return
+    recording = summary.recording
+    if not recording.send_to_id or recording.send_problem or not recording.memo_wanted:
+        return
+    if not recording.is_dictation or recording.summaries.count() != 1:
+        # A memo asked for by hand afterwards is not the one that was to go.
+        return
+    if summary.state == assistant.DONE and summary.text:
+        send_by_itself(recording)
+    elif summary.state == assistant.FAILED or summary.state == assistant.DONE:
+        _not_sent(recording, _memo_not_written(recording))
+
+
+def transcript_failed(recording: Recording) -> None:
+    """The transcript could not be made: nothing goes."""
+    if recording.is_dictation and recording.send_to_id:
+        _not_sent(recording, TRANSCRIPT_NOT_MADE)
+
+
+def hold(recording: Recording) -> None:
+    """The person says not to send it after all: "Stop, do not send" on the
+    New recording page, "Do not send" on the row, or seeing to a recording
+    that could not be sent."""
+    if recording.send_to_id or recording.send_problem:
+        recording.send_to = None
+        recording.send_problem = ""
+        Recording.objects.filter(pk=recording.pk).update(send_to=None, send_problem="")
+
+
+def sending(recording: Recording) -> dict | None:
+    """Where a recording's sending by itself stands, for its row and Home:
+    waiting (and for what), or not sent (and why). None when nothing is to
+    come: nobody was named, it has gone, or the person held it."""
+    if not recording.send_to_id:
+        return None
+    name = recording.send_to.shown_name
+    product = product_of(recording)
+    why = recording.send_problem
+    if not why:
+        # What nothing wrote down: a recording that failed before it had a
+        # job, a memo a sweep marked failed.
+        from core import live
+
+        if recording.is_live and live.line_for(recording)["state"] == "failed":
+            why = TRANSCRIPT_NOT_MADE
+        elif recording.memo_wanted:
+            memo = memo_of(recording)
+            if memo is not None and memo.state == "failed":
+                why = _memo_not_written(recording)
+        if why:
+            # Written down, so a later try by hand does not set it going.
+            _not_sent(recording, why)
+    if why:
+        return {"state": "not_sent", "name": name, "why": why}
+    return {
+        "state": "waiting",
+        "name": name,
+        "why": (
+            f"as soon as the {product} is written"
+            if recording.memo_wanted
+            else "as soon as the transcript is ready"
+        ),
+    }
+
+
+def not_sent(user) -> list[dict]:
+    """The person's recordings that were to go by themselves and did not,
+    for Home's notice: the title, who, and why."""
+    if not on():
+        return []
+    out = []
+    for recording in (
+        Recording.objects.filter(user=user, is_dictation=True, send_to__isnull=False)
+        .select_related("send_to")
+        .order_by("-created")[:20]
+    ):
+        standing = sending(recording)
+        if standing and standing["state"] == "not_sent":
+            out.append({"title": recording.title, **standing})
+    return out
 
 
 def take_back(share: DictationShare, actor, request=None) -> None:

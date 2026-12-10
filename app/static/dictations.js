@@ -83,6 +83,15 @@
     }, "");
   });
 
+  // A recording still waiting to go by itself (v1.264.0) is asked too, so the
+  // row changes when it has gone, or could not.
+  document.querySelectorAll(".sent-cell .send-waiting").forEach(function (line) {
+    var row = line.closest("tr");
+    watch(row.dataset.recording, null, function (said) {
+      return said.sending === "waiting" ? "" : (said.sending || "gone");
+    }, "waiting");
+  });
+
   // Play: one player for the page; a row's button starts its recording and
   // stops any other. The same button pauses it.
   var player = document.getElementById("row-player");
@@ -138,6 +147,23 @@
 
     var send = event.target.closest(".send-to");
     if (send) { sendTo(send.dataset.recording, send.dataset.title); return; }
+
+    // Do not send, while it waits; Got it, once it could not be sent: either
+    // way nothing more goes by itself for this recording (v1.264.0).
+    var hold = event.target.closest(".hold-send");
+    if (hold) {
+      hold.disabled = true;
+      post("/dictation/" + hold.dataset.recording + "/hold").then(function (answer) {
+        if (!answer.ok) {
+          hold.disabled = false;
+          UI.toast("That could not be done.", { problem: true, icon: "warning" });
+          return;
+        }
+        if (!hold.dataset.seen) { UI.toast("It will not be sent to " + hold.dataset.name + ". It stays with you.", { icon: "ok" }); }
+        window.setTimeout(function () { window.location.reload(); }, hold.dataset.seen ? 0 : 1200);
+      });
+      return;
+    }
 
     var back = event.target.closest(".take-back");
     if (back) {

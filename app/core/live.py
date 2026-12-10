@@ -102,6 +102,7 @@ def start(
     style: str = "",
     diarize: bool | None = None,
     memo: bool = False,
+    send_to=None,
     request=None,
 ) -> Recording:
     """Make the Recording a Live recording will become, before a byte arrives.
@@ -150,6 +151,10 @@ def start(
         from core import dictation as _dictation
 
         memo = bool(dictation) and case is None and _dictation.memo_offered()
+    # "Then send it to" (v1.264.0): a colleague, for a recording kept on its
+    # own; a case is shared by its own rules.
+    if send_to is not None and not (dictation and case is None):
+        send_to = None
     batch = Batch.objects.create(user=user, is_live=True)
     recording = Recording.objects.create(
         batch=batch,
@@ -166,6 +171,7 @@ def start(
         is_dictation=bool(dictation),
         last_used=when if dictation else None,
         memo_wanted=bool(memo),
+        send_to=send_to,
         live={
             "started": when.isoformat(),
             "style": style if style in STYLES else ("dictation" if dictation else ""),
@@ -191,6 +197,7 @@ def start(
         language=language or "auto",
         translate=bool(translate),
         memo=bool(memo),
+        send_to=send_to.username if send_to is not None else "",
     )
     if case is not None:
         cases.note_activity(case, by=user)

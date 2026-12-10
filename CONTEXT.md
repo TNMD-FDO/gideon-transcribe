@@ -299,8 +299,8 @@ The document a Dictation becomes: a Summary written by the shipped Dictation mem
 _Avoid_: transcript (that is the words as spoken), note
 
 **Send to**:
-Handing one Dictation to a colleague: they get it under "Sent to you" on their Dictations page, they are mailed that it is there, and, when the Dictation by email setting is On, the Memo rides with the mail as a Word file. Taking it back removes it from their page. Phase 3.
-_Avoid_: forward, share (that is a Case's), email (the mail is one part of it)
+Handing one Dictation to a colleague: they get it under "Sent to you" on their Dictations page, they are mailed that it is there, and, when the Dictation by email setting is On, the Memo rides with the mail as a Word file. Taking it back removes it from their page. Asked for by Send to on My recordings, or before recording by the tick "Then send it to" on the New recording page, which sends it once it is finished, with nothing more to press (v1.264.0); such a recording is "sent by itself". Phase 3.
+_Avoid_: forward, share (that is a Case's), email (the mail is one part of it), auto-send
 
 ### Processing
 

@@ -4050,6 +4050,10 @@ nav.rail { view-transition-name: rail; }
 .scroll-x { overflow-x: auto !important; }
 .full { width: 100% !important; }
 .w7 { width: 7rem !important; }
+.w15 { width: 15rem !important; }
+/* The line of small words under a tick, set in under its label (the New
+   recording page). */
+.under-tick { margin: 0 0 0 24px !important; }
 .max14 { max-width: 14rem !important; } .max18 { max-width: 18rem !important; } .max44 { max-width: 44rem !important; }
 .regular { font-weight: 400 !important; }
 .pad20 { padding: 20px !important; }

@@ -362,6 +362,20 @@ class Recording(models.Model):
     # memo or summary is asked for once, as the Transcript lands, as the
     # press on My recordings would ask.
     memo_wanted = models.BooleanField(default=False)
+    # "Then send it to" (v1.264.0): the colleague named on the New recording
+    # page before Record, for a recording kept on its own. Set while the
+    # sending is still to come; emptied once it is sent, or when the person
+    # says not to ("Stop, do not send", "Do not send"). When it could not be
+    # sent, the reason, in the person's words, stays beside it until they
+    # have seen to it.
+    send_to = models.ForeignKey(
+        "core.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    send_problem = models.CharField(max_length=200, blank=True, default="")
 
     @property
     def is_live(self) -> bool:

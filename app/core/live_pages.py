@@ -17,7 +17,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from core import cases, home, live
+from core import cases, home, live, mail, settings_store
 from core.cases import Case
 from core.recordings import Recording
 
@@ -80,7 +80,50 @@ def record(request: HttpRequest) -> HttpResponse:
             # where Write the memo is, greyed with the reason when the office
             # has the assistant's summaries off.
             "memo_offered": dictation.memo_offered(),
+            # "Then send it to" (v1.264.0): the colleagues who may be sent a
+            # recording, as the Send to box lists them, and what the mail
+            # will carry, so the words read before Record are true.
+            "colleagues": (
+                [
+                    {
+                        "username": one.username,
+                        "label": (
+                            one.shown_name
+                            if one.shown_name == one.username
+                            else f"{one.shown_name} ({one.username})"
+                        ),
+                    }
+                    for one in dictation.colleagues(request.user)
+                ]
+                if case is None
+                else []
+            ),
+            "mail_on": mail.configured(),
+            "by_email": dictation.by_email(),
+            "attach_mb": int(settings_store.get("attachment_most_mb") or 20),
         },
+    )
+
+
+@login_required
+@require_POST
+def colleague(request: HttpRequest) -> JsonResponse:
+    """The colleague typed beside "Then send it to", checked before the
+    microphone is asked for (v1.264.0): one person, or why not, in the Send
+    to box's own words."""
+    _on_or_404()
+    from core import dictation
+
+    if not dictation.on():
+        raise Http404("Record now is off")
+    try:
+        person = dictation.find_colleague(
+            request.user, str(_body(request).get("who") or "")
+        )
+    except dictation.Refused as why:
+        return JsonResponse({"ok": False, "why": str(why)}, status=400)
+    return JsonResponse(
+        {"ok": True, "username": person.username, "name": person.shown_name}
     )
 
 
@@ -103,6 +146,17 @@ def start(request: HttpRequest) -> JsonResponse:
         return JsonResponse(
             {"ok": False, "why": "Choose a case to record into."}, status=400
         )
+    # "Then send it to": the colleague is settled before anything is
+    # recorded, so a name that cannot be sent to never costs a recording.
+    send_to = None
+    typed = str(wanted.get("send_to") or "").strip()
+    if typed and is_dictation and case is None:
+        from core import dictation
+
+        try:
+            send_to = dictation.find_colleague(request.user, typed)
+        except dictation.Refused as why:
+            return JsonResponse({"ok": False, "why": str(why)}, status=400)
     try:
         recording = live.start(
             request.user,
@@ -117,6 +171,7 @@ def start(request: HttpRequest) -> JsonResponse:
             style=str(wanted.get("style") or ""),
             diarize=(bool(wanted.get("diarize")) if "diarize" in wanted else None),
             memo=bool(wanted.get("memo")),
+            send_to=send_to,
             request=request,
         )
     except live.Refused as why:
@@ -133,6 +188,7 @@ def start(request: HttpRequest) -> JsonResponse:
                 else reverse("recordings")
             ),
             "longest_seconds": live.longest_seconds(),
+            "send_to": send_to.shown_name if send_to is not None else "",
         }
     )
 
@@ -191,6 +247,11 @@ def ended(request: HttpRequest, recording_id) -> JsonResponse:
     )
     taps = _list_of(told, "taps")
     marks = _list_of(told, "marks")
+    # "Stop, do not send" (v1.264.0): this one stays with the person.
+    if str(told.get("hold") or "").lower() in ("1", "true"):
+        from core import dictation
+
+        dictation.hold(recording)
     live.ended(
         recording,
         how=str(told.get("how") or "closed"),

@@ -100,7 +100,7 @@
             <label class="row">
               <input type="checkbox" id="record-diarize"> <b>Tell the speakers apart</b>
             </label>
-            <p class="muted small" id="record-diarize-help" style="margin: 0 0 0 24px">
+            <p class="muted small under-tick" id="record-diarize-help">
               Off for a call: its two sides are its two speakers. On for a meeting in the room, where the people buttons name them. Speaker separation is not always right; it can split one person in two.
             </p>
           </div>
@@ -139,14 +139,34 @@
           has the assistant's summaries off.
         {% endcomment %}
         {% if not chosen_case %}
-          <div id="when-finished">
+          <div id="when-finished" data-mail="{{ mail_on|yesno:'1,' }}" data-by-email="{{ by_email|yesno:'1,' }}" data-attach-mb="{{ attach_mb }}">
             <p class="muted small m0 mb6">When the recording is finished:</p>
             <label class="row">
               <input type="checkbox" id="record-memo"{% if not memo_offered %} disabled{% endif %}>
               <b>Automatically write and include the <span class="product-word">memo</span></b>
             </label>
             {% if not memo_offered %}
-              <p class="muted small" style="margin: 0 0 0 24px">The AI assistant is off, so nothing can be written automatically. Ask IT.</p>
+              <p class="muted small under-tick">The AI assistant is off, so nothing can be written automatically. Ask IT.</p>
+            {% endif %}
+            {% comment %}
+              Then send it to (v1.264.0): a colleague named before Record.
+              The words under it are what Send to says before a person
+              confirms, read here instead, and they follow what the office's
+              mail will carry. The name is checked when Record is pressed,
+              before the microphone is asked for.
+            {% endcomment %}
+            <label class="row wrap gap8 mt6">
+              <input type="checkbox" id="record-send"{% if not colleagues %} disabled{% endif %}>
+              <b>Then send it to</b>
+              <input type="text" id="record-send-who" maxlength="80" list="record-colleagues" class="w15" placeholder="A colleague's name" aria-label="A colleague's name or username"{% if not colleagues %} disabled{% endif %}>
+            </label>
+            <datalist id="record-colleagues">
+              {% for one in colleagues %}<option value="{{ one.username }}" label="{{ one.label }}"></option>{% endfor %}
+            </datalist>
+            {% if colleagues %}
+              <p class="muted small under-tick" id="record-send-words"></p>
+            {% else %}
+              <p class="muted small under-tick">Nobody can be sent a recording yet. A colleague appears here once they have signed in to the app.</p>
             {% endif %}
           </div>
         {% endif %}
@@ -182,6 +202,7 @@
       <div class="row">
         <button type="button" class="btn" id="pause">Pause</button>
         <span class="grow"></span>
+        <button type="button" class="btn ghost" id="stop-only" hidden>Stop, do not send</button>
         <button type="button" class="btn primary" id="stop">Stop</button>
       </div>
     </section>
@@ -191,8 +212,11 @@
         <b class="grow" id="after-title"></b>
         <span class="pill warn" id="after-pill">Transcribing</span>
       </div>
+      <p id="after-leave" hidden>Stopped, and safe on the office's server. <b>You can leave this page now.</b></p>
       <p id="after-line">Sending the last piece.</p>
       <p class="muted small" id="after-memo" hidden></p>
+      <p class="muted small" id="after-send" hidden></p>
+      <p class="muted small" id="after-fail" hidden></p>
       <p class="problem" id="after-problem" hidden></p>
       <div class="row">
         <a class="btn primary" id="open-viewer" hidden>Open the transcript</a>

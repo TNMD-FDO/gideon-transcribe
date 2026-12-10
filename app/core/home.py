@@ -558,6 +558,9 @@ def home(request: HttpRequest) -> HttpResponse:
             "session": session,
             "keep_line": keep_line(),
             "recorded_here": recorded_here,
+            # Recordings that were to go to a colleague by themselves and
+            # did not (v1.264.0): said here, since the person had left.
+            "not_sent": dictation.not_sent(user),
             "cases_on": cases_on,
             "cases_rows": rows,
             "cases_line": pages._cases_line(user) if cases_on else "",

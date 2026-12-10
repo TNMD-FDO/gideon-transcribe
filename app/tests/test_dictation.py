@@ -384,6 +384,266 @@ def test_no_automatic_memo_without_the_tick_a_case_or_the_assistant(
     assert not Summary.objects.filter(recording=waiting).exists()
 
 
+# Then send it to (v1.264.0) -----------------------------------------------------
+
+
+def started(client, **wanted):
+    """A recording begun from the New recording page, as Record begins it."""
+    answer = client.post(
+        reverse("record-start"),
+        json.dumps({"dictation": True, **wanted}),
+        "application/json",
+    )
+    assert answer.status_code == 200, answer.content
+    return Recording.objects.get(pk=answer.json()["id"])
+
+
+def stopped(client, recording, **told):
+    """Stop pressed on the page: the end, as the page tells it."""
+    answer = client.post(
+        reverse("record-ended", args=[recording.pk]),
+        json.dumps({"how": "stop", "seconds": 12, **told}),
+        "application/json",
+    )
+    assert answer.status_code == 200, answer.content
+
+
+def transcribed(recording):
+    """The transcript has landed, as the worker would find the recording."""
+    Recording.objects.filter(pk=recording.pk).update(
+        media_state=MediaState.READY, duration_seconds=12
+    )
+    transcript = Transcript.objects.create(recording_id=recording.pk, language="en")
+    Segment.objects.create(
+        transcript=transcript, start=0, end=5, text="Dear colleague", speaker="A"
+    )
+    return Recording.objects.get(pk=recording.pk)
+
+
+def test_then_send_it_to_sends_once_the_memo_is_written(
+    ana, ben, client, quiet_tasks, monkeypatch
+):
+    """The attorney's way: name the colleague, Record, Stop and send, leave."""
+    import inspect
+
+    from core import queue
+
+    monkeypatch.setenv("SMTP_HOST", "relay.example")
+    monkeypatch.setenv("MAIL_FROM", "transcribe@example.org")
+    signed_in(client, ana)
+    # The tick, the field and the colleagues are on the page, not ticked.
+    page = client.get(reverse("record-new")).content.decode()
+    assert '<input type="checkbox" id="record-send">' in page
+    assert "<b>Then send it to</b>" in page
+    assert '<option value="ben" label="Ben Cole (ben)"></option>' in page
+    assert 'id="stop-only" hidden>Stop, do not send</button>' in page
+    assert "<b>You can leave this page now.</b>" in page
+
+    # The name is settled before anything is recorded.
+    said = client.post(
+        reverse("record-colleague"), json.dumps({"who": "Ben Cole"}), "application/json"
+    )
+    assert said.status_code == 200 and said.json()["username"] == "ben"
+    for who in ("nobody at all", "ana", ""):
+        refused = client.post(
+            reverse("record-colleague"), json.dumps({"who": who}), "application/json"
+        )
+        assert refused.status_code == 400 and refused.json()["why"]
+    refused = client.post(
+        reverse("record-start"),
+        json.dumps({"dictation": True, "send_to": "nobody at all"}),
+        "application/json",
+    )
+    assert refused.status_code == 400 and not Recording.objects.exists()
+
+    recording = started(client, memo=True, send_to="ben")
+    assert recording.send_to == ben and recording.memo_wanted is True
+    assert rows("Live recording started").get().details["send_to"] == "ben"
+    stopped(client, recording)
+    # Waiting: the row names who and when, and offers the way out.
+    page = client.get(reverse("recordings") + f"?new={recording.pk}").content.decode()
+    assert "Ben Cole, as soon as the memo is written" in page
+    assert ">Do not send</button>" in page
+    assert "The memo is written automatically and then sent to Ben Cole" in page
+    assert "nobody yet" not in page
+    state = client.get(reverse("dictation-state", args=[recording.pk])).json()
+    assert state["sending"] == "waiting"
+
+    # The transcript lands: the memo is asked for, and nothing goes yet.
+    recording = transcribed(recording)
+    assert dictation.on_transcript(recording) is True
+    summary = Summary.objects.get(recording=recording)
+    assert not DictationShare.objects.exists() and quiet_tasks["mail"] == []
+    # Still being written: nothing goes.
+    dictation.after_memo(summary.pk)
+    assert not DictationShare.objects.exists()
+
+    # Written: it goes, once, in the person's own name, marked as automatic.
+    summary.state = "done"
+    summary.text = "Dear colleague."
+    summary.save()
+    dictation.after_memo(summary.pk)
+    dictation.after_memo(summary.pk)
+    share = DictationShare.objects.get(recording=recording)
+    assert share.person == ben and share.sent_by == ana and share.automatic is True
+    row = rows("Dictation sent").get()
+    assert row.actor_username == "ana" and row.details["automatic"] is True
+    assert row.details["recipient"] == "ben"
+    assert len(quiet_tasks["mail"]) == 1
+    assert quiet_tasks["mail"][0]["to_address"] == "ben@example.org"
+    recording = Recording.objects.get(pk=recording.pk)
+    assert recording.send_to is None and dictation.sending(recording) is None
+    page = client.get(reverse("recordings") + f"?new={recording.pk}").content.decode()
+    assert '<span class="muted">(sent by itself)</span>' in page
+    assert "Recorded and sent to Ben Cole." in page
+    assert ">Take back</button>" in page and ">Do not send</button>" not in page
+    assert "was not sent" not in client.get(reverse("home")).content.decode()
+    # Ben has it; Take back takes it away again.
+    signed_in(client, ben)
+    assert recording.title in client.get(reverse("recordings")).content.decode()
+    signed_in(client, ana)
+    client.post(
+        reverse("dictation-take-back", args=[recording.pk]), {"share": share.pk}
+    )
+    assert not DictationShare.objects.exists()
+
+    # The task that writes a summary runs the sending whatever its end, and
+    # a transcript that fails is told to the same rules.
+    assert "dictation.after_memo(summary_id)" in inspect.getsource(tasks)
+    assert "dictation.transcript_failed(job.recording)" in inspect.getsource(queue.fail)
+
+
+def test_without_the_memo_it_goes_as_the_transcript_lands(
+    ana, ben, client, quiet_tasks
+):
+    signed_in(client, ana)
+    recording = started(client, send_to="Ben Cole")
+    assert recording.send_to == ben and recording.memo_wanted is False
+    stopped(client, recording)
+    page = client.get(reverse("recordings")).content.decode()
+    assert "Ben Cole, as soon as the transcript is ready" in page
+    recording = transcribed(recording)
+    assert dictation.on_transcript(recording) is False  # no memo was asked for
+    share = DictationShare.objects.get(recording=recording)
+    assert share.person == ben and share.automatic is True
+    assert not Summary.objects.exists()
+    # A Process again brings the transcript back, and sends nothing more.
+    DictationShare.objects.all().delete()
+    dictation.on_transcript(Recording.objects.get(pk=recording.pk))
+    assert not DictationShare.objects.exists()
+
+
+def test_nothing_is_sent_unless_everything_is_there_and_the_person_said_so(
+    ana, ben, client, quiet_tasks
+):
+    signed_in(client, ana)
+
+    def nothing_went(recording, why):
+        recording = Recording.objects.get(pk=recording.pk)
+        assert not DictationShare.objects.filter(recording=recording).exists()
+        assert quiet_tasks["mail"] == []
+        standing = dictation.sending(recording)
+        assert standing == {"state": "not_sent", "name": "Ben Cole", "why": why}
+        return recording
+
+    # Stop, do not send: it stays with the person, and nothing is said.
+    held = started(client, send_to="ben")
+    stopped(client, held, hold=True)
+    held = transcribed(held)
+    assert held.send_to is None
+    dictation.on_transcript(held)
+    assert not DictationShare.objects.exists()
+    assert dictation.not_sent(ana) == []
+
+    # The page closed while recording: only the person's own press sends.
+    closed = started(client, send_to="ben", title="Closed early")
+    Recording.objects.filter(pk=closed.pk).update(media_state=MediaState.READY)
+    live.ended(Recording.objects.get(pk=closed.pk), how="closed")
+    dictation.on_transcript(transcribed(closed))
+    closed = nothing_went(closed, dictation.ENDED_WITHOUT_THE_PRESS)
+    # Home says so, since the person had left; the row says so too.
+    home = client.get(reverse("home")).content.decode()
+    assert "The recording <b>Closed early</b> was not sent to Ben Cole." in home
+    assert dictation.ENDED_WITHOUT_THE_PRESS in home
+    page = client.get(reverse("recordings")).content.decode()
+    assert "Not sent to Ben Cole. " + dictation.ENDED_WITHOUT_THE_PRESS in page
+    # Got it: seen to, and nothing more is said or sent.
+    assert client.post(reverse("dictation-hold", args=[closed.pk])).status_code == 200
+    assert "was not sent" not in client.get(reverse("home")).content.decode()
+    assert dictation.sending(Recording.objects.get(pk=closed.pk)) is None
+
+    # The memo cannot be written: nothing goes, not even the recording.
+    failed = started(client, memo=True, send_to="ben")
+    stopped(client, failed)
+    failed = transcribed(failed)
+    dictation.on_transcript(failed)
+    summary = Summary.objects.get(recording=failed)
+    summary.state = "failed"
+    summary.save()
+    dictation.after_memo(summary.pk)
+    failed = nothing_went(failed, "The memo could not be written, so nothing was sent.")
+    # Written by hand afterwards, it still does not go by itself.
+    again = dictation.write_memo(failed, ana)
+    again.state = "done"
+    again.text = "Dear colleague."
+    again.save()
+    dictation.after_memo(again.pk)
+    nothing_went(failed, "The memo could not be written, so nothing was sent.")
+    # Sending it by hand settles it.
+    dictation.send(failed, ben, ana)
+    assert dictation.sending(Recording.objects.get(pk=failed.pk)) is None
+    assert DictationShare.objects.get(recording=failed).automatic is False
+    quiet_tasks["mail"].clear()
+    DictationShare.objects.all().delete()
+
+    # The transcript cannot be made.
+    lost = started(client, send_to="ben")
+    stopped(client, lost)
+    dictation.transcript_failed(Recording.objects.get(pk=lost.pk))
+    nothing_went(lost, dictation.TRANSCRIPT_NOT_MADE)
+    dictation.hold(Recording.objects.get(pk=lost.pk))
+
+    # Do not send, pressed on the row while it waits.
+    waiting = started(client, send_to="ben")
+    stopped(client, waiting)
+    client.post(reverse("dictation-hold", args=[waiting.pk]))
+    dictation.on_transcript(transcribed(waiting))
+    assert not DictationShare.objects.exists()
+
+    # The colleague can no longer be sent recordings by the time it is ready.
+    gone = started(client, send_to="ben")
+    stopped(client, gone)
+    # Another person's recording cannot be held from here.
+    signed_in(client, ben)
+    assert client.post(reverse("dictation-hold", args=[gone.pk])).status_code == 404
+    signed_in(client, ana)
+    ben.deactivated_at = timezone.now()
+    ben.save()
+    dictation.on_transcript(transcribed(gone))
+    nothing_went(gone, "Ben Cole can no longer be sent recordings.")
+
+
+def test_send_by_itself_is_only_for_a_recording_kept_on_its_own(ana, ben, client):
+    from core import cases
+
+    signed_in(client, ana)
+    case = cases.create(ana, "Practice matter")
+    in_case = client.get(reverse("record-new") + f"?case={case.pk}").content.decode()
+    assert "Then send it to" not in in_case
+    answer = client.post(
+        reverse("record-start"),
+        json.dumps({"case": str(case.pk), "send_to": "ben"}),
+        "application/json",
+    )
+    assert answer.status_code == 200, answer.content
+    assert Recording.objects.get(pk=answer.json()["id"]).send_to is None
+    # With nobody to send to, the tick is greyed and says why.
+    ben.delete()
+    page = client.get(reverse("record-new")).content.decode()
+    assert '<input type="checkbox" id="record-send" disabled>' in page
+    assert "Nobody can be sent a recording yet." in page
+
+
 def test_the_memo_is_one_click_with_the_shipped_template(ana, client, quiet_tasks):
     recording = a_dictation(ana)
     template = dictation.memo_template()

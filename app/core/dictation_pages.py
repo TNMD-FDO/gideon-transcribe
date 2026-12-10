@@ -104,6 +104,8 @@ def _row(recording: Recording, viewer, mine: bool) -> dict:
         "mine": mine,
         "style": _style_name(recording),
         "product": dictation.product_of(recording),
+        # "Then send it to" (v1.264.0): waiting to go, or why it did not.
+        "sending": dictation.sending(recording) if mine else None,
         # "Automatically write and include the memo" (v1.263.0): the tick
         # the recording was made with, and whether the one memo or summary
         # it has came from it.
@@ -146,9 +148,9 @@ def tab_context(request) -> dict:
         "mine": mine,
         "in_a_case": in_a_case,
         "received": received,
-        # Whether the one just made has its memo or summary coming by itself.
-        "new_memo_wanted": bool(just_made and just_made["memo_wanted"]),
-        "new_product": just_made["product"] if just_made else "",
+        # What the line over the one just made says: what is still to come
+        # by itself, and what is left for the person to do.
+        "new_line": _just_recorded(just_made) if just_made else "",
         # The recording just made, marked on top so the person finds it; one
         # made straight into a case opens the line that lists it.
         "new_id": new_id,
@@ -160,6 +162,39 @@ def tab_context(request) -> dict:
             else dictation.SEND_WORDS
         ),
     }
+
+
+def _just_recorded(row: dict) -> str:
+    """The line over a recording just made (v1.263.0, v1.264.0)."""
+    product = row["product"]
+    standing = row["sending"]
+    gone = [share for share in row["sent_to"] if share.automatic]
+    if standing and standing["state"] == "not_sent":
+        return f"Recorded, but not sent to {standing['name']}. {standing['why']}"
+    if standing:
+        if row["memo_wanted"]:
+            what = f"The {product} is written automatically and then sent"
+        else:
+            what = "It is sent"
+        return (
+            f"Recorded. {what} to {standing['name']}, {standing['why']}. There is "
+            "nothing more to press; Do not send is beside their name."
+        )
+    if gone:
+        return (
+            f"Recorded and sent to {gone[0].person.shown_name}. Take back is "
+            "beside their name."
+        )
+    if row["memo_wanted"]:
+        return (
+            f"Recorded. The {product} is written automatically and will be here "
+            "when it is ready. Press play to check it is the right recording, "
+            "then Send to a colleague."
+        )
+    return (
+        "Recorded. Press play to check it is the right one, then Write the memo "
+        "or summary and Send to a colleague."
+    )
 
 
 @login_required
@@ -205,6 +240,8 @@ def state(request: HttpRequest, recording_id) -> JsonResponse:
             **line,
             "memo": memo_state,
             "memo_id": memo_id,
+            # Whether it is still waiting to go by itself (v1.264.0).
+            "sending": (dictation.sending(recording) or {}).get("state", ""),
             "memo_expectation": _memo_expectation(recording),
             "viewer": reverse("viewer", args=[recording.pk]),
         }
@@ -259,6 +296,17 @@ def send(request: HttpRequest, recording_id) -> JsonResponse:
             },
         }
     )
+
+
+@login_required
+@require_POST
+def hold(request: HttpRequest, recording_id) -> JsonResponse:
+    """Do not send it after all, or the person has seen that it was not sent
+    (v1.264.0): nothing more is sent by itself for this recording."""
+    _on_or_404()
+    recording = _my_dictation(request, recording_id)
+    dictation.hold(recording)
+    return JsonResponse({"ok": True})
 
 
 @login_required
