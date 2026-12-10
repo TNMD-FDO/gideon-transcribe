@@ -39,11 +39,12 @@ SPEED_WINDOW = 20
 # The three styles the New recording page offers, each a preset: the
 # Recording type it takes, whether Speakers are told apart, whether the
 # computer's sound is recorded, and the word the row's button uses for the
-# product. A recording made from a Case page takes a style too.
+# product. A recording made from a Case page takes a style too. The line
+# under each name is the maintainer's own wording (v1.262.0).
 STYLES = {
     "dictation": {
         "name": "Dictation",
-        "line": "Just you. The product is the memo, written out as you dictated it.",
+        "line": "Dictation from this computer.",
         "type": "Dictation",
         "diarize": False,
         "computer": False,
@@ -51,10 +52,7 @@ STYLES = {
     },
     "meeting": {
         "name": "Meeting or interview in the room",
-        "line": (
-            "The microphone hears everyone. Tap who is talking and the transcript "
-            "names them; an Interview summary is one click away."
-        ),
+        "line": "Record several people in the same room.",
         "type": "Interview",
         "diarize": True,
         "computer": False,
@@ -63,8 +61,8 @@ STYLES = {
     "call": {
         "name": "Call or meeting on this computer",
         "line": (
-            "Zoom, Teams, a softphone, a jail call played here. The far side "
-            "becomes its own side of the transcript; a summary is one click away."
+            "Records a virtual meeting from platforms such as Teams, Zoom, or any "
+            "other virtual meeting occurring on this computer."
         ),
         "type": "Meeting",
         # The two Sides are the two speakers. Telling voices apart within a

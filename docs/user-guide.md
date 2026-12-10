@@ -449,11 +449,15 @@ Days while the office has cases turned off do not count against any case.
 
 ## Recording at your desk
 
-When your office has it on, **Record now** is at the top of the rail on every page. It opens the New recording page, which asks one question, what are you recording:
+When your office has it on, **Record now** is at the top of the rail on every page. It opens the New recording page.
 
-- **Dictation.** Just you. The product is the memo, written out as you dictated it.
-- **Meeting or interview in the room.** The microphone hears everyone; the people expected are buttons, and you tap who is talking so the transcript names them. The product is the transcript, with an Interview summary one click away.
-- **Call or meeting on this computer.** Zoom, Teams, a softphone, a jail call played here. The browser asks to share the screen's sound (choose the whole screen and tick Share system audio); the far side becomes its own side of the transcript. The product is the transcript, with a Meeting summary one click away.
+Across the top of that page is a notice: **Record Responsibly**. The app does not tell anyone that a recording is in progress: there is no tone and no announcement, in the room or on a call. Whether the people you are recording must agree, and how, is for you to know and follow: your office's policies and the laws on consent that apply. The app does not ask and does not check.
+
+The page asks one question, what are you recording:
+
+- **Dictation.** Dictation from this computer: just you. The product is the memo, written out as you dictated it.
+- **Meeting or interview in the room.** Several people in the same room. The microphone hears everyone; the people expected are buttons, and you tap who is talking so the transcript names them. The product is the transcript, with an Interview summary one click away.
+- **Call or meeting on this computer.** A virtual meeting on Teams, Zoom or any other platform, or any call played on this computer. The browser asks to share the screen's sound (choose the whole screen and tick Share system audio); the far side becomes its own side of the transcript. The product is the transcript, with a Meeting summary one click away.
 
 Under the cards is the **Microphone** box. It names the microphone the recording will use and shows its level: say a few words and the bar should move. If it does not, pick another microphone from the list, or check Windows Sound settings; after a Remote Desktop session Windows can be left on "Remote Audio", which carries no sound at the machine itself, and the page says so when it sees that name. Your choice is remembered on that computer. If nothing reaches the app in the first seconds of a recording, the page says so too, and the recording carries on while you check.
 

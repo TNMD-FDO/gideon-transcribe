@@ -192,6 +192,46 @@ def test_the_new_recording_page_asks_one_question(ana, client):
     assert page.count('name="style"') == 3 and ">My recordings</a>" in page
 
 
+def test_the_new_recording_page_carries_the_notice_and_plain_words(ana, client):
+    """v1.262.0: the notice on top, the styles said simply, two lines gone."""
+    from pathlib import Path
+
+    from core import cases
+
+    signed_in(client, ana)
+    page = client.get(reverse("record-new")).content.decode()
+    notice = (
+        "<b>Record Responsibly:</b> This application does NOT notify users that "
+        "a recording is in progress. Please follow local policies and specific "
+        "laws that govern consent to record."
+    )
+    # Across the top: above the question, and so above every style.
+    assert 'id="record-notice"' in page and notice in page
+    assert page.index(notice) < page.index("What are you recording?")
+    for line in (
+        "Dictation from this computer.",
+        "Record several people in the same room.",
+        "Records a virtual meeting from platforms such as Teams, Zoom, or any "
+        "other virtual meeting occurring on this computer.",
+    ):
+        assert f'<span class="muted small">{line}</span>' in page
+    # The line under the styles and the line above Record are gone.
+    assert "Kept under Recorded here" not in page
+    assert "Nothing leaves the building" not in page
+    assert "stops by itself after" not in page
+    # From inside a case too: the same notice, and the case's own line stays.
+    case = cases.create(ana, "Practice matter")
+    page = client.get(reverse("record-new") + f"?case={case.pk}").content.decode()
+    assert notice in page and "Into the case <b>Practice matter</b>" in page
+    # After Stop, a recording kept on its own lands on My recordings, where
+    # "Just recorded" is; "/" has been Home since v1.86.0.
+    script = (
+        Path(__file__).resolve().parent.parent / "static" / "record.js"
+    ).read_text(encoding="utf-8")
+    assert '"/recordings?new=" + recording.id' in script
+    assert '"/?new="' not in script
+
+
 def test_the_styles_preset_the_type_the_sides_and_the_product(ana):
     meeting = live.start(ana, None, dictation=True, style="meeting")
     assert meeting.recording_type == "Interview" and meeting.diarize
@@ -284,6 +324,9 @@ def test_send_to_gives_one_colleague_that_dictation(
         "sent you a recording" in sent["subject"]
         and "attach_memo" not in sent["details"]
     )
+    # The link opens My recordings, where the words say it is, not Home
+    # (v1.262.0).
+    assert "Open it: " + mail.app_url("/recordings") + "\n" in sent["body"]
     # Ben sees it under Sent to you, reads it, and can do nothing more with it.
     signed_in(client, ben)
     page = client.get(reverse("recordings")).content.decode()

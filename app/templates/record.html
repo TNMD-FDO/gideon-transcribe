@@ -25,6 +25,15 @@
       <div class="line"><h1>New recording</h1></div>
     </header>
 
+    {% comment %}
+      The notice (v1.262.0), across the top from both doors and for every
+      style, in the maintainer's own words: the app records without telling
+      anyone in the room or on the call, so the person recording is told to
+      follow the rules on consent. The app still asks nothing and refuses
+      nothing. record.js takes it away once the recording has stopped.
+    {% endcomment %}
+    <p class="notice warn max44" id="record-notice"><b>Record Responsibly:</b> This application does NOT notify users that a recording is in progress. Please follow local policies and specific laws that govern consent to record.</p>
+
     <section id="before" class="stack max44">
       <p class="muted m0">What are you recording?</p>
       <div class="styles" role="radiogroup" aria-label="What are you recording">
@@ -39,8 +48,6 @@
 
       {% if chosen_case %}
         <p class="muted small">Into the case <b>{{ case_name }}</b>. It is kept there under the case's clock.</p>
-      {% else %}
-        <p class="muted small">Kept under Recorded here on My recordings, yours alone until you send it, for as long as the office keeps a case. You can add it to a case afterwards.</p>
       {% endif %}
 
       <div class="card stack">
@@ -124,9 +131,6 @@
           <p class="notice warn" id="mic-silent" hidden>No sound is reaching the app from this microphone. Choose another, or check it in Windows Sound settings.</p>
         </div>
 
-        <p class="muted small">
-          Sent to the office's server as it goes. Nothing leaves the building. The recording stops by itself after {{ longest_minutes }} minutes.
-        </p>
         <p class="problem" id="before-problem" hidden></p>
         <div class="row">
           <button type="button" class="btn primary big" id="start">{% icon "mic" %} Record</button>

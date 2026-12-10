@@ -76,7 +76,6 @@ def record(request: HttpRequest) -> HttpResponse:
             "types": cases.recording_types(),
             "languages": LANGUAGES,
             "longest_seconds": live.longest_seconds(),
-            "longest_minutes": live.longest_seconds() // 60,
         },
     )
 

@@ -67,7 +67,10 @@ def test_the_page_exists_only_under_its_setting(person, a_case, client):
     assert told.needs == "folder_management" and told.default is False
     settings_store.set_to("live_recording", True)
     page = client.get(new).content.decode()
-    assert "Ramirez" in page and 'id="start"' in page and "180 minutes" in page
+    assert "Ramirez" in page and 'id="start"' in page
+    # The longest recording still reaches the page's script, which stops the
+    # recording there; the line that told the person so came off in v1.262.0.
+    assert 'data-longest="10800"' in page and "180 minutes" not in page
     # The three styles, and Record beside Add recordings on the case page.
     for style in ("Dictation", "Meeting or interview in the room", "Call or meeting"):
         assert style in page

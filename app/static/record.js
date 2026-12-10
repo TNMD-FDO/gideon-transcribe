@@ -56,6 +56,10 @@
 
   function show(section) {
     [before, during, after].forEach(function (one) { one.hidden = one !== section; });
+    // The notice about consent stands while there is something to record
+    // (v1.262.0); once the recording has stopped it has said its piece.
+    var notice = document.getElementById("record-notice");
+    if (notice) { notice.hidden = section === after; }
   }
 
   function problem(where, text) {
@@ -693,7 +697,7 @@
             // A recording kept on its own lands on My recordings, on top,
             // with Play to check it and Send to beside it; a case's opens in
             // the viewer with the case at its side.
-            window.location = CASE ? said.viewer : "/?new=" + recording.id;
+            window.location = CASE ? said.viewer : "/recordings?new=" + recording.id;
           } else if (said.state === "failed") {
             pill.textContent = "Failed";
             pill.className = "pill danger";

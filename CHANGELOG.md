@@ -17,6 +17,44 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.262.0, 2026-12-10
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The New recording page says to record responsibly, in plainer words, and
+lands in the right place when you stop.
+
+- **A notice across the top.** The New recording page now opens with:
+  "Record Responsibly: This application does NOT notify users that a
+  recording is in progress. Please follow local policies and specific laws
+  that govern consent to record." It shows from Record now and from a
+  case's Record, whatever is being recorded, and goes once the recording
+  has stopped. There is nothing to tick; the app still asks for nothing
+  and refuses nothing.
+- **The three choices, said simply.** Dictation: "Dictation from this
+  computer." Meeting or interview in the room: "Record several people in
+  the same room." Call or meeting on this computer: "Records a virtual
+  meeting from platforms such as Teams, Zoom, or any other virtual meeting
+  occurring on this computer." What each one does has not changed.
+- **Two lines taken off the page.** The line under the choices about where
+  the recording is kept, and the line above Record about the server and
+  the longest recording. Nothing they described has changed: a recording
+  still ends by itself at the office's longest length (180 minutes as
+  shipped).
+- **After Stop, My recordings.** A recording made from Record now opened
+  Home when its transcript was ready. It opens My recordings again, with
+  the new recording on top marked "Just recorded", so it can be played and
+  sent from there.
+- **The Send to email's link.** The email a colleague gets says the
+  recording is under Sent to you on their My recordings page, but its link
+  opened Home. The link opens My recordings.
+
+The specification's Phase 3 said the app shows no warning about what to
+record; that line is amended at the maintainer's word.
+
 ## v1.261.3, 2026-12-09
 
 ```

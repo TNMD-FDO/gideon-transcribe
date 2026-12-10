@@ -1092,7 +1092,9 @@ def dictation_sent(recording, by, to_whom, attach_memo: bool = False) -> bool:
         name=to_whom.shown_name,
         by=by.shown_name,
         title=recording.title,
-        link=app_url("/"),
+        # My recordings, where the words say it is; "/" has been Home since
+        # v1.86.0 (mended in v1.262.0).
+        link=app_url("/recordings"),
     )
     return send_to_person(
         DICTATION,
