@@ -3411,10 +3411,16 @@ def get(key: str):
     elif known.kind == TOGGLE:
         value = known.default if stored.value is None else bool(stored.value)
     else:
-        value = stored.text
+        # One applied from a browser before v1.266.1 was stored with CRLF.
+        value = unix_lines(stored.text)
     if kept is not None:
         kept[key] = value
     return value
+
+
+def unix_lines(text: str) -> str:
+    """The text with every line ended LF, however it arrived."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 _request = threading.local()
@@ -3537,7 +3543,10 @@ def check(key: str, value):
             )
         return wanted
 
-    text = str(value)
+    # A browser sends a text box's lines ended CRLF, whatever they were
+    # when the page was drawn (v1.266.1). Kept as LF, so a list nobody
+    # touched is not read back as a change.
+    text = unix_lines(str(value))
     if key == "units":
         from core import units
 

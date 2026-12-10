@@ -17,6 +17,30 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.266.1, 2026-12-10
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Panel's tray no longer lists a setting nobody changed.
+
+- **What went wrong.** On a Panel settings page that has a list in a text
+  box (Recording types and Speaker roles on the Cases page, and the lists
+  and templates on other pages), pressing "Put changes in the tray" could
+  put those lists in the tray as changed although nobody had touched
+  them. Changing one number on the Cases page showed "3 changes waiting".
+- **Why.** A browser sends the lines of a text box with a different
+  line ending from the one the app keeps. The app compared the two letter
+  for letter and saw a difference that is not there on the page.
+- **Now.** The app keeps one kind of line ending and compares like with
+  like, so only what was changed goes in the tray. A list that was
+  applied the old way is read the same, so it no longer shows as "changed
+  from default" when it is the default.
+- **Nothing was lost.** Applying one of those lists before this mend
+  changed nothing a person could see.
+
 ## v1.266.0, 2026-12-10
 
 ```
