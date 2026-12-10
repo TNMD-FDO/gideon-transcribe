@@ -101,6 +101,7 @@ def start(
     dictation: bool = False,
     style: str = "",
     diarize: bool | None = None,
+    memo: bool = False,
     request=None,
 ) -> Recording:
     """Make the Recording a Live recording will become, before a byte arrives.
@@ -143,6 +144,12 @@ def start(
         f"{recording_type or 'Recording'} {when:%d %b %Y %H:%M}"
     )
     sources = ["microphone", "computer"] if with_computer else ["microphone"]
+    # The memo written automatically (v1.263.0): only for a recording kept
+    # on its own, where Write the memo is, and only while one can be written.
+    if memo:
+        from core import dictation as _dictation
+
+        memo = bool(dictation) and case is None and _dictation.memo_offered()
     batch = Batch.objects.create(user=user, is_live=True)
     recording = Recording.objects.create(
         batch=batch,
@@ -158,6 +165,7 @@ def start(
         preprocessing="standard",
         is_dictation=bool(dictation),
         last_used=when if dictation else None,
+        memo_wanted=bool(memo),
         live={
             "started": when.isoformat(),
             "style": style if style in STYLES else ("dictation" if dictation else ""),
@@ -182,6 +190,7 @@ def start(
         sources=sources,
         language=language or "auto",
         translate=bool(translate),
+        memo=bool(memo),
     )
     if case is not None:
         cases.note_activity(case, by=user)

@@ -6,17 +6,21 @@
 # change; the reverse does nothing, since the full shape is what a new answer
 # is saved with.
 
-from django.db import migrations
+from django.db import migrations, transaction
 
 
 def mend(apps, schema_editor):
     # The app's own code, with the live models: this is the last migration,
     # so the tables are as the code expects. A failure in one answer is
     # logged and the rest go on; the migration never fails the upgrade.
+    # Inside a savepoint since v1.263.0, as the later catch-ups are: a
+    # failure here must not break the transaction the migration runs in
+    # (see 0106).
     try:
         from core import case_chat
 
-        case_chat.mend_bare_times()
+        with transaction.atomic():
+            case_chat.mend_bare_times()
     except Exception:  # noqa: BLE001 - the catch-up is a courtesy, not the schema
         import logging
 

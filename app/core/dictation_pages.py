@@ -104,6 +104,15 @@ def _row(recording: Recording, viewer, mine: bool) -> dict:
         "mine": mine,
         "style": _style_name(recording),
         "product": dictation.product_of(recording),
+        # "Automatically write and include the memo" (v1.263.0): the tick
+        # the recording was made with, and whether the one memo or summary
+        # it has came from it.
+        "memo_wanted": recording.memo_wanted,
+        "memo_automatic": (
+            dictation.written_automatically(recording)
+            if recording.memo_wanted and memo_state != "none"
+            else False
+        ),
     }
 
 
@@ -132,10 +141,14 @@ def tab_context(request) -> dict:
         for share in dictation.sent_to(request.user)
         if cases.reachable(share.recording)
     ]
+    just_made = next((row for row in rows if str(row["recording"].pk) == new_id), None)
     return {
         "mine": mine,
         "in_a_case": in_a_case,
         "received": received,
+        # Whether the one just made has its memo or summary coming by itself.
+        "new_memo_wanted": bool(just_made and just_made["memo_wanted"]),
+        "new_product": just_made["product"] if just_made else "",
         # The recording just made, marked on top so the person finds it; one
         # made straight into a case opens the line that lists it.
         "new_id": new_id,

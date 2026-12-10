@@ -261,6 +261,129 @@ def test_the_styles_preset_the_type_the_sides_and_the_product(ana):
 # The memo ---------------------------------------------------------------------------
 
 
+def test_the_memo_is_written_automatically_when_ticked_before_record(
+    ana, client, quiet_tasks
+):
+    """v1.263.0: "Automatically write and include the memo"."""
+    import inspect
+
+    from core import cases, queue
+
+    signed_in(client, ana)
+    # The tick is on the New recording page from Record now, not ticked.
+    page = client.get(reverse("record-new")).content.decode()
+    assert "When the recording is finished:" in page
+    assert '<input type="checkbox" id="record-memo">' in page
+    assert (
+        "<b>Automatically write and include the "
+        '<span class="product-word">memo</span></b>' in page
+    )
+    assert page.count('data-product="memo"') == 1
+    assert page.count('data-product="summary"') == 2
+    # Not from inside a case, where Write the memo is not.
+    case = cases.create(ana, "Practice matter")
+    in_case = client.get(reverse("record-new") + f"?case={case.pk}").content.decode()
+    assert "When the recording is finished:" not in in_case
+
+    # Ticked: the recording remembers it, and its row says so.
+    answer = client.post(
+        reverse("record-start"),
+        json.dumps({"dictation": True, "memo": True}),
+        "application/json",
+    )
+    assert answer.status_code == 200, answer.content
+    recording = Recording.objects.get(pk=answer.json()["id"])
+    assert recording.memo_wanted is True
+    assert rows("Live recording started").get().details["memo"] is True
+    page = client.get(reverse("recordings") + f"?new={recording.pk}").content.decode()
+    assert "automatically, after the transcript" in page
+    assert "The memo is written automatically and will be here" in page
+
+    # Nothing before the transcript; with it, one memo, asked as the press
+    # asks: the person's own, the Dictation memo template, Detailed.
+    assert dictation.on_transcript(recording) is False
+    assert quiet_tasks["summaries"] == []
+    recording.media_state = MediaState.READY
+    recording.save()
+    transcript = Transcript.objects.create(recording=recording, language="en")
+    Segment.objects.create(
+        transcript=transcript, start=0, end=5, text="Dear colleague", speaker="A"
+    )
+    recording = Recording.objects.get(pk=recording.pk)
+    assert dictation.on_transcript(recording) is True
+    summary = Summary.objects.get(recording=recording)
+    assert summary.asked_by == ana and summary.template.key == "dictation"
+    assert summary.length == "detailed"
+    assert quiet_tasks["summaries"] == [{"summary_id": str(summary.pk)}]
+    page = client.get(reverse("recordings")).content.decode()
+    assert '<span class="pill warn">Writing</span>' in page
+    assert '<div class="small muted">automatically</div>' in page
+    # Never twice: a Process again brings the transcript back, not a memo.
+    assert dictation.on_transcript(recording) is False
+    assert Summary.objects.filter(recording=recording).count() == 1
+    # Written: the row says how it came.
+    summary.state = "done"
+    summary.text = "Dear colleague."
+    summary.save()
+    page = client.get(reverse("recordings")).content.decode()
+    assert "Open the memo</a>" in page
+    assert '<div class="small muted">written automatically</div>' in page
+    # A second one, asked for by hand, is nobody's automatic memo.
+    dictation.write_memo(recording, ana)
+    assert dictation.written_automatically(recording) is False
+
+    # The hook runs as the transcript is stored, and cannot cost it.
+    merge = inspect.getsource(queue.merge)
+    assert "dictation.on_transcript(job.recording)" in merge
+    assert merge.index("summaries_tonight.on_transcript") < merge.index(
+        "dictation.on_transcript"
+    )
+
+
+def test_no_automatic_memo_without_the_tick_a_case_or_the_assistant(
+    ana, client, quiet_tasks
+):
+    from core import cases
+
+    # Not ticked: as before, the button waits for a press.
+    plain = a_dictation(ana)
+    assert plain.memo_wanted is False and dictation.on_transcript(plain) is False
+    # A recording made into a case never carries it.
+    case = cases.create(ana, "Practice matter")
+    into_case = live.start(ana, case, memo=True)
+    assert into_case.memo_wanted is False
+    # A meeting kept on its own gets its summary the same way.
+    meeting = live.start(ana, None, dictation=True, style="meeting", memo=True)
+    assert meeting.memo_wanted is True
+    transcript = Transcript.objects.create(recording=meeting, language="en")
+    Segment.objects.create(
+        transcript=transcript, start=0, end=5, text="Good morning", speaker="A"
+    )
+    meeting = Recording.objects.get(pk=meeting.pk)
+    assert dictation.on_transcript(meeting) is True
+    summary = Summary.objects.get(recording=meeting)
+    assert summary.template.key == "interview" and summary.length == "standard"
+
+    # With the assistant's summaries off the tick is greyed, with the reason,
+    # a recording started then does not carry it, and one that did is left
+    # with its button.
+    waiting = live.start(ana, None, dictation=True, memo=True)
+    settings_store.set_to("summary_available", False)
+    assert dictation.memo_offered() is False
+    signed_in(client, ana)
+    page = client.get(reverse("record-new")).content.decode()
+    assert '<input type="checkbox" id="record-memo" disabled>' in page
+    assert "The AI assistant is off, so nothing can be written automatically." in page
+    assert live.start(ana, None, dictation=True, memo=True).memo_wanted is False
+    transcript = Transcript.objects.create(recording=waiting, language="en")
+    Segment.objects.create(
+        transcript=transcript, start=0, end=5, text="Dear colleague", speaker="A"
+    )
+    waiting = Recording.objects.get(pk=waiting.pk)
+    assert dictation.on_transcript(waiting) is False
+    assert not Summary.objects.filter(recording=waiting).exists()
+
+
 def test_the_memo_is_one_click_with_the_shipped_template(ana, client, quiet_tasks):
     recording = a_dictation(ana)
     template = dictation.memo_template()

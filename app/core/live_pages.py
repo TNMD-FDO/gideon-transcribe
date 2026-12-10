@@ -76,6 +76,10 @@ def record(request: HttpRequest) -> HttpResponse:
             "types": cases.recording_types(),
             "languages": LANGUAGES,
             "longest_seconds": live.longest_seconds(),
+            # "Automatically write and include the memo" (v1.263.0): offered
+            # where Write the memo is, greyed with the reason when the office
+            # has the assistant's summaries off.
+            "memo_offered": dictation.memo_offered(),
         },
     )
 
@@ -112,6 +116,7 @@ def start(request: HttpRequest) -> JsonResponse:
             dictation=is_dictation,
             style=str(wanted.get("style") or ""),
             diarize=(bool(wanted.get("diarize")) if "diarize" in wanted else None),
+            memo=bool(wanted.get("memo")),
             request=request,
         )
     except live.Refused as why:

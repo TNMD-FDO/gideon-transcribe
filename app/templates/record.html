@@ -39,7 +39,7 @@
       <div class="styles" role="radiogroup" aria-label="What are you recording">
         {% for key, style in styles %}
           <label class="style card{% if forloop.first %} on{% endif %}">
-            <input type="radio" name="style" value="{{ key }}"{% if forloop.first %} checked{% endif %}>
+            <input type="radio" name="style" value="{{ key }}" data-product="{{ style.product }}"{% if forloop.first %} checked{% endif %}>
             <b>{{ style.name }}</b>
             <span class="muted small">{{ style.line }}</span>
           </label>
@@ -131,9 +131,30 @@
           <p class="notice warn" id="mic-silent" hidden>No sound is reaching the app from this microphone. Choose another, or check it in Windows Sound settings.</p>
         </div>
 
+        {% comment %}
+          What happens by itself once the recording has stopped (v1.263.0):
+          the memo or summary, asked for as the transcript lands, for a
+          recording kept on its own, where Write the memo is. Not ticked
+          unless the person ticks it. Greyed with the reason while the office
+          has the assistant's summaries off.
+        {% endcomment %}
+        {% if not chosen_case %}
+          <div id="when-finished">
+            <p class="muted small m0 mb6">When the recording is finished:</p>
+            <label class="row">
+              <input type="checkbox" id="record-memo"{% if not memo_offered %} disabled{% endif %}>
+              <b>Automatically write and include the <span class="product-word">memo</span></b>
+            </label>
+            {% if not memo_offered %}
+              <p class="muted small" style="margin: 0 0 0 24px">The AI assistant is off, so nothing can be written automatically. Ask IT.</p>
+            {% endif %}
+          </div>
+        {% endif %}
+
         <p class="problem" id="before-problem" hidden></p>
         <div class="row">
           <button type="button" class="btn primary big" id="start">{% icon "mic" %} Record</button>
+          <span class="muted small" id="stop-says" hidden></span>
         </div>
       </div>
     </section>
@@ -155,6 +176,7 @@
         <input type="text" id="mark-word" maxlength="80" class="grow" placeholder="A word for the mark (optional), then Enter">
         <button type="button" class="btn small ghost" id="mark-done">Done</button>
       </div>
+      <p class="notice" id="during-after" hidden></p>
       <p class="muted small" id="during-line">Sent to the server as it goes. Leaving this page ends the recording with what has been sent.</p>
       <p class="problem" id="during-problem" hidden></p>
       <div class="row">
@@ -170,6 +192,7 @@
         <span class="pill warn" id="after-pill">Transcribing</span>
       </div>
       <p id="after-line">Sending the last piece.</p>
+      <p class="muted small" id="after-memo" hidden></p>
       <p class="problem" id="after-problem" hidden></p>
       <div class="row">
         <a class="btn primary" id="open-viewer" hidden>Open the transcript</a>

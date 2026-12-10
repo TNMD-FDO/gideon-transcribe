@@ -156,6 +156,44 @@ def product_of(recording: Recording) -> str:
     return live.STYLES.get(style, live.STYLES["dictation"])["product"]
 
 
+def memo_offered() -> bool:
+    """Whether a memo or summary can be asked for at all: the two settings.
+
+    The settings alone, never the engine's minute check: a tick made while
+    the engine is restarting is still a tick, and the writing waits its turn
+    as any Summary does.
+    """
+    return bool(settings_store.get("assistant_available")) and bool(
+        settings_store.get("summary_available")
+    )
+
+
+def written_automatically(recording: Recording) -> bool:
+    """Whether the one memo or summary there is came from the tick."""
+    return bool(recording.memo_wanted) and recording.summaries.count() == 1
+
+
+def on_transcript(recording: Recording) -> bool:
+    """The Transcript has landed on a recording whose person ticked
+    "Automatically write and include the memo" before Record (v1.263.0).
+
+    The memo or summary is asked for exactly as the press on My recordings
+    asks, in the person's name, once: a recording that already has one (a
+    Process again, a press that came first) is left alone. A refusal (the
+    assistant turned off meanwhile) leaves the row with its button.
+    """
+    if not recording.memo_wanted or not recording.is_dictation:
+        return False
+    if recording.summaries.exists():
+        return False
+    try:
+        write_memo(recording, recording.user)
+    except Refused as why:
+        log.info("no automatic memo for recording %s: %s", recording.pk, why)
+        return False
+    return True
+
+
 def write_memo(recording: Recording, by, request=None):
     """Ask for the product: a Memo for a dictation, a summary for the others.
 

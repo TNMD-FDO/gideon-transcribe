@@ -38,7 +38,29 @@
     // on for a meeting in the room, off for a dictation and for a call.
     var apart = document.getElementById("record-diarize");
     if (apart && !apart.dataset.touched) { apart.checked = which === "meeting"; }
+    // The word for what is written: a memo for a dictation, a summary for
+    // the other two (v1.263.0).
+    document.querySelectorAll(".product-word").forEach(function (word) { word.textContent = product(); });
+    sayWhatStopDoes();
   }
+  // "Automatically write and include the memo" (v1.263.0): the tick, the
+  // word for the style chosen, and the line that says what Stop will do.
+  var memoTick = document.getElementById("record-memo");
+  function product() {
+    var chosen = document.querySelector("input[name='style']:checked");
+    return (chosen && chosen.dataset.product) || "memo";
+  }
+  function memoWanted() { return !!(memoTick && memoTick.checked && !memoTick.disabled); }
+  function stopSays() {
+    return memoWanted() ? "the " + product() + " is written automatically, and waits for you on My recordings." : "";
+  }
+  function sayWhatStopDoes() {
+    var line = document.getElementById("stop-says");
+    if (!line) { return; }
+    line.textContent = memoWanted() ? "When you press Stop: " + stopSays() : "";
+    line.hidden = !memoWanted();
+  }
+  if (memoTick) { memoTick.addEventListener("change", sayWhatStopDoes); }
   var apartTick = document.getElementById("record-diarize");
   if (apartTick) { apartTick.addEventListener("change", function () { apartTick.dataset.touched = "1"; }); }
   document.querySelectorAll("input[name='style']").forEach(function (radio) {
@@ -361,7 +383,8 @@
           language: document.getElementById("record-language").value,
           translate: document.getElementById("record-translate").checked,
           with_computer: !!computer,
-          diarize: document.getElementById("record-diarize").checked
+          diarize: document.getElementById("record-diarize").checked,
+          memo: !caseId && memoWanted()
         });
       })
       .then(function (answer) {
@@ -369,7 +392,13 @@
           stopStream();
           throw new Error(answer.said.why || "The recording could not start.");
         }
-        recording = { id: answer.said.id, title: answer.said.title, filename: answer.said.filename, caseUrl: answer.said.case };
+        recording = { id: answer.said.id, title: answer.said.title, filename: answer.said.filename, caseUrl: answer.said.case, memo: !caseId && memoWanted(), product: product() };
+        // What Stop will do, said while recording too (v1.263.0).
+        var afterLine = document.getElementById("during-after");
+        if (afterLine) {
+          afterLine.textContent = recording.memo ? "When you stop: " + stopSays() : "";
+          afterLine.hidden = !recording.memo;
+        }
         LONGEST = answer.said.longest_seconds || LONGEST;
         begin();
       })
@@ -627,6 +656,11 @@
     recorder = null;
     document.getElementById("after-title").textContent = recording.title;
     document.getElementById("open-case").href = recording.caseUrl;
+    var memoLine = document.getElementById("after-memo");
+    if (memoLine) {
+      memoLine.textContent = recording.memo ? "Then the " + recording.product + " is written automatically. It will be on My recordings." : "";
+      memoLine.hidden = !recording.memo;
+    }
     show(after);
     finishMark();
     sendTheEnd({ how: how, pauses: pauses, seconds: Math.round(seconds * 10) / 10, computer_ended_at: computerEndedAt, taps: taps, marks: marks }, 0);

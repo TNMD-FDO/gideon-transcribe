@@ -18,7 +18,11 @@
     Kept for as long as the office keeps a case, counted from the last time each was opened. Yours until you send it to a colleague or add it to a case.
   </p>
     {% if new_id %}
-      <p class="notice" id="just-recorded">Recorded. Press play to check it is the right one, then Write the memo or summary and Send to a colleague.</p>
+      {% if new_memo_wanted %}
+        <p class="notice" id="just-recorded">Recorded. The {{ new_product }} is written automatically and will be here when it is ready. Press play to check it is the right recording, then Send to a colleague.</p>
+      {% else %}
+        <p class="notice" id="just-recorded">Recorded. Press play to check it is the right one, then Write the memo or summary and Send to a colleague.</p>
+      {% endif %}
     {% endif %}
     <audio id="row-player" preload="none" hidden></audio>
 
@@ -50,11 +54,15 @@
               <td class="memo-cell">
                 {% if row.memo_state == "done" %}
                   <a href="{% url 'viewer' row.recording.pk %}?panel=summary" class="btn small">Open the {{ row.product }}</a>
+                  {% if row.memo_automatic %}<div class="small muted">written automatically</div>{% endif %}
                 {% elif row.memo_state == "queued" or row.memo_state == "running" %}
                   <span class="pill warn">Writing</span>
+                  {% if row.memo_automatic %}<div class="small muted">automatically</div>{% endif %}
                 {% elif row.ready %}
                   <button type="button" class="btn small primary write-memo" data-recording="{{ row.recording.pk }}">Write the {{ row.product }}</button>
-                  {% if row.memo_state == "failed" %}<div class="small muted">The last try failed.</div>{% endif %}
+                  {% if row.memo_state == "failed" %}<div class="small muted">{% if row.memo_automatic %}It could not be written automatically.{% else %}The last try failed.{% endif %}</div>{% endif %}
+                {% elif row.memo_wanted %}
+                  <span class="muted small">automatically, after the transcript</span>
                 {% else %}
                   <span class="muted small">after the transcript</span>
                 {% endif %}

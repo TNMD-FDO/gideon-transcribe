@@ -17,6 +17,39 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.263.0, 2026-12-10
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A recording made from Record now can have its memo written automatically.
+
+- **A tick before Record.** The New recording page has a new part above
+  the Record button, "When the recording is finished:", with one tick:
+  **Automatically write and include the memo**. For a meeting or a call it
+  says summary. It is not ticked unless you tick it.
+- **What it does.** With the tick on, the memo is written as soon as the
+  transcript is ready, exactly as if you had gone to My recordings and
+  pressed Write the memo. There is nothing to come back and press.
+- **What you see.** The page says what Stop will do, beside Record and
+  while recording. On My recordings the row says the memo is being written
+  automatically, then "written automatically" under Open the memo.
+- **If it cannot be written.** The row says "It could not be written
+  automatically." beside the Write the memo button, to try again by hand.
+- **Where it is offered.** From Record now, for a recording kept on its
+  own. A recording made inside a case does not have the tick. If the
+  office has the AI assistant off, the tick is greyed and says why.
+- **The database.** One new column on recordings. Two older database
+  steps are also made safer: a brand new installation could not have
+  built its database once this column existed. An installed office is not
+  affected by that.
+
+The specification's Phase 3 said no summary is written at the end by
+itself; that line is amended at the maintainer's word: it is written only
+when the person ticked it before recording.
+
 ## v1.262.0, 2026-12-10
 
 ```

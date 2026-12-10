@@ -357,6 +357,11 @@ class Recording(models.Model):
     # added to one, on its own clock (last_used) while it has no Case.
     is_dictation = models.BooleanField(default=False)
     last_used = models.DateTimeField(null=True, blank=True)
+    # "Automatically write and include the memo" (v1.263.0): ticked on the
+    # New recording page before Record, for a recording kept on its own. Its
+    # memo or summary is asked for once, as the Transcript lands, as the
+    # press on My recordings would ask.
+    memo_wanted = models.BooleanField(default=False)
 
     @property
     def is_live(self) -> bool:

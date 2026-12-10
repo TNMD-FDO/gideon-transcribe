@@ -449,6 +449,17 @@ def merge(job: Job) -> Job:
     from core import summaries_tonight
 
     summaries_tonight.on_transcript(job.recording)
+    # The memo or summary of a recording made with "Automatically write and
+    # include the memo" ticked (Phase 3, v1.263.0). A convenience: nothing
+    # that goes wrong in it may cost the person their transcript.
+    from core import dictation
+
+    try:
+        dictation.on_transcript(job.recording)
+    except Exception:  # noqa: BLE001 - the transcript stands whatever happens
+        log.exception(
+            "the automatic memo of recording %s was not asked for", job.recording_id
+        )
     # The Speaker check, when the office has it on (Phase 5 chapter 3).
     from core import speaker_check
 

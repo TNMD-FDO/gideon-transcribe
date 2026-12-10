@@ -295,7 +295,7 @@ The Rail's second action, the door to the New recording page (the Start page's d
 _Avoid_: Record tab, Dictation setting
 
 **Memo**:
-The document a Dictation becomes: a Summary written by the shipped Dictation memo template, which writes the dictated words out as a memo rather than summarising a conversation. Phase 3.
+The document a Dictation becomes: a Summary written by the shipped Dictation memo template, which writes the dictated words out as a memo rather than summarising a conversation. Asked for by Write the memo on My recordings, or before recording by the tick "Automatically write and include the memo" on the New recording page (v1.263.0). Phase 3.
 _Avoid_: transcript (that is the words as spoken), note
 
 **Send to**:
