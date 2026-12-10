@@ -581,6 +581,33 @@ def _rows() -> list[Definition]:
                 "new number goes to the Recycle bin that night."
             ),
         ),
+        # Recorded here's own number (v1.266.0): a recording kept on its own
+        # was kept by the Retention period until then. Under Record now, not
+        # Folder management, since Recorded here exists without Cases.
+        Definition(
+            key="recorded_here_days",
+            page=CASES,
+            name="Recorded here: kept for",
+            kind=NUMBER,
+            default=30,
+            least=7,
+            most=3650,
+            unit="days",
+            needs="dictation",
+            what_it_does=(
+                "The days without use after which a recording kept under "
+                "Recorded here on My recordings (made from Record now, in no "
+                "case) is deleted. Opening it, writing its memo or summary, or "
+                "sending it starts its clock over. There is no Recycle bin for "
+                "these. A recording added to a case follows the Retention "
+                "period from then on."
+            ),
+            when_changed=(
+                "The next sweep, at half past three. A recording already past "
+                "the new number is deleted that night, for good; the tray says "
+                "how many before you apply."
+            ),
+        ),
         Definition(
             key="warning_days",
             page=CASES,
@@ -3587,6 +3614,14 @@ def check_together(pending: dict) -> None:
             "Warning before deletion must be shorter than the Retention period: "
             f"{value_of('warning_days')} days is not shorter than "
             f"{value_of('retention_days')}."
+        )
+    # The same for Recorded here's own number (v1.266.0), while Record now
+    # is on: with it off nothing is kept there to warn about.
+    if get("dictation") and value_of("warning_days") >= value_of("recorded_here_days"):
+        raise ValueError(
+            "Warning before deletion must be shorter than Recorded here: kept "
+            f"for: {value_of('warning_days')} days is not shorter than "
+            f"{value_of('recorded_here_days')}."
         )
 
 

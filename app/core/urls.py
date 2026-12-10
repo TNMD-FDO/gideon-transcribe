@@ -711,6 +711,23 @@ urlpatterns = [
         dictation_pages.hold,
         name="dictation-hold",
     ),
+    # Folders under Recorded here (v1.266.0): a person's own, for sorting.
+    path(
+        "dictation/<uuid:recording_id>/folder",
+        dictation_pages.folder_put,
+        name="dictation-folder",
+    ),
+    path("dictation/folders/new", dictation_pages.folder_new, name="folder-new"),
+    path(
+        "dictation/folders/<int:folder_id>/rename",
+        dictation_pages.folder_rename,
+        name="folder-rename",
+    ),
+    path(
+        "dictation/folders/<int:folder_id>/remove",
+        dictation_pages.folder_remove,
+        name="folder-remove",
+    ),
     path(
         "record/<uuid:recording_id>/upload",
         live_pages.note_upload,

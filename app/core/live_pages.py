@@ -77,6 +77,11 @@ def record(request: HttpRequest) -> HttpResponse:
             "case_name": case.name if case is not None else "",
             "styles": list(live.STYLES.items()),
             "prefs": prefs,
+            # "Save it in folder" (v1.266.0): the person's own Folders, and
+            # the days Recorded here is kept, said beside them so nobody
+            # takes a Folder for a way to keep a recording longer.
+            "folders": (list(dictation.folders(request.user)) if case is None else []),
+            "keep_days": dictation.keep_days(),
             "start_style": (prefs or {}).get("style") or next(iter(live.STYLES)),
             "types": cases.recording_types(),
             "languages": LANGUAGES,
@@ -131,6 +136,7 @@ def preferences(request: HttpRequest) -> JsonResponse:
             style=str(wanted.get("style") or ""),
             memo=bool(wanted.get("memo")),
             send_to=typed if wanted.get("send") else "",
+            folder=str(wanted.get("folder") or ""),
             request=request,
         )
     except dictation.Refused as why:
@@ -190,6 +196,15 @@ def start(request: HttpRequest) -> JsonResponse:
             send_to = dictation.find_colleague(request.user, typed)
         except dictation.Refused as why:
             return JsonResponse({"ok": False, "why": str(why)}, status=400)
+    # "Save it in folder": the person's own Folder, settled the same way.
+    folder = None
+    if wanted.get("folder") and is_dictation and case is None:
+        from core import dictation
+
+        try:
+            folder = dictation.folder_of(request.user, wanted.get("folder"))
+        except dictation.Refused as why:
+            return JsonResponse({"ok": False, "why": str(why)}, status=400)
     try:
         recording = live.start(
             request.user,
@@ -205,6 +220,7 @@ def start(request: HttpRequest) -> JsonResponse:
             diarize=(bool(wanted.get("diarize")) if "diarize" in wanted else None),
             memo=bool(wanted.get("memo")),
             send_to=send_to,
+            folder=folder,
             request=request,
         )
     except live.Refused as why:

@@ -183,6 +183,53 @@
       return;
     }
 
+    // Folders (v1.266.0): New folder, Rename, Remove the folder. A name the
+    // server refuses is said in its own words; nothing here deletes anything.
+    var folderMade = function (answer) {
+      if (!answer) { return; }
+      if (answer.ok) { window.location.reload(); return; }
+      UI.alert({ title: "That did not work", body: answer.said.why || "Try again." });
+    };
+    if (event.target.closest("#new-folder")) {
+      UI.prompt({
+        title: "New folder",
+        body: "Yours alone. A folder only sorts your recordings here; it does not change how long they are kept.",
+        placeholder: "The folder's name",
+        ok: "Add"
+      }).then(function (typed) {
+        return typed === null ? null : post("/dictation/folders/new", { name: typed });
+      }).then(folderMade);
+      return;
+    }
+    var renameFolder = event.target.closest(".rename-folder");
+    if (renameFolder) {
+      UI.prompt({
+        title: "Rename the folder",
+        value: renameFolder.dataset.name,
+        ok: "Rename"
+      }).then(function (typed) {
+        return typed === null ? null : post("/dictation/folders/" + renameFolder.dataset.folder + "/rename", { name: typed });
+      }).then(folderMade);
+      return;
+    }
+    var removeFolder = event.target.closest(".remove-folder");
+    if (removeFolder) {
+      var holds = parseInt(removeFolder.dataset.holds, 10) || 0;
+      UI.confirm({
+        title: "Remove the folder " + removeFolder.dataset.name + "?",
+        body: [
+          holds
+            ? (holds === 1 ? "Its 1 recording stays" : "Its " + holds + " recordings stay") + ", in no folder."
+            : "It is empty.",
+          "Nothing is deleted."
+        ],
+        ok: "Remove the folder"
+      }).then(function (yes) {
+        return yes ? post("/dictation/folders/" + removeFolder.dataset.folder + "/remove") : null;
+      }).then(folderMade);
+      return;
+    }
+
     var remove = event.target.closest(".delete-dictation");
     if (remove) {
       UI.confirm({
@@ -251,4 +298,13 @@
         });
       });
   }
+  // The box on a row moves that recording to another folder, or to none.
+  page.addEventListener("change", function (event) {
+    var pick = event.target.closest("select.folder-of");
+    if (!pick) { return; }
+    post("/dictation/" + pick.dataset.recording + "/folder", { folder: pick.value }).then(function (answer) {
+      if (answer.ok) { window.location.reload(); return; }
+      UI.alert({ title: "That did not work", body: answer.said.why || "Try again." }).then(function () { window.location.reload(); });
+    });
+  });
 })();

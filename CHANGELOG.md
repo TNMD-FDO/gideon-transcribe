@@ -17,6 +17,52 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.266.0, 2026-12-10
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Recordings under Recorded here can be sorted into folders, and the office
+sets how long they are kept.
+
+- **Folders, for sorting.** On My recordings, New folder (over the Recorded
+  here list) makes a folder with a name you choose. The box on each row
+  moves that recording into a folder. A folder's name over the list shows
+  that folder alone. Each folder has Rename and Remove the folder.
+- **Only sorting.** A folder does not change how long a recording is kept,
+  who can see it, or where it is stored. Removing a folder deletes nothing:
+  its recordings go back to "In no folder". The page says so.
+- **Yours alone.** Nobody else sees a person's folders. A recording sent to
+  a colleague is under Sent to you for them, as before.
+- **Chosen before Record.** The New recording page gains "Save it in
+  folder", with New folder in the same list. Default Dictation preferences
+  gains "Save them in folder", for someone who files every recording in the
+  same place.
+- **One new Admin setting: "Recorded here: kept for".** On the Panel's
+  Cases settings page, under Retention period: the days without use after
+  which a recording under Recorded here is deleted. Until now these
+  followed the Retention period.
+- **Nothing changes at the upgrade.** The new setting starts at whatever
+  the office's Retention period is now. Nothing is deleted sooner or later
+  until an Admin changes it.
+- **A warning before a lower number is applied.** These recordings have no
+  Recycle bin. When an Admin lowers the number, the tray says how many
+  recordings have already gone unused that long and will be deleted that
+  night, before Apply is pressed.
+- **The page says the number.** Beside Recorded here: "kept 30 days" (or
+  whatever the office set), where it said "kept".
+- **The audit log.** Making, renaming and removing a folder each write a
+  row. Moving a recording between folders does not.
+- **The database.** One new small table for folders, and a column on the
+  recording and on the preferences for the folder chosen. Nothing existing
+  is rewritten.
+
+The glossary gains the term Folder, and says a Case is never called one.
+The specification's line "One rule for the whole office, nothing new to
+set" is amended.
+
 ## v1.265.0, 2026-12-10
 
 ```

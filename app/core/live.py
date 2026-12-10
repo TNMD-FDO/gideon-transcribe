@@ -103,6 +103,7 @@ def start(
     diarize: bool | None = None,
     memo: bool = False,
     send_to=None,
+    folder=None,
     request=None,
 ) -> Recording:
     """Make the Recording a Live recording will become, before a byte arrives.
@@ -155,6 +156,12 @@ def start(
     # own; a case is shared by its own rules.
     if send_to is not None and not (dictation and case is None):
         send_to = None
+    # "Save it in folder" (v1.266.0): the person's own Folder, for a
+    # recording kept on its own. Sorting only.
+    if folder is not None and not (
+        dictation and case is None and folder.user_id == user.pk
+    ):
+        folder = None
     batch = Batch.objects.create(user=user, is_live=True)
     recording = Recording.objects.create(
         batch=batch,
@@ -172,6 +179,7 @@ def start(
         last_used=when if dictation else None,
         memo_wanted=bool(memo),
         send_to=send_to,
+        sort_folder=folder,
         live={
             "started": when.isoformat(),
             "style": style if style in STYLES else ("dictation" if dictation else ""),

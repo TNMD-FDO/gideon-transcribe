@@ -133,7 +133,8 @@ def days_left(recording: Recording) -> int:
         return retention.days_left(recording.case)
     since = recording.last_used or recording.created
     unused = (timezone.localdate() - timezone.localtime(since).date()).days
-    return retention.retention_days() - unused
+    # Recorded here's own number since v1.266.0; the Retention period before.
+    return keep_days() - unused
 
 
 # The Memo ---------------------------------------------------------------------------
@@ -358,6 +359,149 @@ def send(
     return share
 
 
+# Folders (v1.266.0) -----------------------------------------------------------------
+#
+# A person's own names for groups of their recordings under Recorded here.
+# Sorting and nothing else: a Folder changes nothing about how long a
+# recording is kept, who sees it or where it is stored, and removing one
+# deletes nothing.
+
+FOLDERS_MOST = 50
+FOLDER_NAME_MOST = 40
+
+
+class RecordingFolder(models.Model):
+    """One Folder: one person's, with a name."""
+
+    user = models.ForeignKey(
+        "core.User", on_delete=models.CASCADE, related_name="recording_folders"
+    )
+    name = models.CharField(max_length=FOLDER_NAME_MOST)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["name", "pk"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+def folders(user):
+    """The person's Folders, by name."""
+    return RecordingFolder.objects.filter(user=user)
+
+
+def folder_of(user, key):
+    """The person's own Folder for an id, or None for "no folder". An id
+    that is nobody's, or somebody else's, is refused."""
+    key = str(key or "").strip()
+    if not key:
+        return None
+    found = folders(user).filter(pk=key).first() if key.isdigit() else None
+    if found is None:
+        raise Refused("That folder is not there any more.")
+    return found
+
+
+def _folder_name(user, typed: str, but=None) -> str:
+    name = " ".join((typed or "").split())
+    if not name:
+        raise Refused("Type a name for the folder.")
+    if len(name) > FOLDER_NAME_MOST:
+        raise Refused(f"A folder's name can be {FOLDER_NAME_MOST} characters at most.")
+    same = folders(user).filter(name__iexact=name)
+    if but is not None:
+        same = same.exclude(pk=but.pk)
+    if same.exists():
+        raise Refused(f'You already have a folder called "{name}".')
+    return name
+
+
+def make_folder(user, typed: str, request=None) -> RecordingFolder:
+    name = _folder_name(user, typed)
+    if folders(user).count() >= FOLDERS_MOST:
+        raise Refused(
+            f"You have {FOLDERS_MOST} folders, which is the most. Remove one first."
+        )
+    folder = RecordingFolder.objects.create(user=user, name=name)
+    audit.write(
+        CATEGORY,
+        "Folder made",
+        actor=user,
+        request=request,
+        object_type="folder",
+        object_id=folder.pk,
+        object_label=name,
+    )
+    return folder
+
+
+def rename_folder(folder: RecordingFolder, typed: str, request=None) -> RecordingFolder:
+    was = folder.name
+    folder.name = _folder_name(folder.user, typed, but=folder)
+    folder.save(update_fields=["name"])
+    audit.write(
+        CATEGORY,
+        "Folder renamed",
+        actor=folder.user,
+        request=request,
+        object_type="folder",
+        object_id=folder.pk,
+        object_label=folder.name,
+        was=was,
+    )
+    return folder
+
+
+def remove_folder(folder: RecordingFolder, request=None) -> int:
+    """Remove a Folder. Its recordings stay, in no folder; how many."""
+    held = Recording.objects.filter(sort_folder=folder, case__isnull=True).count()
+    audit.write(
+        CATEGORY,
+        "Folder removed",
+        actor=folder.user,
+        request=request,
+        object_type="folder",
+        object_id=folder.pk,
+        object_label=folder.name,
+        recordings=held,
+    )
+    folder.delete()
+    return held
+
+
+def put_in_folder(recording: Recording, folder) -> None:
+    """Move one recording to a Folder of its owner's, or to none. Sorting
+    is not use: the clock is left alone."""
+    if folder is not None and folder.user_id != recording.user_id:
+        raise Refused("That folder is not there any more.")
+    Recording.objects.filter(pk=recording.pk).update(sort_folder=folder)
+    recording.sort_folder = folder
+
+
+# How long Recorded here is kept (v1.266.0) --------------------------------------------
+
+
+def keep_days() -> int:
+    """The Admin setting "Recorded here: kept for"."""
+    return int(settings_store.get("recorded_here_days"))
+
+
+def would_be_deleted(days: int) -> int:
+    """How many recordings under Recorded here, the office over, have gone
+    unused for this many days or more: what tonight's sweep would take if
+    the setting were this number. For the tray, before an Admin applies it."""
+    today = timezone.localdate()
+    count = 0
+    for recording in Recording.objects.filter(
+        is_dictation=True, case__isnull=True
+    ).only("last_used", "created"):
+        since = recording.last_used or recording.created
+        if (today - timezone.localtime(since).date()).days >= days:
+            count += 1
+    return count
+
+
 # Default Dictation preferences (v1.265.0) -------------------------------------------
 #
 # What one person's New recording page starts with, from Record now: the
@@ -376,6 +520,14 @@ class DictationPreferences(models.Model):
     memo = models.BooleanField(default=False)
     send_to = models.ForeignKey(
         "core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # The Folder each recording is saved in (v1.266.0).
+    folder = models.ForeignKey(
+        "core.RecordingFolder",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
     )
     updated = models.DateTimeField(default=timezone.now)
 
@@ -400,9 +552,13 @@ def preferences(user) -> dict:
         "send_to": "",
         "send_name": "",
         "lost": "",
+        "folder": "",
     }
     if row is None:
         return out
+    # The Folder each recording is saved in (v1.266.0). One since removed
+    # is simply no folder: the person removed it themself.
+    out["folder"] = str(row.folder_id) if row.folder_id else ""
     out["style"] = row.style if row.style in live.STYLES else ""
     out["memo_saved"] = bool(row.memo)
     out["memo"] = bool(row.memo) and memo_offered()
@@ -428,7 +584,7 @@ def _typed_for(user, person) -> str:
 
 
 def save_preferences(
-    user, *, style: str, memo: bool, send_to: str, request=None
+    user, *, style: str, memo: bool, send_to: str, folder: str = "", request=None
 ) -> dict:
     """Save the person's own preferences; the colleague is settled here by
     Send to's own rule, so a name that cannot be sent to is never saved."""
@@ -437,12 +593,14 @@ def save_preferences(
     if style not in live.STYLES:
         raise Refused("Choose what you usually record.")
     person = find_colleague(user, send_to) if (send_to or "").strip() else None
+    kept_in = folder_of(user, folder)
     DictationPreferences.objects.update_or_create(
         user=user,
         defaults={
             "style": style,
             "memo": bool(memo),
             "send_to": person,
+            "folder": kept_in,
             "updated": timezone.now(),
         },
     )
@@ -454,6 +612,7 @@ def save_preferences(
         style=style,
         memo=bool(memo),
         send_to=person.username if person is not None else "",
+        folder=kept_in.name if kept_in is not None else "",
     )
     return preferences(user)
 

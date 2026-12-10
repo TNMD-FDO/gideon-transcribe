@@ -376,6 +376,16 @@ class Recording(models.Model):
         related_name="+",
     )
     send_problem = models.CharField(max_length=200, blank=True, default="")
+    # The person's own Folder under Recorded here (v1.266.0): sorting only.
+    # Removing the Folder empties this; nothing else changes. (`folder`, below,
+    # is where the Recording's bytes live, which is another thing.)
+    sort_folder = models.ForeignKey(
+        "core.RecordingFolder",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recordings",
+    )
 
     @property
     def is_live(self) -> bool:

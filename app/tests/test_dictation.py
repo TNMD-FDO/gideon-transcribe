@@ -691,7 +691,12 @@ def test_default_dictation_preferences_are_each_persons_own(ana, ben, client):
     assert (mine.style, mine.memo, mine.send_to) == ("meeting", True, ben)
     row = rows("Dictation preferences saved").get()
     assert row.actor_username == "ana"
-    assert row.details == {"style": "meeting", "memo": True, "send_to": "ben"}
+    assert row.details == {
+        "style": "meeting",
+        "memo": True,
+        "send_to": "ben",
+        "folder": "",
+    }
     # The page opens with them filled in, and the dialog on what is saved.
     page = client.get(reverse("record-new")).content.decode()
     assert 'value="meeting" data-product="summary" checked>' in page
@@ -933,6 +938,202 @@ def test_the_digest_carries_the_dictations_block(ana, ben, monkeypatch, quiet_ta
     assert "- (none)" in body
 
 
+# Folders, and Recorded here's own keep period (v1.266.0) --------------------------
+
+
+def folder_post(client, address, *args, **body):
+    return client.post(
+        reverse(address, args=args), json.dumps(body), "application/json"
+    )
+
+
+def test_folders_sort_a_persons_own_recordings_and_nothing_else(ana, ben, client):
+    """A Folder is the person's own name for a group of their recordings."""
+    from core.dictation import RecordingFolder
+
+    letter = a_dictation(ana)
+    notes = a_dictation(ana)
+    signed_in(client, ana)
+    # With no Folder the page is as it was, plus New folder.
+    page = client.get(reverse("recordings")).content.decode()
+    assert (
+        '<button type="button" class="chip sys" id="new-folder">New folder</button>'
+        in page
+    )
+    assert "folder-head" not in page and "folder-of" not in page
+    assert "Folders are yours, for sorting; they do not change how long" in page
+
+    # Made, with its row in the log; a name is needed, once, and not too long.
+    made = folder_post(client, "folder-new", name="  Dictations  ")
+    assert made.status_code == 200 and made.json()["name"] == "Dictations"
+    folder = RecordingFolder.objects.get(user=ana)
+    assert rows("Folder made").get().object_label == "Dictations"
+    for name in ("", "dictations", "x" * 41):
+        refused = folder_post(client, "folder-new", name=name)
+        assert refused.status_code == 400 and refused.json()["why"]
+    assert RecordingFolder.objects.count() == 1
+
+    # A recording is moved in by the box on its row. Sorting is not use:
+    # the clock is where it was.
+    Recording.objects.filter(pk=letter.pk).update(
+        last_used=timezone.now() - timedelta(days=10)
+    )
+    moved = folder_post(client, "dictation-folder", letter.pk, folder=str(folder.pk))
+    assert moved.status_code == 200 and moved.json()["folder"] == "Dictations"
+    letter.refresh_from_db()
+    assert letter.sort_folder == folder and dictation.days_left(letter) == 20
+    page = client.get(reverse("recordings")).content.decode()
+    assert "<b>Dictations</b>" in page and "1 recording</span>" in page
+    assert "<b>In no folder</b>" in page
+    assert f'<option value="{folder.pk}" selected>Dictations</option>' in page
+    # One folder alone, by its name over the list.
+    only = client.get(reverse("recordings") + f"?folder={folder.pk}").content.decode()
+    assert f'data-recording="{letter.pk}"' in only
+    assert f'<tr data-recording="{notes.pk}"' not in only
+    loose = client.get(reverse("recordings") + "?folder=none").content.decode()
+    assert f'<tr data-recording="{notes.pk}"' in loose
+    assert f'<tr data-recording="{letter.pk}"' not in loose
+
+    # Nobody else's: Ben cannot rename it, remove it, or put his own in it,
+    # and Ana cannot sort a recording that is not hers.
+    bens = a_dictation(ben)
+    signed_in(client, ben)
+    assert (
+        folder_post(client, "folder-rename", folder.pk, name="Mine").status_code == 404
+    )
+    assert folder_post(client, "folder-remove", folder.pk).status_code == 404
+    refused = folder_post(client, "dictation-folder", bens.pk, folder=str(folder.pk))
+    assert refused.status_code == 400
+    assert "Dictations" not in client.get(reverse("recordings")).content.decode()
+    signed_in(client, ana)
+    assert (
+        folder_post(
+            client, "dictation-folder", bens.pk, folder=str(folder.pk)
+        ).status_code
+        == 404
+    )
+
+    # Sent to Ben, it is under Sent to you for him as ever, with no folder.
+    dictation.send(letter, ben, ana)
+    signed_in(client, ben)
+    theirs = client.get(reverse("recordings")).content.decode()
+    assert letter.title in theirs and "folder-head" not in theirs
+    signed_in(client, ana)
+
+    # Renamed; then removed, which deletes nothing: the recording is in no
+    # folder, and the row says how many it held.
+    renamed = folder_post(client, "folder-rename", folder.pk, name="Letters")
+    assert renamed.status_code == 200
+    assert rows("Folder renamed").get().details["was"] == "Dictations"
+    removed = folder_post(client, "folder-remove", folder.pk)
+    assert removed.json() == {"ok": True, "recordings": 1}
+    assert rows("Folder removed").get().details["recordings"] == 1
+    letter.refresh_from_db()
+    assert letter.sort_folder is None
+    assert Recording.objects.filter(pk__in=[letter.pk, notes.pk]).count() == 2
+    assert not RecordingFolder.objects.exists()
+
+
+def test_the_folder_is_chosen_before_record_and_in_the_preferences(ana, ben, client):
+    from core import cases
+    from core.dictation import DictationPreferences
+
+    signed_in(client, ana)
+    mine = dictation.make_folder(ana, "Investigation notes")
+    bens = dictation.make_folder(ben, "Ben's own")
+    page = client.get(reverse("record-new")).content.decode()
+    assert "<b>Save it in folder</b>" in page and "<b>Save them in folder</b>" in page
+    assert f'<option value="{mine.pk}">Investigation notes</option>' in page
+    assert "Ben's own" not in page and "Ben&#x27;s own" not in page
+    assert (
+        "A folder only sorts it on My recordings. It is kept for 30 days either way."
+        in page
+    )
+
+    # Chosen before Record: the recording is made in it.
+    assert started(client, folder=str(mine.pk)).sort_folder == mine
+    assert started(client).sort_folder is None
+    # Somebody else's folder, or one that is gone, costs no recording.
+    before = Recording.objects.count()
+    for wrong in (str(bens.pk), "999999"):
+        answer = client.post(
+            reverse("record-start"),
+            json.dumps({"dictation": True, "folder": wrong}),
+            "application/json",
+        )
+        assert answer.status_code == 400 and "folder" in answer.json()["why"]
+    assert Recording.objects.count() == before
+    # A recording into a case has no folder, whatever is sent.
+    case = cases.create(ana, "Practice matter")
+    in_case = client.post(
+        reverse("record-start"),
+        json.dumps({"case": str(case.pk), "folder": str(mine.pk)}),
+        "application/json",
+    )
+    assert Recording.objects.get(pk=in_case.json()["id"]).sort_folder is None
+    assert "Save it in folder" not in (
+        client.get(reverse("record-new") + f"?case={case.pk}").content.decode()
+    )
+
+    # In the preferences: saved, and the page opens with it chosen.
+    assert saved(client, style="dictation", folder=str(bens.pk)).status_code == 400
+    assert saved(client, style="dictation", folder=str(mine.pk)).status_code == 200
+    assert DictationPreferences.objects.get(user=ana).folder == mine
+    assert rows("Dictation preferences saved").get().details["folder"] == (
+        "Investigation notes"
+    )
+    page = client.get(reverse("record-new")).content.decode()
+    assert f'<option value="{mine.pk}" selected>Investigation notes</option>' in page
+    assert f'data-folder="{mine.pk}"' in page
+    # The folder removed: the preference is simply no folder.
+    dictation.remove_folder(mine)
+    assert dictation.preferences(ana)["folder"] == ""
+
+
+def test_recorded_here_is_kept_by_its_own_setting(ana, client):
+    """One Admin number for Recorded here, apart from the Retention period."""
+    from core import panel
+
+    recording = a_dictation(ana)
+    Recording.objects.filter(pk=recording.pk).update(
+        last_used=timezone.now() - timedelta(days=20)
+    )
+    recording.refresh_from_db()
+    assert dictation.days_left(recording) == 10
+    # The Retention period moves cases, not these.
+    settings_store.set_to("retention_days", 90)
+    assert dictation.days_left(recording) == 10
+    settings_store.set_to("recorded_here_days", 60)
+    assert dictation.days_left(recording) == 40
+    signed_in(client, ana)
+    page = client.get(reverse("recordings")).content.decode()
+    assert "kept 60 days</span>" in page
+    assert "Kept for 60 days, counted from the last time each was opened." in page
+
+    # Lowered: the tray says how many go tonight, before it is applied; a
+    # number that takes nothing says that; a higher one says nothing.
+    note = panel.tray_rows({"recorded_here_days": 14})[0]["note"]
+    assert note == (
+        "1 recording under Recorded here has not been used for 14 days or more "
+        "and will be deleted at tonight's sweep, for good. There is no Recycle "
+        "bin for these."
+    )
+    assert (
+        "nothing is deleted tonight"
+        in (panel.tray_rows({"recorded_here_days": 45})[0]["note"])
+    )
+    assert panel.tray_rows({"recorded_here_days": 90})[0]["note"] == ""
+    # And the sweep takes it at the new number, not before.
+    assert dictation.sweep() == {"deleted": 0}
+    settings_store.set_to("recorded_here_days", 14)
+    assert dictation.sweep() == {"deleted": 1}
+
+    # The warning must fit inside it, as inside the Retention period.
+    with pytest.raises(ValueError, match="Recorded here: kept for"):
+        settings_store.check_together({"recorded_here_days": 7})
+    settings_store.check_together({"recorded_here_days": 7, "warning_days": 3})
+
+
 # One place for a recording (v1.258.0) --------------------------------------------
 
 
@@ -971,7 +1172,7 @@ def test_a_recording_added_to_a_case_leaves_the_list_and_is_counted_under_it(
     assert f'class="btn small send-to" data-recording="{moved.pk}"' in fold
     assert "Add to a case" not in fold and "Delete" not in fold
     # Each part says how long it is kept, beside its heading.
-    assert ">kept</span>" in page and ">gone at sign-out</span>" in page
+    assert ">kept 30 days</span>" in page and ">gone at sign-out</span>" in page
     # Home counts what is in no case, as the page lists it.
     home = client.get(reverse("home")).content.decode()
     assert "1 recorded here" in home

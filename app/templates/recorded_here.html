@@ -12,23 +12,55 @@
 <section class="dictations" id="dictations" data-send-words="{{ send_words|join:' ' }}">
   <div class="row mt6">
     <h2 class="m0">Recorded here</h2>
-    <span class="pill ok" title="Kept for as long as the office keeps a case">kept</span>
+    <span class="pill ok" title="Kept for {{ keep_days }} days from the last time it was opened">kept {{ keep_days }} days</span>
   </div>
   <p class="muted small" style="margin: 4px 0 12px">
-    Kept for as long as the office keeps a case, counted from the last time each was opened. Yours until you send it to a colleague or add it to a case.
+    Kept for {{ keep_days }} days, counted from the last time each was opened. Yours until you send it to a colleague or add it to a case. Folders are yours, for sorting; they do not change how long anything is kept.
   </p>
+  {% comment %}
+    Folders (v1.266.0): the person's own names for groups of these, for
+    sorting and nothing else. A name pressed shows that folder alone; New
+    folder makes one. Somebody with none sees New folder and the list as it
+    always was.
+  {% endcomment %}
+  <div class="chips mb12" id="folders-bar">
+    {% if folders %}
+      <a class="chip{% if not showing %} on{% endif %}" href="{% url 'recordings' %}">All</a>
+      {% for folder in folders %}
+        <a class="chip{% if showing == folder.pk|stringformat:'s' %} on{% endif %}" href="{% url 'recordings' %}?folder={{ folder.pk }}">{{ folder.name }}</a>
+      {% endfor %}
+      <a class="chip{% if showing == 'none' %} on{% endif %}" href="{% url 'recordings' %}?folder=none">In no folder</a>
+    {% endif %}
+    <button type="button" class="chip sys" id="new-folder">New folder</button>
+  </div>
     {% if new_id %}
       <p class="notice" id="just-recorded">{{ new_line|default:"Recorded. Press play to check it is the right one, then Write the memo or summary and Send to a colleague." }}</p>
     {% endif %}
     <audio id="row-player" preload="none" hidden></audio>
 
-    {% if mine %}
+    {% if groups %}
       <table class="tbl" id="my-dictations">
         <thead>
           <tr><th></th><th>Title</th><th>When</th><th>Length</th><th>Memo or summary</th><th>Sent to</th><th></th></tr>
         </thead>
         <tbody>
-          {% for row in mine %}
+          {% for group in groups %}
+          {% if group.name %}
+            <tr class="batch-head folder-head">
+              <td colspan="7">
+                <div class="row gap8">
+                  <b>{{ group.name }}</b>
+                  <span class="muted small">{% if group.rows %}{{ group.rows|length }} recording{{ group.rows|length|pluralize }}{% else %}empty{% endif %}</span>
+                  <span class="grow"></span>
+                  {% if group.folder %}
+                    <button type="button" class="btn ghost small rename-folder" data-folder="{{ group.folder.pk }}" data-name="{{ group.folder.name }}">Rename</button>
+                    <button type="button" class="btn ghost small remove-folder" data-folder="{{ group.folder.pk }}" data-name="{{ group.folder.name }}" data-holds="{{ group.rows|length }}">Remove the folder</button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endif %}
+          {% for row in group.rows %}
             <tr data-recording="{{ row.recording.pk }}" class="{% if row.warned %}expiring{% endif %}{% if new_id == row.recording.pk|stringformat:'s' %} new{% endif %}">
               <td class="play-cell">
                 {% if row.media_url %}
@@ -87,12 +119,19 @@
                 {% if row.ready %}<a href="{% url 'viewer' row.recording.pk %}" class="btn small">Open</a>{% endif %}
                 <button type="button" class="btn small send-to" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Send to</button>
                 <button type="button" class="btn small ghost rename-recording" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Rename</button>
+                {% if folders %}
+                  <select class="folder-of" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}" aria-label="The folder {{ row.recording.title }} is in">
+                    <option value="">In no folder</option>
+                    {% for folder in folders %}<option value="{{ folder.pk }}"{% if row.folder_id == folder.pk %} selected{% endif %}>{{ folder.name }}</option>{% endfor %}
+                  </select>
+                {% endif %}
                 {% if row.ready %}
                   <button type="button" class="btn small ghost move" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Add to a case</button>
                 {% endif %}
                 <button type="button" class="btn small ghost danger delete-dictation" data-recording="{{ row.recording.pk }}" data-title="{{ row.recording.title }}">Delete</button>
               </td>
             </tr>
+          {% endfor %}
           {% endfor %}
         </tbody>
       </table>

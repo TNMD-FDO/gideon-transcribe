@@ -111,6 +111,25 @@ def tray_rows(tray: dict) -> list[dict]:
                 f"across {held['cases']} case{'' if held['cases'] == 1 else 's'}. "
                 "The names stay; only the voices are forgotten."
             )
+        if key == "recorded_here_days" and int(wanted) < int(settings_store.get(key)):
+            # A lower number can delete tonight, and these have no Recycle
+            # bin (v1.266.0): the count is said before Apply is pressed.
+            from core import dictation
+
+            gone = dictation.would_be_deleted(int(wanted))
+            note = (
+                (
+                    f"{gone} recording{'' if gone == 1 else 's'} under Recorded "
+                    f"here {'has' if gone == 1 else 'have'} not been used for "
+                    f"{int(wanted)} days or more and will be deleted at tonight's "
+                    "sweep, for good. There is no Recycle bin for these."
+                )
+                if gone
+                else (
+                    "No recording under Recorded here has gone unused that "
+                    "long yet, so nothing is deleted tonight."
+                )
+            )
         if key == "unit_voices" and not wanted:
             # Off deletes every unit's voice book (v1.146.0); the note counts
             # the voices per unit before the switch is thrown.

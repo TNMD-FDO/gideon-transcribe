@@ -180,6 +180,20 @@
             {% else %}
               <p class="muted small under-tick">Nobody can be sent a recording yet. A colleague appears here once they have signed in to the app.</p>
             {% endif %}
+            {% comment %}
+              Save it in folder (v1.266.0): one of the person's own Folders
+              under Recorded here, or a new one made here. Sorting only, and
+              the line under it says so.
+            {% endcomment %}
+            <label class="row wrap gap8 mt6">
+              <b>Save it in folder</b>
+              <select id="record-folder" class="folder-pick" aria-label="Save it in folder">
+                <option value="">No folder</option>
+                {% for folder in folders %}<option value="{{ folder.pk }}"{% if prefs.folder == folder.pk|stringformat:'s' %} selected{% endif %}>{{ folder.name }}</option>{% endfor %}
+                <option value="new">New folder...</option>
+              </select>
+            </label>
+            <p class="muted small m0">A folder only sorts it on My recordings. It is kept for {{ keep_days }} days either way.</p>
           </div>
         {% endif %}
 
@@ -245,7 +259,7 @@
       Save checks the colleague by Send to's own rule and opens the page
       again with them in place.
     {% endcomment %}
-    <dialog class="ui-dialog prefs-dialog" id="preferences-dialog" data-style="{{ start_style }}" data-memo="{{ prefs.memo_saved|yesno:'1,' }}" data-send="{{ prefs.send_to }}">
+    <dialog class="ui-dialog prefs-dialog" id="preferences-dialog" data-style="{{ start_style }}" data-memo="{{ prefs.memo_saved|yesno:'1,' }}" data-send="{{ prefs.send_to }}" data-folder="{{ prefs.folder }}">
       <form class="ui-dialog-form" id="preferences-form">
         <h2 class="ui-dialog-title">Default Dictation preferences</h2>
         <div class="ui-dialog-body">
@@ -275,6 +289,14 @@
         {% else %}
           <p class="muted small under-tick">Nobody can be sent a recording yet. A colleague appears here once they have signed in to the app.</p>
         {% endif %}
+        <label class="row wrap gap8 mt6">
+          <b>Save them in folder</b>
+          <select id="pref-folder" class="folder-pick" aria-label="Save them in folder">
+            <option value="">No folder</option>
+            {% for folder in folders %}<option value="{{ folder.pk }}">{{ folder.name }}</option>{% endfor %}
+            <option value="new">New folder...</option>
+          </select>
+        </label>
         <p class="problem" id="pref-problem" hidden></p>
         <div class="ui-dialog-buttons mt12">
           <button type="button" class="ui-cancel" id="pref-cancel">Cancel</button>

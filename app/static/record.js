@@ -99,6 +99,48 @@
       sayWhatStopDoes();
     });
   }
+  // Save it in folder (v1.266.0): the person's own Folders, here and in the
+  // preferences box. "New folder..." asks for a name, makes it on the
+  // server and picks it in the list it was asked from; the other list
+  // gains it too. Cancel, or a name refused, leaves the list as it was.
+  var folderPicks = document.querySelectorAll("select.folder-pick");
+  folderPicks.forEach(function (pick) {
+    pick.dataset.was = pick.value;
+    pick.addEventListener("change", function () {
+      if (pick.value !== "new") { pick.dataset.was = pick.value; return; }
+      pick.value = pick.dataset.was || "";
+      window.UI.prompt({
+        title: "New folder",
+        body: "Yours alone. A folder only sorts your recordings on My recordings.",
+        placeholder: "The folder's name",
+        ok: "Add"
+      }).then(function (typed) {
+        if (typed === null) { return null; }
+        return post("/dictation/folders/new", { name: typed });
+      }).then(function (answer) {
+        if (!answer) { return; }
+        if (!answer.ok) {
+          window.UI.alert({ title: "The folder was not added", body: answer.said.why || "Try again." });
+          return;
+        }
+        folderPicks.forEach(function (one) {
+          var option = document.createElement("option");
+          option.value = answer.said.id;
+          option.textContent = answer.said.name;
+          one.insertBefore(option, one.querySelector("option[value='new']"));
+        });
+        pick.value = answer.said.id;
+        pick.dataset.was = pick.value;
+      }).catch(function () {
+        window.UI.alert({ title: "The folder was not added", body: "Try again." });
+      });
+    });
+  });
+  function folderChosen() {
+    var pick = document.getElementById("record-folder");
+    return pick && pick.value !== "new" ? pick.value : "";
+  }
+
   // Default Dictation preferences (v1.265.0): the dialog behind the line at
   // the top. It opens on what is saved, Save checks the colleague on the
   // server, and the page opens again with the new preferences in place.
@@ -107,6 +149,7 @@
     var prefMemo = document.getElementById("pref-memo");
     var prefSend = document.getElementById("pref-send");
     var prefWho = document.getElementById("pref-send-who");
+    var prefFolder = document.getElementById("pref-folder");
     var prefWords = function () {
       prefBox.querySelectorAll(".choice").forEach(function (label) {
         label.classList.toggle("on", label.querySelector("input").checked);
@@ -120,6 +163,9 @@
       prefMemo.checked = !!saved.memo;
       prefWho.value = saved.send || "";
       prefSend.checked = !!saved.send && !prefSend.disabled;
+      prefFolder.value = saved.folder || "";
+      if (prefFolder.value !== (saved.folder || "")) { prefFolder.value = ""; }
+      prefFolder.dataset.was = prefFolder.value;
       problem("pref-problem", "");
       prefWords();
       prefBox.showModal();
@@ -139,7 +185,8 @@
         // A tick greyed because the assistant is off keeps what was saved.
         memo: prefMemo.disabled ? !!prefBox.dataset.memo : prefMemo.checked,
         send: prefSend.checked && !prefSend.disabled,
-        send_to: prefWho.value.trim()
+        send_to: prefWho.value.trim(),
+        folder: prefFolder.value === "new" ? "" : prefFolder.value
       }).then(function (answer) {
         if (!answer.ok) {
           save.disabled = false;
@@ -494,7 +541,8 @@
           with_computer: !!computer,
           diarize: document.getElementById("record-diarize").checked,
           memo: !caseId && memoWanted(),
-          send_to: colleague ? colleague.username : ""
+          send_to: colleague ? colleague.username : "",
+          folder: caseId ? "" : folderChosen()
         });
       })
       .then(function (answer) {

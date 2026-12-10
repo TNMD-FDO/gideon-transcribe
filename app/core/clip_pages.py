@@ -533,7 +533,7 @@ def groups_of(clips: list, user, standing: str) -> list:
                 "url": reverse("recordings"),
                 "line": (
                     "Clips of your own recordings, kept for as long as the "
-                    "office keeps a case."
+                    "recordings are."
                 ),
                 "kind": "here",
             }

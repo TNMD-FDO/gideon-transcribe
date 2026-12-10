@@ -287,12 +287,16 @@ Where sign-in landed from v1.29.0 to v1.85.2: one question, what do you want to 
 _Avoid_: the old word for Home
 
 **Recorded here**:
-The first part of the My recordings page, with the Record now setting on: everything the person recorded from the New recording page and kept on its own, newest first, each with Play, Open, the memo or summary, Send to, Add to a case, Delete; and under them what colleagues have sent, "Sent to you". Kept for as long as the office keeps a case. From v1.258.0 a recording added to a Case leaves the list (it stayed, with the Case's name under its title), and one line under the list, "N recordings you made are in a case", opens those with their Case, Send to and Take back. Phase 3. It was a tab of its own, called Record, and before that Dictations, each for one release.
+The first part of the My recordings page, with the Record now setting on: everything the person recorded from the New recording page and kept on its own, newest first, each with Play, Open, the memo or summary, Send to, Add to a case, Delete; and under them what colleagues have sent, "Sent to you". Kept for the days the Admin setting "Recorded here: kept for" gives, counted from the last time each was used (v1.266.0; until then, for as long as the office kept a case), and sorted, if the person likes, into Folders of their own. From v1.258.0 a recording added to a Case leaves the list (it stayed, with the Case's name under its title), and one line under the list, "N recordings you made are in a case", opens those with their Case, Send to and Take back. Phase 3. It was a tab of its own, called Record, and before that Dictations, each for one release.
 _Avoid_: Record tab, Dictations page (the earlier names), recorder
 
 **Default Dictation preferences**:
 What one person has chosen for the New recording page to start with each time they open it from Record now: the style, the tick "Automatically write and include the memo", and the colleague under "Then send it to". Each person's own, set from the line at the top of that page; nobody else sees or sets them, and changing anything on the page itself only affects that one recording (v1.265.0). Phase 3.
 _Avoid_: settings (those are the office's, set by an Admin on the Panel), profile, usual choices, defaults on its own
+
+**Folder**:
+A name one person gives to a group of their own recordings under Recorded here on My recordings, to keep them sorted: made, renamed and removed by that person alone, chosen on the New recording page ("Save it in folder") or on a row, and seen by nobody else. A Folder only sorts. It changes nothing about how long a recording is kept, who can see it, or where it is stored, and removing one deletes nothing: its recordings go back to "In no folder" (v1.266.0). Phase 3.
+_Avoid_: for a Case (a Case is never called a folder), category, label, tag; "Folder management" is the older name of the Admin switch for Cases and has nothing to do with these
 
 **Record now**:
 The Rail's second action, the door to the New recording page (the Start page's door before v1.86.0), and the name of the Admin setting (key `dictation`) that turns it and Recorded here on. Phase 3.
@@ -402,7 +406,7 @@ The admin toggle that enables Cases. Off: Workspaces only; every Case is hidden 
 
 **Case**:
 A named page of retained Recordings for one legal matter, owned by one user, kept under the App data folder, shareable with named colleagues, and subject to the Retention policy. Exists only when Folder management is on. Nothing but the name is typed; users never see the folder behind it, and nothing inside a shared Case is private to one person.
-_Avoid_: folder, project, matter (in the UI, for a Case itself; the Rail's line "Kept for a matter, after sign-out" names what a Case is for)
+_Avoid_: folder (a Folder is a person's own sorting under Recorded here, v1.266.0), project, matter (in the UI, for a Case itself; the Rail's line "Kept for a matter, after sign-out" names what a Case is for)
 
 **Add to case**:
 The Upload page choice that puts a Recording into an existing Case from the start. A Recording added this way is never in the Workspace.

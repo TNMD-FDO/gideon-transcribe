@@ -101,6 +101,7 @@ def _row(recording: Recording, viewer, mine: bool) -> dict:
             else ""
         ),
         "in_case": recording.case.name if recording.case_id else "",
+        "folder_id": recording.sort_folder_id,
         "mine": mine,
         "style": _style_name(recording),
         "product": dictation.product_of(recording),
@@ -137,6 +138,34 @@ def tab_context(request) -> dict:
             row["case_url"] = (
                 reverse("case", args=[case_id]) if case_id in theirs else ""
             )
+    # Folders (v1.266.0): the person's own, each a heading over its
+    # recordings; one pressed in the row over the list shows that one alone.
+    # Somebody with no Folder sees the list as it always was.
+    own = list(dictation.folders(request.user))
+    showing = request.GET.get("folder", "")
+    if showing != "none" and showing not in {str(one.pk) for one in own}:
+        showing = ""
+    groups = []
+    if own:
+        for folder in own:
+            groups.append(
+                {
+                    "key": str(folder.pk),
+                    "name": folder.name,
+                    "folder": folder,
+                    "rows": [row for row in mine if row["folder_id"] == folder.pk],
+                }
+            )
+        theirs_ids = {one.pk for one in own}
+        loose = [row for row in mine if row["folder_id"] not in theirs_ids]
+        if loose or showing == "none":
+            groups.append(
+                {"key": "none", "name": "In no folder", "folder": None, "rows": loose}
+            )
+        if showing:
+            groups = [group for group in groups if group["key"] == showing]
+    elif mine:
+        groups = [{"key": "", "name": "", "folder": None, "rows": mine}]
     new_id = request.GET.get("new", "")
     received = [
         {**_row(share.recording, request.user, False), "share": share}
@@ -146,6 +175,10 @@ def tab_context(request) -> dict:
     just_made = next((row for row in rows if str(row["recording"].pk) == new_id), None)
     return {
         "mine": mine,
+        "groups": groups,
+        "folders": own,
+        "showing": showing,
+        "keep_days": dictation.keep_days(),
         "in_a_case": in_a_case,
         "received": received,
         # What the line over the one just made says: what is still to come
@@ -307,6 +340,66 @@ def hold(request: HttpRequest, recording_id) -> JsonResponse:
     recording = _my_dictation(request, recording_id)
     dictation.hold(recording)
     return JsonResponse({"ok": True})
+
+
+# Folders (v1.266.0): a person's own, for sorting what is under Recorded
+# here. Each answer is the Folder as it now stands, or why not.
+
+
+def _my_folder(request, folder_id):
+    return get_object_or_404(dictation.RecordingFolder, pk=folder_id, user=request.user)
+
+
+@login_required
+@require_POST
+def folder_new(request: HttpRequest) -> JsonResponse:
+    _on_or_404()
+    try:
+        folder = dictation.make_folder(
+            request.user, str(_body(request).get("name") or ""), request=request
+        )
+    except dictation.Refused as why:
+        return JsonResponse({"ok": False, "why": str(why)}, status=400)
+    return JsonResponse({"ok": True, "id": str(folder.pk), "name": folder.name})
+
+
+@login_required
+@require_POST
+def folder_rename(request: HttpRequest, folder_id: int) -> JsonResponse:
+    _on_or_404()
+    folder = _my_folder(request, folder_id)
+    try:
+        dictation.rename_folder(
+            folder, str(_body(request).get("name") or ""), request=request
+        )
+    except dictation.Refused as why:
+        return JsonResponse({"ok": False, "why": str(why)}, status=400)
+    return JsonResponse({"ok": True, "id": str(folder.pk), "name": folder.name})
+
+
+@login_required
+@require_POST
+def folder_remove(request: HttpRequest, folder_id: int) -> JsonResponse:
+    """Remove a Folder. Nothing is deleted: its recordings go to no folder."""
+    _on_or_404()
+    held = dictation.remove_folder(_my_folder(request, folder_id), request=request)
+    return JsonResponse({"ok": True, "recordings": held})
+
+
+@login_required
+@require_POST
+def folder_put(request: HttpRequest, recording_id) -> JsonResponse:
+    """Move one recording of the person's own to a Folder, or to none."""
+    _on_or_404()
+    recording = _my_dictation(request, recording_id)
+    try:
+        folder = dictation.folder_of(request.user, _body(request).get("folder"))
+        dictation.put_in_folder(recording, folder)
+    except dictation.Refused as why:
+        return JsonResponse({"ok": False, "why": str(why)}, status=400)
+    return JsonResponse(
+        {"ok": True, "folder": folder.name if folder is not None else ""}
+    )
 
 
 @login_required

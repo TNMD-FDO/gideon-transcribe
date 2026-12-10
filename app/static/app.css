@@ -4059,6 +4059,9 @@ nav.rail { view-transition-name: rail; }
 /* The line of small words under a tick, set in under its label (the New
    recording page). */
 .under-tick { margin: 0 0 0 24px !important; }
+/* Folders under Recorded here (v1.266.0): the box on a row that moves
+   it, no wider than the buttons beside it. */
+select.folder-of { max-width: 11rem; }
 .max14 { max-width: 14rem !important; } .max18 { max-width: 18rem !important; } .max44 { max-width: 44rem !important; }
 .regular { font-weight: 400 !important; }
 .pad20 { padding: 20px !important; }

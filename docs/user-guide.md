@@ -471,7 +471,9 @@ If you record the same way every time, set it once. **Set default Dictation pref
 
 **Add to a case** puts a recording that belongs to a matter into its case afterwards; it stays under Recorded here with the case's name, and follows the case's clock from then on. Inside a case, the rail's **Record now** puts the recording straight into that case.
 
-A recording made here is kept for as long as the office keeps a case, counted from the last time you or a colleague opened it, wrote its memo or summary, or sent it. In its last days the row turns amber and reads "deletes in N days unless opened", your nightly email lists it, and opening it starts the clock over. There is no recycle bin for these: when the clock runs out it is gone. **Delete** on the row is final too.
+To keep them sorted, make **folders**. **New folder**, over the Recorded here list, asks for a name; the box on each row moves that recording into a folder, and the folder's name over the list shows that folder alone. On the New recording page, **Save it in folder** chooses one before you press Record, and **Save them in folder** in your Default Dictation preferences chooses one for every recording. Folders are yours alone: nobody else sees them, and a colleague you send a recording to finds it under Sent to you as always. A folder only sorts. It does not change how long a recording is kept, and **Remove the folder** deletes nothing: its recordings go back to "In no folder".
+
+A recording made here is kept for the number of days your office has set, shown beside the Recorded here heading ("kept 30 days"), counted from the last time you or a colleague opened it, wrote its memo or summary, or sent it. In its last days the row turns amber and reads "deletes in N days unless opened", your nightly email lists it, and opening it starts the clock over. There is no recycle bin for these: when the clock runs out it is gone. **Delete** on the row is final too.
 
 ## Emails the app sends
 
