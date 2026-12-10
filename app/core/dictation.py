@@ -358,6 +358,106 @@ def send(
     return share
 
 
+# Default Dictation preferences (v1.265.0) -------------------------------------------
+#
+# What one person's New recording page starts with, from Record now: the
+# style, the memo tick, the colleague to send to. Their own; the page shows
+# them filled in, and changing the page changes only that one recording.
+
+
+class DictationPreferences(models.Model):
+    """One person's Default Dictation preferences: one row, or none."""
+
+    user = models.OneToOneField(
+        "core.User", on_delete=models.CASCADE, related_name="dictation_preferences"
+    )
+    # One of live.STYLES; empty is the page as it ships (Dictation first).
+    style = models.CharField(max_length=20, blank=True, default="")
+    memo = models.BooleanField(default=False)
+    send_to = models.ForeignKey(
+        "core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated = models.DateTimeField(default=timezone.now)
+
+
+def preferences(user) -> dict:
+    """The person's preferences as the New recording page applies them now.
+
+    What can no longer be honoured is left out, and said: a colleague who
+    can no longer be sent recordings is named in "lost", and the memo tick
+    is not set while the office has the assistant's summaries off.
+    """
+    from core import live
+
+    row = (
+        DictationPreferences.objects.filter(user=user).select_related("send_to").first()
+    )
+    out = {
+        "saved": row is not None,
+        "style": "",
+        "memo": False,
+        "memo_saved": False,
+        "send_to": "",
+        "send_name": "",
+        "lost": "",
+    }
+    if row is None:
+        return out
+    out["style"] = row.style if row.style in live.STYLES else ""
+    out["memo_saved"] = bool(row.memo)
+    out["memo"] = bool(row.memo) and memo_offered()
+    person = row.send_to
+    if person is not None:
+        if colleagues(user).filter(pk=person.pk).exists():
+            out["send_to"] = _typed_for(user, person)
+            out["send_name"] = person.shown_name
+        else:
+            out["lost"] = person.shown_name
+    return out
+
+
+def _typed_for(user, person) -> str:
+    """What to put in the box for this colleague: their name when it finds
+    them and nobody else, their username when it does not."""
+    try:
+        if _pick(colleagues(user), person.shown_name).pk == person.pk:
+            return person.shown_name
+    except Refused:
+        pass
+    return person.username
+
+
+def save_preferences(
+    user, *, style: str, memo: bool, send_to: str, request=None
+) -> dict:
+    """Save the person's own preferences; the colleague is settled here by
+    Send to's own rule, so a name that cannot be sent to is never saved."""
+    from core import live
+
+    if style not in live.STYLES:
+        raise Refused("Choose what you usually record.")
+    person = find_colleague(user, send_to) if (send_to or "").strip() else None
+    DictationPreferences.objects.update_or_create(
+        user=user,
+        defaults={
+            "style": style,
+            "memo": bool(memo),
+            "send_to": person,
+            "updated": timezone.now(),
+        },
+    )
+    audit.write(
+        CATEGORY,
+        "Dictation preferences saved",
+        actor=user,
+        request=request,
+        style=style,
+        memo=bool(memo),
+        send_to=person.username if person is not None else "",
+    )
+    return preferences(user)
+
+
 # Sent by itself ("Then send it to", v1.264.0) ---------------------------------------
 #
 # A colleague named on the New recording page before Record. The recording

@@ -35,11 +35,23 @@
     <p class="notice warn max44" id="record-notice"><b>Record Responsibly:</b> This application does NOT notify users that a recording is in progress. Please follow local policies and specific laws that govern consent to record.</p>
 
     <section id="before" class="stack max44">
+      {% comment %}
+        Default Dictation preferences (v1.265.0), in the maintainer's words:
+        the person's own starting point for this page, from Record now. The
+        page below opens with them filled in; changing it changes only this
+        one recording.
+      {% endcomment %}
+      {% if not chosen_case %}
+        <p class="muted small m0 mb6" id="preferences-line"><button type="button" class="link" id="open-preferences">Set default Dictation preferences</button>. Changing anything below only affects this recording.</p>
+        {% if prefs.lost %}
+          <p class="notice warn" id="preferences-lost">Your default colleague, {{ prefs.lost }}, can no longer be sent recordings, so nothing will be sent by itself. Choose somebody else under Set default Dictation preferences.</p>
+        {% endif %}
+      {% endif %}
       <p class="muted m0">What are you recording?</p>
       <div class="styles" role="radiogroup" aria-label="What are you recording">
         {% for key, style in styles %}
-          <label class="style card{% if forloop.first %} on{% endif %}">
-            <input type="radio" name="style" value="{{ key }}" data-product="{{ style.product }}"{% if forloop.first %} checked{% endif %}>
+          <label class="style card{% if key == start_style %} on{% endif %}">
+            <input type="radio" name="style" value="{{ key }}" data-product="{{ style.product }}"{% if key == start_style %} checked{% endif %}>
             <b>{{ style.name }}</b>
             <span class="muted small">{{ style.line }}</span>
           </label>
@@ -142,7 +154,7 @@
           <div id="when-finished" data-mail="{{ mail_on|yesno:'1,' }}" data-by-email="{{ by_email|yesno:'1,' }}" data-attach-mb="{{ attach_mb }}">
             <p class="muted small m0 mb6">When the recording is finished:</p>
             <label class="row">
-              <input type="checkbox" id="record-memo"{% if not memo_offered %} disabled{% endif %}>
+              <input type="checkbox" id="record-memo"{% if not memo_offered %} disabled{% endif %}{% if prefs.memo %} checked{% endif %}>
               <b>Automatically write and include the <span class="product-word">memo</span></b>
             </label>
             {% if not memo_offered %}
@@ -156,9 +168,9 @@
               before the microphone is asked for.
             {% endcomment %}
             <label class="row wrap gap8 mt6">
-              <input type="checkbox" id="record-send"{% if not colleagues %} disabled{% endif %}>
+              <input type="checkbox" id="record-send"{% if not colleagues %} disabled{% endif %}{% if prefs.send_to %} checked{% endif %}>
               <b>Then send it to</b>
-              <input type="text" id="record-send-who" maxlength="80" list="record-colleagues" class="w15" placeholder="A colleague's name" aria-label="A colleague's name or username"{% if not colleagues %} disabled{% endif %}>
+              <input type="text" id="record-send-who" maxlength="80" list="record-colleagues" class="w15" value="{{ prefs.send_to }}" placeholder="A colleague's name" aria-label="A colleague's name or username"{% if not colleagues %} disabled{% endif %}>
             </label>
             <datalist id="record-colleagues">
               {% for one in colleagues %}<option value="{{ one.username }}" label="{{ one.label }}"></option>{% endfor %}
@@ -226,6 +238,51 @@
     </section>
   </div>
 
+  {% if not chosen_case %}
+    {% comment %}
+      The dialog behind "Set default Dictation preferences" (v1.265.0): the
+      style, the memo tick and the colleague, saved for this person alone.
+      Save checks the colleague by Send to's own rule and opens the page
+      again with them in place.
+    {% endcomment %}
+    <dialog class="ui-dialog prefs-dialog" id="preferences-dialog" data-style="{{ start_style }}" data-memo="{{ prefs.memo_saved|yesno:'1,' }}" data-send="{{ prefs.send_to }}">
+      <form class="ui-dialog-form" id="preferences-form">
+        <h2 class="ui-dialog-title">Default Dictation preferences</h2>
+        <div class="ui-dialog-body">
+          <p>Yours alone. Every recording you make from Record now starts with these. Changing anything on the New recording page only affects that one recording.</p>
+        </div>
+        <p class="muted small m0 mb6">What you usually record</p>
+        <div class="ui-dialog-choices" role="radiogroup" aria-label="What you usually record">
+          {% for key, style in styles %}
+            <label class="choice"><input type="radio" name="pref_style" value="{{ key }}"> <span>{{ style.name }}</span></label>
+          {% endfor %}
+        </div>
+        <p class="muted small m0 mb6">When a recording is finished:</p>
+        <label class="row">
+          <input type="checkbox" id="pref-memo"{% if not memo_offered %} disabled{% endif %}>
+          <b>Automatically write and include the memo or summary</b>
+        </label>
+        {% if not memo_offered %}
+          <p class="muted small under-tick">The AI assistant is off, so nothing can be written automatically. Ask IT.</p>
+        {% endif %}
+        <label class="row wrap gap8 mt6">
+          <input type="checkbox" id="pref-send"{% if not colleagues %} disabled{% endif %}>
+          <b>Then send it to</b>
+          <input type="text" id="pref-send-who" maxlength="80" list="record-colleagues" class="w15" placeholder="A colleague's name" aria-label="A colleague's name or username"{% if not colleagues %} disabled{% endif %}>
+        </label>
+        {% if colleagues %}
+          <p class="muted small under-tick" id="pref-send-words"></p>
+        {% else %}
+          <p class="muted small under-tick">Nobody can be sent a recording yet. A colleague appears here once they have signed in to the app.</p>
+        {% endif %}
+        <p class="problem" id="pref-problem" hidden></p>
+        <div class="ui-dialog-buttons mt12">
+          <button type="button" class="ui-cancel" id="pref-cancel">Cancel</button>
+          <button type="submit" class="primary ui-ok" id="pref-save">Save</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
   <script src="{% static 'vendor/tus.min.js' %}"></script>
   <script src="{% static 'record.js' %}"></script>
 {% endblock %}

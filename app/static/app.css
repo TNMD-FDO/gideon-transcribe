@@ -2241,6 +2241,11 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
   box-shadow: var(--shadow);
 }
 .ui-dialog::backdrop { background: rgba(10, 16, 22, 0.45); }
+/* Default Dictation preferences (v1.265.0): a little wider than a question,
+   so each tick and its words stay on one line. */
+.ui-dialog.prefs-dialog { width: min(540px, 92vw); }
+.prefs-dialog label.row { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
+.prefs-dialog label.row.wrap { align-items: center; }
 /* Report a problem (Phase 8 chapter 3): the rail's last item (v1.111.0, the
    walk's item 13), pushed to the rail's foot on a wide window; on a narrow
    one the rail is a row and it is one more chip. */

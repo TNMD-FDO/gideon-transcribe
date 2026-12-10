@@ -644,6 +644,106 @@ def test_send_by_itself_is_only_for_a_recording_kept_on_its_own(ana, ben, client
     assert "Nobody can be sent a recording yet." in page
 
 
+# Default Dictation preferences (v1.265.0) ---------------------------------------
+
+
+def saved(client, **wanted):
+    return client.post(
+        reverse("record-preferences"), json.dumps(wanted), "application/json"
+    )
+
+
+def test_default_dictation_preferences_are_each_persons_own(ana, ben, client):
+    """The attorney's way: set it once, and every recording starts with it."""
+    from core import cases
+    from core.dictation import DictationPreferences
+
+    signed_in(client, ana)
+    # The line and the dialog are on the page, in the maintainer's words,
+    # and the page opens as it always has until something is saved.
+    page = client.get(reverse("record-new")).content.decode()
+    assert (
+        '<button type="button" class="link" id="open-preferences">Set default '
+        "Dictation preferences</button>. Changing anything below only affects "
+        "this recording." in page
+    )
+    assert '<h2 class="ui-dialog-title">Default Dictation preferences</h2>' in page
+    assert 'value="dictation" data-product="memo" checked>' in page
+    assert '<input type="checkbox" id="record-memo">' in page
+    assert '<input type="checkbox" id="record-send">' in page
+    assert not DictationPreferences.objects.exists()
+
+    # A name that cannot be sent to is never saved, and neither is a tick
+    # with no name or a style there is not.
+    for wanted in (
+        {"style": "dictation", "send": True, "send_to": "nobody at all"},
+        {"style": "dictation", "send": True, "send_to": ""},
+        {"style": "something else"},
+    ):
+        refused = saved(client, **wanted)
+        assert refused.status_code == 400 and refused.json()["why"]
+    assert not DictationPreferences.objects.exists()
+
+    # Saved: a meeting, its summary written, sent to Ben.
+    answer = saved(client, style="meeting", memo=True, send=True, send_to="ben")
+    assert answer.status_code == 200, answer.content
+    mine = DictationPreferences.objects.get(user=ana)
+    assert (mine.style, mine.memo, mine.send_to) == ("meeting", True, ben)
+    row = rows("Dictation preferences saved").get()
+    assert row.actor_username == "ana"
+    assert row.details == {"style": "meeting", "memo": True, "send_to": "ben"}
+    # The page opens with them filled in, and the dialog on what is saved.
+    page = client.get(reverse("record-new")).content.decode()
+    assert 'value="meeting" data-product="summary" checked>' in page
+    assert 'value="dictation" data-product="memo">' in page
+    assert '<input type="checkbox" id="record-memo" checked>' in page
+    assert '<input type="checkbox" id="record-send" checked>' in page
+    assert 'class="w15" value="Ben Cole" placeholder' in page
+    assert 'data-style="meeting" data-memo="1" data-send="Ben Cole"' in page
+    # They are a starting point and nothing more: what Record sends decides.
+    plain = started(client)
+    assert plain.send_to is None and plain.memo_wanted is False
+
+    # Ben's page is his own, and a case's door opens as it always has.
+    signed_in(client, ben)
+    theirs = client.get(reverse("record-new")).content.decode()
+    assert 'value="dictation" data-product="memo" checked>' in theirs
+    assert '<input type="checkbox" id="record-send">' in theirs
+    signed_in(client, ana)
+    case = cases.create(ana, "Practice matter")
+    in_case = client.get(reverse("record-new") + f"?case={case.pk}").content.decode()
+    assert "Set default Dictation preferences" not in in_case
+    assert 'value="dictation" data-product="memo" checked>' in in_case
+    assert "preferences-dialog" not in in_case
+
+    # Saving again replaces the one row; unticking Then send it to clears it.
+    saved(client, style="dictation", memo=False, send=False, send_to="ben")
+    mine = DictationPreferences.objects.get(user=ana)
+    assert (mine.style, mine.memo, mine.send_to) == ("dictation", False, None)
+    assert DictationPreferences.objects.count() == 1
+
+
+def test_preferences_that_can_no_longer_be_honoured_are_left_out_and_said(
+    ana, ben, client
+):
+    signed_in(client, ana)
+    saved(client, style="dictation", memo=True, send=True, send_to="Ben Cole")
+    # The colleague can no longer be sent recordings: not ticked, and said.
+    ben.deactivated_at = timezone.now()
+    ben.save()
+    page = client.get(reverse("record-new")).content.decode()
+    assert "Your default colleague, Ben Cole, can no longer be sent recordings" in page
+    assert 'id="record-send" disabled>' in page  # nobody else to send to here
+    assert 'class="w15" value="" placeholder' in page
+    # The office turns the assistant off: the tick is greyed, not ticked,
+    # and what was saved is kept for when it is back.
+    settings_store.set_to("assistant_available", False)
+    page = client.get(reverse("record-new")).content.decode()
+    assert '<input type="checkbox" id="record-memo" disabled>' in page
+    assert 'data-memo="1"' in page
+    assert dictation.preferences(ana)["memo"] is False
+
+
 def test_the_memo_is_one_click_with_the_shipped_template(ana, client, quiet_tasks):
     recording = a_dictation(ana)
     template = dictation.memo_template()

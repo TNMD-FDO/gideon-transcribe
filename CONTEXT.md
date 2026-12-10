@@ -290,6 +290,10 @@ _Avoid_: the old word for Home
 The first part of the My recordings page, with the Record now setting on: everything the person recorded from the New recording page and kept on its own, newest first, each with Play, Open, the memo or summary, Send to, Add to a case, Delete; and under them what colleagues have sent, "Sent to you". Kept for as long as the office keeps a case. From v1.258.0 a recording added to a Case leaves the list (it stayed, with the Case's name under its title), and one line under the list, "N recordings you made are in a case", opens those with their Case, Send to and Take back. Phase 3. It was a tab of its own, called Record, and before that Dictations, each for one release.
 _Avoid_: Record tab, Dictations page (the earlier names), recorder
 
+**Default Dictation preferences**:
+What one person has chosen for the New recording page to start with each time they open it from Record now: the style, the tick "Automatically write and include the memo", and the colleague under "Then send it to". Each person's own, set from the line at the top of that page; nobody else sees or sets them, and changing anything on the page itself only affects that one recording (v1.265.0). Phase 3.
+_Avoid_: settings (those are the office's, set by an Admin on the Panel), profile, usual choices, defaults on its own
+
 **Record now**:
 The Rail's second action, the door to the New recording page (the Start page's door before v1.86.0), and the name of the Admin setting (key `dictation`) that turns it and Recorded here on. Phase 3.
 _Avoid_: Record tab, Dictation setting

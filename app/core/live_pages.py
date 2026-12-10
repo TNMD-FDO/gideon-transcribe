@@ -64,6 +64,9 @@ def record(request: HttpRequest) -> HttpResponse:
     elif not dictation.on():
         # Without Record now, a recording needs a Case to land in.
         raise Http404("choose a case to record into")
+    # Default Dictation preferences (v1.265.0): the person's own, for a
+    # recording from Record now; a case's door opens as it always has.
+    prefs = dictation.preferences(request.user) if case is None else None
     return render(
         request,
         "record.html",
@@ -73,6 +76,8 @@ def record(request: HttpRequest) -> HttpResponse:
             "chosen_case": str(case.pk) if case is not None else "",
             "case_name": case.name if case is not None else "",
             "styles": list(live.STYLES.items()),
+            "prefs": prefs,
+            "start_style": (prefs or {}).get("style") or next(iter(live.STYLES)),
             "types": cases.recording_types(),
             "languages": LANGUAGES,
             "longest_seconds": live.longest_seconds(),
@@ -103,6 +108,34 @@ def record(request: HttpRequest) -> HttpResponse:
             "attach_mb": int(settings_store.get("attachment_most_mb") or 20),
         },
     )
+
+
+@login_required
+@require_POST
+def preferences(request: HttpRequest) -> JsonResponse:
+    """Save the person's own Default Dictation preferences (v1.265.0)."""
+    _on_or_404()
+    from core import dictation
+
+    if not dictation.on():
+        raise Http404("Record now is off")
+    wanted = _body(request)
+    typed = str(wanted.get("send_to") or "").strip()
+    try:
+        if wanted.get("send") and not typed:
+            raise dictation.Refused(
+                "Type the colleague to send it to, or untick Then send it to."
+            )
+        dictation.save_preferences(
+            request.user,
+            style=str(wanted.get("style") or ""),
+            memo=bool(wanted.get("memo")),
+            send_to=typed if wanted.get("send") else "",
+            request=request,
+        )
+    except dictation.Refused as why:
+        return JsonResponse({"ok": False, "why": str(why)}, status=400)
+    return JsonResponse({"ok": True})
 
 
 @login_required

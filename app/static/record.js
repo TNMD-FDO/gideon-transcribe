@@ -59,16 +59,19 @@
   var whenFinished = document.getElementById("when-finished");
   function sendWanted() { return !!(sendTick && sendTick.checked && !sendTick.disabled); }
   function typedWho() { return sendWho ? sendWho.value.trim() : ""; }
-  function sendWords() {
+  // The words for one recording (this page) or for every one (the
+  // preferences dialog, which passes its own memo tick and "memo or summary").
+  function sendWords(memoTicked, word, every) {
     var facts = whenFinished ? whenFinished.dataset : {};
-    var memo = memoWanted();
-    var kept = memo ? "The recording, its transcript and its " + product() : "The recording and its transcript";
+    var memo = every ? memoTicked : memoWanted();
+    var what = word || product();
+    var kept = (every ? "Each recording" : "The recording") + (memo ? ", its transcript and its " + what : " and its transcript");
     if (facts.byEmail) {
-      return "They will get an email with " + (memo ? "the " + product() + ", as a Word file, and " : "") +
+      return "They will get an email with " + (memo ? "the " + what + ", as a Word file, and " : "") +
         "the recording itself attached (a recording over " + (facts.attachMb || "20") + " MB is left out, and the email says so). " +
         kept + " will also be under Sent to you on their My recordings page.";
     }
-    return "They will see this recording" + (memo ? ", its transcript, and its " + product() : " and its transcript") +
+    return "They will see " + (every ? "each" : "this") + " recording" + (memo ? ", its transcript, and its " + what : " and its transcript") +
       " under Sent to you on their My recordings page" + (facts.mail ? ", and they will be mailed that it is there." : ".");
   }
   function stopSays(who) {
@@ -96,6 +99,61 @@
       sayWhatStopDoes();
     });
   }
+  // Default Dictation preferences (v1.265.0): the dialog behind the line at
+  // the top. It opens on what is saved, Save checks the colleague on the
+  // server, and the page opens again with the new preferences in place.
+  var prefBox = document.getElementById("preferences-dialog");
+  if (prefBox) {
+    var prefMemo = document.getElementById("pref-memo");
+    var prefSend = document.getElementById("pref-send");
+    var prefWho = document.getElementById("pref-send-who");
+    var prefWords = function () {
+      prefBox.querySelectorAll(".choice").forEach(function (label) {
+        label.classList.toggle("on", label.querySelector("input").checked);
+      });
+      var words = document.getElementById("pref-send-words");
+      if (words) { words.textContent = sendWords(prefMemo.checked && !prefMemo.disabled, "memo or summary", true); }
+    };
+    document.getElementById("open-preferences").addEventListener("click", function () {
+      var saved = prefBox.dataset;
+      prefBox.querySelectorAll("input[name='pref_style']").forEach(function (radio) { radio.checked = radio.value === saved.style; });
+      prefMemo.checked = !!saved.memo;
+      prefWho.value = saved.send || "";
+      prefSend.checked = !!saved.send && !prefSend.disabled;
+      problem("pref-problem", "");
+      prefWords();
+      prefBox.showModal();
+    });
+    prefBox.addEventListener("change", prefWords);
+    prefWho.addEventListener("input", function () {
+      if (!prefSend.disabled) { prefSend.checked = !!prefWho.value.trim(); }
+    });
+    document.getElementById("pref-cancel").addEventListener("click", function () { prefBox.close(); });
+    document.getElementById("preferences-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var chosen = prefBox.querySelector("input[name='pref_style']:checked");
+      var save = document.getElementById("pref-save");
+      save.disabled = true;
+      post("/record/preferences", {
+        style: chosen ? chosen.value : "",
+        // A tick greyed because the assistant is off keeps what was saved.
+        memo: prefMemo.disabled ? !!prefBox.dataset.memo : prefMemo.checked,
+        send: prefSend.checked && !prefSend.disabled,
+        send_to: prefWho.value.trim()
+      }).then(function (answer) {
+        if (!answer.ok) {
+          save.disabled = false;
+          problem("pref-problem", answer.said.why || "That could not be saved.");
+          return;
+        }
+        window.location.reload();
+      }).catch(function () {
+        save.disabled = false;
+        problem("pref-problem", "That could not be saved. Try again.");
+      });
+    });
+  }
+
   // The colleague is settled before the microphone is asked for, so a name
   // that cannot be sent to never costs a recording.
   function settleColleague() {

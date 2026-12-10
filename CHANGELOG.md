@@ -17,6 +17,45 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.265.0, 2026-12-10
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Each person can set how their New recording page starts.
+
+- **A line at the top of the New recording page.** "Set default Dictation
+  preferences. Changing anything below only affects this recording." The
+  first four words open a box.
+- **The box, "Default Dictation preferences".** Choose what you usually
+  record (a dictation, a meeting in the room, a call on the computer),
+  whether its memo or summary is written automatically, and the colleague
+  it is then sent to. Press Save.
+- **What it does.** From then on the page opens with those already
+  chosen. Someone who dictates to the same assistant every time presses
+  Record, talks, and presses Stop and send.
+- **Only a starting point.** Anything changed on the page changes that one
+  recording. The colleague's name is still checked when Record is pressed.
+- **Yours alone.** Nobody else sees or sets a person's preferences, and
+  there is no office-wide setting for them. Someone who saves nothing gets
+  the page exactly as before.
+- **When it can no longer be done.** If the saved colleague can no longer
+  be sent recordings, the page says so and sends nothing by itself until
+  another is chosen. If the office has the AI assistant off, the memo tick
+  is greyed and what was saved is kept for when it is back.
+- **Where.** From Record now only. A recording made inside a case opens as
+  it always has.
+- **The audit log.** Saving writes a "Dictation preferences saved" row
+  with the choices made.
+- **The database.** One new small table, a row for each person who saves
+  their preferences. Nothing existing is rewritten.
+
+The glossary gains the term Default Dictation preferences. The guide's
+paragraph on Add to a case, run into the one before it in v1.264.0, is its
+own paragraph again.
+
 ## v1.264.0, 2026-12-10
 
 ```
