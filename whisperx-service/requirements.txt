@@ -7,6 +7,13 @@
 # huggingface-hub pins, so moving one of these usually means moving all of them.
 --extra-index-url https://download.pytorch.org/whl/cu128
 
+# What these pins pull in is held by constraints.txt (v1.268.2). It is named
+# here as well as on pip's command line in the Dockerfile (v1.268.3):
+# GitHub's dependency scanner finds a constraints file only through a line
+# like this one, and without it the scanner could not see what this image
+# holds.
+-c constraints.txt
+
 whisperx==3.8.6
 faster-whisper==1.2.1
 ctranslate2==4.8.2

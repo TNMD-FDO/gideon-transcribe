@@ -144,12 +144,19 @@ itself is unchanged by this, and the benchmark gate was not run again. The
 image is first built on the office's server at the upgrade; that build is the
 part not proven beforehand.
 
-GitHub still does not read this file, nor the recogniser's: both are named on
-pip's command line in the Dockerfile and not inside `requirements.txt`, which
-is the only way the scanner finds a constraints file (the diarizer's is named
-that way, which is why its 81 alerts appear). Naming them inside would make
-the scanner see both images and raise whatever it finds in them; that is a
-choice for the maintainer and was not made here.
+Until v1.268.3 GitHub read neither this file nor the recogniser's: both were
+named on pip's command line in the Dockerfile and not inside
+`requirements.txt`, which is the only way the scanner finds a constraints
+file (the diarizer's is named that way, which is why its 81 alerts appear).
+The maintainer chose to have them read, and v1.268.3 adds the line
+`-c constraints.txt` to both package lists. Nothing an image holds changes by
+it: on the server both running images matched their files line for line, and
+pip, asked as a dry run in each to install its list under its held file, would
+change nothing. The scanner then sees 114 more packages in the service's
+image and 71 more in the recogniser's, and raises whatever is published
+against them. Those are alerts about packages that were already there; each
+is read as it arrives, against the same question as the table above: what
+does the flaw need, and does this image ever give it that.
 
 ## What clearing the list would take
 
@@ -174,9 +181,11 @@ choice for the maintainer and was not made here.
    not actually used", as the September note describes; it reopens by itself
    if the pin moves to another affected version. This is the maintainer's to
    do or to ask for.
-3. Decide whether the scanner should read the service's and the recogniser's
-   held files (the last paragraph of the second gap above). The diarizer's
-   ten can wait for the stack's next move.
+3. Read the alerts the scanner raises once it sees the service's and the
+   recogniser's held files (v1.268.3). The 104 above were dismissed on GitHub
+   as not used on 2026-12-11 at the maintainer's word, so an open alert from
+   then on is a new one. The diarizer's ten can wait for the stack's next
+   move.
 
 ## Sources
 

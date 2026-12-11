@@ -17,6 +17,30 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.3, 2026-12-11
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+GitHub's dependency scanner can now see every package in all three parts of
+the transcription service. Nothing that runs changes.
+
+- **The scanner sees what was hidden from it.** GitHub checks the packages
+  this app is built from against a public list of known flaws, but for two
+  of the three transcription parts it could only see the handful of packages
+  named directly, not the hundred or so those bring with them. One line in
+  each package list now points it at the full list.
+- **Expect new alerts on GitHub.** They are about packages that were already
+  there, not about anything this release adds. Each is read as it arrives,
+  the same way the first 104 were
+  (`docs/research/dependabot-2026-12-11.md`).
+- **What to expect at the upgrade.** Two of the service's images are rebuilt,
+  which takes some minutes longer than usual. They come out holding exactly
+  the packages they hold today. If a build stops, the app keeps running on
+  the images it had, and the message says what failed.
+
 ## v1.268.2, 2026-12-11
 
 ```

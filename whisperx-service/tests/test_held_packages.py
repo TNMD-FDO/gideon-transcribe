@@ -69,3 +69,20 @@ def test_the_certificate_list_is_past_the_stolen_keys():
     held = dict(line.split("==", 1) for line in _pins("constraints.txt"))
     year, month, day = (int(part) for part in held["certifi"].split(".")[:3])
     assert (year, month, day) >= (2026, 10, 18)
+
+
+def test_the_scanner_is_shown_every_held_file():
+    # GitHub's dependency scanner reads a constraints file only when a
+    # requirements file names it (v1.268.3). The diarizer's always did; the
+    # other two were named on pip's command line alone, so the scanner saw
+    # nineteen and eleven packages where the images hold 135 and 85.
+    for folder in (HERE, HERE / "recogniser", HERE / "diarizer"):
+        lines = (folder / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        assert "-c constraints.txt" in [line.strip() for line in lines], folder.name
+        assert (folder / "constraints.txt").is_file()
+
+
+def test_the_recogniser_installs_under_its_held_versions_too():
+    dockerfile = (HERE / "recogniser" / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY requirements.txt constraints.txt /tmp/" in dockerfile
+    assert "-c /tmp/constraints.txt -r /tmp/requirements.txt" in dockerfile
