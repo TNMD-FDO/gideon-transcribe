@@ -60,8 +60,11 @@ RUN python3 -m venv "${VIRTUAL_ENV}"
 COPY requirements-torch.txt /tmp/requirements-torch.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-torch.txt
 
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# Under constraints.txt (v1.268.2): every package the direct pins pull in
+# lands at the version written there, so a rebuild resolves to the same tree
+# whatever day it runs.
+COPY requirements.txt constraints.txt /tmp/
+RUN pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/requirements.txt
 
 # The sentence splitter whisperx's aligner uses reads an nltk data table,
 # punkt_tab. It is fetched here, at build, into the image (v1.136.0): before

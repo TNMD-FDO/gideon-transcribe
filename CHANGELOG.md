@@ -17,6 +17,36 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.2, 2026-12-11
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The image that fetches the models from the internet now trusts an up-to-date
+list of certificate authorities. Take this release before the next time
+models are fetched.
+
+- **A mended list of trusted authorities for the model fetch.** When the
+  server fetches models it checks that it is really speaking to the model
+  site, against a list of trusted certificate authorities that comes with a
+  package called certifi. The image held the list of July 2026, which still
+  trusts authorities whose keys were later stolen. It now holds the newest
+  list. The risk was narrow: it took somebody with those keys placed between
+  the server and the model site at the moment of a fetch.
+- **That image's packages are now written down.** The transcription
+  service's image named nineteen packages and left the 114 those pull in to
+  be whatever was newest on the day it was built, which is how the old list
+  stayed unnoticed. All 114 are now held at exactly the versions the server
+  ran today, so a rebuild gives the same image whatever day it runs. Nothing
+  about transcription changes: every package but the one above stays as it
+  was.
+- **What to expect at the upgrade.** The service's image is rebuilt, which
+  takes a few minutes longer than usual. This is the first build under the
+  new list. If the build stops, the app keeps running on the images it had,
+  and the message says what failed.
+
 ## v1.268.1, 2026-12-11
 
 ```

@@ -1,5 +1,6 @@
 """Tokens: who is let in, and what happens when the file changes."""
 
+import itertools
 import os
 
 from service.auth import Tokens, bearer
@@ -7,13 +8,18 @@ from service.tokens import Consumer, format_line
 
 APP = "a" * 64
 IT = "b" * 64
+_LATER = itertools.count(1)
 
 
 def write(path, *consumers):
     path.write_text("\n".join(format_line(one) for one in consumers))
     # Two writes inside the same clock tick would look unchanged, and this is
-    # a test, not a race worth engineering around.
-    stamp = os.stat(path).st_mtime + 1
+    # a test, not a race worth engineering around. Each write is stamped a
+    # second later than the one before it (v1.268.2): a flat second was not
+    # enough on a file system whose clock ticks coarsely, where two writes
+    # in one tick came out with the same stamp and the test failed now and
+    # then.
+    stamp = os.stat(path).st_mtime + next(_LATER)
     os.utime(path, (stamp, stamp))
 
 

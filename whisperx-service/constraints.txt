@@ -1,0 +1,132 @@
+# Every package the service image holds beyond the direct pins in
+# requirements-torch.txt and requirements.txt, pinned to what the image on the
+# office's server held on 2026-12-11 at v1.268.0 (pip freeze of the running
+# container; docs/research/dependabot-2026-12-11.md). pip reads this as
+# constraints: nothing here is installed on its own, but whatever the direct
+# pins pull in lands at exactly this version, so a rebuild resolves to the
+# same tree. Until v1.268.2 these were held by nothing: each arrived as
+# whatever pip resolved on the day the layer was built.
+#
+# One line differs from that freeze. certifi, the list of certificate
+# authorities the model pull trusts when it speaks to huggingface.co, was
+# 2026.7.22, which carries authorities whose keys were stolen (fixed in
+# 2026.10.18). It is the only package in this image that guards a connection
+# to the outside, so it is moved when a newer list is published; nothing else
+# here moves without the benchmark gate.
+#
+# The torch layer is not under this file: its wheels pin their own CUDA
+# libraries exactly, and the layer is kept apart so it stays cached.
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.5
+aiosignal==1.4.0
+alembic==1.20.0
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+asteroid-filterbanks==0.4.0
+attrs==26.1.0
+av==19.0.1
+certifi==2026.11.20
+charset-normalizer==3.5.2
+click==8.5.0
+cloudpickle==3.1.2
+colorlog==6.12.0
+contourpy==1.4.0
+cycler==0.12.1
+defusedxml==0.7.1
+einops==0.8.2
+filelock==4.2.0
+flatbuffers==25.12.19
+fonttools==4.67.0
+frozenlist==1.8.0
+fsspec==2026.9.0
+googleapis-common-protos==1.75.5
+grpcio==1.84.0
+h11==0.16.0
+hf-xet==1.7.0
+httptools==0.9.0
+idna==3.20
+Jinja2==3.1.6
+joblib==1.6.0
+julius==0.2.8
+kiwisolver==1.5.1
+lightning==2.6.6
+lightning-utilities==0.15.3
+Mako==1.4.3
+markdown-it-py==4.2.0
+MarkupSafe==3.0.4
+matplotlib==3.11.2
+mdurl==0.1.2
+mpmath==1.3.0
+multidict==7.1.0
+narwhals==2.27.1
+networkx==3.7
+nltk==3.10.3
+numpy==2.5.4
+nvidia-cuda-cupti-cu12==12.8.90
+nvidia-cuda-nvrtc-cu12==12.8.93
+nvidia-cufft-cu12==11.3.3.83
+nvidia-cufile-cu12==1.13.1.3
+nvidia-curand-cu12==10.3.9.90
+nvidia-cusolver-cu12==11.7.3.90
+nvidia-cusparse-cu12==12.5.8.93
+nvidia-cusparselt-cu12==0.7.1
+nvidia-nccl-cu12==2.27.3
+nvidia-nvjitlink-cu12==12.8.93
+nvidia-nvtx-cu12==12.8.90
+omegaconf==2.4.0
+onnxruntime==1.31.0
+opentelemetry-api==1.45.1
+opentelemetry-exporter-http-transport==0.66b1
+opentelemetry-exporter-otlp==1.45.1
+opentelemetry-exporter-otlp-common==0.66b1
+opentelemetry-exporter-otlp-proto-common==1.45.1
+opentelemetry-exporter-otlp-proto-grpc==1.45.1
+opentelemetry-exporter-otlp-proto-http==1.45.1
+opentelemetry-proto==1.45.1
+opentelemetry-sdk==1.45.1
+opentelemetry-semantic-conventions==0.66b1
+optuna==5.0.0
+packaging==26.3
+pandas==3.0.6
+pillow==12.3.0
+primePy==1.3
+propcache==0.5.4
+protobuf==7.36.2
+pyannote-core==6.1.0
+pyannote-database==6.1.1
+pyannote-metrics==4.2.0
+pyannote-pipeline==4.1.0
+pyannoteai-sdk==0.4.0
+pydantic_core==2.46.5
+Pygments==2.21.0
+pyparsing==3.3.3
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.4
+pytorch-lightning==2.6.6
+pytorch-metric-learning==2.9.0
+regex==2026.9.29
+requests==2.34.2
+rich==15.0.0
+safetensors==0.8.0
+scikit-learn==1.9.1
+scipy==1.18.1
+six==1.17.0
+sortedcontainers==2.4.0
+SQLAlchemy==2.1.4
+starlette==1.8.0
+sympy==1.14.0
+threadpoolctl==3.7.0
+tokenizers==0.22.2
+torch-audiomentations==0.12.0
+torch_pitch_shift==1.2.5
+torchmetrics==1.9.0
+tqdm==4.70.1
+triton==3.4.0
+typing_extensions==4.16.0
+typing-inspection==0.4.4
+urllib3==2.8.0
+uvloop==0.23.0
+watchfiles==1.3.0
+websockets==17.2
+yarl==1.25.1

@@ -105,7 +105,7 @@ then the whole suite. The notes say text may be drawn slightly differently
 (the wheels link a different HarfBuzz); the app draws text in one place, the
 chronology's picture, with Pillow's built-in font.
 
-### 2. The service image's certifi (open)
+### 2. The service image's certifi (mended in v1.268.2)
 
 The WhisperX service's image is the only one of the four that ever speaks to
 the outside: `./transcribe` runs its `pull` to fetch the models from
@@ -121,18 +121,35 @@ pass as the hub. The models are pinned by revision, which trusts the hub to
 be the hub; only the two alignment models are also checked against a
 checksum. That is a narrow chance, and the server speaks to the hub only on
 those few occasions. It is still the one alert on the list with a path from
-outside the building, and it is recorded here as open.
+outside the building.
 
 It also shows a gap in the pins. The diarizer and recogniser images hold
 every package at a version through a `constraints.txt`; the service image
 does not, so its indirect packages are not written down anywhere. On the same
 day it held aiohttp 3.14.5 where the diarizer's held file says 3.14.3.
 
-The mend is to freeze the service image's packages into a `constraints.txt`
-as the other two have, from the image the server runs, and to move certifi in
-it to 2026.10.18 or later. It changes how that image is built, so it wants the
-image rebuilt and the GPU benchmark gate run by hand on the server before the
-Release. Not done in v1.268.1.
+It was left open in v1.268.1 and mended in v1.268.2, the same day, because
+the office is about to fetch new models. `whisperx-service/constraints.txt`
+now holds the 114 packages the image's nineteen direct pins pull in, each at
+the version the running image reported (`pip freeze`), and the image is built
+under it. One line differs from what ran: certifi moves from 2026.7.22 to
+2026.11.20, the newest list published. What was checked before any build:
+inside the running container, pip asked as a dry run to install the direct
+pins under the new file answered that it would change certifi and nothing
+else; and the package index was asked, for the image's Python 3.12 on Linux,
+for each of the 114 at its held version, and has a build of every one.
+
+Since every other package stays at the version it ran at, the transcription
+itself is unchanged by this, and the benchmark gate was not run again. The
+image is first built on the office's server at the upgrade; that build is the
+part not proven beforehand.
+
+GitHub still does not read this file, nor the recogniser's: both are named on
+pip's command line in the Dockerfile and not inside `requirements.txt`, which
+is the only way the scanner finds a constraints file (the diarizer's is named
+that way, which is why its 81 alerts appear). Naming them inside would make
+the scanner see both images and raise whatever it finds in them; that is a
+choice for the maintainer and was not made here.
 
 ## What clearing the list would take
 
@@ -151,13 +168,15 @@ Release. Not done in v1.268.1.
 
 ## What to do now
 
-1. Nothing on the server beyond the upgrade to v1.268.1.
+1. Nothing on the server beyond the upgrade to v1.268.2, taken before the
+   next model fetch.
 2. On GitHub, each alert can be dismissed with the reason "Vulnerable code is
    not actually used", as the September note describes; it reopens by itself
    if the pin moves to another affected version. This is the maintainer's to
    do or to ask for.
-3. Decide when to freeze the service image's packages (the second gap above).
-   The diarizer's ten can ride with it or wait for the stack's next move.
+3. Decide whether the scanner should read the service's and the recogniser's
+   held files (the last paragraph of the second gap above). The diarizer's
+   ten can wait for the stack's next move.
 
 ## Sources
 
