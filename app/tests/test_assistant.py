@@ -54,6 +54,33 @@ def test_a_time_is_a_citation_only_when_a_segment_starts_then():
     assert found == {"[00:12:04]": 724.0, "[00:00:12]": 12.4}
 
 
+def test_a_time_that_is_not_a_citation_can_still_be_pressed():
+    """v1.267.0: a time no line starts at stays out of the Citations, and the
+    recording page draws it as a dashed link that plays from the time as
+    written, in a Summary and in a Chat answer alike. A time past the end of
+    the recording stays plain text."""
+    from pathlib import Path
+
+    # The server's rule is untouched: an unmatched time is not a Citation.
+    assert "[00:15:00]" not in prompts.citations("Again at [00:15:00].", LINES)
+
+    static = Path(__file__).resolve().parent.parent / "static"
+    page = (static / "assistant.js").read_text(encoding="utf-8")
+    assert "function looseSeconds(whole)" in page
+    # Past the end of the recording there is nothing to play.
+    assert "return seconds <= end ? seconds : null;" in page
+    # A Summary's time, and a Chat answer's.
+    assert "class='cite loose' data-seconds='\" + loose + \"'" in page
+    assert "seconds: loose, line: LOOSE_TITLE, loose: true" in page
+    # The shared Chat draws what the page hands it, so a Case Chat is unchanged.
+    shared = (static / "chat-ui.js").read_text(encoding="utf-8")
+    assert '(where.loose ? " loose" : "")' in shared
+    assert "loose" not in (static / "case-chat.js").read_text(encoding="utf-8")
+    sheet = (static / "app.css").read_text(encoding="utf-8")
+    assert ".cite.loose { border-bottom-style: dashed;" in sheet
+    assert ".chat-ui .cite.play.loose { border-style: dashed;" in sheet
+
+
 def test_the_token_estimate_is_four_characters_with_a_margin():
     assert prompts.tokens("a" * 400) == 110
     assert prompts.fits("a" * 4000, answer_cap=100)

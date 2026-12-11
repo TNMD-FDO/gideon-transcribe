@@ -63,8 +63,21 @@
     return escape(text).replace(/'/g, "&#39;");
   }
 
-  // Text with its Citations as links. Only the times the app matched become
-  // links; the pattern is the chapter's [hh:mm:ss].
+  // A time the app could not match to a line (v1.267.0): not a Citation, but
+  // still pressable. Its seconds are the time as written, or null when that
+  // is past the end of the recording, where there is nothing to play.
+  var LOOSE_TITLE = "Not matched to a line of the transcript. Plays from this time.";
+  function looseSeconds(whole) {
+    var parts = whole.slice(1, -1).split(":");
+    var seconds = parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseInt(parts[2], 10);
+    var lines = window.VIEWER.segments() || [];
+    var end = Math.max(window.VIEWER.length() || 0, lines.length ? lines[lines.length - 1].end : 0);
+    return seconds <= end ? seconds : null;
+  }
+
+  // Text with its Citations as links. The times the app matched are the
+  // Citations; a time it could not match is a dashed link that plays from
+  // the time as written. The pattern is the chapter's [hh:mm:ss].
   function withCitations(text, citations) {
     return escape(text).replace(/\[(\d{1,2}):(\d{2}):(\d{2})\]/g, function (whole) {
       if (citations && Object.prototype.hasOwnProperty.call(citations, whole)) {
@@ -75,7 +88,9 @@
         }
         return "<a href='#' class='cite' data-seconds='" + citations[whole] + "'>" + whole + "</a>" + allCameras(citations[whole]);
       }
-      return whole;
+      var loose = looseSeconds(whole);
+      if (loose === null) { return whole; }
+      return "<a href='#' class='cite loose' data-seconds='" + loose + "' title='" + LOOSE_TITLE + "'>" + whole + "</a>";
     });
   }
 
@@ -311,7 +326,10 @@
     chat = window.ChatUI.mount(chatRoot, {
       citationPattern: /\[(\d{1,2}):(\d{2}):(\d{2})\]/g,
       citation: function (whole, citations) {
-        if (!Object.prototype.hasOwnProperty.call(citations, whole)) { return null; }
+        if (!Object.prototype.hasOwnProperty.call(citations, whole)) {
+          var loose = looseSeconds(whole);
+          return loose === null ? null : { clock: whole.slice(1, -1), seconds: loose, line: LOOSE_TITLE, loose: true };
+        }
         var seconds = citations[whole];
         var seen = cameraAt(seconds);
         if (seen) {

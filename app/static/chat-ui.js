@@ -170,7 +170,7 @@
           }
           var title = where.line ? " title='" + escape(where.line) + "'" : "";
           var label = (where.name ? escape(where.name) + ", " : "") + shortClock(where.clock);
-          return "<a href='" + escape(where.href || "#") + "' class='cite play" + (where.camera ? " camera" : "") + "'" +
+          return "<a href='" + escape(where.href || "#") + "' class='cite play" + (where.camera ? " camera" : "") + (where.loose ? " loose" : "") + "'" +
             (where.seconds !== undefined ? " data-seconds='" + where.seconds + "'" : "") +
             // The preview under the answer (Phase 7 chapter 5): what it plays and where it opens.
             (where.media ? " data-media='" + escape(where.media) + "'" : "") +

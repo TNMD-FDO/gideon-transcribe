@@ -17,6 +17,31 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.267.0, 2026-12-11
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A time in a summary or a chat answer that is not a link can now be pressed.
+
+- **What went wrong.** On a recording's page, a time in a summary or in
+  one of Gideon's answers is a link only when a line of the transcript
+  starts in that very second. Any other time was left as plain text in
+  square brackets, with nothing to press and nothing to say why.
+- **What changed.** Such a time is now a link too, drawn in grey with a
+  dashed edge so it is not taken for a checked one. Pressing it plays the
+  recording from the time as written. Hover it and it says it was not
+  matched to a line of the transcript.
+- **What to expect.** Most of these times are a few seconds off their
+  line, so the link lands beside it. The app does not guess which line was
+  meant: where the answer wrote the wrong time altogether, the link plays
+  from that wrong time, which is why it is drawn differently.
+- **Unchanged.** Which times count as checked, the Word exports, and the
+  chat on a case's page. A time past the end of the recording stays plain
+  text, as there is nothing there to play.
+
 ## v1.266.1, 2026-12-10
 
 ```

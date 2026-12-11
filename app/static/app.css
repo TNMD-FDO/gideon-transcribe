@@ -1728,6 +1728,9 @@ body.window main { display: flex; flex-direction: column; height: 100%; }
 .cite { text-decoration: none; border-bottom: 1px dotted var(--accent); color: var(--cite); }
 /* A citation of a camera line: the glyph before the time, the description
  * as its title. */
+/* A time the app could not match to a line (v1.267.0): pressable, and drawn
+   dashed and grey so it is not taken for a Citation. */
+.cite.loose { border-bottom-style: dashed; border-bottom-color: var(--muted); color: var(--muted); }
 .cite.camera { white-space: nowrap; }
 .cite.camera .i { display: inline-block; width: 1em; height: 1em; vertical-align: -0.15em; margin-right: 2px; }
 .asking { margin-top: 8px; align-items: flex-end; }
@@ -1786,6 +1789,8 @@ body.window main { display: flex; flex-direction: column; height: 100%; }
   font-size: 0.85em; line-height: 1.5; text-decoration: none; color: var(--accent); white-space: nowrap;
 }
 .chat-ui .cite.play:hover { background: var(--accent); color: var(--accent-ink); }
+.chat-ui .cite.play.loose { border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.chat-ui .cite.play.loose:hover { background: transparent; border-color: var(--text); color: var(--text); }
 .chat-ui .cite.removed { color: var(--muted); text-decoration: line-through; }
 .chat-ui .waiting { display: flex; align-items: center; gap: 8px; color: var(--muted); padding: 4px 2px; }
 /* Three small dots fading in turn while an answer is on its way. Opacity
