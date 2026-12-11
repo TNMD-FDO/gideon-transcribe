@@ -943,9 +943,12 @@ def zip_name(case, when) -> str:
 def make(copy_id: str) -> None:
     """Write each document into the zip; the worker's side of Make the
     Preservation copy."""
+    # One left "making" by a worker that stopped is taken up again
+    # (v1.268.0): the queue hands the job back, and until this release the
+    # job then found nothing queued and ended, the copy "making" for good.
     copy = (
         PreservationCopy.objects.select_related("case", "made_by")
-        .filter(pk=copy_id, state=QUEUED)
+        .filter(pk=copy_id, state__in=UNDER_WAY)
         .first()
     )
     if copy is None:

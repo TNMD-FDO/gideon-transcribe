@@ -483,7 +483,7 @@ Everything an Admin does on the server itself is one script, `./transcribe`, run
 ./transcribe backup-db
 ```
 
-`status` says what is running. `check` runs every smoke check and prints a plain report. `logs` follows one service's log, or all of them with no name. `backup-db` takes a dump of the database into the backup folder under the app data folder.
+`status` says what is running. `check` runs every smoke check and prints a plain report. `logs` follows one service's log, or all of them with no name. `backup-db` takes a dump of the database into the backup folder under the app data folder. `upgrade` takes one first, every time, named `pre-<tag>.dump`; these are removed by themselves once they are a week old, except the one taken for the release that is running, whether backups are on or off.
 
 **What a browser keeps.** Every page and answer is sent with `Cache-Control: private, no-store`, as the recordings themselves are, so a browser shows nothing from its cache and keeps no page on its disk once the tab is closed. The office logo and a document's page pictures are the two things a browser may keep for a while. A page that shows something an action just removed is a fault to report, not a cache to clear.
 

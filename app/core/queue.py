@@ -955,19 +955,41 @@ def hold(job: Job, reason_class: str) -> Job:
     """Keep a Job in line when the service was there but not answering: the
     recogniser or the diarizer busy or restarting, the service itself
     unreachable. The row says what it waits for; the sweep hands it over
-    again; past HOLD_LIMIT it fails with the reason."""
+    again, or the poll asks after it again (v1.268.0); past HOLD_LIMIT it
+    fails with the reason."""
     now = timezone.now()
     if job.held_since is not None and now - job.held_since > HOLD_LIMIT:
         log.warning(
             "job %s held for %s since %s; failed", job.id, reason_class, job.held_since
         )
         return fail(job, reason_class)
+    if job.held_since is not None and job.failure_class == reason_class:
+        # Held already, for the same thing: nothing to write, and nothing
+        # to say again every thirty seconds of a half hour.
+        return job
     if job.held_since is None:
         job.held_since = now
     job.failure_class = reason_class
     job.save(update_fields=["held_since", "failure_class"])
-    log.warning("job %s held: %s; handed over again by the sweep", job.id, reason_class)
+    log.warning("job %s held: %s; tried again until it answers", job.id, reason_class)
     return job
+
+
+def release(job: Job) -> bool:
+    """Let go of a Job the poll held, now that the service answers again.
+
+    Only one whose Runs are all with the service: a Job held at its
+    hand-over is let go by the hand-over that gets through.
+    """
+    if job.held_since is None:
+        return False
+    if any(not run.service_job_id for run in job.runs.all()):
+        return False
+    job.held_since = None
+    job.failure_class = ""
+    job.save(update_fields=["held_since", "failure_class"])
+    log.info("job %s is no longer held: the service answers", job.id)
+    return True
 
 
 def fail(job: Job, reason_class: str) -> Job:

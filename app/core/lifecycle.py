@@ -275,6 +275,14 @@ def remove_recording(recording: Recording, cause: str, actor=None, request=None)
 
     folder = recording.folder
     batch = recording.batch
+    if recording.media_state == MediaState.UPLOADING:
+        # Deleted or cancelled while its file was still arriving (v1.268.0):
+        # the bytes so far are in the uploads folder under the upload's own
+        # id, not in the Recording's folder, and stayed there until the
+        # nightly sweep found them a day old.
+        from core import uploads
+
+        uploads._remove_pieces(recording)
     recording.delete()
     shutil.rmtree(folder, ignore_errors=True)
 

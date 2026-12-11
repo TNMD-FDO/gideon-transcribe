@@ -886,7 +886,24 @@ def propose(incident_id, attempt: int = 1) -> None:
         incident.proposals_cut = cut
         incident.proposals_watch = watch_found
         incident.proposals_look_for = ""
-        incident.save()
+        # The run's own fields and nothing else (v1.268.0): the row was read
+        # when the run began, minutes ago, and a save of the whole of it put
+        # back the name, the About, the Wall and the Incident clock as they
+        # stood then, over whatever somebody had changed meanwhile.
+        incident.save(
+            update_fields=[
+                "proposals_state",
+                "proposals_reason",
+                "proposals_at",
+                "proposals_looked",
+                "proposals_full_at",
+                "proposals_found",
+                "proposals_cameras",
+                "proposals_cut",
+                "proposals_watch",
+                "proposals_look_for",
+            ]
+        )
         if calls:
             _record_audit(
                 incident,

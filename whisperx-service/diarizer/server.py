@@ -32,6 +32,7 @@ import centroids
 import numpy as np
 import torch
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 log = logging.getLogger("diarizer")
@@ -184,6 +185,24 @@ def _spans_of(prediction) -> list[dict]:
     return spans
 
 
+def _diarize_wav(body: bytes):
+    """The model's work on one WAV, for a thread: written to a folder that
+    goes when it ends, and one job at a time under the lock."""
+    with tempfile.TemporaryDirectory() as folder:
+        wav = Path(folder) / "audio.wav"
+        wav.write_bytes(body)
+        with _lock, torch.inference_mode():
+            return _model.diarize(
+                audio=[str(wav)], batch_size=1, include_tensor_outputs=False
+            )
+
+
+def _embed_one_at_a_time(clips: list[np.ndarray]) -> list[np.ndarray]:
+    """The voices' work, for a thread, under the same lock."""
+    with _lock:
+        return _embed(clips)
+
+
 @app.post("/v1/diarize")
 async def diarize(request: Request) -> JSONResponse:
     """The prepared WAV in the body; the spans back. One job at a time, as
@@ -197,13 +216,12 @@ async def diarize(request: Request) -> JSONResponse:
     if not body:
         raise HTTPException(status_code=400, detail="no audio in the body")
     began = time.monotonic()
-    with tempfile.TemporaryDirectory() as folder:
-        wav = Path(folder) / "audio.wav"
-        wav.write_bytes(body)
-        with _lock, torch.inference_mode():
-            predictions = _model.diarize(
-                audio=[str(wav)], batch_size=1, include_tensor_outputs=False
-            )
+    # On a thread, off the event loop (v1.268.0), as the recogniser's work
+    # has been since v1.163.1: the loop was blocked for as long as a
+    # recording took to diarize, /healthz went unanswered, and the WhisperX
+    # service's health probe at submit took the container for down and
+    # refused the next job as diarizer_unavailable.
+    predictions = await run_in_threadpool(_diarize_wav, body)
     prediction = (
         predictions[0] if isinstance(predictions, (list, tuple)) else predictions
     )
@@ -339,8 +357,8 @@ async def voices(request: Request) -> JSONResponse:
         if row["net_seconds"] >= centroids.LEAST_SECONDS:
             clips.append(samples)
             which.append(index)
-    with _lock:
-        vectors = _embed(clips) if clips else []
+    # On a thread too (v1.268.0), for the same reason.
+    vectors = await run_in_threadpool(_embed_one_at_a_time, clips) if clips else []
     for index, vector in zip(which, vectors, strict=True):
         rows[index]["vector"] = [round(float(x), 6) for x in vector]
     labels = centroids.labels_from(rows, sure)

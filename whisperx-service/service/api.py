@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
 from service import diarizer_client, errors, fitting, pins, recogniser_client
@@ -272,7 +273,13 @@ def create_app(
         await _receive(audio, path, settings.max_upload_bytes)
         try:
             minutes = max(1.0, path.stat().st_size / (RATE_BYTES_PER_MINUTE))
-            answer = voices_call(
+            # On a thread, off the event loop (v1.268.0): this call waits on
+            # the diarizer container for as long as the voices take, minutes
+            # on a long recording, and while it waited here nothing else
+            # was answered: not a submit, not the Consumer's poll, not
+            # /healthz, so uploads were refused and waiting jobs failed.
+            answer = await run_in_threadpool(
+                voices_call,
                 path,
                 {"stretches": stretches, "sure_seconds": float(sure)},
                 60.0 + 10.0 * minutes,

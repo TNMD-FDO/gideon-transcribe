@@ -62,7 +62,11 @@ def quiet(monkeypatch):
         tasks.hand_over_job, "defer", lambda **f: asked["hand_over"].append(f)
     )
     monkeypatch.setattr(
-        tasks.make_playback_copy, "defer", lambda **f: asked["playback"].append(f)
+        tasks,
+        "ask_for_playback_copy",
+        lambda recording_id: asked["playback"].append(
+            {"recording_id": str(recording_id)}
+        ),
     )
     return asked
 

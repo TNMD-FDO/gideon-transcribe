@@ -1458,3 +1458,32 @@ def test_the_settings_templates_and_documents_exist(db, client):
     assert assistant.PromptTemplate.DEFAULTS[PromptTemplate.INCIDENT_MEMO][0] == (
         "Incident memo"
     )
+
+
+# What somebody changed while the run read (v1.268.0) -------------------------------
+
+
+def test_a_run_keeps_what_was_changed_on_the_incident_while_it_read(
+    incident, person, monkeypatch
+):
+    from core import engine
+    from core.incidents import Incident
+
+    settings_store.set_to("incidents_propose", True)
+    settings_store.set_to("incidents_second_look", False)
+    settings_store.set_to("incidents_watch_phrases", "")
+    engine_answering(monkeypatch, [proposals(), proposals()])
+    answering = engine.complete
+
+    def renamed_meanwhile(messages, **options):
+        # Somebody renames the incident while the engine reads.
+        Incident.objects.filter(pk=incident.pk).update(name="Renamed meanwhile")
+        return answering(messages, **options)
+
+    monkeypatch.setattr(engine, "complete", renamed_meanwhile)
+    assert incident_assistant.ask_for_proposals(incident, by=person)
+    incident_assistant.propose(incident.pk)
+    incident.refresh_from_db()
+    # The run ended and wrote its own fields; the name is the new one.
+    assert incident.proposals_state == "done"
+    assert incident.name == "Renamed meanwhile"

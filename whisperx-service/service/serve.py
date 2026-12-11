@@ -52,6 +52,9 @@ def serve() -> int:
     recovered = store.recover()
     for job_id in recovered:
         log.info("job %s was interrupted and goes back to the head of the line", job_id)
+    strays = store.remove_strays()
+    if strays:
+        log.info("removed %d file(s) that no job names", strays)
 
     models = Models.load()
     tokens = Tokens(settings.tokens_file)

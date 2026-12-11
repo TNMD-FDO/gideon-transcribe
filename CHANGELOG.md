@@ -17,6 +17,73 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.0, 2026-12-11
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Mending from a review of the code: nine faults found by reading it, and a
+tenth the new tests turned up. None was seen to happen on the office's
+server; each is a thing that would have gone wrong on a bad day.
+
+- **A recording made in the browser whose page died.** Only the page could
+  end one: Stop, or the message it sends as it closes. After a crashed
+  browser, a flat battery or a dropped network the recording said
+  "recording" for good, and a day later the nightly tidy removed its
+  sound. The server now ends such a recording itself, two hours after the
+  last sound reached it, and transcribes what it has. Two hours because a
+  Pause looks the same from the server: a recording left paused for longer
+  than that is ended too, with what was recorded before the pause.
+- **Work that said "running" for good.** When a background job died twice,
+  or failed in a way nobody had foreseen, the job was written off but the
+  thing it was doing was not. A recording stayed "checking" and its
+  owner's next upload was refused; one video stayed "preparing" and no
+  video in the office was enriched overnight after it; a Preservation copy
+  stayed "making" and the Delete waiting on it never ran. Each now ends as
+  Failed, with Retry or Make again where the page offers one.
+- **Questions on an incident page.** The task that answers them stopped on
+  its first line, so a question asked about an incident waited for good.
+  It has done so since v1.131.0. It answers again.
+- **A transcription service that goes quiet for a moment.** Six seconds of
+  silence, the length of a restart, failed every recording waiting or
+  being transcribed, while the service kept its line and did the work
+  anyway; each Retry then had it done twice. The recordings are now held
+  for up to half an hour, one still in line saying "Waiting for the
+  transcription service", and carry on when it answers.
+- **Propose events on an incident.** A rename, an About paragraph, the
+  Wall's order or the Incident clock changed while a run was reading were
+  put back as they had been when the run began. The run now writes its own
+  fields and nothing else.
+- **A video's playback copy made four times at once.** For the later files
+  of a batch, a check meant for a copy that never came asked for it again
+  each minute while the first was still being made, all into one file and
+  filling every media slot. One is made at a time.
+- **Uploads refused while speakers were being checked.** The service
+  answered nothing else while it read the voices of a recording, and the
+  speaker separation did the same while it worked, so an upload met
+  "Transcription is not available" and a waiting recording "Waiting for
+  the diarizer". Both now do that work to one side and keep answering.
+- **Database copies from old upgrades.** Every upgrade takes a full copy
+  of the database first. They were removed, a week on, by the nightly
+  backup's last step only, so an office with backups off, or with a backup
+  that kept failing, kept every one for good. They are now removed on
+  every run of the backup, whatever it does, and at the end of an upgrade.
+- **Files nothing tidied.** The part of an upload already on the server
+  when its recording was deleted; sound left in the transcription
+  service's folder when it was stopped part way through receiving it;
+  folders of stills left by a page that was cut off. Each is now removed:
+  at once, when the service starts, and by the nightly tidy.
+- **Downloading one clip.** The whole file was read into memory, up to
+  three times, which a long video clip could not survive. It is now sent
+  as it is read.
+
+What to expect on the upgrade: the transcription images are rebuilt by
+their code (the service is 0.8.2), with no model fetched and no change to
+the database. Left alone, at the maintainer's word that the system is
+internal: text that can reach the server's own log when a mail job fails.
+
 ## v1.267.0, 2026-12-11
 
 ```

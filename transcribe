@@ -3510,7 +3510,37 @@ record_backup_failure() {
   # step, reason
   red "Backup failed at $1 ($2)."
   app_command record_backup failed --step "$1" --reason "$2" 2>/dev/null | grep -v procrastinate || true
+  # The old dumps go even on a night the backup fails (v1.268.0).
+  prune_local_dumps
   exit 1
+}
+
+prune_local_dumps() {
+  # The dumps kept on the server: the last BACKUP_LOCAL_DUMPS nightly dumps;
+  # a pre-upgrade dump and its configuration copy until they are 7 days old,
+  # and the running release's own for as long as it runs.
+  #
+  # A step of its own since v1.268.0. It was the nightly backup's last step
+  # and nobody else's, so an office with backups off, or one whose backup
+  # kept failing, kept one whole copy of the database for every upgrade, for
+  # good. It now runs on every way out of a backup and at the end of an
+  # upgrade. Every line is guarded: tidying never stops either.
+  local folder keep current old
+  folder="$(env_value APP_DATA_DIR)/backup"
+  keep="$(env_value BACKUP_LOCAL_DUMPS)"
+  current="$(env_value RELEASE_TAG)"
+  { sudo ls -1 "$folder" 2>/dev/null || true; } \
+    | { grep '^nightly-.*\.dump$' || true; } | sort | head -n -"${keep:-7}" \
+    | while read -r old; do
+      sudo rm -f "$folder/$old" || true
+    done
+  # With no release named there is no telling which dump is the running
+  # one's, so none goes.
+  [ -n "$current" ] || return 0
+  { sudo find "$folder" -maxdepth 1 \( -name 'pre-*.dump' -o -name 'config-pre-*.tar' \) -mtime +7 2>/dev/null || true; } \
+    | while read -r old; do
+      case "$old" in *"$current"*) ;; *) sudo rm -f "$old" || true ;; esac
+    done
 }
 
 cmd_backup() {
@@ -3526,7 +3556,9 @@ cmd_backup() {
   # sees; in the app, the room on the App data folder.
   step=preflight
   if ! backup_on; then
-    amber "BACKUP_TARGET is empty, so backups are off. Nothing was done."
+    amber "BACKUP_TARGET is empty, so backups are off. Nothing was backed up."
+    # The pre-upgrade dumps are made whether backups are on or not.
+    prune_local_dumps
     exit 0
   fi
   for key in BACKUP_SSH_KEY_FILE BACKUP_KEY_FILE BACKUP_KNOWN_HOSTS_FILE; do
@@ -3578,15 +3610,7 @@ cmd_backup() {
   # dumps and their configuration copies once they are 7 days past a newer
   # release than their own.
   step=local-dumps
-  local keep current
-  keep="$(env_value BACKUP_LOCAL_DUMPS)"
-  sudo ls -1 "$folder" | grep '^nightly-.*\.dump$' | sort | head -n -"${keep:-7}" | while read -r old; do
-    sudo rm -f "$folder/$old"
-  done
-  current="$(env_value RELEASE_TAG)"
-  sudo find "$folder" -maxdepth 1 \( -name 'pre-*.dump' -o -name 'config-pre-*.tar' \) -mtime +7 2>/dev/null | while read -r old; do
-    case "$old" in *"$current"*) ;; *) sudo rm -f "$old" ;; esac
-  done
+  prune_local_dumps
 
   # 7. Report to the app: the Status line and the audit row.
   step=record
@@ -4554,6 +4578,11 @@ finish_the_upgrade() {
     amber "This release, or one it steps over, changes the models, so they are fetched now."
     compose run --rm whisperx pull
   fi
+
+  # The dumps of upgrades gone by (v1.268.0): this upgrade's own is kept, and
+  # an older one goes once it is a week old. Before the check, whose answer
+  # is the command's.
+  prune_local_dumps
 
   echo
   cmd_check

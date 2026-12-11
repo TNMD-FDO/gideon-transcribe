@@ -29,6 +29,10 @@ log = logging.getLogger("transcribe.sweeping")
 # tusd can leave behind if it stops at the wrong moment.
 PIECES_KEPT = timedelta(hours=24)
 
+# The working folders the app makes directly under scratch/ for one request:
+# the viewer's stills ("still-") and Python's own name for the rest ("tmp").
+WORKING_FOLDERS = ("still-", "tmp")
+
 # A Recording still marked Discarding an hour later was interrupted.
 DISCARDING_TOO_LONG = timedelta(hours=1)
 
@@ -54,6 +58,7 @@ def sweep() -> dict:
     counts = {
         "upload_pieces": old_upload_pieces(),
         "orphan_folders": folders_without_a_recording(),
+        "working_folders": stray_working_folders(),
         "unfinished_discards": unfinished_discards(),
         # Done reports past their ninety days (Phase 8 chapter 3).
         "done_reports": reports.sweep(),
@@ -99,6 +104,36 @@ def folders_without_a_recording() -> int:
     for above in (Path(settings.SCRATCH_DIR), Path(settings.DATA_DIR) / "cases"):
         if above.is_dir():
             gone += _under(above)
+    return gone
+
+
+def stray_working_folders() -> int:
+    """A working folder left in scratch/ by a request that was killed part
+    way (v1.268.0).
+
+    A still for the viewer and the pictures for a Word export are cut into a
+    folder made for the one request and removed as it ends. A request that
+    is killed (the web process restarted, the memory limit) never reaches
+    the removal, and nothing else looked: the folders are not named by an
+    id, so the sweep above passes them by. They are told by the names the
+    app gives them and by being a day old; a person's or a Case's folder is
+    named by its id and is never touched here.
+    """
+    above = Path(settings.SCRATCH_DIR)
+    if not above.is_dir():
+        return 0
+    too_old = (timezone.now() - PIECES_KEPT).timestamp()
+    gone = 0
+    for folder in above.iterdir():
+        if not folder.is_dir() or not folder.name.startswith(WORKING_FOLDERS):
+            continue
+        try:
+            if folder.stat().st_mtime >= too_old:
+                continue
+        except OSError:
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+        gone += 1
     return gone
 
 

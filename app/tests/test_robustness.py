@@ -227,6 +227,16 @@ def test_a_slow_answer_is_given_more_polls_than_a_refused_one(
     tasks.poll_service(attempt=queue.POLLS_BEFORE_GIVING_UP)
     job.refresh_from_db()
     assert job.state == JobState.QUEUED and again == [queue.POLLS_BEFORE_GIVING_UP + 1]
+    # At its last strike the Job is held, not failed (v1.268.0), and the
+    # poll asks again; past the half hour it fails.
+    tasks.poll_service(attempt=queue.POLLS_BEFORE_GIVING_UP_ON_A_SLOW_ANSWER)
+    job.refresh_from_db()
+    assert job.state == JobState.QUEUED and job.held_since is not None
+    assert job.failure_class == "service_unreachable"
+    assert again[-1] == queue.POLLS_BEFORE_GIVING_UP_ON_A_SLOW_ANSWER
+    Job.objects.filter(pk=job.pk).update(
+        held_since=timezone.now() - queue.HOLD_LIMIT - timedelta(minutes=1)
+    )
     tasks.poll_service(attempt=queue.POLLS_BEFORE_GIVING_UP_ON_A_SLOW_ANSWER)
     job.refresh_from_db()
     assert job.state == JobState.FAILED

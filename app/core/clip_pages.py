@@ -415,14 +415,6 @@ def delete_clip(request: HttpRequest, clip_id) -> JsonResponse:
 # Downloading -------------------------------------------------------------------
 
 
-def _hand_over(body: bytes, filename: str, content_type: str) -> HttpResponse:
-    from urllib.parse import quote
-
-    answer = HttpResponse(body, content_type=content_type)
-    answer["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
-    return answer
-
-
 @login_required
 def download_clip(request: HttpRequest, clip_id) -> HttpResponse:
     """One Clip: the file alone, or a zip with its excerpt and captions."""
@@ -430,10 +422,11 @@ def download_clip(request: HttpRequest, clip_id) -> HttpResponse:
     if clip is None or clip.state != RenderState.READY or not clip.path.exists():
         return HttpResponse("There is no such clip.", status=404)
 
-    body, name, kind = clip_work.one_clip(clip)
     _record(request, clip, "Clip downloaded")
     clip_work.mark_downloaded(clip, clip.recording.user_id == request.user.pk)
-    return _hand_over(body, name, kind)
+    # Streamed from the file or from a spool, never held whole (v1.268.0).
+    body, name, kind = clip_work.one_clip(clip)
+    return exports.hand_over_file(body, name, kind)
 
 
 @login_required

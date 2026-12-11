@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from datetime import timedelta
 from pathlib import Path
 
 from django.db import transaction
@@ -582,9 +583,7 @@ def ended(
     def end(live: dict):
         if live.get("ended"):
             return False
-        live["ended"] = (
-            how if how in ("stop", "limit", "closed", "disk", "device") else "closed"
-        )
+        live["ended"] = how if how in ENDINGS and how else "closed"
         live["ended_at"] = timezone.localtime(timezone.now()).isoformat()
         live["pauses"] = [
             {"at": float(one.get("at", 0)), "seconds": float(one.get("seconds", 0))}
@@ -611,7 +610,11 @@ def ended(
         audit.Category.RECORDINGS,
         "Live recording finished",
         actor=request.user if request is not None and how == "stop" else None,
-        system=None if request is not None and how == "stop" else "record page",
+        system=(
+            None
+            if request is not None and how == "stop"
+            else ("sweeper" if how == "quiet" else "record page")
+        ),
         request=request,
         object_type="recording",
         object_id=recording.pk,
@@ -764,6 +767,58 @@ def _take_what_arrived(recording: Recording) -> None:
     )
 
 
+# A recording left open (v1.268.0) ---------------------------------------------------
+#
+# Only the page ends a Live recording: Stop, or the message it sends as it
+# closes. A browser that crashes, a battery that runs flat or a network that
+# drops sends neither, and the Recording stayed "recording" for good while the
+# nightly sweep threw its sound away as a day-old piece belonging to nothing.
+# The minute sweep now ends one itself once nothing has arrived for it for
+# two hours, with what had been sent. Two hours and not a few minutes because
+# a Pause sends nothing either, and a recording paused over lunch must not be
+# ended under the person; the sound is in no danger for a day.
+
+LEFT_OPEN_AFTER = timedelta(hours=2)
+
+
+def end_those_left_open() -> int:
+    """End each Live recording nothing has arrived for in two hours.
+
+    How long it has been quiet is read from the pieces on the disk, as it is
+    for an upload; one with no piece at all is timed from when it was made.
+    One the person stopped, whose last piece then never came, is taken in
+    the same way: Stop leaves the taking to the upload's own finish.
+    """
+    from core import uploads
+
+    waiting = Recording.objects.filter(
+        media_state=MediaState.UPLOADING, batch__is_live=True
+    )
+    if not waiting.exists():
+        return 0
+    arriving = uploads.in_flight()
+    now = timezone.now()
+    ended_now = 0
+    for recording in waiting:
+        if not recording.live:
+            continue
+        _received, quiet_for = arriving.get(str(recording.pk), (None, None))
+        if quiet_for is None:
+            quiet_for = (now - recording.created).total_seconds()
+        if quiet_for < LEFT_OPEN_AFTER.total_seconds():
+            continue
+        if recording.live.get("ended"):
+            _take_what_arrived(recording)
+        else:
+            ended(recording, how="quiet")
+        log.warning(
+            "live recording %s was left open; ended with what had arrived",
+            recording.pk,
+        )
+        ended_now += 1
+    return ended_now
+
+
 # The queue line -------------------------------------------------------------------
 
 
@@ -845,6 +900,10 @@ ENDINGS = {
     "closed": "ended when the page closed, with what had been sent",
     "disk": "ended when the server stopped taking it",
     "device": "ended when the microphone stopped, with what had been sent",
+    "quiet": (
+        "ended by the server after nothing had arrived for two hours, "
+        "with what had been sent"
+    ),
     "": "still recording",
 }
 

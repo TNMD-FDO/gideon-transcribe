@@ -2369,6 +2369,16 @@ def prepare(transcript, *, asked_by=None) -> bool:
         if reason == engine.UNREACHABLE and vision.scheduled():
             transcript.prepare_state = vision.TONIGHT
             transcript.prepare_reason = vision.NOT_REACHED
+    except Exception:  # noqa: BLE001 - the last resort (v1.268.0)
+        # "Never raises" was true of the engine's problems only: any other
+        # error left the video "running" for good, and one such video
+        # stopped every night's enrichment for the whole office.
+        log.exception(
+            "the preparation of %s failed in the app's own code", transcript.pk
+        )
+        reason = engine.INTERNAL
+        transcript.prepare_state = FAILED
+        transcript.prepare_reason = reason
     transcript.save(update_fields=["prepare_state", "prepare_reason", "prepared_at"])
     audit.write(
         audit.Category.RECORDINGS,

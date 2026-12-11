@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from service import errors
@@ -342,3 +343,27 @@ def test_a_running_job_is_not_handed_out_twice_after_a_restart(settings):
     assert second.take_next().id == job.id
     assert second.job(job.id).state == RUNNING
     second.close()
+
+
+def test_a_file_no_job_names_goes_at_the_start(store):
+    # Service 0.8.2: a service stopped while it received a submission, or
+    # read the voices of a recording, left the audio with no job to its name.
+    kept = add(store, reference="kept")
+    done = add(store, reference="done")
+    store.take_next()
+    result = store.settings.results_dir / f"{kept.id}.json"
+    result.write_text("{}")
+    store.finish(kept.id, result, 1.0)
+    stray_audio = store.settings.audio_dir / "transcribe-123"
+    stray_voices = store.settings.audio_dir / "voices-456"
+    stray_result = store.settings.results_dir / "nobody.json"
+    for path in (stray_audio, stray_voices, stray_result):
+        path.write_bytes(b"left behind")
+
+    assert store.remove_strays() == 3
+    assert not stray_audio.exists() and not stray_voices.exists()
+    assert not stray_result.exists()
+    # What a job names is kept: a waiting job's audio, a finished one's result.
+    assert Path(store.job(done.id).audio_path).exists()
+    assert result.exists()
+    assert store.remove_strays() == 0

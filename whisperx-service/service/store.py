@@ -469,6 +469,33 @@ class Store:
                 )
         return recovered
 
+    def remove_strays(self) -> int:
+        """Audio and results that no job names; how many went (0.8.2).
+
+        For the start of the service only, before anything is received. A
+        service stopped while it was receiving a submission, or while the
+        voices of a recording were being read, leaves the audio in its
+        folder with no job to its name, and nothing else ever looked there:
+        the sweep below goes by the rows. With nothing in flight, a file no
+        row names belongs to nobody.
+        """
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT audio_path, result_path FROM jobs"
+            ).fetchall()
+        named = {Path(one).name for row in rows for one in row if one}
+        gone = 0
+        for folder in (self.settings.audio_dir, self.settings.results_dir):
+            if not folder.is_dir():
+                continue
+            for path in folder.iterdir():
+                if not path.is_file() or path.name in named:
+                    continue
+                with suppress(OSError):
+                    path.unlink()
+                    gone += 1
+        return gone
+
     def sweep(self) -> tuple[int, int]:
         """Drop results past their hours and rows past their days.
 

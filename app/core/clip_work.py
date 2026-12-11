@@ -7,7 +7,6 @@ wait their turn showing Rendering, and none of them keeps a Workspace alive.
 
 from __future__ import annotations
 
-import io
 import logging
 import tempfile
 import zipfile
@@ -300,26 +299,35 @@ def _stamp(seconds: float) -> str:
     return exports.clock(seconds).replace(":", ".")
 
 
-def one_clip(clip: Clip) -> tuple[bytes, str, str]:
-    """What comes down when somebody downloads one Clip.
+def one_clip(clip: Clip):
+    """What comes down when somebody downloads one Clip: an open file to
+    stream, its name, and its type.
 
     With the excerpt on, a zip of the media file, the text, and the captions.
     With it off, the bare media file.
+
+    Never read whole (v1.268.0): the file used to be read into memory, and
+    with the excerpt on read again into a zip built in memory and deflated,
+    so a long video Clip was held two or three times over by a web process
+    with two gigabytes to its name. The bare file is handed over as it
+    lies on the disk; the zip is built in a spool file, the media stored
+    and not deflated, as every other zip of Clips already is.
     """
-    body = clip.path.read_bytes()
     if not clip.include_excerpt or not hasattr(clip.recording, "transcript"):
         return (
-            body,
+            clip.path.open("rb"),
             file_name(clip, clip.suffix),
             "video/mp4" if clip.suffix == ".mp4" else "audio/mpeg",
         )
 
-    holder = io.BytesIO()
-    with zipfile.ZipFile(holder, "w", zipfile.ZIP_DEFLATED) as bundle:
-        bundle.writestr(file_name(clip, clip.suffix), body)
+    spool = exports.spool()
+    with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as bundle:
+        bundle.write(
+            clip.path, file_name(clip, clip.suffix), compress_type=zipfile.ZIP_STORED
+        )
         bundle.writestr(file_name(clip, ".txt"), excerpt_for(clip).encode("utf-8"))
         bundle.writestr(file_name(clip, ".srt"), srt_for(clip).encode("utf-8"))
-    return holder.getvalue(), file_name(clip, ".zip"), "application/zip"
+    return spool, file_name(clip, ".zip"), "application/zip"
 
 
 def add_to_zip(bundle: zipfile.ZipFile, clip: Clip, taken: set[str]) -> None:

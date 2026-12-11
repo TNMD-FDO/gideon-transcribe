@@ -70,7 +70,7 @@ def prepare_recording(recording_id: str) -> None:
             job = queue.make_job(recording)
         if job is not None:
             hand_over_job.defer(job_id=str(job.pk))
-        make_playback_copy.defer(recording_id=str(recording.pk))
+        ask_for_playback_copy(recording.pk)
     else:
         # A Recording that failed here has ended, and may have been the last
         # thing its Batch was waiting on.
@@ -140,12 +140,40 @@ def make_playback_copy(recording_id: str) -> None:
     recording = Recording.objects.filter(pk=recording_id).first()
     if recording is None:
         return
+    if recording.playback_ready:
+        # Asked for a second time while the first was at it (the minute
+        # sweep, v1.268.0), and the first has made it: nothing to do.
+        return
     pipeline.make_playback(recording)
     # The copy is there: read the camera's stamp now, when the office says so
     # (Phase 6 chapter 1), so the case page can place the camera at once.
     from core import incidents
 
     incidents.after_playback(recording)
+
+
+def ask_for_playback_copy(recording_id) -> bool:
+    """Ask for one Recording's Playback copy; whether a job was queued.
+
+    One at a time for a Recording, and one waiting at most (v1.268.0). The
+    minute sweep counts its ten minutes from the day the row was made, which
+    for the later files of a Batch is before they were uploaded, so a video
+    whose copy took more than a minute was given a second, a third and a
+    fourth transcode on the three minutes after, all four writing the one
+    part file and filling every media slot. The lock keeps a second job
+    from starting while the first runs; the queueing lock keeps a third
+    from waiting; and the job that does start second finds the copy made
+    and stops.
+    """
+    name = f"playback-{recording_id}"
+    try:
+        make_playback_copy.configure(lock=name, queueing_lock=name).defer(
+            recording_id=str(recording_id)
+        )
+    except exceptions.AlreadyEnqueued:
+        log.debug("a playback copy of %s is already waiting", recording_id)
+        return False
+    return True
 
 
 @app.task(queue="llm", name="read_stamp_early")
@@ -370,8 +398,14 @@ def poll_service(attempt: int = 1) -> None:
     the contract intends. The queueing lock keeps exactly one poll waiting, so
     a slow answer cannot pile requests up behind it.
 
-    Two failures in a row give up on the Jobs that are out there: six seconds,
-    so one dropped packet does not fail a two-hour transcription.
+    Two failures in a row and the service is taken to be away: six seconds,
+    so one dropped packet changes nothing. The Jobs out there are then held,
+    not failed (v1.268.0), as a hand-over that meets a silent service has
+    been held since v1.163.1: the row says what it waits for, the poll asks
+    again every thirty seconds, and only a Job held past the half hour
+    fails. Until this release six seconds of silence failed every Job, the
+    held ones too, while the service kept its line across the restart and
+    did the work for nobody; each Retry then had the card do it again.
     """
     from core import queue, whisperx
 
@@ -400,15 +434,26 @@ def poll_service(attempt: int = 1) -> None:
             if "timed out" not in str(problem).lower()
             else queue.POLLS_BEFORE_GIVING_UP_ON_A_SLOW_ANSWER
         )
-        if attempt >= strikes:
-            log.warning("the service has not answered; failing what is out there")
+        if attempt < strikes:
+            _poll_again(attempt + 1)
+            return
+        if not problem.wait:
+            # The service refused the app itself (its token, its API): no
+            # waiting mends that.
+            log.warning("the service refused the poll; failing what is out there")
             for job in jobs:
                 queue.fail(job, problem.reason_class)
             return
-        _poll_again(attempt + 1)
+        log.warning("the service has not answered; holding what is out there")
+        for job in jobs:
+            queue.hold(job, problem.reason_class)
+        if queue.live_jobs().exists():
+            _poll_again(attempt, when=POLL_SECONDS_WHILE_QUEUED)
         return
 
     for job in jobs:
+        # The service answers again: a Job the poll held is let go.
+        queue.release(job)
         queue.take_state_from(job, states, silent_lanes=frozenset(silent))
 
     if queue.live_jobs().exists():
@@ -461,6 +506,12 @@ def keep_the_queue_moving(timestamp: int) -> None:
     dropped = uploads.drop_abandoned()
     if dropped:
         log.info("%d abandoned upload(s) were dropped", dropped)
+    # A Live recording whose page died without saying so (v1.268.0).
+    from core import live
+
+    left_open = live.end_those_left_open()
+    if left_open:
+        log.info("%d live recording(s) left open were ended", left_open)
 
     # Not while the transcription piece is absent (v1.83.0): a Job made now
     # would only fail at the hand-over. The Recordings wait, Ready with no
@@ -486,11 +537,14 @@ def keep_the_queue_moving(timestamp: int) -> None:
     from core.recordings import Recording as _Recording
 
     for recording in queue.without_a_playback_copy():
+        # A try is counted when a job was queued for it (v1.268.0), not
+        # each minute one was already waiting behind the copy being made.
+        if not ask_for_playback_copy(recording.pk):
+            continue
         _Recording.objects.filter(pk=recording.pk).update(
             playback_tries=recording.playback_tries + 1
         )
-        log.warning("recording %s has no playback copy yet; made again", recording.pk)
-        make_playback_copy.defer(recording_id=str(recording.pk))
+        log.warning("recording %s has no playback copy yet; asked again", recording.pk)
 
     # A video left queued for vision with no task behind it (v1.54.1).
     from core import vision
@@ -609,9 +663,12 @@ def answer_case_turn(turn_id: str) -> None:
 @app.task(queue="llm", name="answer_incident_turn")
 def answer_incident_turn(turn_id: str, attempt: int = 1) -> None:
     """One question to Gideon on the incident page (Phase 7 chapter 5)."""
-    from core import incident_chat
+    from core import case_chat, incident_chat
 
-    with or_failed(incident_chat.IncidentChatTurn, turn_id):
+    # An incident's question is a Case Chat turn (v1.268.0). This line had
+    # named a row that never existed since v1.131.0, so the task stopped
+    # here, before the answering, and the question waited for good.
+    with or_failed(case_chat.CaseChatTurn, turn_id):
         incident_chat.answer_incident_turn(turn_id, attempt=attempt)
 
 
@@ -621,17 +678,128 @@ def or_failed(model, pk, *, state="state", reason="reason_class", states=None):
     engine's used to leave the row "running" for ever, a chat refusing every
     question and one overnight summary stopping every night's. The row is
     marked failed with the app's own reason, and the error goes to the log."""
-    from core import engine
-
     try:
         yield
     except Exception:
-        waiting = list(states or ("queued", "running"))
-        model.objects.filter(pk=pk, **{f"{state}__in": waiting}).update(
-            **{state: "failed", reason: engine.INTERNAL}
-        )
+        _mark_failed(model, pk, state=state, reason=reason, states=states)
         log.exception("%s %s failed in the app's own code", model.__name__, pk)
         raise
+
+
+def _mark_failed(model, pk, *, state="state", reason="reason_class", states=None):
+    """A row still waiting or running, marked failed with the app's own
+    reason; how many rows that was (none when it had already ended)."""
+    from core import engine
+
+    waiting = list(states or ("queued", "running"))
+    return model.objects.filter(pk=pk, **{f"{state}__in": waiting}).update(
+        **{state: "failed", reason: engine.INTERNAL}
+    )
+
+
+def _writers() -> dict:
+    """Each writer's task by name: its row, the argument that names the row,
+    and the row's state and reason fields. What give_up_on reads."""
+    from core import (
+        assistant,
+        case_chat,
+        comparison,
+        incident_assistant,
+    )
+    from core.incidents import Incident
+    from core.jobs import Transcript
+
+    plain = ("state", "reason_class")
+    return {
+        "write_summary": (assistant.Summary, "summary_id", *plain),
+        "answer_turn": (assistant.ChatTurn, "turn_id", *plain),
+        "answer_case_turn": (case_chat.CaseChatTurn, "turn_id", *plain),
+        "answer_incident_turn": (case_chat.CaseChatTurn, "turn_id", *plain),
+        "suggest_names": (assistant.SuggestionRun, "run_id", *plain),
+        "check_speakers": (assistant.SpeakerCheck, "check_id", *plain),
+        "translate_lines": (assistant.Translation, "translation_id", *plain),
+        "compare_report": (comparison.Comparison, "comparison_id", *plain),
+        "compare_report_case": (comparison.Comparison, "comparison_id", *plain),
+        "write_incident_memo": (incident_assistant.IncidentMemo, "memo_id", *plain),
+        "propose_incident_events": (
+            Incident,
+            "incident_id",
+            "proposals_state",
+            "proposals_reason",
+        ),
+        "prepare_video": (
+            Transcript,
+            "transcript_id",
+            "prepare_state",
+            "prepare_reason",
+        ),
+    }
+
+
+def give_up_on(task_name: str, args: dict) -> bool:
+    """The app's own row behind a job the queue has given up on, marked
+    failed; whether there was one still waiting (v1.268.0).
+
+    retry_stalled_jobs fails a job that has stopped its worker twice, but
+    until this release only the queue's row was failed. The app's row went
+    on saying "checking", "running" or "making" for good, and each of those
+    holds something else up: a Recording left Checking refuses its owner's
+    next upload, a video left preparing stops every night's enrichment for
+    the whole office, and a Preservation copy left making holds the Delete
+    that waits on it. A job that names no row here needs nothing done.
+    """
+    args = args or {}
+    if task_name in ("prepare_recording", "prepare_audio_again"):
+        from core import mail, media, pipeline
+        from core.jobs import Reason
+        from core.recordings import MediaState, Recording
+
+        recording = Recording.objects.filter(
+            pk=args.get("recording_id"),
+            media_state__in=(MediaState.CHECKING, MediaState.PREPARING),
+        ).first()
+        if recording is None:
+            return False
+        pipeline._failed(
+            recording,
+            media.MediaError(Reason.MESSAGES[Reason.INTERNAL], Reason.INTERNAL),
+        )
+        mail.note_batch_progress(recording)
+        return True
+    if task_name == "make_preservation_copy":
+        from core import preservation
+
+        copy = preservation.PreservationCopy.objects.filter(
+            pk=args.get("copy_id"), state__in=preservation.UNDER_WAY
+        ).first()
+        if copy is None:
+            return False
+        preservation._fail(copy, "Something went wrong while it was being made.")
+        copy.path.with_suffix(".partial").unlink(missing_ok=True)
+        return True
+    if task_name == "render_clip":
+        from core import clip_work
+        from core.clips import Clip, RenderState
+
+        clip = Clip.objects.filter(
+            pk=args.get("clip_id"), state=RenderState.RENDERING
+        ).first()
+        if clip is None:
+            return False
+        clip_work._failed(clip, "clip_render_failed", "the render stopped its worker")
+        return True
+    if task_name == "propose_case_events":
+        from core import proposals
+
+        run = proposals.ProposalRun.objects.filter(case_id=args.get("case_id")).first()
+        return run is not None and bool(
+            _mark_failed(proposals.ProposalRun, run.pk, reason="reason")
+        )
+    found = _writers().get(task_name)
+    if found is None:
+        return False
+    model, named, state, reason = found
+    return bool(_mark_failed(model, args.get(named), state=state, reason=reason))
 
 
 @app.task(queue="llm", name="write_summary")
@@ -672,9 +840,11 @@ def suggest_names(run_id: str) -> None:
 @app.task(queue="llm", name="check_speakers")
 def check_speakers(check_id: str, attempt: int = 1) -> None:
     """The Speaker check (Phase 5 chapter 3): one run, window by window."""
-    from core import speaker_check
+    from core import assistant, speaker_check
 
-    speaker_check.run(check_id, attempt)
+    # The last resort the other writers have (v1.268.0).
+    with or_failed(assistant.SpeakerCheck, check_id):
+        speaker_check.run(check_id, attempt)
 
 
 @app.task(queue="llm", name="translate_lines")
@@ -697,9 +867,26 @@ def engine_answers() -> bool:
 def read_doubts(check_id: str) -> None:
     """Voices first (v1.145.0): the words' second reading of the lines in
     doubt, with the named cast in hand."""
-    from core import voices_first
+    from core import assistant, engine, voices_first
 
-    voices_first.read_doubts(check_id)
+    try:
+        voices_first.read_doubts(check_id)
+    except Exception:
+        # The reading's state lives inside the check's second look, so the
+        # last resort is written out here (v1.268.0): "running" for good
+        # otherwise, and the reading could never be asked for again.
+        check = assistant.SpeakerCheck.objects.filter(pk=check_id).first()
+        if check is not None:
+            look = dict(check.second_look or {})
+            look["reading"] = {
+                "state": "failed",
+                "rows": 0,
+                "said": assistant.what_to_say(engine.INTERNAL),
+            }
+            check.second_look = look
+            check.save(update_fields=["second_look"])
+        log.exception("the lines in doubt of check %s failed", check_id)
+        raise
 
 
 @app.task(queue="llm", name="describe_moment")
@@ -744,7 +931,12 @@ def prepare_video(transcript_id: str, attempt: int = 1) -> None:
             schedule_in={"seconds": assistant.PLAYBACK_RETRY_SECONDS}
         ).defer(transcript_id=transcript_id, attempt=attempt + 1)
         return
-    assistant.prepare(transcript)
+    # The last resort the other writers have (v1.268.0). The preparation
+    # now catches its own errors; this is for what it does before and after.
+    with or_failed(
+        Transcript, transcript_id, state="prepare_state", reason="prepare_reason"
+    ):
+        assistant.prepare(transcript)
 
 
 @app.task(queue="llm", name="describe_intervals")
@@ -997,6 +1189,7 @@ async def retry_stalled_jobs(timestamp: int) -> None:
     The queueing lock means two workers cannot both be putting the same jobs
     back at once.
     """
+    from asgiref.sync import sync_to_async
     from procrastinate import jobs as queue_jobs
 
     stalled = await app.job_manager.get_stalled_jobs()
@@ -1014,6 +1207,13 @@ async def retry_stalled_jobs(timestamp: int) -> None:
             await app.job_manager.finish_job(
                 job, status=queue_jobs.Status.FAILED, delete_job=False
             )
+            # The app's own row too (v1.268.0), or it says "running" for good.
+            try:
+                await sync_to_async(give_up_on)(
+                    job.task_name, getattr(job, "task_kwargs", None) or {}
+                )
+            except Exception:  # noqa: BLE001 - the sweep goes on to the next job
+                log.exception("the row behind job %s was not marked failed", job.id)
             continue
         log.warning("job %s was left by a worker that stopped; queued again", job.id)
         await app.job_manager.retry_job(job)

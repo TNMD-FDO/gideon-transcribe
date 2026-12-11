@@ -3,6 +3,7 @@ is refused, what reaches the diarizer container, and what comes back. The
 container is a fake; nothing here needs a GPU.
 """
 
+import asyncio
 import json
 import struct
 import urllib.error
@@ -70,7 +71,19 @@ def made(tmp_path):
     state = {"up": True, "voices": True, "error": None}
 
     def fake_voices(path, asked, timeout):
-        calls.append({"bytes": path.stat().st_size, "asked": asked, "timeout": timeout})
+        try:
+            asyncio.get_running_loop()
+            on_the_loop = True
+        except RuntimeError:
+            on_the_loop = False
+        calls.append(
+            {
+                "bytes": path.stat().st_size,
+                "asked": asked,
+                "timeout": timeout,
+                "on_the_loop": on_the_loop,
+            }
+        )
         if state["error"]:
             raise state["error"]
         return {
@@ -222,3 +235,12 @@ def test_the_status_says_whether_the_voices_answer(made):
     state["voices"] = False
     body = client.get("/v1/status", headers={"Authorization": f"Bearer {TOKEN}"}).json()
     assert body["diarizers"]["voices"] is False
+
+
+def test_the_voices_are_waited_for_off_the_event_loop(made):
+    # Service 0.8.2: the call to the diarizer container runs on a thread. In
+    # the handler itself it held the event loop for as long as the voices
+    # took, and no submit, poll or health check was answered meanwhile.
+    client, calls, _ = made
+    assert ask(client).status_code == 200
+    assert calls[0]["on_the_loop"] is False
