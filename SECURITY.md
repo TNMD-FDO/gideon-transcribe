@@ -24,8 +24,13 @@ office's IT staff.
 
 ## Standing alerts on the pinned stack
 
-Dependency scanning reports advisories against two packages the WhisperX
-service pins, and both pins are deliberate.
+Dependency scanning reports advisories against thirteen packages in the
+three images of the transcription service (104 alerts on 2026-12-11), and
+none against the app's own. Ten of the thirteen are packages NVIDIA's NeMo
+toolkit brings into the diarizer image, held at a version there; what each
+flaw needs and why it is not met in this service is set out package by
+package in `docs/research/dependabot-2026-12-11.md`, with two things the
+scanner does not show. The two that have stood longest are pinned on purpose.
 
 - **transformers 4.57.6.** It cannot move to 5.x: whisperx caps
   `huggingface-hub` below 1.0 and transformers 5 needs 1.5 or later, so the
@@ -34,7 +39,7 @@ service pins, and both pins are deliberate.
 - **torch 2.8.0+cu128.** It is pinned by whisperx and by the CUDA path this
   generation of card needs.
 
-None of the reported paths is one this service uses. They are
+None of the paths reported against these two is one this service uses. They are
 `save_pretrained` with chat-template names, the LightGlue model loader, the
 `Trainer` class, and three torch functions (`torch.jit.script`,
 `torch.lstm_cell`, `unpack_sequence`). The service loads its pinned models

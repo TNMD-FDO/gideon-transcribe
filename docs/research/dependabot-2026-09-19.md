@@ -6,6 +6,9 @@ alert means on this server, and what it would take to clear it. Read with
 where it is. Written from the alerts as GitHub listed them on 2026-09-19
 (`gh api repos/TNMD-FDO/gideon-transcribe/dependabot/alerts?state=open`).
 
+Followed on 2026-12-11 by `dependabot-2026-12-11.md`: 104 alerts by then,
+these seven among them, and two things the scanner does not show.
+
 ## What Dependabot is
 
 GitHub reads the pinned package lists in the repository and compares each pin

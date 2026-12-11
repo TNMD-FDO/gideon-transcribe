@@ -17,6 +17,37 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.1, 2026-12-11
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+One package in the app moves to a mended version, and GitHub's list of
+dependency alerts is written up.
+
+- **The app's picture package is the mended one.** Pillow, the package the
+  app uses to open and save pictures, moves from 12.3.0 to 13.0.0, which
+  mends a long list of published flaws in how it reads a crafted picture. The
+  app is the one place it opens something a person sends: the picture of the
+  Map kept as a Document, and the frames of a Map timelapse. Reaching a flaw
+  took a signed-in person posting a crafted picture on purpose, so the risk
+  was small; it is now closed. Nothing looks or works differently.
+- **The 104 dependency alerts, looked at one by one.** GitHub lists 104
+  alerts against this repository. All are in the three images of the
+  transcription service, which take sound and nothing else, load only their
+  pinned models and run offline, so none can be reached from outside as the
+  service is built. `docs/research/dependabot-2026-12-11.md` says why,
+  package by package, and `SECURITY.md` is brought up to date.
+- **One thing found and left open.** The image that fetches the models from
+  the internet holds an older list of trusted certificate authorities, the
+  one a critical alert is about, and GitHub cannot see it there because that
+  image's indirect packages are not written down. It matters only at the
+  moment models are fetched, and only to somebody placed between the server
+  and the model site. Mending it changes how that image is built, so it waits
+  for a release with the benchmark gate; the note records it.
+
 ## v1.268.0, 2026-12-11
 
 ```

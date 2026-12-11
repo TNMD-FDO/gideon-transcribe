@@ -12,7 +12,7 @@ is fetched at run time and nothing leaves the building.
 | pdfplumber | 0.11.10 | Opens a PDF and gives each page's words with their positions (`extract_words`), which the paragraph splitter and the picture overlay need | MIT |
 | pdfminer.six | 20260107 | pdfplumber's reader underneath; pure Python | MIT |
 | pypdfium2 | 5.13.0 | Draws a page to a picture (`page.to_image`), and counts a file's pages at upload before it is kept; a wheel carrying Google's PDFium, no compiler | Apache-2.0 or BSD-3-Clause |
-| Pillow | 12.3.0 | The picture in memory, saved as PNG; passed to the OCR bridge | MIT-CMU |
+| Pillow | 13.0.0 | The picture in memory, saved as PNG; passed to the OCR bridge | MIT-CMU |
 | pytesseract | 0.3.13 | Calls the Tesseract program on a page's picture and returns each word with its box and confidence (`image_to_data`) | Apache-2.0 |
 | Tesseract OCR, English data | Debian 13's `tesseract-ocr`, `tesseract-ocr-eng` | Reads a scanned page's words; a separate program, called per page | Apache-2.0 |
 
