@@ -39,8 +39,12 @@ when somebody asks it to, as `docs/research/dependabot-2026-12-13.md`
 records.) The first alerts against the app's own packages came on 2026-12-13,
 eighteen about Django 6.1.2; none could be reached as the app is written, and
 v1.268.4 moves Django to the mended 6.1.4
-(`docs/research/dependabot-2026-12-13.md`). The two that have stood longest
-are pinned on purpose.
+(`docs/research/dependabot-2026-12-13.md`). Once the scanner could read the
+held files, on 2026-12-13, it raised 268 alerts against them: the diarizer's
+81 again, the same flaws in the two images it had not seen into, and 66 flaws
+never read before, all in nltk and filelock. Each was read against what its
+image does and none can be reached; the same note has the reading. The two
+that have stood longest are pinned on purpose.
 
 - **transformers 4.57.6.** It cannot move to 5.x: whisperx caps
   `huggingface-hub` below 1.0 and transformers 5 needs 1.5 or later, so the

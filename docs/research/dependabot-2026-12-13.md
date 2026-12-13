@@ -185,7 +185,136 @@ raise what is published against 153, 114 and 71 packages that were already in
 the images: for the diarizer, alerts much like the 81 of 2026-12-11, and for
 the other two, alerts never seen before. Each is to be read against the
 question in the note of 2026-12-11: what does the flaw need, and does this
-image ever give it that.
+image ever give it that. It did, the same evening; the next section has what
+came.
+
+## After v1.268.5: the scanner reads the held files, and 268 alerts
+
+v1.268.5 went out and onto the office's server on 2026-12-13. The three
+images were built from the renamed files there, and each was then found
+holding exactly what its lists say: 135, 85 and 162 packages, every held
+version matching. The maintainer pressed the button again at 23:26 UTC. The
+job ran for every folder and listed `requirements-held.txt` in all three as
+a list in its own right: 114 packages for the service, 153 for the diarizer,
+71 for the recogniser. So the rename does what it was for.
+
+Two minutes later the scanner raised 268 alerts, numbers 126 to 393, all
+against the three held files and none against the app:
+
+| Image | Alerts | In which packages |
+|---|---|---|
+| WhisperX service | 121 | filelock 44, Pillow 43, nltk 33, opentelemetry-api 1 |
+| Diarizer | 108 | Pillow 43, filelock 39, aiohttp 17, hydra-core 2, opentelemetry-api 2, certifi 1, fsspec 1, lightning 1, msgpack 1, Werkzeug 1 |
+| Recogniser | 39 | filelock 39 |
+
+By severity: 12 critical, 81 high, 97 medium, 78 low. The twelve critical
+are Pillow's five in each of two images, certifi's one in the diarizer, and
+one in nltk.
+
+The 268 are 147 different flaws, since one flaw in two images is two alerts.
+They fall into three groups.
+
+### 81 flaws read on 2026-12-11, back in the same image
+
+The diarizer's 81 outside torch are raised again under the new file name,
+with new numbers, so the dismissals of 2026-12-11 do not carry over to them.
+The packages, the versions and the image are the ones that note read, and
+its table stands for each: what the flaw needs, and why the diarizer never
+gives it that.
+
+### The same flaws, now seen in an image where they were not read
+
+The scanner could not see these packages in the service's and the
+recogniser's images before, so the note of 2026-12-11 judged them for the
+diarizer only. Read again for where they now show:
+
+| Package, pinned | Image | Alerts | What the flaws need | Why that is not met there |
+|---|---|---|---|---|
+| Pillow 12.3.0 | service | 43, 5 critical | a crafted picture, PDF, font or archive to be opened or saved | the service is handed sound and nothing else. Pillow is in the image because matplotlib and torchvision ask for it; no file of the service and no file of whisperx imports it |
+| filelock 4.2.0 | service | 11 | another account on the same machine placing files beside a lock | see the lock package below |
+| filelock 3.32.3 | recogniser | 12 | the same | the same |
+| opentelemetry-api 1.45.1 | service | 1 | a crafted `traceparent` header on a request, read by the tracing library | the tracing library is there because pyannote asks for it, with its telemetry switched off in the image; the service's own code never loads it, and its only callers are the app's workers, with a token, on the service's own network |
+
+### 66 flaws never read before
+
+All 66 are in two packages: 33 in nltk, which only the service's image
+holds, and 33 in filelock, which all three hold. Each was read in full, and
+the three running containers were looked into on 2026-12-13 for what each
+package is used for there. None of the 66 can be reached.
+
+**nltk 3.10.3 (service; 33 alerts: 1 critical, 14 high, 18 medium; all
+mended in 3.10.4).** nltk is a large toolkit and the service uses one small
+piece of it. whisperx, when it lines words up with the sound, loads nltk's
+table of sentence endings (`punkt_tab`) and splits a transcript's text into
+sentences with it. That is the whole use: whisperx calls nltk in one file,
+for that, and no file of the service names it at all. So two things reach
+nltk here, and only two: the table, which is built into the image, owned by
+root, and cannot be written by the account the service runs as; and the
+text of a transcript, handed to the sentence splitter. No flaw of the 33 is
+in the sentence splitter.
+
+| What the flaws are in | Flaws | What they need | Why that is not met |
+|---|---|---|---|
+| nltk starting another program: its Java launcher, Weka, Graphviz, Prover9 | CVE-2026-128138 (the critical one), GHSA-j456-xh4h-cpf2, CVE-2026-128134, CVE-2026-129234, CVE-2026-129221 | code that calls those launchers with arguments, labels or a search path somebody else chose | nothing calls them, and the image holds no Java, no Graphviz and no Prover9 |
+| Model files read or written at a path the caller chooses | CVE-2026-81726, CVE-2026-126295, CVE-2026-126296, CVE-2026-128136 | code that trains, saves or loads an nltk model, with a path or a model file from outside | no nltk model is trained, saved or loaded |
+| Reading a corpus: the corpus readers, the XML reader, WordNet, the line reader | CVE-2026-126297, CVE-2026-126304, CVE-2026-128137, CVE-2026-128139, CVE-2026-129232, CVE-2026-129231, CVE-2026-129233, CVE-2026-126302, CVE-2026-129223, CVE-2026-129230 | a hostile corpus file to be read, or a link planted inside nltk's data folder | no corpus is read. The data folder holds the one table, from the build, and the service's account cannot write to it |
+| Parsers, trees and grammars | CVE-2026-126298, CVE-2026-126299, CVE-2026-129224, CVE-2026-126303, CVE-2026-129222, CVE-2026-129225, CVE-2026-129226, CVE-2026-129227, CVE-2026-129228 | hostile text handed to nltk's parsers, tree builders or grammar readers | none is called; the transcript's text goes to the sentence splitter and nowhere else in nltk |
+| Other tokenisers and pattern search | CVE-2026-126300, CVE-2026-126301, CVE-2026-129229 | text handed to the Treebank or syllable tokeniser, or a search pattern chosen by somebody else | neither tokeniser is used, and nothing takes a pattern from outside |
+| The downloader | CVE-2026-128135, CVE-2026-128140 | for the first, a link planted in the data folder before a download unpacks into it; for the second, a download index that refers to itself, which makes the download run for ever | the one download happens while the image is built, in a build step nobody else is in, into a folder that step makes. A bad index would hang the build, never the running service |
+
+One thing about the downloader is worth knowing, though it changes none of
+the above. whisperx's own code falls back to a download if the table is not
+found. The table is in the image, the build itself checks that it loads, and
+a test holds the three lines of the Dockerfile that put it there
+(`tests/test_offline_edges.py`), so that fallback is not taken; looked at in
+the running container, the table was found and the splitter worked without
+a fetch. What stops the fetch is the table being there, not the network: the
+service's Docker network is an ordinary one.
+
+**filelock 3.32.3 and 4.2.0 (all three images; 33 flaws never read: 8
+medium, 25 low; mended in 4.2.1, 4.2.12 and 4.3.0).** The model libraries
+use filelock so that two downloads of one model file do not write over each
+other. Three facts settle all 33:
+
+- **Locks are taken only while models are being fetched.** That is
+  `./transcribe models pull`, at install and upgrade. The running services
+  are offline (`HF_HUB_OFFLINE=1`) and fetch nothing. In the model folder
+  the newest lock file is dated 2026-10-27, the day of the last pull.
+- **Nobody else can reach the folder a lock lives in.** Nearly every one of
+  the 33 needs a second party who can plant, swap or remove files beside
+  the lock. The model folder belongs to the app's own service account and is
+  closed to every other account on the server; each container has that one
+  account and nobody signs in to one.
+- **32 of the 33 are in kinds of lock that are not used here.** They are in
+  filelock's soft locks, strict soft locks, read-write locks and locks for
+  asynchronous code, or happen only on Windows. In all three images the lock
+  the libraries get is the plain one the operating system provides, and the
+  library falls back to a soft lock only on a file system that cannot do
+  that; the model folder's can. The diarizer's copy of the download library
+  has one soft lock of its own, in code that runs during a download, and
+  the diarizer downloads nothing: the pulls run in the service's image.
+
+The one flaw in the plain lock is CVE-2026-144405: after another account
+removes a lock file, two processes can both hold the lock. It needs that
+other account, in that folder, during a pull.
+
+### What could be done with the list
+
+Nothing here is urgent, and nothing on the server changes because the list
+exists: these are packages the images already held. The choices:
+
+- **Dismiss them on GitHub as not used, with this note as the reason**, as
+  the 23 in torch, transformers and accelerate were on 2026-12-11. The list
+  is then empty again, and a new alert stands out when it comes.
+- **Move the versions.** Three moves would clear 241 of the 268: nltk to
+  3.10.4 (33 alerts), filelock to 4.3.0 in all three images (122), Pillow to
+  13.0.0 in two (86). filelock in two images and Pillow in two each move a
+  major version, and the service's contract lets none of its held packages
+  move without the benchmark gate run by hand on the server
+  (`docs/whisperx-api.md`). The natural time is the next occasion the gate is
+  run anyway, such as a change of models.
+- **Leave them open.** Nothing breaks, but 268 open alerts hide the next one
+  that matters.
 
 ## Sources
 
@@ -213,4 +342,13 @@ image ever give it that.
   https://raw.githubusercontent.com/dependabot/dependabot-core/main/python/lib/dependabot/python/dependency_grapher.rb
   and `dependency_grapher/requirements_layers.rb` beside it (which `.txt`
   files are lists in their own right, and what a `-c` target counts for).
+- The 268 alerts: `gh api repos/TNMD-FDO/gideon-transcribe/dependabot/alerts`,
+  read 2026-12-13 at 23:30 UTC, each advisory's own text read in full for
+  the 66 never read before. The advisories are GitHub's, at
+  https://github.com/advisories under the numbers given above.
+- What each package is used for: looked at inside the three running
+  containers on the office's server, 2026-12-13, reading only (`pip show`
+  for what asks for each package, a search of the installed files for what
+  names it, the owner and mode of the model and data folders, the dates of
+  the lock files, and whisperx's `alignment.py` for its use of nltk).
 - `docs/research/dependabot-2026-12-11.md`.
