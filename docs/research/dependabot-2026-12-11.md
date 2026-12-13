@@ -12,7 +12,10 @@ reported on the office's server that day.
 
 Followed on 2026-12-13 by `dependabot-2026-12-13.md`: the first alerts against
 the app's own packages, eighteen about Django, and what GitHub's scanner was
-found to be reading.
+found to be reading. Two things below are corrected there. The held files
+this note calls `constraints.txt` are named `requirements-held.txt` since
+v1.268.5. And the scanner no longer finds a held file through a `-c` line, so
+v1.268.3 did not bring the alerts this note expects.
 
 ## The 104 alerts
 
@@ -161,6 +164,12 @@ image and 71 more in the recogniser's, and raises whatever is published
 against them. Those are alerts about packages that were already there; each
 is read as it arrives, against the same question as the table above: what
 does the flaw need, and does this image ever give it that.
+
+Correction, 2026-12-13: that did not happen. GitHub's scanner had stopped
+following a `-c` line some time after September, so v1.268.3 showed it nothing
+new, and when it next read the lists it lost sight of the diarizer's held
+packages as well. v1.268.5 renames the three held files to a name the scanner
+reads by itself. The account is in `dependabot-2026-12-13.md`.
 
 ## What clearing the list would take
 

@@ -10,12 +10,13 @@
 # transformers 4.57.6 and accelerate 1.12.0 are the versions the package
 # pins; librosa is the version the official image carried at the trial; the
 # rest are the newest at the pin date (2026-10-27). What these pull in is
-# held by constraints.txt, the freeze of the first server build (v1.160.1).
-# It is named here as well as on pip's command line in the Dockerfile
-# (v1.268.3): GitHub's dependency scanner finds a constraints file only
-# through a line like this one, and without it the scanner could not see
-# what this image holds.
--c constraints.txt
+# held by requirements-held.txt, the freeze of the first server build
+# (v1.160.1; named constraints.txt until v1.268.5). It is named here as well
+# as on pip's command line in the Dockerfile, so that an install by hand from
+# this file is held to the same versions. GitHub's dependency scanner does
+# not follow this line; it reads the held file by its name
+# (docs/research/dependabot-2026-12-13.md).
+-c requirements-held.txt
 
 # FlashAttention 2, the project's own prebuilt wheel for this torch, CUDA 12,
 # Python 3.12 and the C++11 ABI the torch wheels use, pinned by the checksum

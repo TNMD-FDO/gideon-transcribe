@@ -113,7 +113,7 @@ Three things made the shape a decision rather than a swap:
 - The transitive package tree of the fourth image is frozen at the first
   server build into `constraints.txt` in the release after this, as the
   diarizer's was (v1.135.0). Done in v1.160.1: 71 pins from the build of
-  2026-10-27.
+  2026-10-27. The file is named `requirements-held.txt` since v1.268.5.
 - (v1.160.1) The FlashAttention wheel is installed from `requirements.txt`,
   under PyPI, and not from the torch step: the torch step points pip at the
   PyTorch index alone, and the wheel asks for `einops`, which that index

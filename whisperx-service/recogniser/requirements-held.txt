@@ -5,6 +5,10 @@
 # own, but whatever the direct pins pull in lands at exactly this version, so
 # a rebuild resolves to the same tree. The torch layer is not under it: that
 # wheel pins its own CUDA libraries and triton exactly.
+# The file is named requirements-held.txt (constraints.txt until v1.268.5)
+# because GitHub's dependency scanner reads a list of packages only by a name
+# like this one; pip does not mind what it is called
+# (docs/research/dependabot-2026-12-13.md).
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1

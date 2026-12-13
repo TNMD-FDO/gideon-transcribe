@@ -24,15 +24,19 @@ office's IT staff.
 
 ## Standing alerts on the pinned stack
 
-Dependency scanning reports advisories against thirteen packages in the
-three images of the transcription service (104 alerts on 2026-12-11), and
-none against the app's own. Ten of the thirteen are packages NVIDIA's NeMo
-toolkit brings into the diarizer image, held at a version there; what each
-flaw needs and why it is not met in this service is set out package by
-package in `docs/research/dependabot-2026-12-11.md`, with two things the
-scanner does not show. Since v1.268.3 the scanner also reads the packages
-held in the service's and the recogniser's images, which it could not see
-before. The first alerts against the app's own packages came on 2026-12-13,
+Dependency scanning reports advisories against thirteen packages in the three
+images of the transcription service (104 alerts on 2026-12-11), and none
+against the app's own. Ten of the thirteen are packages NVIDIA's NeMo toolkit
+brings into the diarizer image, held at a version there; what each flaw needs
+and why it is not met in this service is set out package by package in
+`docs/research/dependabot-2026-12-11.md`, with two things the scanner does not
+show. The packages each image holds beyond its direct pins are written in a
+file in each image's folder, named `requirements-held.txt` since v1.268.5 so
+that the scanner reads all three by that name. (v1.268.3 set out to show it
+the service's and the recogniser's through a line in `requirements.txt`, which
+the scanner had stopped following; and the scanner reads the lists again only
+when somebody asks it to, as `docs/research/dependabot-2026-12-13.md`
+records.) The first alerts against the app's own packages came on 2026-12-13,
 eighteen about Django 6.1.2; none could be reached as the app is written, and
 v1.268.4 moves Django to the mended 6.1.4
 (`docs/research/dependabot-2026-12-13.md`). The two that have stood longest

@@ -17,6 +17,45 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.5, 2026-12-13
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A correction to v1.268.3, and three files renamed so that GitHub's dependency
+scanner can read them. Nothing that runs changes. The upgrade builds the
+three images of the transcription service again, with the same packages, so
+it takes some minutes longer than usual.
+
+- **v1.268.3 did not do what it said.** It set out to let GitHub's scanner
+  read every package the transcription service's images hold, by naming each
+  image's list of held packages in a line of another file. GitHub's scanner
+  had stopped following such a line some time after September, so nothing
+  new was shown to it. Worse, when the scanner next read the lists it lost
+  the 150 packages it had been watching in one image and was left with 3.
+- **The three lists take a name the scanner reads by itself.**
+  `constraints.txt` becomes `requirements-held.txt` in each image's folder.
+  The scanner reads a file with a name like that as a list of packages, as it
+  always has two others here. The builds name the new file; no package and no
+  version changes, and a rehearsal inside each running image on the office's
+  server would change nothing.
+- **GitHub looks only when asked.** Its scanner works from a copy of the
+  lists, made by a job of its own, and that job has not started by itself on
+  an ordinary change since 2026-09-17. The copy of the app's list was eleven
+  weeks old, which is why the alerts about Django stayed open after v1.268.4
+  until the maintainer pressed "Refresh Dependabot alerts" on GitHub
+  (Security, Dependabot, the gear). Until GitHub's job starts by itself again,
+  that button is pressed after any Release that changes a package list. Why
+  the job stopped is not known. `docs/research/dependabot-2026-12-13.md` has
+  what was seen and tried.
+- **What to expect.** Once this Release is on GitHub and the button is
+  pressed, the scanner should list the held packages of all three images and
+  raise whatever is published against them. Those will be alerts about
+  packages that are already there, to be read one by one as the 104 of
+  2026-12-11 were. `SECURITY.md` and the notes are corrected.
+
 ## v1.268.4, 2026-12-13
 
 ```

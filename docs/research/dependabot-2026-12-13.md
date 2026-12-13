@@ -78,39 +78,114 @@ notice:
 The whole test suite passes on 6.1.4, and `makemigrations --check` finds
 nothing to migrate.
 
-## What to do with the alerts
+## What happened to the alerts
 
-Once v1.268.4 is on GitHub the scanner should close all eighteen by itself,
-since both files then name 6.1.4. It may not, for the reason in the next
-section. If any stays open after GitHub has caught up, the honest answer is
-"mended", not "not used".
+They closed by themselves, as "fixed", on 2026-12-13, about twenty minutes
+after v1.268.4 went out. They did not close because of the push. They closed
+when GitHub was asked by hand to read the lists again, which is the subject
+of the next section.
 
-## Found while looking: GitHub's copy of the package lists is old
+## Found while looking: how GitHub reads the package lists
 
-GitHub's own account of what this repository depends on does not match the
-files. Read on 2026-12-13 through
-`gh api repos/TNMD-FDO/gideon-transcribe/dependency-graph/sbom` and the
-GraphQL field `dependencyGraphManifests`, it lists eleven packages for
-`app/requirements.txt`, with Django at 6.1.1. The file has named Django
-6.1.2 since v1.135.0 (2026-10-15) and has held pdfplumber, pypdfium2, Pillow
-and pytesseract since v1.71.0 (2026-09-19), none of which GitHub lists for
-it. So for the app's list the scanner has been reading a copy from before
-2026-09-19.
+### GitHub keeps a copy, made by a job of its own
 
-That explains two things. The scanner never alerted on the app's Pillow,
-which the note of 2026-12-11 found by hand. And the alerts expected from the
-service's and the recogniser's held files (v1.268.3) had not appeared about
-an hour after that release went out: GitHub still listed certifi and aiohttp
-only at the diarizer's held versions. It also means the eighteen were raised
-against Django 6.1.1 as GitHub believes it to be. That changes nothing in the
-table above, since 6.1.2 is inside the same range for all nine.
+For Python, GitHub does not read `requirements.txt` at each push. A job of
+its own (a "Dependabot graph job"; under the repository's Actions it is the
+workflow named Dependency Graph, with runs titled "Graph Update: pip in
+/app") clones the repository, lists the packages in each folder and stores
+that list. GitHub's documentation says a list made by this job takes
+precedence over a plain reading of the file. Every alert is worked out from
+the stored list.
 
-The cause is not known. GitHub's copies of the diarizer's and the
-recogniser's lists are later ones (their first alerts are dated 2026-09-24
-and 2026-10-27), so its account has moved since September for some files and
-not for the app's. Until this is understood, the scanner's silence about the
-app's packages is not evidence that they are clean, and moving a pin here may
-not close its alerts. It is to be looked into.
+### The job stopped starting by itself
+
+By 2026-12-13 the job had run sixteen times since the repository was made on
+2026-09-03. Set against every push that changed a package list:
+
+| Pushes that changed a list | Did the job run |
+| --- | --- |
+| Eleven, 2026-09-03 to 2026-09-04, and one on 2026-09-17 | Yes, every time |
+| 2026-09-19 (v1.71.0) | No |
+| 2026-09-24 (v1.80.0, the diarizer's folder is new) | Yes |
+| 2026-10-14 twice, 2026-10-15, 2026-10-20 | No |
+| 2026-10-27 twice (v1.160.0 and v1.160.1, the recogniser's folder is new) | Yes |
+| 2026-12-11 (v1.268.1 and v1.268.2) | No |
+| 2026-12-13 twice (v1.268.3, v1.268.4) | No |
+
+So each folder's list was frozen at the last run for that folder: the app's
+at 2026-09-17, eleven packages with Django at 6.1.1, where the file has held
+twenty since v1.71.0. That is why the scanner never alerted on the app's
+Pillow, which the note of 2026-12-11 found by hand, and why the eighteen
+alerts above stayed open after v1.268.4.
+
+Ruled out as the cause, each against the table: more than one commit in a
+push (the push of v1.268.4 was a single commit that changed only the app's
+two lists); the Release tag going up in the same push (it did in the pushes
+that ran the job as well); words in a commit message; anything in the files
+themselves (the job reads them without complaint when it runs); a switch on
+the repository (alerts are on, Actions are unrestricted, there is no
+`dependabot.yml`). GitHub's documentation describes the job and does not say
+what starts it. Why it no longer starts on an ordinary change is not known,
+and is on GitHub's side.
+
+### What does start it
+
+An old run cannot be run again (`gh run rerun` answers that the run cannot be
+retried) and the workflow has no start by hand. What works is the button
+GitHub documents: on the repository, Security, then Dependabot, then the gear
+at the top of the list of alerts, then "Refresh Dependabot alerts", once an
+hour at most. The maintainer pressed it on 2026-12-13 at 22:22 UTC. One run
+followed for every folder, the app's lists were read as they are (twenty and
+twenty-three packages, Django 6.1.4, Pillow 13.0.0), and the eighteen alerts
+closed.
+
+Until the job starts by itself again, **GitHub sees a change to a package
+list only after that button is pressed.** Its silence in between says
+nothing.
+
+### The job no longer follows a `-c` line
+
+The same run showed a second thing. On 2026-09-24 the job listed 150 packages
+for the diarizer's `requirements.txt`: the two it names and everything in the
+`constraints.txt` its `-c` line pointed at. On 2026-12-13 a newer build of
+GitHub's tool listed 3 for the same file, and 12 and 10 for the service's and
+the recogniser's. It reads a held file through a `-c` line no longer; the
+tool's source says it now counts only what pip would install from a list's
+own lines.
+
+Two things follow, and both are corrections to what this repository said:
+
+- **v1.268.3 did not do what it set out to do.** It added a `-c` line to the
+  service's and the recogniser's lists so that the scanner would read their
+  held packages. The scanner had already stopped following such lines.
+- **The scanner lost sight of the diarizer's held packages too.** Its 81
+  alerts, dismissed as not used on 2026-12-11, now show as "fixed". Nothing
+  was fixed; the packages left GitHub's list. The judgement of 2026-12-11
+  that none is reachable stands, but from that run on GitHub watched only the
+  packages each image names directly: 3, 12 and 10 of the 160, 135 and 85 the
+  images hold.
+
+### v1.268.5: the held files take a name the scanner reads
+
+The tool decides that a `.txt` file is a list of packages in its own right by
+its name: the name has to hold the word `requirements`, as
+`requirements-torch.txt` and `requirements-dev.txt` do, and both of those
+have always been listed. A file with `constraint` in its name is treated as
+the other kind. So v1.268.5 renames `constraints.txt` to
+`requirements-held.txt` in the service's, the diarizer's and the recogniser's
+folders. pip does not mind what a held file is called: the three Dockerfiles
+and the `-c` line in each `requirements.txt` name the new file, and no
+package changes. On the server, pip asked as a dry run inside each of the
+three running containers to do what its Dockerfile does, with the renamed
+files, would change nothing.
+
+Whether the scanner then lists the held packages is shown only after the
+release is on GitHub and the button is pressed once more. If it does, it will
+raise what is published against 153, 114 and 71 packages that were already in
+the images: for the diarizer, alerts much like the 81 of 2026-12-11, and for
+the other two, alerts never seen before. Each is to be read against the
+question in the note of 2026-12-11: what does the flaw need, and does this
+image ever give it that.
 
 ## Sources
 
@@ -123,4 +198,19 @@ not close its alerts. It is to be looked into.
 - Django 6.1.3's release notes,
   https://docs.djangoproject.com/en/6.1/releases/6.1.3/, and 6.1.4's,
   https://docs.djangoproject.com/en/6.1/releases/6.1.4/, read 2026-12-13.
+- GitHub's account of the repository's packages: `gh api
+  repos/TNMD-FDO/gideon-transcribe/dependency-graph/sbom` and the GraphQL
+  field `dependencyGraphManifests`, read 2026-12-13 before and after the
+  refresh. The job's runs: `gh api
+  repos/TNMD-FDO/gideon-transcribe/actions/workflows/349603372/runs`, and the
+  logs of the runs of 2026-09-24 and 2026-12-13 (`gh run view --log`).
+- GitHub's documentation, read 2026-12-13:
+  https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph-data
+  (the job, and which list takes precedence) and
+  https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/troubleshooting-the-dependency-graph
+  (the Refresh button).
+- The tool's source, read 2026-12-13 on its main branch:
+  https://raw.githubusercontent.com/dependabot/dependabot-core/main/python/lib/dependabot/python/dependency_grapher.rb
+  and `dependency_grapher/requirements_layers.rb` beside it (which `.txt`
+  files are lists in their own right, and what a `-c` target counts for).
 - `docs/research/dependabot-2026-12-11.md`.

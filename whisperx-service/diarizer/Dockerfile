@@ -32,13 +32,13 @@ RUN python3 -m venv "${VIRTUAL_ENV}"
 
 # torch in a layer of its own (the release workflow's 10 GB layer limit), then
 # NeMo from its pinned source archive, checked by sha256 as pip fetches it,
-# with every transitive package held by constraints.
+# with every transitive package held by requirements-held.txt.
 COPY requirements-torch.txt /tmp/requirements-torch.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-torch.txt
 
-COPY constraints.txt requirements.txt /tmp/
+COPY requirements-held.txt requirements.txt /tmp/
 RUN pip install --no-cache-dir -r /tmp/requirements.txt \
- && pip install --no-cache-dir -c /tmp/constraints.txt "fastapi==0.141.1" "uvicorn[standard]==0.52.4"
+ && pip install --no-cache-dir -c /tmp/requirements-held.txt "fastapi==0.141.1" "uvicorn[standard]==0.52.4"
 
 # The models must load, not merely install: a NeMo that lacks the model's
 # encoder fails here, at build, and not at the first recording. The weights are
