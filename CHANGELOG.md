@@ -17,6 +17,38 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.4, 2026-12-13
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The framework the app is built on moves to its mended version. Nothing looks
+or works differently.
+
+- **Django is the mended one.** Django, the framework every page of the app
+  is built on, moves from 6.1.2 to 6.1.4: two maintenance releases that mend
+  thirteen published flaws. On 2026-12-13 GitHub raised eighteen alerts about
+  nine of them, the first it has ever raised against the app itself rather
+  than the transcription service. Read one by one against the code, none
+  could be reached. They need Django's map-data add-on, its admin site, its
+  page cache or one text-shortening filter, none of which this app uses, and
+  the one rated critical needs a database search on a name that holds a
+  percent sign, where every name here is written in the code. Django moves
+  all the same, because it is the part every browser talks to and the step is
+  small. `docs/research/dependabot-2026-12-13.md` has the list.
+- **One of the mends does reach the app.** A crafted file upload could be
+  held whole in the server's memory, whatever limit was set. The app takes
+  such uploads from signed-in people at a few pages (a path file, a Document,
+  the Panel's logo); a Recording goes another way and was never affected.
+  That is closed too.
+- **Found while looking, and left open.** GitHub's scanner turns out to be
+  reading an old copy of the app's package list, from before 2026-09-19. That
+  is why it never warned about a package the note of 2026-12-11 found by
+  hand, and why the alerts v1.268.3 was meant to bring have not come. The
+  cause is not known; the note records what was seen.
+
 ## v1.268.3, 2026-12-11
 
 ```

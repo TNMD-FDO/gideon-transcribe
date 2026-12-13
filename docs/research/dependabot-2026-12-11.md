@@ -10,6 +10,10 @@ on 2026-12-11
 from the code at v1.268.0, and from the versions the four running images
 reported on the office's server that day.
 
+Followed on 2026-12-13 by `dependabot-2026-12-13.md`: the first alerts against
+the app's own packages, eighteen about Django, and what GitHub's scanner was
+found to be reading.
+
 ## The 104 alerts
 
 All 104 are open, all are in the pins of the transcription service's three

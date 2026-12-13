@@ -32,7 +32,11 @@ flaw needs and why it is not met in this service is set out package by
 package in `docs/research/dependabot-2026-12-11.md`, with two things the
 scanner does not show. Since v1.268.3 the scanner also reads the packages
 held in the service's and the recogniser's images, which it could not see
-before. The two that have stood longest are pinned on purpose.
+before. The first alerts against the app's own packages came on 2026-12-13,
+eighteen about Django 6.1.2; none could be reached as the app is written, and
+v1.268.4 moves Django to the mended 6.1.4
+(`docs/research/dependabot-2026-12-13.md`). The two that have stood longest
+are pinned on purpose.
 
 - **transformers 4.57.6.** It cannot move to 5.x: whisperx caps
   `huggingface-hub` below 1.0 and transformers 5 needs 1.5 or later, so the
