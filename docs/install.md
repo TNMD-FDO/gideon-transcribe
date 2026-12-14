@@ -191,7 +191,7 @@ The app's certificate comes from your office CA, on the Web Server template, for
 
 ### The Hugging Face account and token (optional)
 
-The app tells voices apart with Nemotron 3 Diarization, whose weights are open and need no account. Skip this section unless your office wants pyannote, the other diarizer, as well: it is downloaded once, by the server, from Hugging Face, and it is behind a gate: somebody has to accept its conditions before it can be fetched.
+The app tells voices apart with Nemotron 3 Diarization, whose weights are open and need no account. **From v1.270.0 you can skip this section: the app no longer uses pyannote, the other diarizer, for anything (ADR 0032), so press Enter when the install asks for a token.** The rest is kept for an office that wants the model in its folder all the same: it is downloaded once, by the server, from Hugging Face, and it is behind a gate: somebody has to accept its conditions before it can be fetched.
 
 1. **The account must be a user account**, not an organisation. Acceptance is granted to individuals. An office is better served by a shared account that outlives one person, with its password kept where the office keeps such things.
 2. **Accept the conditions** of the model named in the service's README. The gate's form asks for a company or university and a use case whose options are all commercial; "Other" is the honest answer.
@@ -199,7 +199,7 @@ The app tells voices apart with Nemotron 3 Diarization, whose weights are open a
 4. **Both are needed.** A token from an account that has not accepted is refused, and acceptance without a token cannot download anything.
 5. Each office accepts the licence itself. The model is never redistributed with the app.
 
-You will type the token once, into `./transcribe install`, or press Enter to give none. Nothing is shown as you type, and it goes into a file only the service reads. Without one the model fetch skips pyannote and says so, and the Panel offers Nemotron alone; `./transcribe install --reconfigure` takes a token later.
+You will type the token once, into `./transcribe install`, or press Enter to give none. Nothing is shown as you type, and it goes into a file only the service reads. Without one the model fetch skips pyannote and says so, which changes nothing in the app; `./transcribe install --reconfigure` takes a token later.
 
 ## 3. Install
 
@@ -394,7 +394,7 @@ docker compose build
 docker compose run --rm whisperx selftest
 ```
 
-**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, fetched whether or not the Panel ever chooses it). The Hugging Face token, if you gave one, is used here for pyannote; without one the pull says that model was skipped and goes on:
+**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, which write the words of every upload from v1.270.0). The Hugging Face token, if you gave one, is used here for pyannote; without one the pull says that model was skipped and goes on:
 
 ```bash
 docker compose run --rm whisperx pull
@@ -630,7 +630,7 @@ The last line is either `Everything checked passed.` or a count of what did not.
 | `Recording needs the transcription piece` (in the app) | Record and Record now cannot wait for a card the way an upload can. | The same. |
 | `transcription is not installed (no card yet)` from `check` | A note, not a failure: the office chose to install without a card. | Nothing, until the card arrives. |
 | `There is already a .env here.` | `install` was run before. | It will not overwrite anything. `./transcribe install --reconfigure` changes the office facts; `./transcribe directory` changes only the directory. |
-| `There is no Hugging Face token stored: the pull skips pyannote` | The token step was skipped, or Enter was pressed with nothing stored. Not an error: Nemotron, the default diarizer, needs no token. | To have pyannote as well, `./transcribe install --reconfigure`, type the token when asked, and run the pull again. |
+| `There is no Hugging Face token stored: the pull skips pyannote` | The token step was skipped, or Enter was pressed with nothing stored. Not an error: Nemotron, the diarizer the app uses, needs no token. | Nothing to do. To have pyannote in the model folder all the same, `./transcribe install --reconfigure`, type the token when asked, and run the pull again. |
 | `user: <uid>:<gid>` or `/replace/with/the/app-data-folder` in a `docker compose` error | An install from a tag before v1.82.1 left the service's environment file half written. | `./transcribe upgrade` to v1.82.1 or later completes `whisperx-service/.env`; or fill in `WHISPERX_UID`, `WHISPERX_GID`, `WHISPERX_MODELS_DIR` and `WHISPERX_STATE_DIR` by hand. |
 | `There is no Docker network called '...' on this server.` | The engine's network was mistyped, or the engine's own stack is not running. | `docker network ls` lists them; start the engine's stack first, then `./transcribe engine`. |
 | `The AI assistant refused the connection. Ask IT.` (in the app) | The engine wants a different token from the one in `secrets/llm_api_token`, or the file is empty. | `./transcribe engine`, paste the engine's token, then `docker compose up -d`. |

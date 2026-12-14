@@ -116,9 +116,8 @@ CDI):
    group, an optional admin group, a read-only service account, and the CA
    root as PEM; or Local admins only for now. On the server: a hostname, and
    a certificate from the office's own CA, or a self-signed one the install
-   makes. On Hugging Face, only if you want pyannote as a second diarizer: an
-   account that has accepted its terms, and a read token; the default
-   diarizer needs none.
+   makes. Nothing on Hugging Face: the diarizer the app uses needs no
+   account, and the install's token question can be answered with Enter.
 2. **Prepare the server.** One `sudo` session creates the `transcribe` system
    user (no login, not in the docker group), the app's data folder on the
    data drive, and an empty install home.

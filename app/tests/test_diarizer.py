@@ -1,10 +1,9 @@
-"""Phase 5 chapter 4, The diarizer.
+"""Phase 5 chapter 4, The diarizer (as ADR 0032 changed it).
 
-The rules checked here: the Diarizer setting exists on the Transcription
-defaults page and starts at nemotron; every job carries the choice; the
-speaker-count hint and the stretch embeddings go only with pyannote; the
-Upload page greys the hint under Nemotron with its reason; the Details tab
-and the exports say which model told the voices apart.
+The rules checked here: voices are always told apart by Nemotron and there
+is no Diarizer setting; every job carries it; no speaker-count hint and no
+stretch embeddings are sent; the Upload page greys the hint with its reason;
+the Details tab and the exports say which model told the voices apart.
 """
 
 from __future__ import annotations
@@ -40,25 +39,22 @@ def a_run(person, **fields) -> Run:
 
 
 @pytest.mark.django_db
-def test_the_setting_starts_at_nemotron_and_every_job_carries_it(person):
+def test_voices_are_always_nemotrons_and_no_hint_is_sent(person):
     assert settings_store.diarizer() == "nemotron"
-    known = settings_store.definition("diarizer")
-    assert known.page == settings_store.TRANSCRIPTION
-    assert known.choices == ("nemotron", "pyannote")
+    # Diarizer is no longer a setting (ADR 0032).
+    with pytest.raises(KeyError):
+        settings_store.definition("diarizer")
     run = a_run(person, speakers_exactly=3)
     asked = queue.request_for(run)
     assert asked["diarizer"] == "nemotron"
-    # The hint is pyannote's alone: not sent under Nemotron, kept unused.
+    # Nemotron counts the voices itself and returns no embeddings: neither
+    # is asked for, whatever the Recording's old hint says.
     assert "speakers" not in asked
-    settings_store.set_to("diarizer", "pyannote")
-    asked = queue.request_for(run)
-    assert asked["diarizer"] == "pyannote"
-    assert asked["speakers"] == {"exactly": 3}
-    settings_store.set_to("diarizer", "nemotron")
+    assert asked["return_speaker_embeddings"] is False
 
 
 @pytest.mark.django_db
-def test_the_upload_page_greys_the_hint_under_nemotron(client, person, monkeypatch):
+def test_the_upload_page_greys_the_hint(client, person, monkeypatch):
     monkeypatch.setattr(whisperx, "is_alive", lambda *a, **k: True)
     monkeypatch.setattr(uploads, "free_disk_bytes", lambda: 10**15)
     client.force_login(person)
@@ -66,11 +62,6 @@ def test_the_upload_page_greys_the_hint_under_nemotron(client, person, monkeypat
     page = client.get(reverse("upload")).content.decode()
     assert 'id="hint" disabled' in page
     assert "The diarizer counts the speakers itself" in page
-    settings_store.set_to("diarizer", "pyannote")
-    page = client.get(reverse("upload")).content.decode()
-    assert 'id="hint" disabled' not in page
-    assert "counts the speakers itself" not in page
-    settings_store.set_to("diarizer", "nemotron")
 
 
 def test_the_words_for_which_diarizer_ran():

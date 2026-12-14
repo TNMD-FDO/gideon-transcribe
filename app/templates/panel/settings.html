@@ -48,6 +48,20 @@
     </p>
   {% endif %}
 
+  {% if how_transcribed %}
+    {% comment %}ADR 0032 (v1.270.0): what writes the words, tells voices apart and writes the English is fixed in the app. Said here, above the settings, so that nobody looks for a setting; nothing in the box can be changed.{% endcomment %}
+    <div class="card" id="how-transcribed">
+      <h2>How recordings are transcribed here</h2>
+      <p class="muted small">Fixed in the app, and shown so that nobody looks for a setting. Nothing in this box can be changed.</p>
+      <dl class="kv">
+        {% for what, who, says in how_transcribed %}
+          <dt>{{ what }}</dt>
+          <dd><b>{{ who }}</b> <span class="muted small">{{ says }}</span></dd>
+        {% endfor %}
+      </dl>
+    </div>
+  {% endif %}
+
   {% if engine_story %}
     <div class="arow" id="row-engine">
       <div class="lbl">

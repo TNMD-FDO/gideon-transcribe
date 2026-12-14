@@ -64,7 +64,7 @@ The phone system's own voice print, kept for the office (v1.159.0; Phase 5 chapt
 _Avoid_: system print, robot voice, the machine
 
 **Diarizer**:
-The model that tells a Recording's voices apart: Nemotron 3 Diarization (the default from v1.80.0, up to eight voices, no token) or pyannote community-1 (the diarizer until then, kept reachable). One Panel setting on the Transcription defaults page names it; a Recording's Details tab says which split it. Phase 5 chapter 4.
+The model that tells a Recording's voices apart: Nemotron 3 Diarization, always (from v1.270.0, ADR 0032; up to eight voices, no token). Until then it was a Panel choice between Nemotron (the default from v1.80.0) and pyannote community-1, which split the Recordings from before v1.80.0. The Transcription defaults page says which it is, in a box that is not a setting; a Recording's Details tab says which split it. Phase 5 chapter 4.
 _Avoid_: engine (the AI assistant's word), model alone, "speaker separation model"
 
 **Diarization**:
@@ -76,7 +76,7 @@ The language of the speech in a Recording, chosen by the user at upload or detec
 _Avoid_: source language, detected language (detection is one way the Spoken language becomes known)
 
 **Recogniser**:
-The model that writes the words of a Transcript, a Panel choice (ADR 0025, 2026-10-26; v1.160.0): **Whisper** (the default, large-v3 or turbo, as the app has always run) or **Qwen3-ASR** (the 1.7B model with its forced aligner, in a container of its own, the audio cut by the service into pieces of about 45 seconds, the lines built from the aligner's words, each piece in its own language). Each Transcript records which wrote it. Phase 1 chapter 7, "The recogniser".
+The model that writes the words of a Transcript. From v1.270.0 (ADR 0032) it is fixed by how the Recording was made: **Qwen3-ASR** for an upload (the 1.7B model with its forced aligner, in a container of its own, the audio cut by the service into pieces of about 45 seconds, the lines built from the aligner's words, each piece in its own language), and **Whisper** for a recording made in the app (large-v3 or turbo, the Panel's Whisper model for live recordings), written while the person is still speaking. From v1.160.0 (ADR 0025) until then it was a Panel choice, Whisper by default. Each Transcript records which wrote it. Phase 1 chapter 7, "The recogniser".
 _Avoid_: engine (the AI assistant's word), ASR model (on a page), model alone (that is Whisper's large-v3 or turbo)
 
 **Translation**:

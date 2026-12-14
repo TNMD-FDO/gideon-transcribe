@@ -1391,71 +1391,15 @@ def _rows() -> list[Definition]:
             ),
         ),
         # Transcription defaults -----------------------------------------------
-        Definition(
-            key="recogniser",
-            page=TRANSCRIPTION,
-            name="Recogniser",
-            kind=CHOICE,
-            default="whisper",
-            choices=("whisper", "qwen3-asr"),
-            what_it_does=(
-                'The model that writes the words (ADR 0025). "whisper": '
-                'everything as it is. "qwen3-asr": the service cuts the audio '
-                "into pieces of about 45 seconds, Qwen's aligner times the "
-                "words and the lines are built from them, each piece keeps its "
-                "own language; the Model setting is Whisper's and greys; "
-                "Translate to English under it is written by the chat engine "
-                "from the words as spoken (ADR 0026, v1.162.0), which are kept "
-                "and can be shown; with no engine configured the Upload page "
-                "greys it. Live recordings and the clock re-read stay on "
-                "Whisper."
-            ),
-            when_changed=(
-                "The next Run; the service loads the other recogniser once, in "
-                "under a minute. Jobs already sent finish as they started, and "
-                "nothing already transcribed changes."
-            ),
-        ),
-        Definition(
-            key="model",
-            page=TRANSCRIPTION,
-            name="Model",
-            kind=CHOICE,
-            default="large-v3-turbo",
-            choices=("large-v3-turbo", "large-v3"),
-            what_it_does=(
-                "The Whisper model every Run asks for. Users cannot change it "
-                "and the Upload page does not show it."
-            ),
-            when_changed=(
-                "The next Run. The service swaps models once, in under a minute."
-            ),
-            # Whisper's alone (ADR 0025): greyed under the other recogniser.
-            needs_value=("recogniser", "whisper"),
-        ),
-        Definition(
-            key="diarizer",
-            page=TRANSCRIPTION,
-            name="Diarizer",
-            kind=CHOICE,
-            default="nemotron",
-            choices=("nemotron", "pyannote"),
-            what_it_does=(
-                'The model that tells voices apart. "nemotron": Nemotron 3 '
-                "Diarization, NVIDIA, up to eight voices, no token, decides the "
-                "count itself (the Upload page's speaker hint is greyed). "
-                '"pyannote": pyannote community-1, the diarizer until v1.80.0; '
-                "takes the speaker hint; needs the Hugging Face token given at "
-                "install, or the Status page says it is not installed."
-            ),
-            when_changed=(
-                "The next Run; nothing already transcribed changes. Process again "
-                "follows the setting as it stands."
-            ),
-        ),
+        # Recogniser (key recogniser, v1.160.0, ADR 0025) and Diarizer (key
+        # diarizer, v1.80.0) were retired in v1.270.0 (ADR 0032): an upload
+        # is always written by Qwen3-ASR and its voices told apart by
+        # Nemotron, and the page says so in a box that is not a setting. A
+        # stored row for either old key is left alone and never read.
         Definition(
             key="diarize_by_default",
             page=TRANSCRIPTION,
+            group="What can be changed: uploads and recordings made in the app",
             name="Diarization ticked by default",
             kind=TOGGLE,
             default=True,
@@ -1465,6 +1409,7 @@ def _rows() -> list[Definition]:
         Definition(
             key="translate_by_default",
             page=TRANSCRIPTION,
+            group="What can be changed: uploads and recordings made in the app",
             name='"Translate to English" ticked by default',
             kind=TOGGLE,
             default=False,
@@ -1474,21 +1419,27 @@ def _rows() -> list[Definition]:
         Definition(
             key="translate_mixed",
             page=TRANSCRIPTION,
+            group="What can be changed: uploads and recordings made in the app",
             name="Translate mixed-language Recordings to English automatically",
             kind=TOGGLE,
             default=True,
             what_it_does=(
-                "A Recording holding more than one language is translated "
-                "wholesale to English."
+                "A Recording holding more than one language is put into "
+                "English without anyone ticking Translate to English. An "
+                "upload: the AI assistant's engine writes the English line by "
+                "line, and the words as spoken are kept. A recording made in "
+                "the app: Whisper translates the whole of it."
             ),
             when_changed=(
-                "Off: such a Recording is transcribed in its winning language "
-                "with a warning. The next Run."
+                "Off: an upload stays in the languages spoken, and a recording "
+                "made in the app is transcribed in its winning language with "
+                "a warning. The next Run."
             ),
         ),
         Definition(
             key="office_vocabulary",
             page=TRANSCRIPTION,
+            group="What can be changed: uploads and recordings made in the app",
             name="Office Vocabulary",
             kind=TEXT,
             default="",
@@ -1507,12 +1458,35 @@ def _rows() -> list[Definition]:
         Definition(
             key="preprocessing",
             page=TRANSCRIPTION,
+            group="What can be changed: uploads and recordings made in the app",
             name="Preprocessing profile",
             kind=CHOICE,
             default="standard",
             choices=("standard", "off"),
             what_it_does="The audio clean-up before recognition.",
             when_changed=("The next media job. It is recorded in every Provenance."),
+        ),
+        Definition(
+            key="model",
+            page=TRANSCRIPTION,
+            group="What can be changed: recordings made in the app only",
+            name="Whisper model for live recordings",
+            kind=CHOICE,
+            default="large-v3-turbo",
+            choices=("large-v3-turbo", "large-v3"),
+            what_it_does=(
+                "A recording made in the app is written by Whisper while the "
+                "person is still speaking. large-v3-turbo is faster and uses "
+                "less of the card; large-v3 is slower and a little more "
+                "careful. Uploads are not affected."
+            ),
+            when_changed=(
+                "The next live recording. The service swaps models once, in "
+                "under a minute."
+            ),
+            # Nothing asks Whisper for words while Live recording is off
+            # (ADR 0032): greyed then, and the value is kept.
+            needs="live_recording",
         ),
         # AI assistant ---------------------------------------------------------
         Definition(
@@ -3833,14 +3807,21 @@ def engine_window_tokens() -> int:
     return get("engine_window_tokens")
 
 
+# What writes the words of an upload and what tells voices apart (ADR 0032,
+# v1.270.0): fixed, where each was a Panel choice (ADR 0025; Phase 5 chapter
+# 4). A recording made in the app is Whisper's, which the queue decides.
+UPLOAD_RECOGNISER = "qwen3-asr"
+DIARIZER = "nemotron"
+
+
 def recogniser() -> str:
-    """Which model writes the words (ADR 0025): whisper or qwen3-asr."""
-    return str(get("recogniser") or "whisper")
+    """Which model writes the words of an upload: Qwen3-ASR, always."""
+    return UPLOAD_RECOGNISER
 
 
 def diarizer() -> str:
-    """Which model tells voices apart (Phase 5 chapter 4): nemotron or pyannote."""
-    return str(get("diarizer") or "nemotron")
+    """Which model tells voices apart: Nemotron, always."""
+    return DIARIZER
 
 
 def reading_tokens() -> int:

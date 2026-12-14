@@ -17,6 +17,64 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.270.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+**Read this first if your office has no engine for the AI assistant, or had
+left Recogniser at Whisper.** From this release every uploaded recording is
+written by Qwen3-ASR, and Translate to English on an upload is written by
+the AI assistant's engine. With no engine, the Upload page greys Translate
+to English and says why, and an upload is transcribed in the language
+spoken. An office that wants its uploads in English needs an engine: its
+own model (`./transcribe engine local on`, from v1.269.0) or one it
+already runs. Recordings made in the app are still written, and
+translated, by Whisper.
+
+The Transcription defaults page no longer offers two choices that had one
+right answer, and says plainly what the app uses (ADR 0032).
+
+- **Uploads are always written by Qwen3-ASR.** The setting Recogniser is
+  gone. Qwen3-ASR has the words right far more often than Whisper, does not
+  loop or make words up over silence, and keeps each part of a mixed call
+  in its own language. Its model has been fetched by every install since
+  v1.160.0, so nothing is downloaded. An office that had left Recogniser at
+  Whisper, which was the default, has its next upload written by
+  Qwen3-ASR. Nothing already transcribed changes, and each transcript
+  still says what wrote it.
+- **Whisper stays, for recordings made in the app.** A live recording is
+  written while the person is still speaking, and that is Whisper's work.
+  The setting Model is now **Whisper model for live recordings**, with the
+  same two choices and the value your office already had. It is greyed
+  while Live recording is off on the Features page.
+- **Voices are always told apart by Nemotron.** The setting Diarizer is
+  gone, and with it pyannote as a choice. The Upload page's speaker-count
+  hint, which only pyannote used, stays greyed with its reason for now. The
+  install's Hugging Face token question can be answered with Enter.
+- **The page says what is fixed.** Transcription defaults opens with a box,
+  "How recordings are transcribed here", that is not a setting. Under it
+  are only the settings that can be changed, in two groups: those for
+  every recording, and the one for recordings made in the app only.
+- **Translate mixed-language Recordings to English automatically** is
+  unchanged in what it does, and its words now say it for both kinds of
+  recording: a mixed upload is put into English by the AI assistant's
+  engine, line by line, with the words as spoken kept; a mixed recording
+  made in the app is translated whole by Whisper.
+
+Not tested: an upload in a language Qwen3-ASR does not cover. The Upload
+page's language list is still Whisper's, about a hundred languages;
+Qwen3-ASR's word timing covers eleven, English and Spanish among them. If
+your office uploads recordings in another language, try one before relying
+on it, and say what you find.
+
+Left for later, each its own piece of work: taking the speaker-count hint
+off the Upload page, the pyannote line off the Status page, the token
+question out of the install, and Whisper's upload path and pyannote out of
+the transcription service itself.
+
 ## v1.269.1, 2026-12-14
 
 ```

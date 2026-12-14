@@ -192,16 +192,11 @@ def test_a_stretch_is_cut_from_what_arrived_and_tried_again_while_short(
     # The Side was made from how the recording is made, once, and is kept.
     assert recording.sides.count() == 1 and not recording.is_two_channel_call
 
-    # The request: the live priority ahead of an ended recording, and the
-    # voices, so the stretches' speakers can be matched afterwards.
+    # The request: the live priority ahead of an ended recording. Nemotron
+    # returns no embeddings (ADR 0032: it is the only diarizer), so none are
+    # asked for and the stretches keep their own labels.
     asked = queue.request_for(run)
-    # Under the Nemotron diarizer (the default from v1.80.0) no embeddings are
-    # asked for; pyannote's are what match labels across stretches.
     assert asked["priority"] == 100 and asked["return_speaker_embeddings"] is False
-    settings_store.set_to("diarizer", "pyannote")
-    asked = queue.request_for(run)
-    assert asked["return_speaker_embeddings"] is True
-    settings_store.set_to("diarizer", "nemotron")
 
     # A stretch with nothing to cut from is written off, to be tried at Stop.
     live.stretch_closed(recording, 600)

@@ -208,6 +208,38 @@ def furniture(request, page: str = "") -> dict:
 # Listed at the foot of every settings page, so that nobody looks for them
 # among the settings. Each one is fixed in code and named in the chapter that
 # fixes it.
+# What the Transcription defaults page says above its settings (ADR 0032,
+# v1.270.0): what writes the words, tells voices apart and writes the
+# English. Fixed in the app and shown so that nobody looks for a setting:
+# (what, who, the rest of the sentence).
+HOW_TRANSCRIBED = [
+    (
+        "Uploads",
+        "Qwen3-ASR",
+        "writes the words of every recording uploaded, in the language spoken.",
+    ),
+    (
+        "Recordings made in the app",
+        "Whisper",
+        "writes the words while the person is still speaking, so a live "
+        "recording never waits behind an upload. Which Whisper model is a "
+        "setting below.",
+    ),
+    (
+        "Speakers",
+        "Nemotron",
+        "tells the voices apart, in an upload and, when it ends, in a "
+        "recording made in the app. Up to eight voices.",
+    ),
+    (
+        "Translation to English",
+        "The AI assistant's engine",
+        "writes an upload's English from the words as spoken, which are "
+        "kept; with no engine the Upload page greys the tick. A recording "
+        "made in the app is translated by Whisper.",
+    ),
+]
+
 FIXED_RULES = [
     "One unfinished Batch per person, Admins included.",
     "One sign-in per person at a time; the newest wins.",
@@ -382,6 +414,11 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
             ),
             "vision_said": request.session.pop("vision_said", ""),
             "fixed_rules": FIXED_RULES,
+            # The Transcription defaults page opens with what is fixed
+            # (ADR 0032): a box that is not a setting.
+            "how_transcribed": (
+                HOW_TRANSCRIBED if page == settings_store.TRANSCRIPTION else None
+            ),
             "directory": _directory_facts() if page == settings_store.SIGN_IN else None,
             # The Appearance page carries the logo, which is a file and not a
             # setting: uploaded and removed at once, outside the tray.

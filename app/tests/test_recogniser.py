@@ -1,12 +1,13 @@
-"""Phase 1 chapter 7, The recogniser (ADR 0025).
+"""Phase 1 chapter 7, The recogniser (ADR 0025, as ADR 0032 changed it).
 
-The rules checked here: the Recogniser setting exists on the Transcription
-defaults page and starts at whisper; the Model setting is Whisper's and greys
-under the other choice; every job carries the choice, a Live recording and
-the clock re-read stay on Whisper, and nothing that asks for English goes to
-Qwen3-ASR; the Upload page greys Translate to English under it with its
-reason; the Details tab and the exports say which recogniser wrote the words;
-a Transcript Qwen3-ASR wrote gets no clock re-read; the catalogue has the row.
+The rules checked here: an upload is always written by Qwen3-ASR and there
+is no Recogniser setting; the Whisper model is a setting for recordings made
+in the app, greyed while Live recording is off; a Live recording and the
+clock re-read stay on Whisper, and nothing that asks for English goes to
+Qwen3-ASR; the Transcription defaults page opens with what is fixed; the
+Upload page greys Translate to English with its reason while there is no
+engine; the Details tab and the exports say which recogniser wrote the words;
+a Transcript Qwen3-ASR wrote gets no clock re-read; the catalogue has the rows.
 """
 
 from __future__ import annotations
@@ -29,12 +30,6 @@ def person(db):
     return User.objects.create_local_admin("asker", PASSWORD)
 
 
-@pytest.fixture
-def whisper_again():
-    yield
-    settings_store.set_to("recogniser", "whisper")
-
-
 def a_run(person, **fields) -> Run:
     recording = Recording.objects.create(
         batch=Batch.objects.create(user=person),
@@ -51,51 +46,62 @@ def a_run(person, **fields) -> Run:
 
 
 @pytest.mark.django_db
-def test_the_setting_starts_at_whisper_and_the_model_setting_is_whispers(
-    whisper_again,
-):
-    assert settings_store.recogniser() == "whisper"
-    known = settings_store.definition("recogniser")
-    assert known.page == settings_store.TRANSCRIPTION
-    assert known.choices == ("whisper", "qwen3-asr")
+def test_an_upload_is_always_qwens_and_the_whisper_model_is_for_live_recordings():
+    assert settings_store.recogniser() == "qwen3-asr"
+    # Recogniser is no longer a setting (ADR 0032).
+    with pytest.raises(KeyError):
+        settings_store.definition("recogniser")
     model = settings_store.definition("model")
-    assert model.needs_value == ("recogniser", "whisper")
+    assert model.name == "Whisper model for live recordings"
+    assert model.page == settings_store.TRANSCRIPTION
+    assert model.choices == ("large-v3-turbo", "large-v3")
+    assert model.group == "What can be changed: recordings made in the app only"
+    assert model.needs == "live_recording" and model.needs_value == ()
+    # Nothing asks Whisper for words while Live recording is off.
+    assert not settings_store.get("live_recording")
+    assert "Greyed while Live recording is off" in settings_store.greyed_because(model)
+    settings_store.set_to("live_recording", True)
     assert settings_store.greyed_because(model) == ""
-    settings_store.set_to("recogniser", "qwen3-asr")
-    assert "Greyed unless Recogniser is whisper" in settings_store.greyed_because(model)
+    settings_store.set_to("live_recording", False)
+    # The mixed rule is for every recording, as before: its key and name
+    # stand, in the first group.
+    mixed = settings_store.definition("translate_mixed")
+    assert mixed.name == "Translate mixed-language Recordings to English automatically"
+    assert mixed.group == "What can be changed: uploads and recordings made in the app"
 
 
 @pytest.mark.django_db
-def test_every_job_carries_the_choice_and_english_is_whispers(person, whisper_again):
-    run = a_run(person, translate=True)
-    asked = queue.request_for(run)
-    assert asked["recogniser"] == "whisper"
-    assert asked["task"] == "translate_if_needed"
-
-    settings_store.set_to("recogniser", "qwen3-asr")
-    asked = queue.request_for(run)
+def test_an_upload_goes_to_qwen_and_a_live_recording_to_whisper(person):
+    asked = queue.request_for(a_run(person, translate=True))
     assert asked["recogniser"] == "qwen3-asr"
     # Qwen3-ASR never writes English: the recording is transcribed in the
     # language spoken, and the mixed rule is not sent either.
     assert asked["task"] == "transcribe"
     assert "translate_if_mixed" not in asked
     plain = queue.request_for(a_run(person))
+    assert plain["recogniser"] == "qwen3-asr"
     assert plain["task"] == "transcribe" and "translate_if_mixed" not in plain
 
-    # A Live recording stays on Whisper, as the Fast lane does.
+    # A Live recording stays on Whisper, as the Fast lane does, and Whisper
+    # writes its English and applies the mixed rule.
     live = a_run(person, live={"started": "2026-10-27T09:00:00"})
     assert live.job.recording.is_live
-    assert queue.request_for(live)["recogniser"] == "whisper"
+    asked = queue.request_for(live)
+    assert asked["recogniser"] == "whisper" and asked["task"] == "transcribe"
+    assert asked["translate_if_mixed"] is True
+    english = a_run(person, live={"started": "2026-10-27T09:00:00"}, translate=True)
+    asked = queue.request_for(english)
+    assert asked["recogniser"] == "whisper"
+    assert asked["task"] == "translate_if_needed"
 
 
 @pytest.mark.django_db
 def test_the_clock_reread_runs_on_whisper_and_only_for_whispers_transcripts(
-    person, whisper_again, monkeypatch
+    person, monkeypatch
 ):
     run = a_run(person)
     recording = run.job.recording
     transcript = Transcript.objects.create(recording=recording, language="en")
-    settings_store.set_to("recogniser", "qwen3-asr")
     asked = clock_check.reread_request(recording, transcript, head=1)
     assert asked["recogniser"] == "whisper"
     assert asked["fit_words_over_whole"] is True
@@ -117,18 +123,16 @@ def test_the_clock_reread_runs_on_whisper_and_only_for_whispers_transcripts(
 
 
 @pytest.mark.django_db
-def test_the_upload_page_greys_translate_under_qwen(
-    client, person, monkeypatch, whisper_again
+def test_the_upload_page_greys_translate_while_there_is_no_engine(
+    client, person, monkeypatch
 ):
     monkeypatch.setattr(whisperx, "is_alive", lambda *a, **k: True)
     monkeypatch.setattr(uploads, "free_disk_bytes", lambda: 10**15)
     client.force_login(person)
     LoginSession.objects.create(user=person, session_key=client.session.session_key)
-    page = client.get(reverse("upload")).content.decode()
-    assert 'id="translate" disabled' not in page
-    settings_store.set_to("recogniser", "qwen3-asr")
-    # Under Qwen3-ASR the English is the chat engine's (ADR 0026, v1.162.0):
-    # greyed only while no engine is configured, with the reason.
+    # An upload's English is the chat engine's (ADR 0026), for every office
+    # now (ADR 0032): greyed only while no engine is configured, with the
+    # reason.
     monkeypatch.setattr(engine, "configured", lambda: False)
     page = client.get(reverse("upload")).content.decode()
     assert 'id="translate" disabled' in page
@@ -139,6 +143,47 @@ def test_the_upload_page_greys_translate_under_qwen(
     page = client.get(reverse("upload")).content.decode()
     assert 'id="translate" disabled' not in page
     assert "the English follows" in page
+
+
+@pytest.mark.django_db
+def test_the_page_opens_with_what_is_fixed_and_offers_only_what_can_change(
+    client, person
+):
+    client.force_login(person)
+    LoginSession.objects.create(user=person, session_key=client.session.session_key)
+    url = reverse("panel-settings", args=[settings_store.TRANSCRIPTION])
+    page = " ".join(client.get(url).content.decode().split())
+    # The box that is not a setting (ADR 0032).
+    assert 'id="how-transcribed"' in page
+    assert "How recordings are transcribed here" in page
+    assert "Nothing in this box can be changed." in page
+    for what, who in (
+        ("Uploads", "Qwen3-ASR"),
+        ("Recordings made in the app", "Whisper"),
+        ("Speakers", "Nemotron"),
+        ("Translation to English", "The AI assistant&#x27;s engine"),
+    ):
+        assert f"<dt>{what}</dt> <dd><b>{who}</b>" in page, what
+    # The two choices are gone, and the rest stand in two groups, in order.
+    assert 'id="row-recogniser"' not in page and 'id="row-diarizer"' not in page
+    order = [
+        page.index(marker)
+        for marker in (
+            "What can be changed: uploads and recordings made in the app</h2>",
+            'id="row-diarize_by_default"',
+            'id="row-translate_by_default"',
+            'id="row-translate_mixed"',
+            'id="row-office_vocabulary"',
+            'id="row-preprocessing"',
+            "What can be changed: recordings made in the app only</h2>",
+            'id="row-model"',
+        )
+    ]
+    assert order == sorted(order)
+    assert "<b>Whisper model for live recordings</b>" in page
+    # The box is this page's alone.
+    other = reverse("panel-settings", args=[settings_store.ASSISTANT])
+    assert 'id="how-transcribed"' not in client.get(other).content.decode()
 
 
 def test_the_words_for_which_recogniser_wrote_the_words():
@@ -176,10 +221,15 @@ def test_the_catalogue_and_the_guides_carry_the_recogniser():
     catalogue = (ROOT / "docs" / "spec" / "ADMIN-SETTINGS-CATALOGUE.md").read_text(
         encoding="utf-8"
     )
-    assert "| Recogniser | whisper or qwen3-asr | whisper |" in catalogue
+    # Recogniser and Diarizer are no longer settings (ADR 0032): the
+    # catalogue keeps one row for the Whisper model and says what is fixed.
+    assert "| Recogniser | whisper or qwen3-asr" not in catalogue
+    assert "| Diarizer | nemotron or pyannote" not in catalogue
     assert (
-        "not yet built" not in catalogue.split("| Recogniser |", 1)[1].split("\n", 1)[0]
+        "| Whisper model for live recordings | large-v3-turbo or large-v3 "
+        "| large-v3-turbo |" in catalogue
     )
+    assert "an upload is always written by Qwen3-ASR" in catalogue
     compose = (ROOT / "whisperx-service" / "compose.yaml").read_text(encoding="utf-8")
     assert "gideon-transcribe-recogniser:${RELEASE_TAG:-dev}" in compose
     assert 'RECOGNISER_URL: ""' in compose
