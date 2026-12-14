@@ -159,7 +159,9 @@ def test_the_scripts_budgets_are_the_apps():
         ("DIARIZER_GB", pieces.DIARIZER_GB),
         ("MODEL_GB", pieces.MODEL_GB),
         ("ENGINE_OVERHEAD_GB", pieces.ENGINE_OVERHEAD_GB),
+        ("ENGINE_BEYOND_GB", f'"{pieces.ENGINE_BEYOND_GB}"'),
         ("ENGINE_GB", pieces.ENGINE_GB),
+        ("ENGINE_AT_ONCE", pieces.ENGINE_AT_ONCE),
         ("FAST_LANE_GB", pieces.FAST_LANE_GB),
         ("LEAST_CARD_GB", pieces.LEAST_CARD_GB),
     ):
@@ -175,8 +177,8 @@ def _sourced(names: list[str], extra: str = "") -> str:
         wanted.append(match.group(0))
     budgets = "\n".join(
         re.findall(
-            r"^(?:TRANSCRIPTION|DIARIZER|MODEL|ENGINE_OVERHEAD|ENGINE|FAST_LANE"
-            r"|LEAST_CARD)_GB=\d+$",
+            r"^(?:(?:TRANSCRIPTION|DIARIZER|MODEL|ENGINE_OVERHEAD|ENGINE|FAST_LANE"
+            r"|LEAST_CARD)_GB=\d+|ENGINE_BEYOND_GB=\"[\d.]+\"|ENGINE_AT_ONCE=\d+)$",
             source,
             re.M,
         )
@@ -1407,7 +1409,6 @@ _SUMS = [
     "local_engine_places",
     "the_place_proposed",
     "room_in_words",
-    "background_at_once_for",
     "say_the_sum",
     "say_the_cards",
 ]
@@ -1445,12 +1446,12 @@ def test_the_local_engine_is_sized_to_the_card():
     """Beside transcription the engine is given what transcription and the
     diarizer do not need; the least card for everything is 72 GB."""
     # number|UUID|card GB|beside or alone|engine GB|share|working room|free now
-    assert _places(_C72) == ["1|GPU-aaa|72|beside|48|0.66|14|71"]
+    assert _places(_C72) == ["1|GPU-aaa|72|beside|48|0.64|15|71"]
     # The 48 GB card that held the small model does not hold the full one.
     assert _places(_C48) == []
     # A card large enough keeps the fast lane's 8 GB, on or not.
-    assert _places(_C96) == ["1|GPU-aaa|96|beside|64|0.66|30|95"]
-    assert _places(_C96, "yes") == ["1|GPU-aaa|96|beside|64|0.66|30|95"]
+    assert _places(_C96) == ["1|GPU-aaa|96|beside|64|0.65|31|95"]
+    assert _places(_C96, "yes") == ["1|GPU-aaa|96|beside|64|0.65|31|95"]
     # On the least card the fast lane and the model do not both fit.
     assert _places(_C72, "yes") == []
 
@@ -1462,8 +1463,8 @@ def test_a_second_card_may_hold_the_model_to_itself():
     free72 = "NVIDIA RTX PRO 5000 Blackwell, 73415, 3, GPU-bbb"
     both = _places(f"{_C96}\n{free72}")
     assert both == [
-        "1|GPU-aaa|96|beside|64|0.66|30|95",
-        "2|GPU-bbb|72|alone|66|0.92|32|72",
+        "1|GPU-aaa|96|beside|64|0.65|31|95",
+        "2|GPU-bbb|72|alone|68|0.92|35|72",
     ]
     # Proposed: the place with the most working room.
     assert _places(f"{_C96}\n{free72}", then=" | the_place_proposed") == [both[1]]
@@ -1472,14 +1473,14 @@ def test_a_second_card_may_hold_the_model_to_itself():
     free48 = "NVIDIA RTX A6000, 49140, 0, GPU-bbb"
     assert _places(f"{_C96}\n{free48}") == [
         both[0],
-        "2|GPU-bbb|48|alone|44|0.92|10|48",
+        "2|GPU-bbb|48|alone|46|0.92|13|48",
     ]
     assert _places(f"{_C96}\n{free48}", then=" | the_place_proposed") == [both[0]]
     # With a 72 GB transcription card and a 48 GB second card, both fit.
     assert len(_places(f"{_C72}\n{free48}")) == 2
     # A card somebody else is using is not ours to take, whatever its size.
     busy = "NVIDIA RTX PRO 6000 Blackwell, 97887, 92000, GPU-zzz"
-    assert _places(f"{busy}\n{_C96}") == ["2|GPU-aaa|96|beside|64|0.66|30|95"]
+    assert _places(f"{busy}\n{_C96}") == ["2|GPU-aaa|96|beside|64|0.65|31|95"]
     # Too small for the model alone.
     assert _places("NVIDIA RTX 5090, 32607, 0, GPU-bbb") == []
 
@@ -1490,38 +1491,44 @@ def test_the_scripts_sum_is_the_apps():
     from core import local_engine
 
     listing = "\\n".join(f"X, {gb * 1024}, 0, GPU-aaa" for gb in range(40, 131))
+    cut = "cut -d'|' -f3,5,6,7"
     probe = _sourced(_SUMS) + (
-        f"\nprintf '{listing}\\n' | local_engine_places GPU-aaa no | cut -d'|' -f3,5\n"
-        f"printf '{listing}\\n' | local_engine_places GPU-aaa yes | cut -d'|' -f3,5\n"
-        'for room in 6 10 14 30 32 54; do echo "$room=$(room_in_words $room)'
-        '=$(background_at_once_for $room)"; done\n'
+        f"\nprintf '{listing}\\n' | local_engine_places GPU-aaa no | {cut}\n"
+        f"printf '{listing}\\n' | local_engine_places GPU-aaa yes | {cut}\n"
+        'for room in 6 10 14 30 32 54; do echo "$room=$(room_in_words $room)"; done\n'
     )
     done = _run_file(probe)
     assert done.returncode == 0, done.stderr
     lines = done.stdout.splitlines()
     sums = [one for one in lines if "|" in one]
+
+    def summed(gb: int, fast: bool) -> str:
+        share = pieces.engine_share_beside(gb, fast_lane_on=fast)
+        holds, room = pieces.engine_sum(gb, share)
+        return f"{gb}|{holds}|{share:.2f}|{room}"
+
     wanted = [
-        f"{gb}|{pieces.engine_gb_beside(gb, fast_lane_on=fast)}"
+        summed(gb, fast)
         for fast in (False, True)
         for gb in range(40, 131)
         if pieces.engine_gb_beside(gb, fast_lane_on=fast)
     ]
     assert sums == wanted and len(wanted) > 100
     words = [one.split("=") for one in lines if "=" in one]
-    assert [(int(room), said) for room, said, _ in words] == [
+    assert [(int(room), said) for room, said in words] == [
         (room, local_engine.room_in_words(room)) for room in (6, 10, 14, 30, 32, 54)
     ]
-    # Background work at once: one for each whole six-hour reading the
-    # working room holds, two at least and four at most.
-    assert [int(at_once) for _, _, at_once in words] == [2, 2, 2, 3, 3, 4]
+    # Background work at once is no longer worked out from the room
+    # (v1.269.1): the load test found the four lanes are the limit.
+    assert "background_at_once_for" not in text()
 
 
 @needs_bash
 def test_the_install_shows_the_sum_before_it_asks():
     probe = _sourced(_SUMS) + (
-        '\nsay_the_sum "1|GPU-aaa|72|beside|48|0.66|14|71"; echo ---\n'
-        'say_the_sum "1|GPU-aaa|96|beside|64|0.66|30|95"; echo ---\n'
-        'say_the_sum "2|GPU-bbb|72|alone|66|0.92|32|72"; echo ---\n'
+        '\nsay_the_sum "1|GPU-aaa|72|beside|48|0.64|15|71"; echo ---\n'
+        'say_the_sum "1|GPU-aaa|96|beside|64|0.65|31|95"; echo ---\n'
+        'say_the_sum "2|GPU-bbb|72|alone|68|0.92|35|72"; echo ---\n'
         f'printf \'%s\\n\' "{_C96}" "NVIDIA RTX A6000, 49140, 0, GPU-bbb"'
         ' "NVIDIA RTX PRO 6000 Blackwell, 97887, 92000, GPU-zzz"'
         " | say_the_cards GPU-aaa\n"
@@ -1536,13 +1543,13 @@ def test_the_install_shows_the_sum_before_it_asks():
         "How card 1 would be shared:",
         "Transcription and speakers 24 GB",
         "The assistant's model 31 GB",
-        "The engine's own overhead 3 GB",
-        "The assistant's working room 14 GB",
-        "about 12 one-hour recordings being read at once, or one of six hours",
+        "The engine's own overhead 2 GB",
+        "The assistant's working room 15 GB",
+        "about 8 one-hour recordings being read at once, or one of six hours",
     ]
-    # 24 + 31 + 3 + 14 is the whole 72 GB card: nothing is left over.
+    # 24 + 31 + 2 + 15 is the whole 72 GB card: nothing is left over.
     assert big[-1] == "The fast lane, on or kept free 8 GB"
-    assert "The assistant's working room 30 GB" in big
+    assert "The assistant's working room 31 GB" in big
     assert alone[0] == "Card 2, to itself:" and alone[-1] == (
         "Transcription keeps its own card."
     )
@@ -1647,13 +1654,13 @@ def test_a_card_that_cannot_be_read_does_not_end_the_install():
 
 @needs_bash
 def test_with_two_places_the_person_picks_the_card_by_its_number():
-    two = "1|GPU-aaa|96|beside|64|0.66|30|95\n2|GPU-bbb|72|alone|66|0.92|32|72"
+    two = "1|GPU-aaa|96|beside|64|0.65|31|95\n2|GPU-bbb|72|alone|68|0.92|35|72"
     probe = _sourced(_SUMS + ["ask", "choose_the_place"]) + (
         f'\nPLACES="{two}"\nprintf "%s" "$(choose_the_place "$PLACES")"\n'
     )
     done = _run_file(probe, "9\n1\n")
     assert done.returncode == 0, done.stderr
-    assert done.stdout == "1|GPU-aaa|96|beside|64|0.66|30|95"
+    assert done.stdout == "1|GPU-aaa|96|beside|64|0.65|31|95"
     assert "can have a card to itself" in done.stderr
     assert "Card 2, to itself:" in done.stderr
     assert "How card 1 would be shared:" in done.stderr
@@ -1661,7 +1668,7 @@ def test_with_two_places_the_person_picks_the_card_by_its_number():
     # Taken as proposed, nobody is asked and nothing is said.
     quiet = _run_file(probe.replace("\nPLACES=", "\nTAKE_DEFAULTS=1\nPLACES="), "")
     assert quiet.returncode == 0, quiet.stderr
-    assert quiet.stdout == "2|GPU-bbb|72|alone|66|0.92|32|72" and quiet.stderr == ""
+    assert quiet.stdout == "2|GPU-bbb|72|alone|68|0.92|35|72" and quiet.stderr == ""
 
 
 @needs_bash
@@ -1691,9 +1698,9 @@ def test_the_plan_is_written_where_compose_and_the_panel_read_it(tmp_path):
     ) + (
         # The small model every .env named before is not what is proposed.
         '\necho "proposed=$(the_model_to_propose)"\n'
-        'write_the_local_engine "2|GPU-bbb|72|alone|66|0.92|32|72"\n'
+        'write_the_local_engine "2|GPU-bbb|72|alone|68|0.92|35|72"\n'
         'echo "proposed=$(the_model_to_propose)"\n'
-        'write_the_local_engine "1|GPU-aaa|72|beside|48|0.66|14|71"\n'
+        'write_the_local_engine "1|GPU-aaa|72|beside|48|0.64|15|71"\n'
         'echo "holds=$(local_engine_holds_gb)"\n'
         "set_env LLM_LOCAL_MODEL some/other-model\n"
         'echo "proposed=$(the_model_to_propose)"\n'
@@ -1713,14 +1720,14 @@ def test_the_plan_is_written_where_compose_and_the_panel_read_it(tmp_path):
     )
     assert written == {
         "LLM_LOCAL_MODEL": "some/other-model",
-        "LLM_LOCAL_GPU_FRACTION": "0.66",
+        "LLM_LOCAL_GPU_FRACTION": "0.64",
         "LLM_LOCAL_GPU_UUID": "GPU-aaa",
         "LLM_LOCAL_REVISION": "abc123",
         "LLM_LOCAL_HOST_MEMORY": "40G",
         "LLM_LOCAL_CARD": "1",
         "LLM_LOCAL_CARD_GB": "72",
         "LLM_LOCAL_CARD_ALONE": "no",
-        "BACKGROUND_AT_ONCE": "2",
+        "BACKGROUND_AT_ONCE": "4",
     }
 
 

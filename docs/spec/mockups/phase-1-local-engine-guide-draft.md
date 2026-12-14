@@ -9,7 +9,9 @@ before. Every figure in gigabytes is arithmetic for now.
 **Folded in at v1.269.0 (2026-12-13).** The install guide's "The Local
 engine" and the admin guide's "Changing engines" and "How many people can
 use the assistant at once" are this draft as built. The guides are the
-words to read and to change from here on; this file stays as the record of
+words to read and to change from here on, and from v1.269.1 they carry the
+figures the load test of 2026-12-14 measured (about 8 one-hour recordings at
+once on a 72 GB card, not 12); this file stays as the record of
 what was judged.
 
 ---

@@ -17,6 +17,59 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.269.1, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The figures for the Local engine, the model an office can run on its own
+server for the AI assistant, are now measured ones. v1.269.0 worked them out
+from the model's published size; on 2026-12-14 the model was run on a real
+card and loaded with made-up requests, and this release puts what was read
+in place of what was reckoned. An office on a Shared engine sees no change.
+What was measured, and what was not, is in
+`docs/research/local-engine-model.md` and ADR 0031.
+
+- **The model is given slightly less of the card, so that it holds what the
+  install says it holds.** The engine holds about 1.3 GB beyond the share
+  it is told to keep within. The install now leaves that out when it works
+  out the share: 0.64 of a 72 GB card where v1.269.0 wrote 0.66, which
+  would have let the engine hold about 49 GB of the 48 it was given. The
+  sum the install shows still comes to 48 GB: the model's 31, about 2 the
+  engine holds beyond its share, and 15 of working room.
+- **The room is said in truer words.** An hour of talk being read takes
+  about 1.5 GB of working room, not 1.1, and the engine answers eight
+  requests at once at most. A 72 GB card is now said to have room for
+  "about 8 one-hour recordings being read at once, or one of six hours",
+  where it said 12, and no card says more than 8.
+- **Background work at once starts at 4 for every office.** v1.269.0
+  started an office with its own model on a 72 GB card at 2, to leave room
+  for people. A made-up busy day run both ways found 2 no better for the
+  people waiting and about 70 percent slower for the background work: a
+  piece of background work that is held back still holds one of the
+  assistant's four lanes, and the lanes, not the card, are what people
+  wait for. The setting is still there for an office to lower.
+- **What to expect, from the test.** Nothing failed at any load; requests
+  wait. On the share a 72 GB card gives, up to about eight people a minute
+  each asking about an hour of talk waited half a minute to three
+  quarters; at fourteen a minute a line formed and waits reached two to
+  three minutes. The first start took about eight minutes, five of them
+  fetching the model's 31 GB; a later start took about a minute and a
+  half. The guides say so.
+- **An office that turned the Local engine on under v1.269.0** keeps the
+  share and the starting number that release wrote until it runs
+  `./transcribe engine local on` again, which writes the new ones and
+  restarts the model. Nothing breaks if it does not: the old share is
+  about 1 GB more than the sum allows, and Background work at once can be
+  set to 4 on the AI assistant settings page.
+
+Not tested, and still reckoned: a real 72 GB card (the test ran on a 96 GB
+card at the share a 72 GB card gives), transcription working on the card at
+the same moment, a card to itself, and real Recordings through the app's
+own summaries, chat and vision.
+
 ## v1.269.0, 2026-12-13
 
 ```

@@ -227,12 +227,12 @@ def test_the_local_engine_switch_is_in_the_script_and_the_guides():
     # The example environment and the compose file carry the same defaults.
     example = (HERE / ".env.example").read_text(encoding="utf-8")
     assert "LLM_LOCAL_MODEL=Qwen/Qwen3.8-27B-FP8" in example
-    assert "LLM_LOCAL_GPU_FRACTION=0.66" in example
+    assert "LLM_LOCAL_GPU_FRACTION=0.64" in example
     pinned = re.search(r'^LOCAL_MODEL_REVISION="([0-9a-f]{40})"$', script, re.M)
     assert f"LLM_LOCAL_REVISION={pinned.group(1)}" in example
     compose = (HERE / "compose.yaml").read_text(encoding="utf-8")
     assert "${LLM_LOCAL_MODEL:-Qwen/Qwen3.8-27B-FP8}" in compose
-    assert "${LLM_LOCAL_GPU_FRACTION:-0.66}" in compose
+    assert "${LLM_LOCAL_GPU_FRACTION:-0.64}" in compose
     # An .env from before v1.269.0 names the small model and no revision:
     # the compose file's own default must not pin it to the full one's.
     assert '"${LLM_LOCAL_REVISION:-main}"' in compose

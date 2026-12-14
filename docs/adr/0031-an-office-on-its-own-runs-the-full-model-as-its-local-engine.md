@@ -3,12 +3,12 @@
 Date: 2026-12-13. Status: accepted by the maintainer on 2026-12-13, built
 in pieces: in v1.268.6 the mended stop command and priority scheduling at
 the Local engine; in v1.269.0 the model, the install's question and sum,
-more than one card, the Panel's lines, and the two lines of work. Still to
-come: the load test on a real card, whose readings replace the arithmetic,
-and with it the last word on the figures below. The drawing is
-`docs/spec/mockups/phase-1-local-engine.html`. Every figure in gigabytes
-below is arithmetic from the model's published size and is replaced by the
-test's readings before this record is accepted.
+more than one card, the Panel's lines, and the two lines of work; in
+v1.269.1 the figures as the load test of 2026-12-14 measured them. The
+drawing is `docs/spec/mockups/phase-1-local-engine.html`. The Context and
+the Decision below keep the figures as they were reckoned on 2026-12-13,
+from the model's published size; where the test changed one, the section
+"Measured on 2026-12-14" says so, and that section is the one to go by.
 
 ## Context
 
@@ -181,6 +181,60 @@ either way, and is what the two lines of work below need.
 - **The model's revision** is pinned in the script and written to `.env`;
   the Compose default is the model's main branch, so an `.env` that names
   another model and no revision still starts.
+
+## Measured on 2026-12-14 (v1.269.1)
+
+The load test this record asked for ran on the writing office's server on
+2026-12-14, on a 96 GB card at the share a 72 GB card gives. The readings,
+how they were taken and what was not tested are in
+`docs/research/local-engine-model.md`. What they change here:
+
+- **What the engine holds.** The model takes 31 GB of the share (its
+  weights and the memory it works in), not 31 and a separate 3. The engine
+  holds about 1.3 GB beyond its share, which the sums call 2. So the share
+  is worked out from what the engine is given less that 1.3: 0.64 of a
+  72 GB card where v1.269.0 wrote 0.66, which would have let the engine
+  hold about 49 GB of the 48 it was given. The sum the install shows is
+  the same 48 GB: the model's 31, 2 beyond the share, and 15 of working
+  room.
+- **What a reading takes.** An hour of talk takes about 1.5 GB of working
+  room, not 1.1; the longest reading, a whole window, 8.2 GB, as reckoned.
+- **How many at once.** The engine answers eight requests at once at most,
+  so "about 12 one-hour recordings" on a 72 GB card is "about 8", and no
+  card says more than 8. Two readings of six hours take turns on a 72 GB
+  card; nothing fails when the room is full, requests wait.
+- **The server's own memory.** The container read between 5 and 26 GB
+  across three starts, the higher figure when the server counted the
+  model's files against it. The 40 GB it is allowed stays.
+- **People ahead of background work** held at the engine: with four
+  six-hour background readings queued, a person's request took the time it
+  takes with nothing else running.
+- **Background work at once starts at 4 on every card**, where the build
+  had it start at 2 on a 72 GB card. A made-up busy day run through four
+  lanes, once at 4 and once at 2, found 2 the same for people when quiet,
+  slower when busy, and about 70 percent slower for the background work:
+  a held-back piece of background work still holds a lane, and the four
+  lanes, not the working room, are what people wait for. The room never
+  passed 81 percent and the hold never fired. The maintainer decided on
+  2026-12-14 ("Yes, start at 4"). The setting stays, for an office to
+  lower.
+- **How long people wait.** On the share a 72 GB card gives, up to about
+  eight people a minute each asking about an hour of talk waited half a
+  minute to three quarters; at fourteen a minute a line formed and waits
+  reached two to three minutes. Nothing failed at any load.
+- **Nothing is kept between requests.** The engine as started keeps no
+  cache of what it has read, so a kept reading never takes room from a new
+  request. The maintainer's concern on 2026-12-13, that a cache would
+  take room from several people at once, does not arise as the engine is
+  configured; turning the cache on is a later decision with its own test.
+- **An office that already wrote 0.66** on v1.269.0 keeps it until it runs
+  `./transcribe engine local on` again. On a 72 GB card that is about 1 GB
+  more than the sum allows, inside the slack transcription leaves when
+  idle; the guide says to run the command again.
+
+Not tested, and still reckoned: a real 72 GB card, transcription working
+on the card at the same moment, a card to itself at 0.92, and real
+Recordings through the app's own summaries, chat and vision.
 
 ## Sources
 

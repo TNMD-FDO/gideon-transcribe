@@ -477,16 +477,16 @@ An installation uses one engine or the other, never both.
 
 | The server has | What happens |
 |---|---|
-| One card of 72 GB (the least) | The model runs beside transcription on that card. Room for about 12 one-hour recordings being read at once, or one of six hours. |
+| One card of 72 GB (the least) | The model runs beside transcription on that card. Room for about 8 one-hour recordings being read at once, or one of six hours. |
 | One card of 96 GB (the one to buy) | The same, with about twice the room, and the fast lane's place kept. |
 | Two cards or more | The install lists every card and offers to give the model a card to itself (any card of 48 GB or more with nothing else on it). The model is never split across two cards. It proposes the place with the most room; you may choose another. |
 | One card under 72 GB | "local" is not offered. Choose "shared" or "none". |
 
-The install prints the sum for your card before you answer: what transcription takes, what the model takes, and what is left as the assistant's **working room**. The working room is what limits how many people can use the assistant at once. When it is full a request waits its turn; nothing fails. Every figure is arithmetic from the model's published size until an office's load test replaces it. Where each figure comes from is in `docs/research/local-engine-model.md`.
+The install prints the sum for your card before you answer: what transcription takes, what the model takes, and what is left as the assistant's **working room**. The working room is what limits how many people can use the assistant at once. When it is full a request waits its turn; nothing fails. The figures were measured in a load test on 2026-12-14, on a 96 GB card at the share a 72 GB card gives; what was measured, and what was not, is in `docs/research/local-engine-model.md`.
 
 **After the install.**
 
-1. `./transcribe logs vllm` shows the download. The first start takes some minutes.
+1. `./transcribe logs vllm` shows the download. The first start takes some minutes: about eight where it was measured, five of them fetching the 31 GB. A later start, with the model already on the disk, takes about a minute and a half.
 2. `./transcribe check` says when the engine is healthy.
 3. On the Panel's **Status** page, press **Test connection**. It should answer "ready".
 4. On **Settings, AI assistant**, turn the **AI assistant** toggle on.
@@ -825,10 +825,10 @@ The directory objects from Section 2 and the certificate are yours to remove or 
 | `LLM_LOCAL_MODEL` | The model the Local engine loads, as Hugging Face names it: `Qwen/Qwen3.8-27B-FP8` (ADR 0031). The install and `engine local on` write this and every `LLM_LOCAL_` line below; none needs typing by hand. |
 | `LLM_LOCAL_REVISION` | The revision the model is pinned at, so every office loads the same files. |
 | `LLM_LOCAL_GPU_UUID` | Which card the Local engine uses, by UUID. The model runs on one card and is never split across two. |
-| `LLM_LOCAL_GPU_FRACTION` | The share of that card's memory the engine may take. Beside transcription it is what transcription does not need (0.66 of a 72 GB card is 48 GB); on a card to itself it is 0.92. |
+| `LLM_LOCAL_GPU_FRACTION` | The share of that card's memory the engine may take. Beside transcription it is what transcription does not need, less the 2 GB or so the engine holds beyond its share (0.64 of a 72 GB card is 46 GB, and the engine holds 48 GB in all); on a card to itself it is 0.92. |
 | `LLM_LOCAL_HOST_MEMORY` | What the engine's container may take of the server's own memory while it loads the model (`40G`). |
 | `LLM_LOCAL_CARD`, `LLM_LOCAL_CARD_GB`, `LLM_LOCAL_CARD_ALONE` | What the Panel is told so it can say which card the model is on, how large the card is, and whether the model has it to itself. |
-| `BACKGROUND_AT_ONCE` | Where the Panel's **Background work at once** setting starts, worked out from the engine's working room. An Admin may change the setting on the Panel; this line is only where it starts. |
+| `BACKGROUND_AT_ONCE` | Where the Panel's **Background work at once** setting starts: 4 for a Local engine from v1.269.1 (v1.269.0 worked a number out from the working room). An Admin may change the setting on the Panel; this line is only where it starts. |
 
 ### The files beside the keys
 

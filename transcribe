@@ -89,13 +89,18 @@ APP_USER="${APP_USER:-transcribe}"
 # numbers in core/pieces.py, and a test keeps the two the same (v1.92.0).
 TRANSCRIPTION_GB=20
 DIARIZER_GB=4
-# The Local engine (ADR 0031, v1.269.0): what the model's weights hold of a
-# card, what the engine holds for itself, and the least the engine is given
-# in all. The rest of what it is given is its working room. Arithmetic from
-# the model's published size until the load test replaces it.
+# The Local engine (ADR 0031): what the model holds of the engine's share of
+# a card (its weights and the memory it works in), what the engine holds
+# beyond that share, and the least the engine is given in all. The rest of
+# its share is its working room. Measured on 2026-12-14
+# (docs/research/local-engine-model.md): 30.9 GB inside the share and 1.3 GB
+# beyond it, which the sum counts as 2.
 MODEL_GB=31
-ENGINE_OVERHEAD_GB=3
+ENGINE_OVERHEAD_GB=2
+ENGINE_BEYOND_GB="1.3"
 ENGINE_GB=48
+# The engine answers at most this many requests at once (its --max-num-seqs).
+ENGINE_AT_ONCE=8
 FAST_LANE_GB=8
 LEAST_CARD_GB=16
 # The oldest driver the pinned stack runs under (docs/research/graphics-cards.md).
@@ -1195,9 +1200,16 @@ local_engine_places() {
   # lane's place on a card large enough to keep one. On any other card it has
   # the card to itself, at 0.92 of it, and that card must have the room free
   # now: a card somebody else is using is not ours to take.
+  #
+  # The share is what the engine is told to keep within, and the engine
+  # holds a little beyond it (measured, 1.3 GB), so beside transcription the
+  # share is worked out from what it is given less that. What the engine
+  # holds in all is its share and the overhead beyond it; its working room
+  # is its share less the model.
   awk -F', *' -v mine="$1" -v fast="${2:-no}" \
     -v speech="$((TRANSCRIPTION_GB + DIARIZER_GB))" -v lane="$FAST_LANE_GB" \
-    -v need="$ENGINE_GB" -v held="$((MODEL_GB + ENGINE_OVERHEAD_GB))" '
+    -v need="$ENGINE_GB" -v model="$MODEL_GB" -v over="$ENGINE_OVERHEAD_GB" \
+    -v beyond="$ENGINE_BEYOND_GB" '
     NF >= 4 {
       gb = int(($2 + 512) / 1024); free = int(($2 - $3 + 512) / 1024)
       uuid = $4; gsub(/[ \r]/, "", uuid)
@@ -1208,15 +1220,17 @@ local_engine_places() {
         if (given - lane >= need) given -= lane
         else if (fast == "yes") given -= lane
         fits = (given >= need)
-        share = int(given * 100 / gb) / 100
+        share = int((given - beyond) * 100 / gb) / 100
       } else {
         how = "alone"
-        given = int(gb * 92 / 100)
-        fits = (gb >= need && free >= given)
         share = 0.92
+        fits = (gb >= need)
       }
+      inside = int(gb * share + 0.5)
+      holds = inside + over
+      if (how == "alone" && free < holds) fits = 0
       if (fits)
-        printf "%d|%s|%d|%s|%d|%.2f|%d|%d\n", NR, uuid, gb, how, given, share, given - held, free
+        printf "%d|%s|%d|%s|%d|%.2f|%d|%d\n", NR, uuid, gb, how, holds, share, inside - model, free
     }'
 }
 
@@ -1231,10 +1245,12 @@ the_place_proposed() {
 
 room_in_words() {
   # A working room in GB, as what it holds: an hour of talk being read takes
-  # about 1.1 GB of it, and the longest the engine reads at once (about six
-  # hours) about 8.3 GB.
+  # about 1.5 GB of it, and the longest the engine reads at once (a whole
+  # window, about six hours) about 8.3 GB. Measured on 2026-12-14. The engine
+  # answers at most ENGINE_AT_ONCE requests at once, whatever the room.
   local room="${1:-0}" hours whole
-  hours=$((room * 10 / 11))
+  hours=$((room * 10 / 15))
+  if [ "$hours" -gt "$ENGINE_AT_ONCE" ]; then hours="$ENGINE_AT_ONCE"; fi
   whole=$((room * 10 / 83))
   if [ "$whole" -eq 1 ]; then
     echo "about $hours one-hour recordings being read at once, or one of six hours"
@@ -1243,16 +1259,6 @@ room_in_words() {
   else
     echo "about $hours one-hour recordings being read at once; one of six hours would wait"
   fi
-}
-
-background_at_once_for() {
-  # How many pieces of background work the assistant does at once, from the
-  # working room in GB: one for each whole six-hour reading it holds, two at
-  # least and four at most (the assistant has four lanes).
-  local n=$((${1:-0} * 10 / 83))
-  if [ "$n" -lt 2 ]; then n=2; fi
-  if [ "$n" -gt 4 ]; then n=4; fi
-  echo "$n"
 }
 
 say_the_sum() {
@@ -1332,7 +1338,13 @@ LINE
   set_env LLM_LOCAL_CARD "$number"
   set_env LLM_LOCAL_CARD_GB "$gb"
   set_env LLM_LOCAL_CARD_ALONE "$( [ "$how" = "alone" ] && echo yes || echo no)"
-  set_env BACKGROUND_AT_ONCE "$(background_at_once_for "$room")"
+  # Background work at once starts at four on every card (v1.269.1). In
+  # v1.269.0 it was worked out from the working room, 2 on a 72 GB card;
+  # the load test of 2026-12-14 found 2 no better for people than 4 and
+  # slower for background work, because the assistant's four lanes are the
+  # limit and not the room. Written, not left empty, so that turning the
+  # engine on again replaces a 2 from before.
+  set_env BACKGROUND_AT_ONCE "4"
   turn_the_local_engine_profile_on
 }
 
@@ -1424,11 +1436,15 @@ LINE
 local_engine_holds_gb() {
   # What the Local engine holds of its card, from the share in .env; nothing
   # when either cannot be read.
-  local gb share
+  local gb share over
   gb="$(card_memory_gb "$(env_value LLM_LOCAL_GPU_UUID)" || true)"
   share="$(env_value LLM_LOCAL_GPU_FRACTION)"
   if [ -z "$gb" ] || [ -z "$share" ]; then return 0; fi
-  awk -v gb="$gb" -v share="$share" 'BEGIN { printf "%d", gb * share + 0.5 }'
+  # The full model holds a little beyond its share (measured); what another
+  # model holds beyond its own is not known and not guessed.
+  over=0
+  if [ "$(env_value LLM_LOCAL_MODEL)" = "$LOCAL_MODEL_DEFAULT" ]; then over="$ENGINE_OVERHEAD_GB"; fi
+  awk -v gb="$gb" -v share="$share" -v over="$over" 'BEGIN { printf "%d", int(gb * share + 0.5) + over }'
 }
 
 configure_transcription() {
@@ -2827,8 +2843,8 @@ WORDS
 LOCAL_MODEL_DEFAULT="Qwen/Qwen3.8-27B-FP8"
 LOCAL_MODEL_NAME="Qwen3.8-27B"
 LOCAL_MODEL_REVISION="c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
-# What the engine's container may take of the server's own memory while it
-# loads the model: an estimate until the load test, as the card figures are.
+# What the engine's container may take of the server's own memory. The load
+# test of 2026-12-14 read between 5 and 26 GB across three starts.
 LOCAL_HOST_MEMORY="40G"
 LOCAL_SMALL_MODEL="Qwen/Qwen3.5-4B"
 LOCAL_SHARE_DEFAULT="0.21"

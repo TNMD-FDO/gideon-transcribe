@@ -47,7 +47,7 @@ def _nothing_kept():
     local_engine.forget()
 
 
-def own_model(monkeypatch, *, card="1", gb="72", share="0.66", alone="no"):
+def own_model(monkeypatch, *, card="1", gb="72", share="0.64", alone="no"):
     monkeypatch.setenv("COMPOSE_PROFILES", "transcription,llm")
     monkeypatch.setenv("LLM_LOCAL_MODEL", "Qwen/Qwen3.8-27B-FP8")
     monkeypatch.setenv("LLM_LOCAL_GPU_FRACTION", share)
@@ -112,9 +112,11 @@ def test_the_offices_own_model_is_told_with_its_card_and_what_it_holds(monkeypat
     assert told["command"] == "./transcribe engine"
     assert "stops this model, which frees the card" in told["after"]
     assert told["short"]["name"] == "Local engine"
-    # 48 GB less the model's 31 and the engine's own 3 is 14 GB of room.
+    # 0.64 of 72 GB is 46 GB inside the share, and 46 less the model's 31 is
+    # 15 GB of room: ten hours of talk by the room, eight by the engine's
+    # own limit on requests at once.
     assert told["short"]["room"] == (
-        "Room for about 12 one-hour recordings being read at once, or one of six hours."
+        "Room for about 8 one-hour recordings being read at once, or one of six hours."
     )
 
 
@@ -528,7 +530,7 @@ def test_the_engine_beside_transcription_is_given_what_is_left():
     """The script's rule, in the app: all that transcription and the
     diarizer do not need, less the fast lane's place when the card can keep
     one; nought when that is under what the model needs."""
-    assert pieces.ENGINE_GB == 48 and pieces.MODEL_GB + pieces.ENGINE_OVERHEAD_GB == 34
+    assert pieces.ENGINE_GB == 48 and pieces.MODEL_GB + pieces.ENGINE_OVERHEAD_GB == 33
     assert pieces.engine_gb_beside(48) == 0
     assert pieces.engine_gb_beside(71) == 0
     assert pieces.engine_gb_beside(72) == 48
@@ -537,10 +539,25 @@ def test_the_engine_beside_transcription_is_given_what_is_left():
     assert pieces.engine_gb_beside(96) == 64
     assert pieces.engine_gb_beside(72, fast_lane_on=True) == 0
     assert pieces.engine_gb_beside(96, fast_lane_on=True) == 64
-    assert local_engine.room_in_words(14) == (
-        "about 12 one-hour recordings being read at once, or one of six hours"
+    # The share leaves out what the engine holds beyond it (measured,
+    # 1.3 GB), and the sum is the share's: what is held and the room.
+    assert pieces.engine_share_beside(72) == 0.64
+    assert pieces.engine_sum(72, 0.64) == (48, 15)
+    assert pieces.engine_share_beside(96) == 0.65
+    assert pieces.engine_sum(96, 0.65) == (64, 31)
+    assert pieces.engine_sum(96, 0.92) == (90, 57)
+    # What was measured on 2026-12-14: 0.49 of a 96 GB card held 48 GB of
+    # it with a working room of 15.6 GB.
+    assert pieces.engine_sum(96, 0.49) == (49, 16)
+    assert pieces.engine_share_beside(71) == 0.0
+    # An hour of talk takes about 1.5 GB of room, and the engine answers
+    # eight requests at once at most, whatever the room.
+    assert local_engine.room_in_words(15) == (
+        "about 8 one-hour recordings being read at once, or one of six hours"
     )
-    assert "one of six hours would wait" in local_engine.room_in_words(6)
-    assert local_engine.room_in_words(30) == (
-        "about 27 one-hour recordings being read at once, or 3 of six hours each"
+    assert local_engine.room_in_words(6) == (
+        "about 4 one-hour recordings being read at once; one of six hours would wait"
+    )
+    assert local_engine.room_in_words(31) == (
+        "about 8 one-hour recordings being read at once, or 3 of six hours each"
     )

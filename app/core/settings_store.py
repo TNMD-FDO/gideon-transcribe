@@ -187,10 +187,11 @@ PAGES = [
 
 
 def background_at_once_default() -> int:
-    """Where Background work at once starts (ADR 0031): the number the
-    install worked out from the working room of an office's own engine and
-    wrote in .env, else four, the assistant's four lanes, which is what
-    every installation had before v1.269.0."""
+    """Where Background work at once starts (ADR 0031): the number in .env
+    when it is 1 to 4, else four, the assistant's four lanes. The install
+    writes four for an office's own engine (v1.269.1; in v1.269.0 it worked
+    a number out from the working room, 2 on a 72 GB card, which the load
+    test of 2026-12-14 found no better for people)."""
     try:
         given = int(os.environ.get("BACKGROUND_AT_ONCE", "").strip())
     except ValueError:

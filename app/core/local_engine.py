@@ -28,18 +28,22 @@ from core import pieces
 # host is the office's own model.
 HOST = "vllm"
 
-# What the model's weights and the engine itself hold of the card, in GB;
-# the rest of what the engine is given is its working room. The same numbers
-# `./transcribe` sizes by, and a test keeps the two the same.
+# What the model holds of the engine's share of the card, and what the
+# engine holds beyond that share, in GB; the rest of the share is the
+# working room. The same numbers `./transcribe` sizes by, and a test keeps
+# the two the same.
 MODEL_GB = pieces.MODEL_GB
-ENGINE_OVERHEAD_GB = pieces.ENGINE_OVERHEAD_GB
+# The engine answers at most this many requests at once, whatever the room.
+ENGINE_AT_ONCE = pieces.ENGINE_AT_ONCE
 # The model those figures are for: another one named in .env (a developer's
 # machine) is told without them.
 SIZED_FOR = "Qwen/Qwen3.8-27B-FP8"
 
 # An hour of talk being read takes about this much working room, and the
-# longest the engine reads at once (about six hours) about this much.
-HOUR_OF_TALK_GB = 1.1
+# longest the engine reads at once (a whole window, about six hours) about
+# this much. Measured on 2026-12-14: 9.8% and 50.8% of a room of 15.6 GB for
+# an hour and for 126,500 tokens (docs/research/local-engine-model.md).
+HOUR_OF_TALK_GB = 1.5
 LONGEST_READING_GB = 8.3
 
 # The engine's counters, as vLLM names them.
@@ -94,10 +98,16 @@ def facts() -> dict:
     model = os.environ.get("LLM_LOCAL_MODEL", "").strip()
     share = _number("LLM_LOCAL_GPU_FRACTION", float)
     card_gb = _number("LLM_LOCAL_CARD_GB")
-    holds = round(card_gb * share) if card_gb and share else None
-    room = None
-    if holds is not None and model == SIZED_FOR:
-        room = max(0, holds - MODEL_GB - ENGINE_OVERHEAD_GB)
+    # The share is what the engine keeps within. The full model holds a
+    # little beyond it, and its working room is the share less the model
+    # (the script's sum); what another model holds beyond its share is not
+    # known and not guessed.
+    holds = room = None
+    if card_gb and share:
+        holds = int(card_gb * share + 0.5)
+        if model == SIZED_FOR:
+            holds, room = pieces.engine_sum(card_gb, share)
+            room = max(0, room)
     return {
         "model": short_name(model),
         "card": _number("LLM_LOCAL_CARD"),
@@ -119,7 +129,7 @@ def short_name(model: str) -> str:
 
 def room_in_words(room_gb: int) -> str:
     """A working room as what it holds, in the install's own words."""
-    hours = int(room_gb / HOUR_OF_TALK_GB)
+    hours = min(ENGINE_AT_ONCE, int(room_gb * 10) // int(HOUR_OF_TALK_GB * 10))
     whole = int(room_gb / LONGEST_READING_GB)
     if whole == 1:
         return (

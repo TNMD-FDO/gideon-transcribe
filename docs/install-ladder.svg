@@ -79,6 +79,6 @@
 <text x="647" y="437" font-size="12" fill="#4b5a60">Fast lane 8 GB</text>
 <rect x="762" y="426" width="12" height="12" rx="3" fill="#ebe6d9" stroke="#ddd7c8"/>
 <text x="779" y="437" font-size="12" fill="#4b5a60">Room</text>
-<text x="20" y="460" font-size="11.5" fill="#7a878c">The Local engine is given all that transcription does not need; what it has beyond its model (31 GB) is its working room.</text>
+<text x="20" y="460" font-size="11.5" fill="#7a878c">The Local engine is given all that transcription does not need; beyond its model (31 GB) and 2 GB of its own, the rest is working room.</text>
 <text x="20" y="476" font-size="11.5" fill="#7a878c">Every figure is an estimate until an office measures its card (docs/research/graphics-cards.md).</text>
 </svg>

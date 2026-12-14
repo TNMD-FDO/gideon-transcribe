@@ -44,12 +44,18 @@ NOT_ANSWERING = "not answering"
 # (v1.92.0). Every figure is an estimate until an office measures its card.
 TRANSCRIPTION_GB = 20
 DIARIZER_GB = 4
-# The Local engine (ADR 0031, v1.269.0): the model's weights on the card,
-# the engine's own overhead, and the least the engine is given in all; what
-# it is given beyond the first two is its working room.
+# The Local engine (ADR 0031): what the model holds of the engine's share of
+# a card (its weights and the memory it works in), what the engine holds
+# beyond that share, and the least the engine is given in all; the rest of
+# its share is its working room. Measured on 2026-12-14
+# (docs/research/local-engine-model.md): 30.9 GB inside the share and 1.3 GB
+# beyond it, which the sum counts as 2.
 MODEL_GB = 31
-ENGINE_OVERHEAD_GB = 3
+ENGINE_OVERHEAD_GB = 2
+ENGINE_BEYOND_GB = "1.3"
 ENGINE_GB = 48
+# The engine answers at most this many requests at once (its --max-num-seqs).
+ENGINE_AT_ONCE = 8
 FAST_LANE_GB = 8
 LEAST_CARD_GB = 16
 
@@ -63,6 +69,25 @@ def engine_gb_beside(gb: int, *, fast_lane_on: bool = False) -> int:
     if given - FAST_LANE_GB >= ENGINE_GB or fast_lane_on:
         given -= FAST_LANE_GB
     return given if given >= ENGINE_GB else 0
+
+
+def engine_share_beside(gb: int, *, fast_lane_on: bool = False) -> float:
+    """The share of a card of `gb` gigabytes the Local engine is told to keep
+    within beside transcription (the script's rule): what it is given less
+    what it holds beyond its share, as a fraction rounded down to two
+    places. Nought when the card cannot hold the model."""
+    given = engine_gb_beside(gb, fast_lane_on=fast_lane_on)
+    if not given:
+        return 0.0
+    return int((given - float(ENGINE_BEYOND_GB)) * 100 / gb) / 100
+
+
+def engine_sum(gb: int, share: float) -> tuple[int, int]:
+    """What the Local engine holds of a card of `gb` gigabytes at a share,
+    and its working room, both in GB (the script's sum): it holds its share
+    and the overhead beyond it, and the room is the share less the model."""
+    inside = int(gb * share + 0.5)
+    return inside + ENGINE_OVERHEAD_GB, inside - MODEL_GB
 
 
 def card_memory_gb() -> int | None:

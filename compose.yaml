@@ -477,8 +477,9 @@ services:
     # weights), pinned at a revision (ADR 0031). `./transcribe engine local on`
     # and the install size it to the card and write the lines in .env: beside
     # the WhisperX service on a card of 72 GB or more its memory fraction is
-    # the ceiling that keeps the two apart (0.66 of 72 GB is 48 GB: the model,
-    # the engine's own 3 GB, and about 14 GB of working room), and on a card to
+    # the ceiling that keeps the two apart (0.64 of 72 GB is 46 GB: the model's
+    # 31 GB and about 15 GB of working room; the engine holds about 2 GB
+    # beyond its share, 48 GB in all, measured on 2026-12-14), and on a card to
     # itself it is 0.92. The window is 131,072 tokens, enough for the longest
     # Recording with room to spare. VLLM_USE_DEEP_GEMM=0 is mandatory for an
     # FP8 model and harmless for another.
@@ -521,7 +522,7 @@ services:
       - "--reasoning-parser"
       - "qwen3"
       - "--gpu-memory-utilization"
-      - "${LLM_LOCAL_GPU_FRACTION:-0.66}"
+      - "${LLM_LOCAL_GPU_FRACTION:-0.64}"
       # How many conversations the engine holds in flight at once. The app
       # sends at most four (llm-worker's concurrency) and the minute check;
       # vLLM's default of 1,024 needs a per-sequence state this model cannot
