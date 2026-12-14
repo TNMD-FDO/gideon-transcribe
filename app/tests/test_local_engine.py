@@ -343,20 +343,34 @@ def test_somebody_waiting_goes_ahead_of_background_work_at_the_engine(monkeypatc
 def test_background_work_at_once_is_the_panels_number(monkeypatch):
     settings_store.set_to("background_at_once", 2)
     assert engine.background_at_once() == 2
-    sent: list = []
-    seen: dict = {}
-    _stood_in(monkeypatch, sent, slow=0.15, seen=seen)
 
-    def piece():
-        with engine.background_work():
-            _ask()
+    # The lanes below are threads, and in a test a thread has a database
+    # connection of its own, which cannot see this test's uncommitted
+    # setting (on GitHub's runner they read the default, 4, and the test
+    # failed; v1.269.0). So the lanes are handed the number, which is what
+    # the line above has just shown the setting to give.
+    def at_the_engine_with(limit: int) -> tuple[int, int]:
+        monkeypatch.setattr(engine, "background_at_once", lambda: limit)
+        sent: list = []
+        seen: dict = {}
+        _stood_in(monkeypatch, sent, slow=0.3, seen=seen)
 
-    lanes = [threading.Thread(target=piece) for _ in range(4)]
-    for lane in lanes:
-        lane.start()
-    for lane in lanes:
-        lane.join(timeout=20)
-    assert len(sent) == 4 and seen["most"] == 2
+        def piece():
+            with engine.background_work():
+                _ask()
+
+        lanes = [threading.Thread(target=piece) for _ in range(4)]
+        for lane in lanes:
+            lane.start()
+        for lane in lanes:
+            lane.join(timeout=30)
+        return len(sent), seen["most"]
+
+    # Four pieces are all sent, never more than the number at the same time.
+    assert at_the_engine_with(2) == (4, 2)
+    assert at_the_engine_with(1) == (4, 1)
+    # And at 4, the assistant's four lanes, nothing is held back.
+    assert at_the_engine_with(4) == (4, 4)
     # Every place is given back, a failed call's too.
     assert engine._at_the_engine == 0
 
