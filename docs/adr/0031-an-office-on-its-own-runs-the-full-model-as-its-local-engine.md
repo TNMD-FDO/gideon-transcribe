@@ -1,8 +1,11 @@
 # 31. An office on its own runs the full model as its Local engine, one engine at a time
 
-Date: 2026-12-13. Status: accepted by the maintainer on 2026-12-13, to be
-built in pieces; built so far, in v1.268.6: the mended stop command and
-priority scheduling at the Local engine. The drawing is
+Date: 2026-12-13. Status: accepted by the maintainer on 2026-12-13, built
+in pieces: in v1.268.6 the mended stop command and priority scheduling at
+the Local engine; in v1.269.0 the model, the install's question and sum,
+more than one card, the Panel's lines, and the two lines of work. Still to
+come: the load test on a real card, whose readings replace the arithmetic,
+and with it the last word on the figures below. The drawing is
 `docs/spec/mockups/phase-1-local-engine.html`. Every figure in gigabytes
 below is arithmetic from the model's published size and is replaced by the
 test's readings before this record is accepted.
@@ -135,6 +138,49 @@ either way, and is what the two lines of work below need.
 - Left to the build: the exact share per card size, the working-room mark
   at which background work is held, and the words of each line, within the
   drawing.
+
+## Decided in the build (v1.269.0)
+
+- **The share.** Beside transcription the engine is given the whole card
+  less transcription and the diarizer (24 GB), and less the fast lane's
+  8 GB on a card that still leaves the engine 48 GB (80 GB and up),
+  whether or not the lane is on; the share is that over the card's size,
+  rounded down to two places (0.66 of 72 GB). On a card to itself, 0.92.
+- **The least.** 48 GB for the engine: the model's 31, the engine's own 3,
+  and 14 of working room beside transcription; a card of 48 GB to itself
+  leaves about 10, which still holds the longest reading.
+- **The place proposed** is the one with the most working room, a card to
+  itself on a tie. The context above said a second card is always
+  proposed; with a 96 GB transcription card and a 48 GB second card the
+  larger room is beside transcription, so the rule is the room.
+- **A card something else is using** is never offered to the model alone:
+  a card that is not the transcription card must have the engine's share
+  free when the install looks. On the transcription card a shortfall is
+  said in amber and not refused, since transcription's own use comes and
+  goes.
+- **Background work at once** starts at one for each whole six-hour
+  reading the working room holds, two at least and four at most: 2 on a
+  72 GB card. An installation with no Local engine keeps 4, the assistant's
+  four lanes, which is what it sent before, so no existing office slows
+  down on an upgrade. The drawing showed 2 as the default for everyone.
+- **The setting counts requests at the engine, not jobs in a lane.** A
+  piece of background work waiting for its place still holds one of the
+  assistant's four lanes. A job somebody waits on takes the next lane
+  that comes free ahead of anything queued, but when all four lanes are
+  held by long background jobs it waits for one to finish, as it did
+  before. Keeping a lane free for people needs the limit moved to where a
+  job takes its lane, which is a further piece of work if the load test
+  shows people waiting.
+- **The mark** at which background work is held is 85 percent of the
+  working room, looked at every five seconds, for ten minutes at most.
+- **Priorities.** 1 for somebody waiting and 2 for background work, on
+  either engine: a Shared engine's owner asks a client for 1 or higher.
+- **Host memory.** The Compose default stays 16 GB, which is what an
+  `.env` from before knows; a start with the full model writes 40 GB. An
+  estimate, for the load test to settle.
+- **The model's revision** is pinned in the script and written to `.env`;
+  the Compose default is the model's main branch, so an `.env` that names
+  another model and no revision still starts.
 
 ## Sources
 

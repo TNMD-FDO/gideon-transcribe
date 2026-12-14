@@ -1003,8 +1003,16 @@ _Avoid_: the clone (that is what fills it), /opt (that is where it lives by defa
 A language-model engine run outside the app that the AI assistant reaches over the network; for example, the engine a platform project on the same box serves. Its address and model name are admin settings.
 
 **Local engine**:
-The optional language-model engine shipped with the app for an office that has no Shared engine. Off by default; the AI assistant behaves the same against either.
-_Avoid_: temporary vLLM, bundled model (implementation terms)
+The language-model engine shipped with the app for an office that runs it on its own, with no Shared engine: the office's own model on a card of its server. Off by default; the AI assistant behaves the same against either. An installation uses its Local engine or a Shared engine, never both.
+_Avoid_: temporary vLLM, bundled model (implementation terms), small model (true only until v1.269.0)
+
+**Working room**:
+What an engine has of its card beyond the model itself: the memory it keeps for the text of every request in flight. It is what limits how many people can use the AI assistant at once; a request that does not fit waits its turn. Said of the Local engine, whose working room the install works out from the card.
+_Avoid_: cache, KV cache, context memory (implementation terms)
+
+**Background work**:
+What the AI assistant does with nobody waiting at a page for the next answer: the night's summaries, translation to English, comparisons, vision. Somebody waiting always goes ahead of it at the engine.
+_Avoid_: batch jobs, low-priority work, offline work
 
 **Piece**:
 One optional part of an installation an office adds when it has what the part needs: Transcription (a card), the Fast lane, an Engine (Local or Shared), the Directory, Mail, the Backup. Each is on, off, or not installed on the Status page's Pieces card, and added on the server with `./transcribe add <piece>`; the page runs nothing. An install without a card has every piece but Transcription: cases, incidents, notes, clips and documents work, and a recording uploaded waits for the card. From v1.83.0 (ADR 0015).

@@ -342,6 +342,12 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
             "file": os.environ.get("LLM_API_TOKEN_FILE", "./secrets/llm_api_token"),
         }
 
+    engine_story = None
+    if page == settings_store.ASSISTANT:
+        from core import local_engine
+
+        engine_story = local_engine.story()
+
     # The Email page carries the Test message button, outside the tray, and
     # says whether mail is configured and where the Operator address is.
     email = None
@@ -364,6 +370,9 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
             "title": dict(settings_store.PAGES)[page],
             "rows": rows,
             "token": token,
+            # Which engine this office uses and the server command that
+            # changes it (ADR 0031): the page says, and runs nothing.
+            "engine_story": engine_story,
             "email": email,
             "email_said": request.session.pop("email_said", ""),
             # The Vision page carries the requests waiting for an Admin at

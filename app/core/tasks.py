@@ -11,12 +11,36 @@ Media work is CPU only. No container built from the app image ever sees a GPU.
 from __future__ import annotations
 
 import contextlib
+import functools
 import logging
 
 from procrastinate import exceptions
 from procrastinate.contrib.django import app
 
 log = logging.getLogger("transcribe.tasks")
+
+# Two lines of work at the assistant (ADR 0031, v1.269.0). A job somebody is
+# waiting on at a page (a chat answer, Test connection, the minute check
+# that decides whether the assistant is offered at all) takes the next of
+# the assistant's four lanes ahead of everything else queued; the queue
+# hands out the higher number first, and every other job carries nought.
+AHEAD = 10
+
+
+def _in_the_background(task):
+    """A task whose every engine call is background work: the engine is
+    asked to answer people first, and the Panel's Background work at once
+    limits how many such calls are at the engine together."""
+
+    @functools.wraps(task)
+    def run(*args, **kwargs):
+        from core import engine
+
+        with engine.background_work():
+            return task(*args, **kwargs)
+
+    return run
+
 
 # One poll waiting at a time, and three seconds between them, as the
 # specification fixes. Three seconds while a Run is running at the service
@@ -177,6 +201,7 @@ def ask_for_playback_copy(recording_id) -> bool:
 
 
 @app.task(queue="llm", name="read_stamp_early")
+@_in_the_background
 def read_stamp_early(recording_id: str) -> None:
     """The camera's stamp, read as the playback copy lands (Phase 6 chapter 1)."""
     from core import incidents
@@ -265,6 +290,7 @@ def propose_case_events(case_id: str, attempt: int = 1) -> None:
 
 
 @app.task(queue="llm", name="compare_report")
+@_in_the_background
 def compare_report(comparison_id: str, attempt: int = 1) -> None:
     """Compare with the report (Phase 8 chapter 4, part 3)."""
     from core import comparison
@@ -274,6 +300,7 @@ def compare_report(comparison_id: str, attempt: int = 1) -> None:
 
 
 @app.task(queue="llm", name="compare_when_read")
+@_in_the_background
 def compare_when_read(
     document_id: str, against: str, user_id, attempt: int = 1
 ) -> None:
@@ -286,6 +313,7 @@ def compare_when_read(
 
 
 @app.task(queue="llm", name="compare_report_case")
+@_in_the_background
 def compare_report_case(comparison_id: str, attempt: int = 1) -> None:
     """Compare with the case (Phase 10 chapter 4, v1.170.0): one child run
     per recording, in turn."""
@@ -624,7 +652,7 @@ def mind_the_night(timestamp: int) -> None:
 
 
 @app.periodic(cron="* * * * *")
-@app.task(queue="llm", name="check_the_engine")
+@app.task(queue="llm", name="check_the_engine", priority=AHEAD)
 def check_the_engine(timestamp: int) -> None:
     """Does the engine answer? Asked once a minute, from the one container that can.
 
@@ -638,7 +666,7 @@ def check_the_engine(timestamp: int) -> None:
     engine.check()
 
 
-@app.task(queue="llm", name="test_the_engine")
+@app.task(queue="llm", name="test_the_engine", priority=AHEAD)
 def test_the_engine() -> None:
     """The panel's Test connection, run where the engine can be reached."""
     from core import engine
@@ -651,7 +679,7 @@ def test_the_engine() -> None:
 # order. None of them ever holds a Job in Running.
 
 
-@app.task(queue="llm", name="answer_case_turn")
+@app.task(queue="llm", name="answer_case_turn", priority=AHEAD)
 def answer_case_turn(turn_id: str) -> None:
     """One Case Chat question: its Readings and, when in parts, the combining call."""
     from core import case_chat
@@ -660,7 +688,7 @@ def answer_case_turn(turn_id: str) -> None:
         case_chat.answer_case_turn(turn_id)
 
 
-@app.task(queue="llm", name="answer_incident_turn")
+@app.task(queue="llm", name="answer_incident_turn", priority=AHEAD)
 def answer_incident_turn(turn_id: str, attempt: int = 1) -> None:
     """One question to Gideon on the incident page (Phase 7 chapter 5)."""
     from core import case_chat, incident_chat
@@ -804,10 +832,16 @@ def give_up_on(task_name: str, args: dict) -> bool:
 
 @app.task(queue="llm", name="write_summary")
 def write_summary(summary_id: str, attempt: int = 1) -> None:
-    from core import assistant
+    from core import assistant, engine
 
+    # A summary of the night's run is background work; one asked for now has
+    # somebody waiting (ADR 0031).
+    overnight = assistant.Summary.objects.filter(pk=summary_id, overnight=True).exists()
     try:
-        with or_failed(assistant.Summary, summary_id):
+        with (
+            or_failed(assistant.Summary, summary_id),
+            engine.background_work(overnight),
+        ):
             assistant.write_summary(summary_id, attempt)
     finally:
         # A recording that was to go to a colleague once its memo is written
@@ -821,7 +855,7 @@ def write_summary(summary_id: str, attempt: int = 1) -> None:
             log.exception("the sending after summary %s did not run", summary_id)
 
 
-@app.task(queue="llm", name="answer_turn")
+@app.task(queue="llm", name="answer_turn", priority=AHEAD)
 def answer_turn(turn_id: str, attempt: int = 1) -> None:
     from core import assistant
 
@@ -848,6 +882,7 @@ def check_speakers(check_id: str, attempt: int = 1) -> None:
 
 
 @app.task(queue="llm", name="translate_lines")
+@_in_the_background
 def translate_lines(translation_id: str, attempt: int = 1) -> None:
     """The English from the words as spoken (ADR 0026): one run, window by
     window; a run that finds the engine away stays queued for the sweep."""
@@ -898,6 +933,7 @@ def describe_moment(moment_id: str) -> None:
 
 
 @app.task(queue="llm", name="prepare_video")
+@_in_the_background
 def prepare_video(transcript_id: str, attempt: int = 1) -> None:
     """A video prepared as its transcript lands (Phase 4 chapter 7), once the
     Playback copy is there; a minute later when it is not yet.
@@ -940,6 +976,7 @@ def prepare_video(transcript_id: str, attempt: int = 1) -> None:
 
 
 @app.task(queue="llm", name="describe_intervals")
+@_in_the_background
 def describe_intervals(run_id: str) -> None:
     """The picture record: the whole recording described span by span."""
     from core import assistant

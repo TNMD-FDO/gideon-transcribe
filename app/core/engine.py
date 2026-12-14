@@ -16,8 +16,12 @@ reason classes, never as text.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import functools
 import logging
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -67,9 +71,23 @@ WHAT_TO_SAY = {
 }
 
 # Every request carries a priority, as the box ledger's shared-engine paragraph
-# asks of a client (GIDEON's line 17): 1 is the lowest the engine ranks, and
-# the app's interactive calls never ask to go ahead of the engine's owner.
-PRIORITY = 1
+# asks of a client (GIDEON's line 17, "1 or higher"): the lower number goes
+# first, and the app's calls never ask to go ahead of the engine's owner.
+# Two lines of work from v1.269.0 (ADR 0031): somebody waiting at a page
+# carries 1, as every request did before, and background work carries 2, so
+# among the app's own requests waiting at an engine the person goes first.
+# A request already being answered is never interrupted.
+WAITING = 1
+BACKGROUND = 2
+PRIORITY = WAITING
+
+# Background work is held back while the office's own engine's working room
+# is this full, looked at this often, and for no longer than this: after
+# that the piece is sent anyway and the engine queues it, which is slow and
+# never wrong. Left to the build by ADR 0031; the load test may move it.
+HOLD_AT = 0.85
+HOLD_LOOK_SECONDS = 5
+HOLD_LONGEST_SECONDS = 600
 
 # What a vLLM says in its 400 when a text-only model is handed a picture or a
 # clip. The words differ by version, so any of these means the same thing.
@@ -407,6 +425,94 @@ def status_for_the_panel() -> dict:
     }
 
 
+# Background work ---------------------------------------------------------------
+#
+# The night's summaries, translation to English, comparisons and vision are
+# background work: nobody is watching a page for the next answer. The task
+# that does such work says so once, and every call it makes inside follows.
+
+_background: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "background_work", default=False
+)
+
+
+@contextlib.contextmanager
+def background_work(really: bool = True):
+    """Every call made inside is background work (when `really`)."""
+    marker = _background.set(bool(really) or _background.get())
+    try:
+        yield
+    finally:
+        _background.reset(marker)
+
+
+def in_the_background(task):
+    """A task whose every engine call is background work."""
+
+    @functools.wraps(task)
+    def run(*args, **kwargs):
+        with background_work():
+            return task(*args, **kwargs)
+
+    return run
+
+
+def is_background() -> bool:
+    return _background.get()
+
+
+def background_at_once() -> int:
+    """How many pieces of background work may be at the engine at the same
+    time: the Panel's setting, one to the assistant's four lanes."""
+    try:
+        wanted = int(settings_store.get("background_at_once"))
+    except (TypeError, ValueError):
+        wanted = 4
+    return max(1, min(4, wanted))
+
+
+# The pieces of background work at the engine now, in this worker. The
+# assistant's worker is one process with four lanes, so a count in the
+# process is the whole count.
+_places = threading.Condition()
+_at_the_engine = 0
+
+
+def _room_is_short() -> bool:
+    """The office's own engine says its working room is nearly full. A
+    Shared engine is never asked: its room is its owner's to mind."""
+    from core import local_engine
+
+    now = local_engine.load()
+    return now is not None and now["room_used"] >= HOLD_AT
+
+
+@contextlib.contextmanager
+def _a_background_place():
+    """One of the places background work has at the engine: waits for one,
+    then waits while the office's own engine's working room is nearly full
+    (never past HOLD_LONGEST_SECONDS), and gives the place back after."""
+    global _at_the_engine
+    with _places:
+        # Looked at again every few seconds, so a changed setting is followed
+        # without anybody having to finish first.
+        while _at_the_engine >= background_at_once():
+            _places.wait(timeout=HOLD_LOOK_SECONDS)
+        _at_the_engine += 1
+    try:
+        waited = 0
+        while waited < HOLD_LONGEST_SECONDS and _room_is_short():
+            if waited == 0:
+                log.info("the engine's working room is nearly full; a piece waits")
+            time.sleep(HOLD_LOOK_SECONDS)
+            waited += HOLD_LOOK_SECONDS
+        yield
+    finally:
+        with _places:
+            _at_the_engine -= 1
+            _places.notify_all()
+
+
 # One call ----------------------------------------------------------------------
 
 
@@ -465,7 +571,9 @@ def complete(
 
     Explicit sampling on every call, the answer cap always sent, thinking
     turned on or off per request, a JSON schema through vLLM's structured
-    output when a feature wants one, and the priority every request carries.
+    output when a feature wants one, and the priority every request carries:
+    1 for somebody waiting, 2 for background work, which also waits here for
+    one of its places (the Panel's Background work at once).
     `extra` is merged into the request's vLLM-only fields, for a feature that
     needs one more (a Moment's frame sampling). One automatic retry on a
     connection error, when retry_allowed() says so, and none on a timeout.
@@ -484,9 +592,10 @@ def complete(
     from openai import APIConnectionError, APITimeoutError
 
     timeout = timeout + reading_allowance(messages)
+    background = is_background()
     extra_body: dict = {
         "chat_template_kwargs": {"enable_thinking": thinking},
-        "priority": PRIORITY,
+        "priority": BACKGROUND if background else WAITING,
     }
     if schema is not None:
         extra_body["structured_outputs"] = {"json": schema}
@@ -503,15 +612,24 @@ def complete(
             extra_body=extra_body,
         )
 
-    try:
+    def send():
         try:
-            answer = once()
+            return once()
         except APITimeoutError:
             raise
         except APIConnectionError as failed:
             if not retry_allowed(failed, messages):
                 raise
-            answer = once()
+            return once()
+
+    try:
+        if background:
+            # Background work takes one of its places first, so it never
+            # fills the engine's working room ahead of somebody waiting.
+            with _a_background_place():
+                answer = send()
+        else:
+            answer = send()
     except Exception as problem:  # noqa: BLE001 - every failure becomes a reason class
         raise Problem(classify(problem), str(problem)[:200]) from problem
 

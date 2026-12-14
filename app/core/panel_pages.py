@@ -202,6 +202,11 @@ def status_lines(request: HttpRequest) -> JsonResponse:
                 # One sitting (Phase 8 chapter 9): the readings refused.
                 "refused_words": _refused_words(),
             },
+            # Which engine this office uses, what its own model holds of
+            # which card, and the server command that changes it (ADR 0031).
+            # The office's own engine is on this stack's network, so its
+            # counters are asked directly, as tusd's are.
+            "engine": _engine_story(),
             # The Backup line: the last Snapshot and the last drill, from the
             # row the nightly job's record commands write.
             "backup": backups.status_for_the_panel(),
@@ -224,6 +229,12 @@ def status_lines(request: HttpRequest) -> JsonResponse:
             "versions": _versions(),
         }
     )
+
+
+def _engine_story() -> dict:
+    from core import local_engine
+
+    return local_engine.story()
 
 
 # A reachability check's answer, kept for thirty seconds in the process

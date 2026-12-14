@@ -189,6 +189,24 @@
       assistant.textContent = "AI assistant: " + engineTold.says;
       assistant.className = engineTold.state === "unreachable" ? "notice danger"
         : engineTold.state === "reachable" ? "notice" : "muted";
+      // Which engine this office uses and the server command that changes
+      // it (ADR 0031): sentences as the server wrote them, one a line.
+      var story = document.getElementById("engine-story");
+      if (story && state.engine) {
+        var lines = document.getElementById("engine-lines");
+        lines.textContent = "";
+        (state.engine.lines || []).forEach(function (said) {
+          var line = document.createElement("p");
+          line.className = "small";
+          line.textContent = said;
+          lines.appendChild(line);
+        });
+        document.getElementById("engine-lead").textContent = state.engine.lead || "";
+        document.getElementById("engine-command").textContent = state.engine.command || "";
+        document.getElementById("engine-after").textContent = state.engine.after || "";
+        story.className = state.engine.tone === "amber" ? "notice warn" : "";
+        story.hidden = false;
+      }
       // One sitting (Phase 8 chapter 9): the window the engine reports, or
       // the setting while it does not say; the readings refused today.
       var windowLine = document.getElementById("assistant-window");

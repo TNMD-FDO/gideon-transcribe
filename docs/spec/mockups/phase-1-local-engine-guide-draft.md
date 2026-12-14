@@ -6,6 +6,12 @@ would behave after that work is built, so it is folded into
 `docs/install.md` and `docs/admin-guide.md` in the same release, not
 before. Every figure in gigabytes is arithmetic for now.
 
+**Folded in at v1.269.0 (2026-12-13).** The install guide's "The Local
+engine" and the admin guide's "Changing engines" and "How many people can
+use the assistant at once" are this draft as built. The guides are the
+words to read and to change from here on; this file stays as the record of
+what was judged.
+
 ---
 
 ## For the install guide: "The Local engine" (replaces the section of that name)

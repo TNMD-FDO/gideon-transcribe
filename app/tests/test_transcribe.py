@@ -198,7 +198,11 @@ def test_the_record_s_line_shape_is_the_one_the_script_splits():
 def test_the_local_engine_switch_is_in_the_script_and_the_guides():
     script = (HERE / "transcribe").read_text(encoding="utf-8")
     assert "cmd_engine_local_on()" in script and "cmd_engine_local_off()" in script
-    assert 'LOCAL_MODEL_DEFAULT="Qwen/Qwen3.5-4B"' in script
+    # The full model, pinned at a revision (v1.269.0, ADR 0031); the small
+    # one the engine shipped with is still named, for an .env that holds it.
+    assert 'LOCAL_MODEL_DEFAULT="Qwen/Qwen3.8-27B-FP8"' in script
+    assert re.search(r'^LOCAL_MODEL_REVISION="[0-9a-f]{40}"$', script, re.M)
+    assert 'LOCAL_SMALL_MODEL="Qwen/Qwen3.5-4B"' in script
     assert 'LOCAL_SHARE_DEFAULT="0.21"' in script
     # The panel is pointed at what was started, through the checked command,
     # with the value quoted so that an empty one arrives when off clears it.
@@ -222,11 +226,28 @@ def test_the_local_engine_switch_is_in_the_script_and_the_guides():
     assert "looked -s" not in script
     # The example environment and the compose file carry the same defaults.
     example = (HERE / ".env.example").read_text(encoding="utf-8")
-    assert "LLM_LOCAL_MODEL=Qwen/Qwen3.5-4B" in example
-    assert "LLM_LOCAL_GPU_FRACTION=0.21" in example
+    assert "LLM_LOCAL_MODEL=Qwen/Qwen3.8-27B-FP8" in example
+    assert "LLM_LOCAL_GPU_FRACTION=0.66" in example
+    pinned = re.search(r'^LOCAL_MODEL_REVISION="([0-9a-f]{40})"$', script, re.M)
+    assert f"LLM_LOCAL_REVISION={pinned.group(1)}" in example
     compose = (HERE / "compose.yaml").read_text(encoding="utf-8")
-    assert "${LLM_LOCAL_MODEL:-Qwen/Qwen3.5-4B}" in compose
-    assert "${LLM_LOCAL_GPU_FRACTION:-0.21}" in compose
+    assert "${LLM_LOCAL_MODEL:-Qwen/Qwen3.8-27B-FP8}" in compose
+    assert "${LLM_LOCAL_GPU_FRACTION:-0.66}" in compose
+    # An .env from before v1.269.0 names the small model and no revision:
+    # the compose file's own default must not pin it to the full one's.
+    assert '"${LLM_LOCAL_REVISION:-main}"' in compose
+    assert '"${LLM_LOCAL_HOST_MEMORY:-16G}"' in compose
+    # What the Panel is told about the model and its card reaches the app.
+    for name in (
+        "LLM_LOCAL_MODEL",
+        "LLM_LOCAL_GPU_FRACTION",
+        "LLM_LOCAL_CARD",
+        "LLM_LOCAL_CARD_GB",
+        "LLM_LOCAL_CARD_ALONE",
+        "BACKGROUND_AT_ONCE",
+    ):
+        assert f'{name}: "${{{name}:-}}"' in compose, name
+        assert re.search(rf"^{name}=", example, re.M), name
     # The engine runs as the app's account, which needs a home for its caches.
     assert "HOME: /models" in compose
     # Room for eight conversations, not vLLM's thousand, so the state fits.

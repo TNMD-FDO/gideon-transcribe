@@ -46,7 +46,8 @@ session ends, by design.
 
 Also built, phase by phase: the AI assistant (summaries, a chat over a
 transcript or a case, speaker name suggestions and the Speaker check),
-against an office's own vLLM or a small Local engine the stack runs itself;
+against an office's own vLLM or the Local engine, the office's own model
+that the stack runs itself;
 the retention policy with its recycle bin; cases shared with colleagues,
 email notifications and backups; recording in the browser and dictation;
 Vision, the descriptions of what a camera showed; the Speakers page;
@@ -94,7 +95,7 @@ download sizes and the host figures, is at the top of the install guide.
 | 16 to 23 GB | Transcription of short recordings |
 | 24 to 31 GB | Recordings up to about two hours |
 | 32 GB and up | The measured speed, and room for the fast lane |
-| 44 GB and up | The AI assistant on the Local engine, vision included; or an engine your office already runs on the LAN, with no card here at all |
+| 72 GB and up, or a second card of 48 GB | The AI assistant on the Local engine, vision included; or an engine your office already runs on the LAN, with no card here at all |
 | 96 GB | The measured setup, everything at once |
 
 ![What a card opens, by its memory](docs/install-ladder.svg)

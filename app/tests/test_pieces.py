@@ -168,30 +168,40 @@ def test_where_a_server_sits_on_the_ladder(monkeypatch):
     monkeypatch.delenv("CARD_MEMORY_GB", raising=False)
     assert pieces.card_memory_gb() is None
     none = pieces.fitment(None)
-    assert none["words"].startswith("No card:") and "44 GB" in none["next"]
+    assert none["words"].startswith("No card:") and "72 GB" in none["next"]
     assert none["segments"] == []
     small = pieces.fitment(12)
     assert "under the 16 GB" in small["words"] and small["batch"] == 0
     card = pieces.fitment(24)
     assert card["batch"] == 8 and "recordings up to about two hours" in card["words"]
     assert card["engine_room"] is False and card["fast_lane_room"] is False
-    assert "the Local engine needs 44 GB in all" in card["next"]
+    assert (
+        "the Local engine needs 72 GB in all or a second card of 48 GB"
+        in (card["next"])
+    )
     assert [one["name"] for one in card["segments"]] == ["Transcription", "Diarizer"]
     assert sum(one["gb"] for one in card["segments"]) == 24
-    big = pieces.fitment(48)
+    # 48 GB held the small model the engine shipped with; the full one
+    # (v1.269.0, ADR 0031) needs 48 GB of its own beside transcription.
+    assert pieces.fitment(48)["engine_room"] is False
+    big = pieces.fitment(76)
     assert big["engine_room"] is True and big["fast_lane_room"] is False
     assert [one["name"] for one in big["segments"]] == [
         "Transcription",
         "Diarizer",
         "Local engine",
-        "Room",
     ]
+    # The engine is given all that is left: its working room is the rest.
     assert (
-        big["segments"][-1]["gb"] == 4
+        big["segments"][-1]["gb"] == 52
         and "the fast lane needs 8 GB more" in big["next"]
     )
     whole = pieces.fitment(96)
-    assert [one["name"] for one in whole["segments"]][-2:] == ["Fast lane", "Room"]
+    assert [one["name"] for one in whole["segments"]][-2:] == [
+        "Local engine",
+        "Fast lane",
+    ]
+    assert whole["segments"][-2]["gb"] == 64
     assert whole["next"].startswith("Nothing left to open")
     assert abs(sum(one["share"] for one in whole["segments"]) - 100) < 0.5
     # A narrow segment carries no label of its own (v1.92.1): the diarizer's
@@ -223,13 +233,13 @@ def test_the_installation_page_and_the_pieces_say_what_the_card_opens(
     assert "fit-seg fit-t" in page and "fit-seg fit-d" in page
     # On a 24 GB card every segment is wide enough for its label (v1.92.1).
     assert "fit-narrow" not in page
-    assert "the Local engine needs 44 GB in all" in page
+    assert "the Local engine needs 72 GB in all" in page
     by_name = {
         one["name"]: one
         for one in client.get(reverse("panel-status-lines")).json()["pieces"]
     }
     assert "it needs 8 GB more on the card" in by_name["fast-lane"]["says"]
-    assert "the Local engine needs a card of 44 GB" in by_name["engine"]["says"]
+    assert "the Local engine needs a card of 72 GB" in by_name["engine"]["says"]
     monkeypatch.setenv("CARD_MEMORY_GB", "96")
     by_name = {
         one["name"]: one

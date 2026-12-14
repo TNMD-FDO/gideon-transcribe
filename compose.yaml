@@ -190,6 +190,19 @@ services:
       # Installation page can say what the card opens and what the next
       # size up would; empty on a server with no card.
       CARD_MEMORY_GB: "${CARD_MEMORY_GB:-}"
+      # The Local engine as the install set it (v1.269.0, ADR 0031), so the
+      # Panel can say which model the office runs, on which card and how much
+      # of it, without asking Docker: the model, its share of the card, the
+      # card's number in the install's list and its size, and whether the
+      # model has that card to itself. The last is how much background work
+      # the assistant does at once unless an Admin says otherwise, which the
+      # install works out from the engine's working room.
+      LLM_LOCAL_MODEL: "${LLM_LOCAL_MODEL:-}"
+      LLM_LOCAL_GPU_FRACTION: "${LLM_LOCAL_GPU_FRACTION:-}"
+      LLM_LOCAL_CARD: "${LLM_LOCAL_CARD:-}"
+      LLM_LOCAL_CARD_GB: "${LLM_LOCAL_CARD_GB:-}"
+      LLM_LOCAL_CARD_ALONE: "${LLM_LOCAL_CARD_ALONE:-}"
+      BACKGROUND_AT_ONCE: "${BACKGROUND_AT_ONCE:-}"
       # The upload sidecar, which the status page asks whether it is alive.
       # A fixed address on this stack's own network, not an office fact.
       TUSD_URL: "http://tusd:1080"
@@ -455,18 +468,25 @@ services:
       driver: journald
 
   vllm:
-    # The Local engine, for an office with no Shared engine of its own. Off by
+    # The Local engine, for an office that runs the app on its own. Off by
     # default: it starts only with `COMPOSE_PROFILES=llm` in .env. vLLM serving
     # the model .env names under the served name `local-engine`, which is what
     # the panel's Engine address and Model name default to.
     #
-    # It shares the WhisperX service's card, so its memory fraction is the
-    # ceiling that keeps the two apart: 0.21 of a 96 GB card is 20 GB, which
-    # holds the default model, Qwen3.5-4B in bf16 (about 8 GB), and its cache
-    # for the whole window (docs/research/local-engine-model.md). The window is
-    # 131,072 tokens, enough for the longest Recording with room to spare, and
-    # half the Shared engine's. VLLM_USE_DEEP_GEMM=0 is harmless for a bf16
-    # model and mandatory should an office put an FP8 one in the slot.
+    # From v1.269.0 the model is the full one, Qwen3.8-27B in FP8 (31 GB of
+    # weights), pinned at a revision (ADR 0031). `./transcribe engine local on`
+    # and the install size it to the card and write the lines in .env: beside
+    # the WhisperX service on a card of 72 GB or more its memory fraction is
+    # the ceiling that keeps the two apart (0.66 of 72 GB is 48 GB: the model,
+    # the engine's own 3 GB, and about 14 GB of working room), and on a card to
+    # itself it is 0.92. The window is 131,072 tokens, enough for the longest
+    # Recording with room to spare. VLLM_USE_DEEP_GEMM=0 is mandatory for an
+    # FP8 model and harmless for another.
+    #
+    # The defaults below are what an .env from before v1.269.0 leaves unsaid:
+    # such a file names the small model the engine shipped with, so its
+    # revision is the model's main branch and its host memory the 16 GB that
+    # model was given.
     profiles: ["llm"]
     image: vllm/vllm-openai:v0.27.1@sha256:0a51ea5b4ae2dc5d81890e5173f54203d2a3ae0cfffe51b8fd2afd4391bfd967
     restart: unless-stopped
@@ -487,7 +507,9 @@ services:
         exec vllm serve "$@"
       - "local-engine"
     command:
-      - "${LLM_LOCAL_MODEL:-Qwen/Qwen3.5-4B}"
+      - "${LLM_LOCAL_MODEL:-Qwen/Qwen3.8-27B-FP8}"
+      - "--revision"
+      - "${LLM_LOCAL_REVISION:-main}"
       - "--served-model-name"
       - "local-engine"
       - "--host"
@@ -499,7 +521,7 @@ services:
       - "--reasoning-parser"
       - "qwen3"
       - "--gpu-memory-utilization"
-      - "${LLM_LOCAL_GPU_FRACTION:-0.21}"
+      - "${LLM_LOCAL_GPU_FRACTION:-0.66}"
       # How many conversations the engine holds in flight at once. The app
       # sends at most four (llm-worker's concurrency) and the minute check;
       # vLLM's default of 1,024 needs a per-sequence state this model cannot
@@ -532,8 +554,10 @@ services:
           # Host memory, bounded while the engine runs: the box ledger (§12,
           # line 11) asks that the engine sit inside Transcribe's line, on
           # loan with its card memory. The model's weights load through host
-          # memory once; 16 GB holds that with room.
-          memory: 16G
+          # memory once: 16 GB held the small model with room, and the install
+          # writes 40G for the full one (v1.269.0), an estimate until the
+          # load test.
+          memory: "${LLM_LOCAL_HOST_MEMORY:-16G}"
         reservations:
           devices:
             - driver: cdi
@@ -551,9 +575,10 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      # The first start fetches the model (about 8 GB for the default) and a
-      # start after that takes about a minute; fifteen minutes covers both.
-      start_period: 900s
+      # The first start fetches the model (31 GB) and a start after that
+      # takes a few minutes; an hour covers the fetch on a slow line. Until
+      # it has passed, a failing check is not counted against the engine.
+      start_period: 3600s
     networks:
       - transcribe
     logging:

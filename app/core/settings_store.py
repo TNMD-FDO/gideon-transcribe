@@ -12,6 +12,7 @@ cannot drift apart. Phase 2 rows are absent rather than greyed.
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from dataclasses import dataclass, field
@@ -183,6 +184,18 @@ PAGES = [
     (APPEARANCE, "Appearance"),
     (EMAIL, "Email"),
 ]
+
+
+def background_at_once_default() -> int:
+    """Where Background work at once starts (ADR 0031): the number the
+    install worked out from the working room of an office's own engine and
+    wrote in .env, else four, the assistant's four lanes, which is what
+    every installation had before v1.269.0."""
+    try:
+        given = int(os.environ.get("BACKGROUND_AT_ONCE", "").strip())
+    except ValueError:
+        return 4
+    return given if 1 <= given <= 4 else 4
 
 
 @dataclass(frozen=True)
@@ -1876,6 +1889,28 @@ def _rows() -> list[Definition]:
                 "fills them."
             ),
             when_changed="The next Case Chat question.",
+        ),
+        Definition(
+            key="background_at_once",
+            page=ASSISTANT,
+            name="Background work at once",
+            kind=NUMBER,
+            default=background_at_once_default(),
+            least=1,
+            most=4,
+            unit="",
+            what_it_does=(
+                "How many pieces of background work the assistant sends its "
+                "engine at the same time: the night's summaries, translation "
+                "to English, comparisons, vision. Someone waiting for an answer "
+                "always goes ahead of these at the engine, and on the office's "
+                "own engine a piece is held back while the engine's working "
+                "room is nearly full. At 4 background work can fill all four "
+                "of the assistant's lanes; fewer leaves the engine more room "
+                "for people. An office that runs its own model starts at the "
+                "number the install worked out from its card."
+            ),
+            when_changed="The next piece of background work.",
         ),
         Definition(
             key="case_chat_part_tokens",
@@ -3583,9 +3618,19 @@ def check(key: str, value):
 def greyed_because(known: Definition) -> str:
     """Why a setting's control is closed on the panel, or "" when it is open.
 
-    Under a toggle that is off, or while mail is not configured. The value is
-    kept either way, and a closed control is never read back as a change.
+    Under a toggle that is off, while mail is not configured, or, for the
+    engine's address and model name, while the office's own engine is on
+    (ADR 0031). The value is kept either way, and a closed control is never
+    read back as a change.
     """
+    if known.key in ("engine_address", "engine_model"):
+        from core import local_engine
+
+        if local_engine.is_on():
+            return (
+                "Greyed while the Local engine is on. Changing engines is "
+                "./transcribe engine on the server, which also stops this model."
+            )
     if known.needs and not get(known.needs):
         return f"Greyed while {definition(known.needs).name} is off; the value is kept."
     if known.needs_value:

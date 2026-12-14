@@ -177,9 +177,16 @@ def test_the_pair_proof_s_install_defects_are_closed():
     assert 'sudo chmod 400 "$HERE/tls/key.pem"' in certificate
     card = between(SCRIPT, "ask_the_card() {")
     assert card.count("profile_remove transcription") == 2
+    # Line 2: a card that cannot be read never ends the install at the engine
+    # question. The question lists every card from v1.269.0, so the guarded
+    # read is the listing's, and the card's own in the transcription step.
     assert 'gb="$(card_memory_gb "$gpu" || true)"' in between(
-        SCRIPT, "ask_the_engine() {"
+        SCRIPT, "configure_transcription() {"
     )
+    engine_question = between(SCRIPT, "ask_the_engine() {")
+    assert 'listing="$(the_cards || true)"' in engine_question
+    assert 'mine="$(service_env_value WHISPERX_GPU_UUID || true)"' in engine_question
+    assert "2>/dev/null || true" in between(SCRIPT, "the_cards() {")
     assert 'cpus: "${MEDIA_WORKER_CPUS:-4}"' in COMPOSE
     assert "\nMEDIA_WORKER_CPUS=" in EXAMPLE
     assert "write_the_cpu_limit" in between(SCRIPT, "finish_the_upgrade() {")
@@ -247,6 +254,7 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.268.4 (one release since the v1.268.3 entry" in ours
     assert "at v1.268.5 (one release since the v1.268.4 entry" in ours
     assert "at v1.268.6 (one release since the v1.268.5 entry" in ours
+    assert "at v1.269.0 (one release since the v1.268.6 entry" in ours
     assert "taken on 2026-12-13 at this release, at 2026-12-13.1" in ours
     assert "at v1.268.2 (one release since the v1.268.1 entry" in ours
     assert "at v1.268.1 (one release since the v1.268.0 entry" in ours

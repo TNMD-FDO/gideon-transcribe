@@ -2079,6 +2079,9 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 .help { color: var(--muted); font-size: 0.86em; margin-top: 2px; }
 .effect { font-size: 0.84em; margin-top: 4px; color: var(--muted); }
 .effect::before { content: "When changed: "; font-weight: 600; color: var(--text); opacity: 0.75; }
+/* The Engine row's lines (v1.269.0): the look of an effect line without its
+   "When changed" lead, since nothing on that row is changed from the page. */
+.engine-says { font-size: 0.84em; margin-top: 4px; color: var(--muted); }
 .defmark { font-size: 0.8em; color: var(--muted); }
 .changedmark { font-size: 0.8em; color: var(--changed-ink); font-weight: 600; }
 

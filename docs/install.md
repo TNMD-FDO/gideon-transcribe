@@ -86,8 +86,8 @@ The app is installed in pieces. The server alone runs the app; each piece is add
 | **+ a small card** | Transcription, translation to English, speakers told apart, the Speakers page; short recordings. | 16 to 23 GB | The NVIDIA driver (570 or newer) and the container toolkit with CDI. Batch size 4; a recording over an hour may run out of memory. About 12 GB of models to fetch, once. |
 | **+ a card** | The same, for recordings up to about two hours. | 24 to 31 GB | Batch size 8. |
 | **+ a larger card** | The same, at the measured speed. | 32 GB and up | Batch size 16. |
-| **+ room for the engine** | The AI assistant: summaries, chats, proposed events, the incident memo and its facts sheet, the comparison, and vision (the Local engine's model reads pictures). | 44 GB and up | The Local engine takes about 20 GB beside transcription and fetches about 8 GB of model, once. **Or** an engine your office already runs on the LAN, which needs no card here at all. |
-| **+ the fast lane** | A recording made in the app transcribed without waiting behind a long job. | + 8 GB | 32 GB with transcription alone; 52 GB with the engine too. |
+| **+ room for the engine** | The AI assistant: summaries, chats, translation to English, proposed events, the incident memo and its facts sheet, the comparison, and vision (the Local engine's model reads pictures). | 72 GB and up, or a second card of 48 GB | The Local engine is the office's own model (Qwen3.8-27B, 31 GB, fetched once). Beside transcription it takes all the card has left, 48 GB at least; a second card holds it alone. **Or** an engine your office already runs on the LAN, which needs no card here at all. |
+| **+ the fast lane** | A recording made in the app transcribed without waiting behind a long job. | + 8 GB | 32 GB with transcription alone; 80 GB with the engine on the same card too. |
 | **The measured setup** | Everything at once, as the office that wrote the app runs it. | 96 GB | One card; the only configuration measured end to end. |
 
 ![What a card opens, by its memory](install-ladder.svg)
@@ -356,7 +356,7 @@ It first checks what the server has, as one list: the system and its cores and m
 - the certificate: the office's own already in `tls/` (`own`), or a self-signed one made now (`self-signed`);
 - whether directory sign-in is on, and if so the directory's address, the bind account and its password, the base DN, and the two groups; no means Local admins only;
 - the card: with a driver it lists the cards, numbered, with their memory, and asks whether to use one for transcription now; with one card, Enter takes it, and with several you give its number in the list (the service keeps the card's UUID, never its number, because numbers move between reboots); then the Hugging Face token (Enter for none). Without a driver, or with no for now, transcription is not installed and it says the one command that adds it later;
-- the AI assistant's engine, asked in every install: `local` (the Local engine on the transcription card, offered when the card has about 20 GB to spare beyond transcription), `shared` (an engine your office already runs on the LAN, which needs no card here: the Docker network it listens on, its address, its model name and its token), or `none`;
+- the AI assistant's engine, asked in every install as one plain question, whether the office runs Gideon Transcribe on its own: `local` (this server runs the assistant's model itself; offered when a card here can hold it, with the sum for that card shown first), `shared` (an engine your office already runs, which needs no card here: the Docker network it listens on, its address, its model name and its token), or `none`. One engine or the other, never both;
 - with a card: whether to turn on the fast lane, after it says whether the card has the 8 GB to spare;
 - the backup target and the mail relay, each with Enter for none.
 
@@ -443,7 +443,7 @@ when the card and its driver are in: it lists the cards, names one, takes the Hu
 | The change | What it opens | The command |
 |---|---|---|
 | A card goes into a server that had none | Transcription; the recordings that waited are picked up within a minute | Step 0's driver and toolkit, then `./transcribe add transcription` |
-| A card of 44 GB or more is in, or was there all along | The AI assistant on the Local engine, vision included | `./transcribe add engine`, answer `local` |
+| A card of 72 GB or more is in, or a second card of 48 GB | The AI assistant on the Local engine, vision included | `./transcribe add engine`, answer `local` |
 | The office runs an engine on the LAN | The AI assistant, with no card here at all, or beside a small card | `./transcribe add engine`, answer `shared` |
 | 8 GB to spare on the card | The fast lane | `./transcribe add fast-lane` |
 | A bigger card replaces the one the install fitted | A larger batch size, and perhaps the engine or the fast lane | Step 0's `cdi generate` line, then `./transcribe add transcription` again; it refits the batch size. `./transcribe check` says when a card has room for a larger batch size than it is set to |
@@ -465,13 +465,39 @@ The admin guide's "The fast lane" section says what it does and what the Status 
 
 ### The Local engine
 
-The AI assistant needs a language-model engine. The install offers one when a card is named; later, `./transcribe add engine` asks `local` or `shared`. If your office already runs a vLLM, `./transcribe engine` points the app at it. If not, the stack can run a small one itself, on the same card as the transcription service, within a share of that card's memory:
+The AI assistant (summaries, chat, translation to English, proposed events, the memo, vision) needs a language-model engine. The install asks one question: does this office run Gideon Transcribe on its own?
+
+- **local**: this server runs the assistant's model itself. Nothing else is needed. This is the answer for an office with no engine of its own.
+- **shared**: the office already runs an engine. The app is pointed at it and no model is loaded on this server for the assistant. `./transcribe engine` asks for its network, address and model name.
+- **none**: no assistant for now. Transcription and cases work; summaries, chat and translation to English wait until there is an engine. `./transcribe add engine` asks again later.
+
+An installation uses one engine or the other, never both.
+
+**What "local" needs.** The model is Qwen3.8-27B, 31 GB, downloaded once into the app data folder, the same model the office that wrote the app uses (ADR 0031). It needs room on a graphics card:
+
+| The server has | What happens |
+|---|---|
+| One card of 72 GB (the least) | The model runs beside transcription on that card. Room for about 12 one-hour recordings being read at once, or one of six hours. |
+| One card of 96 GB (the one to buy) | The same, with about twice the room, and the fast lane's place kept. |
+| Two cards or more | The install lists every card and offers to give the model a card to itself (any card of 48 GB or more with nothing else on it). The model is never split across two cards. It proposes the place with the most room; you may choose another. |
+| One card under 72 GB | "local" is not offered. Choose "shared" or "none". |
+
+The install prints the sum for your card before you answer: what transcription takes, what the model takes, and what is left as the assistant's **working room**. The working room is what limits how many people can use the assistant at once. When it is full a request waits its turn; nothing fails. Every figure is arithmetic from the model's published size until an office's load test replaces it. Where each figure comes from is in `docs/research/local-engine-model.md`.
+
+**After the install.**
+
+1. `./transcribe logs vllm` shows the download. The first start takes some minutes.
+2. `./transcribe check` says when the engine is healthy.
+3. On the Panel's **Status** page, press **Test connection**. It should answer "ready".
+4. On **Settings, AI assistant**, turn the **AI assistant** toggle on.
+
+To turn the Local engine on later, on a server installed without it:
 
 ```bash
 ./transcribe engine local on
 ```
 
-It shows the cards on the server and asks three things, each with a sensible answer already filled in: which card (by UUID; it offers the one with the least in use, which is the transcription service's), which model (the default is `Qwen/Qwen3.5-4B`, chosen in `docs/research/local-engine-model.md` because it fits in 20 GB with its cache for a six-hour transcript), and what share of the card's memory the engine may take (0.21 of a 96 GB card is 20 GB). It writes a token for the engine if none is stored, starts it, and points the Admin panel's Engine address and Model name at it. The first start downloads the model's weights into the app data folder (about 8 GB for the default) and takes some minutes; `./transcribe logs vllm` shows the progress, and `./transcribe check` says when it is healthy. Then, on the Panel's Status page, press **Test connection**; when it answers "ready", turn the **AI assistant** toggle on.
+It lists the cards, shows the sum, asks which card when more than one can hold the model, writes a token for the engine if none is stored, starts it, and points the Admin panel's Engine address and Model name at it. It ends by printing the two commands that stop the model again. While the Local engine is on, the Panel greys the Engine address and Model name: changing engines is a command on the server, because that is what also stops the model. The admin guide's "Changing engines" has every case.
 
 ```bash
 ./transcribe engine local off
@@ -796,9 +822,13 @@ The directory objects from Section 2 and the certificate are yours to remove or 
 | `COMPOSE_FILE` | Which compose files Compose reads. Left out entirely for most offices; uncommented only for a shared engine. Never set empty: Compose reads an empty value as a path and refuses to start. |
 | `CARD_MEMORY_GB` | The transcription card's memory in whole gigabytes, written by the install when a card is named (and once by the upgrade for an install from before v1.92.0). The Installation page reads it to say what the card opens and what the next size up would. Empty on a server with no card. |
 | `COMPOSE_PROFILES` | A comma-separated list of the pieces that start with the stack. `transcription` is the transcription service and the diarizer (written when the install names a card, or by `./transcribe add transcription`); `llm` starts the Local engine (`./transcribe add engine`, or `engine local on` and `off`); `fast` starts the fast lane (`./transcribe add fast-lane`, or `fast-lane on` and `off`). Empty means none: an install without a card. |
-| `LLM_LOCAL_MODEL` | The model the Local engine loads, as Hugging Face names it. Default `Qwen/Qwen3.5-4B`, which fits in 20 GB with its cache. |
-| `LLM_LOCAL_GPU_UUID` | Which card the Local engine uses, by UUID; `engine local on` asks and offers the least busy one. |
-| `LLM_LOCAL_GPU_FRACTION` | The share of that card's memory the engine may take, leaving the rest for transcription. Default 0.21, which is 20 GB of a 96 GB card. |
+| `LLM_LOCAL_MODEL` | The model the Local engine loads, as Hugging Face names it: `Qwen/Qwen3.8-27B-FP8` (ADR 0031). The install and `engine local on` write this and every `LLM_LOCAL_` line below; none needs typing by hand. |
+| `LLM_LOCAL_REVISION` | The revision the model is pinned at, so every office loads the same files. |
+| `LLM_LOCAL_GPU_UUID` | Which card the Local engine uses, by UUID. The model runs on one card and is never split across two. |
+| `LLM_LOCAL_GPU_FRACTION` | The share of that card's memory the engine may take. Beside transcription it is what transcription does not need (0.66 of a 72 GB card is 48 GB); on a card to itself it is 0.92. |
+| `LLM_LOCAL_HOST_MEMORY` | What the engine's container may take of the server's own memory while it loads the model (`40G`). |
+| `LLM_LOCAL_CARD`, `LLM_LOCAL_CARD_GB`, `LLM_LOCAL_CARD_ALONE` | What the Panel is told so it can say which card the model is on, how large the card is, and whether the model has it to itself. |
+| `BACKGROUND_AT_ONCE` | Where the Panel's **Background work at once** setting starts, worked out from the engine's working room. An Admin may change the setting on the Panel; this line is only where it starts. |
 
 ### The files beside the keys
 

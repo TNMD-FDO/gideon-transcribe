@@ -27,7 +27,8 @@ Cards an office might meet on each row of the install guide's ladder, with their
 | 16 to 23 GB, short recordings | RTX 4080 (16 GB), RTX A4000 (16 GB), RTX 4060 Ti 16 GB | Ada (8.9), Ampere (8.6) |
 | 24 to 31 GB, recordings to about two hours | RTX 4090 (24 GB), RTX A5000 (24 GB), L4 (24 GB), RTX 3090 (24 GB) | Ada (8.9), Ampere (8.6) |
 | 32 GB and up, the measured speed | RTX 5090 (32 GB), RTX 5000 Ada (32 GB) | Blackwell (12.0), Ada (8.9) |
-| 44 GB and up, the Local engine beside transcription | RTX 6000 Ada (48 GB), RTX A6000 (48 GB), L40S (48 GB), A100 (40 or 80 GB) | Ada (8.9), Ampere (8.6, 8.0) |
+| 48 GB, the Local engine on a second card to itself (v1.269.0) | RTX 6000 Ada (48 GB), RTX A6000 (48 GB), L40S (48 GB) | Ada (8.9), Ampere (8.6) |
+| 72 GB and up, the Local engine beside transcription (v1.269.0) | RTX PRO 5000 Blackwell (72 GB), A100 (80 GB), H100 (80 GB) | Blackwell (12.0), Ampere (8.0), Hopper (9.0) |
 | 96 GB, the measured setup | RTX PRO 6000 Blackwell (96 GB) | Blackwell (12.0), verified above |
 
 ## Reported by offices
@@ -49,7 +50,7 @@ What `./transcribe` sets in `whisperx-service/.env` (`WHISPERX_BATCH_SIZE`), fro
 | 24 to 31 GB | 8 | recordings up to about two hours; a little slower than 16 |
 | 32 GB and up | 16 | the measured configuration |
 
-The Local engine, when the card is to hold it too, wants about 20 GB more; `./transcribe` computes its share as 20 divided by the card's memory (0.21 of 96 GB, 0.42 of 48 GB) and offers the Local engine at install only when the card has 24 GB for transcription and 20 GB for the engine, that is 44 GB or more.
+The Local engine, from v1.269.0 (ADR 0031), is the full model: 31 GB of weights, about 3 GB the engine holds for itself, and a working room on top. Beside transcription `./transcribe` gives it all the card has left after transcription's 24 GB (less the fast lane's 8 GB on a card of 80 GB or more) and offers it only when that is 48 GB or more, that is a card of 72 GB; its share is that figure divided by the card's memory, rounded down (0.66 of 72 GB, 0.66 of 96 GB). On a card that is not the transcription card it has the card to itself at 0.92, and the card must be 48 GB or more with that much free. Until v1.269.0 the engine was a small model given a fixed 20 GB (0.21 of 96 GB, 0.42 of 48 GB) and offered from 44 GB. Every figure for the full model is arithmetic from its published size, not yet a measurement; the load test's readings replace them.
 
 ## Sources
 

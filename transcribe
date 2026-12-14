@@ -23,7 +23,7 @@
 #   ./transcribe directory    ask the office's directory facts and write them
 #   ./transcribe engine       point the AI assistant at the office's engine
 #   ./transcribe engine local on|off
-#                             start or stop the Local engine, a small model on this server
+#                             start or stop the Local engine, the office's own model on this server
 #   ./transcribe fast-lane on|off
 #                             start or stop the fast lane, a second copy of the transcription
 #                             service for what must not wait behind a long job
@@ -85,11 +85,17 @@ CA_DIR="$HERE/ca"
 APP_USER="${APP_USER:-transcribe}"
 
 # The card budgets in GB (ADR 0015, docs/research/graphics-cards.md): what the
-# install fits by and what the ladder prints. The app carries the same four
+# install fits by and what the ladder prints. The app carries the same
 # numbers in core/pieces.py, and a test keeps the two the same (v1.92.0).
 TRANSCRIPTION_GB=20
 DIARIZER_GB=4
-ENGINE_GB=20
+# The Local engine (ADR 0031, v1.269.0): what the model's weights hold of a
+# card, what the engine holds for itself, and the least the engine is given
+# in all. The rest of what it is given is its working room. Arithmetic from
+# the model's published size until the load test replaces it.
+MODEL_GB=31
+ENGINE_OVERHEAD_GB=3
+ENGINE_GB=48
 FAST_LANE_GB=8
 LEAST_CARD_GB=16
 # The oldest driver the pinned stack runs under (docs/research/graphics-cards.md).
@@ -426,11 +432,12 @@ print_the_ladder() {
   printf '  %-22s %s\n' "16 to 23 GB card" "transcription of short recordings (batch size 4)"
   printf '  %-22s %s\n' "24 to 31 GB card" "recordings up to about two hours (batch size 8)"
   printf '  %-22s %s\n' "32 GB and up" "the measured speed (batch size 16), and room for the fast lane"
-  printf '  %-22s %s\n' "44 GB and up" "the AI assistant on the Local engine, beside transcription"
+  printf '  %-22s %s\n' "72 GB and up" "the AI assistant on the Local engine, beside transcription"
+  printf '  %-22s %s\n' "a second card, 48 GB" "the Local engine on a card to itself"
   printf '  %-22s %s\n' "an engine on the LAN" "the AI assistant with no card here at all"
   echo
   echo "  Transcription takes $TRANSCRIPTION_GB GB of the card, the diarizer about $DIARIZER_GB GB, the Local"
-  echo "  engine about $ENGINE_GB GB, the fast lane about $FAST_LANE_GB GB. Every figure is an estimate"
+  echo "  engine $ENGINE_GB GB or more, the fast lane about $FAST_LANE_GB GB. Every figure is an estimate"
   echo "  until an office measures its card (docs/research/graphics-cards.md)."
   echo
   this_server_line "$gb"
@@ -442,7 +449,7 @@ this_server_line() {
   if [ -z "$gb" ]; then
     echo "  This server: no card. Cases, incidents, notes, clips and documents run;"
     echo "  recordings people upload wait. A card of 24 GB adds transcription and one"
-    echo "  of 44 GB the AI assistant; an engine on the LAN adds the assistant without a card."
+    echo "  of 72 GB the AI assistant; an engine on the LAN adds the assistant without a card."
     return 0
   fi
   if [ "$gb" -lt "$LEAST_CARD_GB" ]; then
@@ -468,8 +475,8 @@ this_server_line() {
       echo "  No room left for the fast lane beside the engine ($FAST_LANE_GB GB more)."
     fi
   else
-    echo "  The Local engine needs $((TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB)) GB in all; a card of that size, or an"
-    echo "  engine on the LAN, adds the AI assistant."
+    echo "  The Local engine needs $((TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB)) GB in all; a card of that size, a second"
+    echo "  card of $ENGINE_GB GB, or an engine on the LAN, adds the AI assistant."
     if [ $((gb - TRANSCRIPTION_GB - DIARIZER_GB)) -ge "$FAST_LANE_GB" ]; then
       echo "  Room for the fast lane ($FAST_LANE_GB GB)."
     else
@@ -1160,10 +1167,268 @@ fit_the_card() {
   fi
 }
 
-engine_share_for() {
-  # The share of a card of GB gigabytes that gives the Local engine its
-  # 20 GB, to two places: 0.21 of 96 GB, 0.42 of 48 GB. Never above 0.9.
-  awk -v gb="$1" 'BEGIN { if (gb <= 0) { print "0.21"; exit } s = 20 / gb; if (s > 0.9) s = 0.9; printf "%.2f", s }'
+the_cards() {
+  # Every card on this server, one a line: its name, its memory and what is
+  # in use now (both in MiB), and its UUID.
+  nvidia-smi --query-gpu=name,memory.total,memory.used,uuid --format=csv,noheader,nounits 2>/dev/null || true
+}
+
+say_the_cards() {
+  # The cards' listing on stdin, as the install shows it: each card's number
+  # (its place in the list), name and size, and what is on it. The first
+  # argument is the transcription card's UUID.
+  awk -F', *' -v mine="$1" 'NF >= 4 {
+    gb = int(($2 + 512) / 1024); used = int(($3 + 512) / 1024)
+    uuid = $4; gsub(/[ \r]/, "", uuid)
+    what = (uuid == mine) ? "transcription" : (used >= 1 ? used " GB in use now" : "free")
+    printf "  %d  %s  %d GB  %s\n", NR, $1, gb, what
+  }'
+}
+
+local_engine_places() {
+  # Where the Local engine's model could run (ADR 0031), from the cards'
+  # listing on stdin, the transcription card's UUID and whether the fast lane
+  # is on (yes or no). One line for each card that can hold the model:
+  #   number|UUID|card GB|beside or alone|engine GB|share|working room GB|free GB now
+  # On the transcription card the engine runs beside transcription and is
+  # given what transcription and the diarizer do not need, less the fast
+  # lane's place on a card large enough to keep one. On any other card it has
+  # the card to itself, at 0.92 of it, and that card must have the room free
+  # now: a card somebody else is using is not ours to take.
+  awk -F', *' -v mine="$1" -v fast="${2:-no}" \
+    -v speech="$((TRANSCRIPTION_GB + DIARIZER_GB))" -v lane="$FAST_LANE_GB" \
+    -v need="$ENGINE_GB" -v held="$((MODEL_GB + ENGINE_OVERHEAD_GB))" '
+    NF >= 4 {
+      gb = int(($2 + 512) / 1024); free = int(($2 - $3 + 512) / 1024)
+      uuid = $4; gsub(/[ \r]/, "", uuid)
+      if (gb <= 0) next
+      if (uuid == mine) {
+        how = "beside"
+        given = gb - speech
+        if (given - lane >= need) given -= lane
+        else if (fast == "yes") given -= lane
+        fits = (given >= need)
+        share = int(given * 100 / gb) / 100
+      } else {
+        how = "alone"
+        given = int(gb * 92 / 100)
+        fits = (gb >= need && free >= given)
+        share = 0.92
+      }
+      if (fits)
+        printf "%d|%s|%d|%s|%d|%.2f|%d|%d\n", NR, uuid, gb, how, given, share, given - held, free
+    }'
+}
+
+the_place_proposed() {
+  # Of local_engine_places' lines on stdin, the one with the most working
+  # room; a card to itself wins a tie, since transcription then keeps its own.
+  awk -F'|' '{
+    better = ($7 + 0 > room + 0) || ($7 + 0 == room + 0 && $4 == "alone" && how != "alone")
+    if (NR == 1 || better) { best = $0; room = $7; how = $4 }
+  } END { if (NR) print best }'
+}
+
+room_in_words() {
+  # A working room in GB, as what it holds: an hour of talk being read takes
+  # about 1.1 GB of it, and the longest the engine reads at once (about six
+  # hours) about 8.3 GB.
+  local room="${1:-0}" hours whole
+  hours=$((room * 10 / 11))
+  whole=$((room * 10 / 83))
+  if [ "$whole" -eq 1 ]; then
+    echo "about $hours one-hour recordings being read at once, or one of six hours"
+  elif [ "$whole" -gt 1 ]; then
+    echo "about $hours one-hour recordings being read at once, or $whole of six hours each"
+  else
+    echo "about $hours one-hour recordings being read at once; one of six hours would wait"
+  fi
+}
+
+background_at_once_for() {
+  # How many pieces of background work the assistant does at once, from the
+  # working room in GB: one for each whole six-hour reading it holds, two at
+  # least and four at most (the assistant has four lanes).
+  local n=$((${1:-0} * 10 / 83))
+  if [ "$n" -lt 2 ]; then n=2; fi
+  if [ "$n" -gt 4 ]; then n=4; fi
+  echo "$n"
+}
+
+say_the_sum() {
+  # How one place would be shared, from its local_engine_places line.
+  local number uuid gb how given share room free kept
+  IFS='|' read -r number uuid gb how given share room free <<LINE
+$1
+LINE
+  if [ "$how" = "alone" ]; then
+    echo "Card $number, to itself:"
+  else
+    echo "How card $number would be shared:"
+    printf '  %-30s %3d GB\n' "Transcription and speakers" "$((TRANSCRIPTION_GB + DIARIZER_GB))"
+  fi
+  printf '  %-30s %3d GB\n' "The assistant's model" "$MODEL_GB"
+  printf '  %-30s %3d GB\n' "The engine's own overhead" "$ENGINE_OVERHEAD_GB"
+  printf '  %-30s %3d GB\n' "The assistant's working room" "$room"
+  echo "      $(room_in_words "$room")"
+  if [ "$how" = "alone" ]; then
+    echo "  Transcription keeps its own card."
+  else
+    kept=$((gb - TRANSCRIPTION_GB - DIARIZER_GB - given))
+    if [ "$kept" -ge "$FAST_LANE_GB" ]; then
+      printf '  %-30s %3d GB\n' "The fast lane, on or kept free" "$kept"
+    fi
+  fi
+}
+
+choose_the_place() {
+  # One of local_engine_places' lines, printed: the only one, or the one the
+  # person picks by its card's number. With more than one, each place's sum
+  # goes to the terminal first; the answer alone comes back. Taken as
+  # proposed (the install, v1.230.0), nothing is said and nobody is asked.
+  local places="$1" proposed line number answer picked
+  proposed="$(printf '%s\n' "$places" | the_place_proposed)"
+  if [ "$(printf '%s\n' "$places" | grep -c .)" -le 1 ] || [ -n "${TAKE_DEFAULTS:-}" ]; then
+    printf '%s' "$proposed"
+    return 0
+  fi
+  {
+    echo "With more than one card, the assistant's model can have a card to itself,"
+    echo "which gives it the most working room and leaves transcription its own."
+    echo
+    while IFS= read -r line; do
+      say_the_sum "$line"
+      echo
+    done <<PLACES
+$places
+PLACES
+  } >&2
+  while true; do
+    answer="$(ask "The card for the model, by its number in the list" "${proposed%%|*}")"
+    picked="$(printf '%s\n' "$places" | awk -F'|' -v n="$answer" '$1 == n')"
+    if [ -n "$picked" ]; then
+      printf '%s' "$picked"
+      return 0
+    fi
+    echo "  Please answer one of: $(printf '%s\n' "$places" | cut -d'|' -f1 | paste -sd' ' -)" >&2
+    TAKE_DEFAULTS=""
+  done
+}
+
+write_the_local_engine() {
+  # The Local engine's lines in .env, from a local_engine_places line: the
+  # card, the model at its pinned revision, its share, what the container
+  # may take of the server's own memory, and what the Panel is told (which
+  # card, how large, to itself or not, and how much background work at once).
+  local number uuid gb how given share room free
+  IFS='|' read -r number uuid gb how given share room free <<LINE
+$1
+LINE
+  set_env LLM_LOCAL_GPU_UUID "$uuid"
+  set_env LLM_LOCAL_MODEL "$LOCAL_MODEL_DEFAULT"
+  set_env LLM_LOCAL_REVISION "$LOCAL_MODEL_REVISION"
+  set_env LLM_LOCAL_GPU_FRACTION "$share"
+  set_env LLM_LOCAL_HOST_MEMORY "$LOCAL_HOST_MEMORY"
+  set_env LLM_LOCAL_CARD "$number"
+  set_env LLM_LOCAL_CARD_GB "$gb"
+  set_env LLM_LOCAL_CARD_ALONE "$( [ "$how" = "alone" ] && echo yes || echo no)"
+  set_env BACKGROUND_AT_ONCE "$(background_at_once_for "$room")"
+  turn_the_local_engine_profile_on
+}
+
+turn_the_local_engine_profile_on() {
+  set_env LLM_NETWORK "transcribe-llm"
+  profile_add llm
+  # The Local engine lives on the project network, so the shared-engine file
+  # has nothing to add; commented rather than deleted, so the shape stays visible.
+  if grep -q '^COMPOSE_FILE=' "$ENV_FILE"; then
+    sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' "$ENV_FILE"
+  fi
+  # The engine refuses to start without a token, and the app presents the same
+  # one, so the file is filled with a random one when it is empty. A shared
+  # engine's token already there is kept: it is the same file, and the person
+  # switching back to the shared engine would not thank us for losing it.
+  if ! secret_present "$SECRETS/llm_api_token"; then
+    write_secret "$SECRETS/llm_api_token" "$(openssl rand -hex 32)"
+    own_the_secrets
+    green "A token for the Local engine was written to secrets/llm_api_token."
+  fi
+}
+
+plan_the_local_engine() {
+  # The cards, the sum, and the choice of card, then .env (ADR 0031): the
+  # half of `engine local on` the install shares. Returns 1, having said
+  # why, when no card here can hold the model. Nothing is started. The
+  # install has already shown the one place's sum and says so ("shown").
+  local shown="${1:-}" listing mine="" fast=no places place
+  listing="$(the_cards || true)"
+  if transcription_is_on; then
+    mine="$(service_env_value WHISPERX_GPU_UUID || true)"
+  fi
+  if fast_lane_is_on; then fast=yes; fi
+  places="$(printf '%s\n' "$listing" | local_engine_places "$mine" "$fast")"
+  if [ -z "$places" ]; then
+    red "No card on this server can hold the model."
+    say_what_the_model_needs
+    return 1
+  fi
+  if [ "$shown" != "shown" ] && [ "$(printf '%s\n' "$places" | grep -c .)" -le 1 ]; then
+    say_the_sum "$places"
+    echo
+  fi
+  place="$(choose_the_place "$places")"
+  warn_when_the_card_is_short "$place"
+  write_the_local_engine "$place"
+  say_the_local_engine_is_set "$place"
+}
+
+say_what_the_model_needs() {
+  echo "  The model needs a card of $((TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB)) GB beside transcription, or a second card of"
+  echo "  $ENGINE_GB GB to itself with nothing else on it."
+  if fast_lane_is_on; then
+    echo "  The fast lane holds $FAST_LANE_GB GB of the transcription card; './transcribe fast-lane off'"
+    echo "  gives that back if the card is only just short."
+  fi
+}
+
+warn_when_the_card_is_short() {
+  # Another tenant may hold part of a card (v1.137.0): said, not refused,
+  # since what is free now is not what is free when the engine starts.
+  local number uuid gb how given share room free
+  IFS='|' read -r number uuid gb how given share room free <<LINE
+$1
+LINE
+  if [ "$free" -lt "$given" ]; then
+    amber "Card $number has ${free} GB free right now and the engine would take ${given} GB. If something else holds the rest, the engine will not start until it is freed, or until LLM_LOCAL_GPU_FRACTION in .env is made smaller."
+  fi
+}
+
+say_the_local_engine_is_set() {
+  local number uuid gb how given share room free where
+  IFS='|' read -r number uuid gb how given share room free <<LINE
+$1
+LINE
+  where="within $share of its memory"
+  if [ "$how" = "alone" ]; then where="to itself"; fi
+  green "The Local engine is on: $LOCAL_MODEL_NAME on card $number, $where."
+  echo "  The first start downloads the model ($MODEL_GB GB) and takes some minutes."
+  echo "  Then, on the Panel's Status page, press Test connection; when it answers"
+  echo "  'ready', turn the AI assistant on (Settings, AI assistant)."
+  echo "  If the office later moves to another engine, run on this server:"
+  echo "    ./transcribe engine"
+  echo "  It points the app at the other engine and stops this model, which frees"
+  echo "  card $number. To stop the model and use no engine at all:"
+  echo "    ./transcribe engine local off"
+}
+
+local_engine_holds_gb() {
+  # What the Local engine holds of its card, from the share in .env; nothing
+  # when either cannot be read.
+  local gb share
+  gb="$(card_memory_gb "$(env_value LLM_LOCAL_GPU_UUID)" || true)"
+  share="$(env_value LLM_LOCAL_GPU_FRACTION)"
+  if [ -z "$gb" ] || [ -z "$share" ]; then return 0; fi
+  awk -v gb="$gb" -v share="$share" 'BEGIN { printf "%d", gb * share + 0.5 }'
 }
 
 configure_transcription() {
@@ -1206,70 +1471,58 @@ configure_transcription() {
 }
 
 ask_the_engine() {
-  # The AI assistant's engine, in every install (v1.92.0): the Local engine
-  # on the transcription card when it has room, a shared one on the LAN
-  # whether or not this server has a card, or none.
+  # The AI assistant's engine, in every install (v1.92.0; the question as
+  # ADR 0031 words it, v1.269.0): does this office run the app on its own?
+  # local is the office's own model on a card here, sized to the card;
+  # shared is an engine the office already runs; none leaves the assistant
+  # off. One engine or the other, never both.
   echo
-  echo "The AI assistant (summaries, chat, proposed events, the memo, vision)"
-  echo "needs a language-model engine. An office that already runs one on the"
-  echo "LAN points the app at it (shared), and that needs no card here. This"
-  echo "server can run a small one itself (local), beside transcription on the"
-  echo "same card, when the card has about $ENGINE_GB GB more to give. Or leave the"
-  echo "assistant off for now (none): everything else works, and"
-  echo "./transcribe add engine turns it on later."
-  local gpu="" gb="" room=no suggested=none choices="shared|none"
+  echo "Summaries, chat, translation to English and vision need a language-model"
+  echo "engine. Does this office run Gideon Transcribe on its own?"
+  echo
+  echo "  local   This server runs the assistant's model itself ($LOCAL_MODEL_NAME)."
+  echo "          Nothing else is needed. The model is downloaded once, $MODEL_GB GB."
+  echo "  shared  The office already runs an engine. The app is pointed at it,"
+  echo "          and no model is loaded on this server for the assistant."
+  echo "  none    No assistant for now. Transcription and cases work; summaries,"
+  echo "          chat and translation to English wait until there is an engine."
+  local suggested=none choices="shared|none" listing="" mine="" fast=no places=""
   if transcription_is_on; then
-    gpu="$(service_env_value WHISPERX_GPU_UUID)"
-    # Guarded (v1.137.0): under set -e an absent card ended the install here
-    # without a word (the ledger's v0.3.141 line 2).
-    gb="$(card_memory_gb "$gpu" || true)"
-    if [ -n "$gb" ] && [ $((gb - TRANSCRIPTION_GB - DIARIZER_GB)) -ge "$ENGINE_GB" ]; then
-      room=yes
+    # Guarded (v1.137.0, kept in v1.269.0): under set -e a card that cannot
+    # be read ended the install here without a word (the ledger's v0.3.141
+    # line 2). Neither read can fail now; no card read means no place.
+    mine="$(service_env_value WHISPERX_GPU_UUID || true)"
+    if fast_lane_is_on; then fast=yes; fi
+    listing="$(the_cards || true)"
+    echo
+    echo "The cards on this server:"
+    printf '%s\n' "$listing" | say_the_cards "$mine"
+    places="$(printf '%s\n' "$listing" | local_engine_places "$mine" "$fast")"
+    echo
+    if [ -n "$places" ]; then
       suggested=local
-      echo "  The card has ${gb} GB: room for the Local engine beside transcription."
-    elif [ -n "$gb" ]; then
-      echo "  The card has ${gb} GB: not enough for the Local engine beside transcription"
-      echo "  ($((TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB)) GB in all); a shared engine still opens the assistant."
+      choices="local|shared|none"
+      say_the_sum "$(printf '%s\n' "$places" | the_place_proposed)"
+      echo '  Room for "local": yes.'
+    else
+      echo '  Room for "local": no.'
+      say_what_the_model_needs
     fi
-    choices="local|shared|none"
   else
-    echo "  This server has no card for transcription, so the Local engine is not on"
-    echo "  offer; a shared engine on the LAN opens the assistant without one."
+    echo
+    echo '  This server has no card for transcription, so "local" is not on offer;'
+    echo "  an engine the office runs elsewhere opens the assistant without one."
   fi
   case "$(ask_choice "The engine" "$suggested" "$choices")" in
     local)
-      if [ "$room" != "yes" ]; then
-        amber "The card is short of room for the Local engine; it may still run with a smaller share. Continuing."
-      fi
-      configure_the_local_engine "$gpu" "$gb"
+      # A plan that cannot be made has said why; the install goes on
+      # without an engine rather than end here.
+      plan_the_local_engine shown \
+        || echo "  No engine for now. The AI assistant is off; ./transcribe add engine later."
       ;;
     shared) cmd_engine || true ;;
     *) echo "  No engine. The AI assistant is off; ./transcribe add engine later." ;;
   esac
-}
-
-configure_the_local_engine() {
-  # The env-and-token half of `engine local on`, for the install: nothing is
-  # started here, and the panel's defaults already point at the Local engine.
-  local gpu="$1" gb="${2:-}" share model
-  share="$(engine_share_for "${gb:-0}")"
-  model="$( [ -n "$(env_value LLM_LOCAL_MODEL)" ] && env_value LLM_LOCAL_MODEL || echo "$LOCAL_MODEL_DEFAULT")"
-  set_env LLM_LOCAL_GPU_UUID "$gpu"
-  set_env LLM_LOCAL_MODEL "$model"
-  set_env LLM_LOCAL_GPU_FRACTION "$share"
-  set_env LLM_NETWORK "transcribe-llm"
-  profile_add llm
-  if grep -q '^COMPOSE_FILE=' "$ENV_FILE"; then
-    sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' "$ENV_FILE"
-  fi
-  if ! secret_present "$SECRETS/llm_api_token"; then
-    write_secret "$SECRETS/llm_api_token" "$(openssl rand -hex 32)"
-    own_the_secrets
-  fi
-  green "The Local engine is on: $model within $share of the card; it starts with the stack."
-  echo "  The first start downloads the model (about 8 GB) and takes some minutes."
-  echo "  Then, on the Panel's Status page, press Test connection; when it answers"
-  echo "  'ready', turn the AI assistant toggle on (Settings, AI assistant)."
 }
 
 # The certificate (v1.83.0): the office's own, or a self-signed one for now.
@@ -1389,7 +1642,7 @@ cmd_add() {
         choices="shared"
         suggested=shared
       fi
-      case "$(ask_choice "The engine: local (a small model on this server's card) or shared (an engine on the LAN)" "$suggested" "$choices")" in
+      case "$(ask_choice "The engine: local (the office's own model on this server's card) or shared (an engine the office already runs)" "$suggested" "$choices")" in
         shared) cmd_engine && compose up -d ;;
         *) cmd_engine_local_on ;;
       esac
@@ -2051,7 +2304,7 @@ screen_value() {
       if [ "$cards" = "1" ] && [ "$(card_usual_answer)" = "yes" ] && [ -n "$gb" ] && [ $((gb - TRANSCRIPTION_GB - DIARIZER_GB)) -ge "$ENGINE_GB" ]; then
         echo "the Local engine, on the same card"
       elif [ "$cards" -gt 1 ]; then
-        echo "the Local engine when the chosen card has room, else off"
+        echo "the Local engine when a card has room, else off"
       else
         echo "off, no engine  (./transcribe add engine)"
       fi
@@ -2130,7 +2383,7 @@ state_words() {
       else echo "not installed (./transcribe add transcription)"; fi
       ;;
     engine)
-      if local_engine_is_on; then echo "the Local engine; its first start downloads the model, about 8 GB"
+      if local_engine_is_on; then echo "the Local engine; its first start downloads the model, $MODEL_GB GB"
       elif shared_engine_is_on; then echo "a shared engine"
       else echo "off, no engine (./transcribe add engine)"; fi
       ;;
@@ -2562,14 +2815,22 @@ WORDS
 
 # The Local engine ----------------------------------------------------------------
 #
-# A vLLM this stack starts on its own, behind the `llm` Compose profile, serving a
-# small model under the name `local-engine`. For an office with no shared engine,
-# or one that wants the assistant without leaning on somebody else's. It shares
-# a card with WhisperX, so it is given a share of that card's memory and no
-# more; the default, 0.21 of a 96 GB card, is 20 GB for the default model and
-# its cache, which leaves WhisperX everything it needs.
+# A vLLM this stack starts on its own, behind the `llm` Compose profile, serving
+# its model under the name `local-engine`. For an office that runs the app on
+# its own, with no shared engine. From v1.269.0 the model is the full one
+# (ADR 0031), pinned at a revision, and the engine is sized to the card: beside
+# transcription it is given what transcription does not need, and on a card to
+# itself 0.92 of it. The small model the engine shipped with until then is
+# still served when .env names it (a developer's machine), at a share typed by
+# hand; 0.21 of a 96 GB card is the 20 GB it was given.
 
-LOCAL_MODEL_DEFAULT="Qwen/Qwen3.5-4B"
+LOCAL_MODEL_DEFAULT="Qwen/Qwen3.8-27B-FP8"
+LOCAL_MODEL_NAME="Qwen3.8-27B"
+LOCAL_MODEL_REVISION="c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
+# What the engine's container may take of the server's own memory while it
+# loads the model: an estimate until the load test, as the card figures are.
+LOCAL_HOST_MEMORY="40G"
+LOCAL_SMALL_MODEL="Qwen/Qwen3.5-4B"
 LOCAL_SHARE_DEFAULT="0.21"
 
 panel_set() {
@@ -2643,14 +2904,30 @@ least_busy_gpu() {
     | sort -t, -k2 -n | head -1 | cut -d, -f1 | tr -d ' '
 }
 
+the_model_to_propose() {
+  # What .env names, except the small model every .env named before
+  # v1.269.0: an office is offered the full one.
+  local named
+  named="$(env_value LLM_LOCAL_MODEL)"
+  if [ -z "$named" ] || [ "$named" = "$LOCAL_SMALL_MODEL" ]; then
+    echo "$LOCAL_MODEL_DEFAULT"
+  else
+    echo "$named"
+  fi
+}
+
 cmd_engine_local_on() {
-  cat <<'WORDS'
+  cat <<WORDS
 The Local engine
 ----------------
-A small language model this server runs itself for the AI assistant, beside
-WhisperX on the same card, within a share of that card's memory. The first
-start downloads the model's weights into the app data folder (about 8 GB for
-the default) and takes some minutes; after that it starts in about a minute.
+The office's own language model for the AI assistant ($LOCAL_MODEL_NAME), run on a
+card of this server: beside transcription on a card of 72 GB or more, or on a
+second card of 48 GB to itself. The first start downloads the model's weights
+into the app data folder ($MODEL_GB GB) and takes some minutes.
+
+While it runs it holds its share of the card whether or not anyone is asking.
+An office that later uses another engine stops it with one command, which
+this prints at the end.
 
 Nothing you type here leaves this server. Press Enter to keep what is shown in
 brackets.
@@ -2662,47 +2939,20 @@ WORDS
     red "nvidia-smi is not on this server, so no card can be named. Nothing was written."
     return 1
   fi
+  local mine=""
+  if transcription_is_on; then
+    mine="$(service_env_value WHISPERX_GPU_UUID)"
+  fi
   echo "The cards on this server:"
-  nvidia-smi --query-gpu=index,name,memory.total,memory.used,uuid --format=csv,noheader 2>/dev/null | sed 's/^/  /'
+  the_cards | say_the_cards "$mine"
   echo
 
-  local gpu model share
-  gpu="$(ask "The card the engine runs on, by UUID (the one WhisperX uses)" \
-    "$( [ -n "$(env_value LLM_LOCAL_GPU_UUID)" ] && [ "$(env_value LLM_LOCAL_GPU_UUID)" != "<GPU UUID>" ] && env_value LLM_LOCAL_GPU_UUID || least_busy_gpu)")"
-  if ! nvidia-smi -L 2>/dev/null | grep -q "$gpu"; then
-    red "No card on this server has the UUID '$gpu'. Nothing was written."
-    return 1
-  fi
-  model="$(ask "The model, as Hugging Face names it" "$( [ -n "$(env_value LLM_LOCAL_MODEL)" ] && env_value LLM_LOCAL_MODEL || echo "$LOCAL_MODEL_DEFAULT")")"
-  # The share that gives the engine its 20 GB on this card, unless the .env
-  # already holds one (v1.84.0).
-  local fitted
-  fitted="$(engine_share_for "$(card_memory_gb "$gpu")")"
-  share="$(ask "The share of the card's memory the engine may use (20 GB of this card is $fitted)" "$( [ -n "$(env_value LLM_LOCAL_GPU_FRACTION)" ] && env_value LLM_LOCAL_GPU_FRACTION || echo "$fitted")")"
-  case "$share" in
-    0.[0-9]*|0,[0-9]*) ;;
-    *) red "The share is a fraction between 0 and 1, like 0.21. Nothing was written."; return 1 ;;
-  esac
-
-  set_env LLM_LOCAL_GPU_UUID "$gpu"
-  set_env LLM_LOCAL_MODEL "$model"
-  set_env LLM_LOCAL_GPU_FRACTION "$share"
-  set_env LLM_NETWORK "transcribe-llm"
-  profile_add llm
-  # The Local engine lives on the project network, so the shared-engine file
-  # has nothing to add; commented rather than deleted, so the shape stays visible.
-  if grep -q '^COMPOSE_FILE=' "$ENV_FILE"; then
-    sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' "$ENV_FILE"
-  fi
-
-  # The engine refuses to start without a token, and the app presents the same
-  # one, so the file is filled with a random one when it is empty. A shared
-  # engine's token already there is kept: it is the same file, and the person
-  # switching back to the shared engine would not thank us for losing it.
-  if ! secret_present "$SECRETS/llm_api_token"; then
-    write_secret "$SECRETS/llm_api_token" "$(openssl rand -hex 32)"
-    own_the_secrets
-    green "A token for the Local engine was written to secrets/llm_api_token."
+  local model
+  model="$(ask "The model, as Hugging Face names it" "$(the_model_to_propose)")"
+  if [ "$model" = "$LOCAL_MODEL_DEFAULT" ]; then
+    plan_the_local_engine || return 1
+  else
+    name_another_model "$model" || return 1
   fi
 
   echo
@@ -2714,10 +2964,39 @@ WORDS
   panel_set engine_address "http://vllm:8000/v1"
   panel_set engine_model "local-engine"
   echo
-  green "The Local engine is on: $model on card $gpu, within $share of its memory."
   echo "  Watch it come up with:   ./transcribe logs vllm"
+}
+
+name_another_model() {
+  # A model other than the one the app is sized for (a developer's machine):
+  # the card by its UUID and the share by hand, as before v1.269.0.
+  local model="$1" gpu share number gb
+  gpu="$(ask "The card the engine runs on, by UUID" \
+    "$( [ -n "$(env_value LLM_LOCAL_GPU_UUID)" ] && [ "$(env_value LLM_LOCAL_GPU_UUID)" != "<GPU UUID>" ] && env_value LLM_LOCAL_GPU_UUID || least_busy_gpu)")"
+  if ! nvidia-smi -L 2>/dev/null | grep -q "$gpu"; then
+    red "No card on this server has the UUID '$gpu'. Nothing was written."
+    return 1
+  fi
+  share="$(ask "The share of the card's memory the engine may use" "$( [ -n "$(env_value LLM_LOCAL_GPU_FRACTION)" ] && env_value LLM_LOCAL_GPU_FRACTION || echo "$LOCAL_SHARE_DEFAULT")")"
+  case "$share" in
+    0.[0-9]*|0,[0-9]*) ;;
+    *) red "The share is a fraction between 0 and 1, like 0.21. Nothing was written."; return 1 ;;
+  esac
+  number="$(the_cards | awk -F', *' -v uuid="$gpu" '{ got = $4; gsub(/[ \r]/, "", got); if (got == uuid) print NR }')"
+  gb="$(card_memory_gb "$gpu" || true)"
+  set_env LLM_LOCAL_GPU_UUID "$gpu"
+  set_env LLM_LOCAL_MODEL "$model"
+  set_env LLM_LOCAL_REVISION "main"
+  set_env LLM_LOCAL_GPU_FRACTION "$share"
+  set_env LLM_LOCAL_HOST_MEMORY "16G"
+  set_env LLM_LOCAL_CARD "$number"
+  set_env LLM_LOCAL_CARD_GB "$gb"
+  set_env LLM_LOCAL_CARD_ALONE "$( [ "$gpu" = "$(service_env_value WHISPERX_GPU_UUID)" ] && echo no || echo yes)"
+  set_env BACKGROUND_AT_ONCE ""
+  turn_the_local_engine_profile_on
+  green "The Local engine is on: $model on card ${number:-$gpu}, within $share of its memory."
   echo "  Then, on the Panel's Status page, press Test connection. When it answers"
-  echo "  'ready', turn the AI assistant toggle on (Settings, AI assistant)."
+  echo "  'ready', turn the AI assistant on (Settings, AI assistant)."
   echo "  ./transcribe engine local off stops it and frees the card."
 }
 
@@ -2798,12 +3077,23 @@ ask_the_fast_lane() {
   local gb used suggested
   gb="$(card_memory_gb "$(service_env_value WHISPERX_GPU_UUID)")"
   used=$((TRANSCRIPTION_GB + DIARIZER_GB))
-  local_engine_is_on && used=$((used + ENGINE_GB))
+  # The Local engine, when it is on this card, holds what its share says
+  # (v1.269.0): it is sized to the card, no longer a fixed 20 GB.
+  local engine_holds=""
+  if local_engine_is_on && [ "$(env_value LLM_LOCAL_GPU_UUID)" = "$(service_env_value WHISPERX_GPU_UUID)" ]; then
+    engine_holds="$(local_engine_holds_gb)"
+    used=$((used + ${engine_holds:-$ENGINE_GB}))
+  fi
   suggested="$( fast_lane_is_on && echo yes || echo no)"
   if [ -n "$gb" ] && [ $((gb - used)) -ge "$FAST_LANE_GB" ]; then
     echo "  The card has ${gb} GB: room for the fast lane beside what is on it."
   elif [ -n "$gb" ]; then
     echo "  The card has ${gb} GB: not enough room for the fast lane beside what is on it."
+    if [ -n "$engine_holds" ]; then
+      echo "  The Local engine holds ${engine_holds} GB of it. On a card of 80 GB or more, turning"
+      echo "  the fast lane on and then running './transcribe engine local on' again shares"
+      echo "  the card three ways."
+    fi
     suggested=no
   fi
   if ask_yes_no "Turn on the fast lane?" "$suggested"; then

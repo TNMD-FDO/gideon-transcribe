@@ -62,6 +62,48 @@ same slot with vLLM's `--quantization fp8`; that is a value in `.env`, not a
 change to the app, and is not the default because no official FP8 weights
 exist and on-the-fly quantisation of a hybrid model was not tried here.
 
+## What changed on 2026-12-13 (ADR 0031, v1.269.0)
+
+The choice above answered a narrower question than an office on its own
+asks: what fits in 20 GB beside WhisperX on a card another project also
+uses. For an office that runs the app with nothing beside it, the Local
+engine's model is now the full one, `Qwen/Qwen3.8-27B-FP8`, and the engine
+is sized to the card instead of fitted into 20 GB. The small model stays
+available by naming it in `.env`.
+
+What was read on 2026-12-13, and from where:
+
+- The model: `Qwen/Qwen3.8-27B-FP8`, Apache 2.0, 31 GB of weights, its
+  main branch at commit `c3a462cc3d38cf351f3b26cbd763469eeb74ef81` (last
+  modified 2026-11-07), which is the revision the script pins.
+  https://huggingface.co/Qwen/Qwen3.8-27B-FP8 and
+  https://huggingface.co/api/models/Qwen/Qwen3.8-27B-FP8
+- The engine at the pinned version, v0.27.1. Scheduling:
+  `SchedulerPolicy = Literal["fcfs", "priority"]`, default `"fcfs"`; under
+  `priority` the lower value is handled earlier and arrival settles a tie.
+  The request field's description says a priority other than 0 "will
+  raise an error if the served model does not use priority scheduling";
+  no code that raises it was found in the files read, so whether a request
+  would have been refused is not known. `vllm serve` takes `--revision`
+  ("a branch name, a tag name, or a commit id").
+  https://docs.vllm.ai/en/v0.27.1/cli/serve.html
+- The engine's counters, from
+  `vllm/v1/metrics/loggers.py` at v0.27.1: `vllm:num_requests_running`,
+  `vllm:num_requests_waiting`, and `vllm:kv_cache_usage_perc`, whose own
+  description is "1 means 100 percent usage": a fraction, whatever the
+  name says.
+- Which paths the engine's token guards, from
+  `vllm/entrypoints/serve/utils/server_utils.py` at v0.27.1:
+  `GUARDED_PREFIX = ("/v1", "/v2", "/inference", "/cohere")`. The counters
+  page and the health page are outside those, so the app reads the
+  counters without the token, on the project's own network.
+
+What is arithmetic and not yet measured: 3 GB for the engine's own
+overhead; about 1.1 GB of working room for each hour of talk being read
+and about 8.3 GB for the longest reading (131,072 tokens); 40 GB of the
+server's own memory for the container while the model loads. The load
+test replaces each with a reading.
+
 ## Sources
 
 - https://huggingface.co/Qwen/Qwen3.8-27B-FP8 (27B, 262,144 native, Apache-2.0, vLLM launch)

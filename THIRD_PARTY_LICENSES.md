@@ -66,7 +66,8 @@ is ffmpeg, whose package versions each Release must record here (see note 1).
 | go-pmtiles (Protomaps' cutting tool) | BSD-3-Clause | never shipped: the upstream image `protomaps/go-pmtiles`, pinned by tag and digest in the `transcribe` script, pulled only when an Admin runs `./transcribe basemap fetch`, run once and no part of the running stack |
 | OpenStreetMap data (in the office's own basemap file) | ODbL 1.0 | never shipped: each office fetches its own with `./transcribe basemap fetch`, or cuts a region file and places it with `./transcribe basemap`; the Map tab shows "© OpenStreetMap contributors · Protomaps" |
 | vLLM | Apache-2.0 | the Local engine's upstream image, behind the `llm` Compose profile, off by default; pulled by digest only when an office turns the profile on |
-| Qwen3.5-4B weights (`Qwen/Qwen3.5-4B`) | Apache-2.0 | the Local engine's default model, not gated; downloaded by the Local engine itself on its first start, never shipped in an image; an office that names another model in `LLM_LOCAL_MODEL` takes on that model's licence |
+| Qwen3.8-27B weights (`Qwen/Qwen3.8-27B-FP8`) | Apache-2.0 | the Local engine's model from v1.269.0 (ADR 0031), not gated; downloaded by the Local engine itself on its first start, never shipped in an image; an office that names another model in `LLM_LOCAL_MODEL` takes on that model's licence |
+| Qwen3.5-4B weights (`Qwen/Qwen3.5-4B`) | Apache-2.0 | the Local engine's model until v1.269.0, still served when an office's `.env` names it; not gated, downloaded the same way |
 | restic | BSD-2-Clause | the Backup chapter's upstream image; not yet shipped |
 | `nvidia/cuda` base image | NVIDIA Deep Learning Container Licence (proprietary) | the WhisperX service's base, the diarizer's and the recogniser's; see note 2 |
 | ffmpeg as Debian and Ubuntu build it, with its codec packages | GPL v2 or later | see note 1 |

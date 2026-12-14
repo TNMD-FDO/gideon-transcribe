@@ -59,6 +59,15 @@
     <div class="card">
       <h2>AI assistant</h2>
       <p id="assistant"></p>
+      {% comment %}
+        Which engine this office uses, what its own model holds of which
+        card, and the one server command that changes it (ADR 0031). Amber
+        when the office's own model is running and nothing uses it.
+      {% endcomment %}
+      <div id="engine-story" hidden>
+        <div id="engine-lines"></div>
+        <p class="small"><span id="engine-lead"></span> <code id="engine-command"></code> <span id="engine-after"></span></p>
+      </div>
       <p id="assistant-window" class="muted small"></p>
       <p id="assistant-test" class="muted small"></p>
       <button type="button" id="test-engine">Test connection</button>

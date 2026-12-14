@@ -17,6 +17,72 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.269.0, 2026-12-13
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+An office that runs Gideon Transcribe on its own, with no engine beside it,
+now gets the full model for the AI assistant: the same one the office that
+wrote the app uses. This is the second piece of ADR 0031. An office on a
+Shared engine sees two changes only: a new setting, and its background work
+giving way to its own people. No model is fetched by an upgrade: the Local
+engine is off unless an office turned it on, and an `.env` that names the
+small model keeps it.
+
+- **The Local engine's model is the full one.** `Qwen/Qwen3.8-27B-FP8`,
+  31 GB, pinned at a revision, in place of the small model that was put in
+  to test the plumbing. The small one is still served when `.env` names it.
+- **The install asks one plain question**: does this office run Gideon
+  Transcribe on its own? `local` runs the model on this server, `shared`
+  points the app at an engine the office already runs, `none` leaves the
+  assistant off. One engine or the other, never both.
+- **The model is sized to the card, and the install shows the sum first.**
+  Beside transcription the engine is given all the card has left: the
+  least card for everything is 72 GB, which leaves room for about twelve
+  one-hour recordings being read at once. A card too small is told so and
+  is offered `shared` or `none` only. The 48 GB card that held the small
+  model does not hold the full one beside transcription.
+- **A server with more than one card may give the model a card to itself.**
+  The install lists every card and what is on it. A second card of 48 GB or
+  more with nothing else on it can hold the model alone; the model is
+  never split across two. The install proposes the place with the most
+  room and the office may choose another. A card something else is using
+  is never offered.
+- **The Panel says which engine the office is on, and runs nothing.** The
+  Status page and the top of the AI assistant settings page say which
+  engine, what the office's own model holds of which card, and the one
+  server command that changes it. While the office's own engine is in use
+  the Status page also says how many answers are being written, how many
+  are waiting, and how full the engine's working room is. A model left
+  running while the Panel points at another engine is said in amber, with
+  the command that stops it.
+- **Engine address and Model name are greyed while the Local engine is
+  on.** Changing engines is `./transcribe engine` on the server, because
+  that is what also stops the model and frees the card.
+- **Somebody waiting goes ahead of background work.** The app now sends
+  its work in two lines. A chat answer, a summary asked for now and Test
+  connection go ahead of the night's summaries, translation to English,
+  comparisons and vision, both at the engine and for the assistant's next
+  free lane. A request already being answered is never interrupted.
+- **A new setting, Background work at once** (AI assistant page, 1 to 4).
+  How many pieces of background work the app sends its engine at the same
+  time. It starts at 4, which is what every installation did before; an
+  office that runs its own model starts at the number the install worked
+  out from its card. On the office's own engine a piece of background work
+  is also held back while the engine says its working room is nearly full.
+- **The guides.** The install guide's "The Local engine" is rewritten, the
+  admin guide gains "Changing engines" and "How many people can use the
+  assistant at once", and the picture of what each card opens is redrawn.
+
+Not yet done, and said plainly: every figure in gigabytes is arithmetic
+from the model's published size. No office has run the full model as its
+Local engine, and the load test that replaces the arithmetic with readings
+is the next piece. What the engine's container needs of the server's own
+memory (40 GB is written) is an estimate too.
+
 ## v1.268.6, 2026-12-13
 
 ```

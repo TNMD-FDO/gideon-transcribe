@@ -40,13 +40,29 @@ NOT_ANSWERING = "not answering"
 
 
 # The card budgets in GB (ADR 0015, docs/research/graphics-cards.md), the
-# same four numbers `./transcribe` fits by; a test keeps the two the same
+# same numbers `./transcribe` fits by; a test keeps the two the same
 # (v1.92.0). Every figure is an estimate until an office measures its card.
 TRANSCRIPTION_GB = 20
 DIARIZER_GB = 4
-ENGINE_GB = 20
+# The Local engine (ADR 0031, v1.269.0): the model's weights on the card,
+# the engine's own overhead, and the least the engine is given in all; what
+# it is given beyond the first two is its working room.
+MODEL_GB = 31
+ENGINE_OVERHEAD_GB = 3
+ENGINE_GB = 48
 FAST_LANE_GB = 8
 LEAST_CARD_GB = 16
+
+
+def engine_gb_beside(gb: int, *, fast_lane_on: bool = False) -> int:
+    """What the Local engine is given beside transcription on a card of `gb`
+    gigabytes (the script's rule): everything transcription and the diarizer
+    do not need, less the fast lane's place on a card large enough to keep
+    one. Nought when that is under what the model needs."""
+    given = gb - TRANSCRIPTION_GB - DIARIZER_GB
+    if given - FAST_LANE_GB >= ENGINE_GB or fast_lane_on:
+        given -= FAST_LANE_GB
+    return given if given >= ENGINE_GB else 0
 
 
 def card_memory_gb() -> int | None:
@@ -88,7 +104,7 @@ def fitment(gb: int | None, *, engine_on_lan: bool = False) -> dict:
             ),
             "next": (
                 "A card of 24 GB adds transcription for recordings up to about two "
-                "hours, and one of 44 GB the AI assistant on the Local engine; an "
+                "hours, and one of 72 GB the AI assistant on the Local engine; an "
                 "engine on the LAN adds the assistant without a card."
             ),
             "engine_room": False,
@@ -115,10 +131,14 @@ def fitment(gb: int | None, *, engine_on_lan: bool = False) -> dict:
     used = TRANSCRIPTION_GB + DIARIZER_GB
     segments.append({"name": "Transcription", "gb": TRANSCRIPTION_GB, "kind": "t"})
     segments.append({"name": "Diarizer", "gb": DIARIZER_GB, "kind": "d"})
-    engine_room = gb - used >= ENGINE_GB
+    # The Local engine is sized to the card (v1.269.0): beside transcription
+    # it is given all that is left, less the fast lane's place when the card
+    # can keep one.
+    engine_given = engine_gb_beside(gb)
+    engine_room = engine_given > 0
     if engine_room and not engine_on_lan:
-        segments.append({"name": "Local engine", "gb": ENGINE_GB, "kind": "e"})
-        used += ENGINE_GB
+        segments.append({"name": "Local engine", "gb": engine_given, "kind": "e"})
+        used += engine_given
     fast_lane_room = gb - used >= FAST_LANE_GB
     if fast_lane_room:
         segments.append({"name": "Fast lane", "gb": FAST_LANE_GB, "kind": "f"})
@@ -151,7 +171,8 @@ def fitment(gb: int | None, *, engine_on_lan: bool = False) -> dict:
     if not engine_room and not engine_on_lan:
         steps.append(
             f"the Local engine needs {TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB} GB "
-            "in all, or an engine on the LAN needs no card"
+            f"in all or a second card of {ENGINE_GB} GB, or an engine on the LAN "
+            "needs no card"
         )
     if not fast_lane_room:
         steps.append(f"the fast lane needs {FAST_LANE_GB} GB more")
@@ -281,8 +302,9 @@ def listed() -> list[dict]:
                     "; the card has room for the Local engine"
                     if fit["engine_room"]
                     else f"; the Local engine needs a card of "
-                    f"{TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB} GB, and an engine "
-                    "the office runs on the LAN needs no card"
+                    f"{TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB} GB or a second "
+                    f"card of {ENGINE_GB} GB, and an engine the office runs on "
+                    "the LAN needs no card"
                 ),
             )
         )

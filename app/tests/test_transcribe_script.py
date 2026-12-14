@@ -103,33 +103,25 @@ def test_the_upgrade_hands_over_to_the_new_release():
 
 @needs_bash
 def test_the_card_fitting_rule(tmp_path):
-    """v1.84.0: the batch size by the card's memory, and the Local engine's
-    share that gives it 20 GB; the office's 96 GB card still yields 16 and
-    0.21, so its .env is untouched."""
-    source = text()
-    wanted = []
-    for name in ("fit_the_card", "engine_share_for"):
-        match = re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", source, re.M | re.S)
-        assert match, name
-        wanted.append(match.group(0))
-    probe = (
-        "set -euo pipefail\n"
-        + "\n".join(wanted)
-        + "\nfor gb in 8 16 23 24 31 32 48 96; do"
-        ' printf "%s:%s:%s\\n" "$gb"'
-        ' "$(fit_the_card $gb)" "$(engine_share_for $gb)"; done\n'
+    """v1.84.0: the batch size by the card's memory. The Local engine's
+    share was fitted here too until v1.269.0, as the share that gave it a
+    fixed 20 GB; it is now sized to the card, which the tests further down
+    check."""
+    probe = _sourced(["fit_the_card"]) + (
+        "\nfor gb in 8 16 23 24 31 32 48 96; do"
+        ' printf "%s:%s\\n" "$gb" "$(fit_the_card $gb)"; done\n'
     )
     done = subprocess.run([BASH, "-c", probe], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert done.stdout.split() == [
-        "8::0.90",
-        "16:4:0.90",
-        "23:4:0.87",
-        "24:8:0.83",
-        "31:8:0.65",
-        "32:16:0.62",
-        "48:16:0.42",
-        "96:16:0.21",
+        "8:",
+        "16:4",
+        "23:4",
+        "24:8",
+        "31:8",
+        "32:16",
+        "48:16",
+        "96:16",
     ]
 
 
@@ -165,6 +157,8 @@ def test_the_scripts_budgets_are_the_apps():
     for name, value in (
         ("TRANSCRIPTION_GB", pieces.TRANSCRIPTION_GB),
         ("DIARIZER_GB", pieces.DIARIZER_GB),
+        ("MODEL_GB", pieces.MODEL_GB),
+        ("ENGINE_OVERHEAD_GB", pieces.ENGINE_OVERHEAD_GB),
         ("ENGINE_GB", pieces.ENGINE_GB),
         ("FAST_LANE_GB", pieces.FAST_LANE_GB),
         ("LEAST_CARD_GB", pieces.LEAST_CARD_GB),
@@ -181,7 +175,8 @@ def _sourced(names: list[str], extra: str = "") -> str:
         wanted.append(match.group(0))
     budgets = "\n".join(
         re.findall(
-            r"^(?:TRANSCRIPTION|DIARIZER|ENGINE|FAST_LANE|LEAST_CARD)_GB=\d+$",
+            r"^(?:TRANSCRIPTION|DIARIZER|MODEL|ENGINE_OVERHEAD|ENGINE|FAST_LANE"
+            r"|LEAST_CARD)_GB=\d+$",
             source,
             re.M,
         )
@@ -217,7 +212,7 @@ def test_the_ladder_says_where_this_server_sits():
     """v1.92.0: the row for a server with no card, a small card, a card with
     room for the engine, and a card with room for everything."""
     probe = _sourced(["fit_the_card", "this_server_line", "print_the_ladder"]) + (
-        '\nfor gb in "" 12 24 48 96; do this_server_line "$gb"; echo ---; done'
+        '\nfor gb in "" 12 24 72 96; do this_server_line "$gb"; echo ---; done'
         "\nprint_the_ladder 24 | head -3\n"
     )
     done = subprocess.run([BASH, "-c", probe], capture_output=True, text=True)
@@ -231,11 +226,11 @@ def test_the_ladder_says_where_this_server_sits():
         in rows[2]
     )
     assert (
-        "The Local engine needs 44 GB in all" in rows[2]
+        "The Local engine needs 72 GB in all" in rows[2]
         and "No room for the fast lane" in rows[2]
     )
     assert (
-        "a 48 GB card. Transcription at batch size 16, the measured speed." in rows[3]
+        "a 72 GB card. Transcription at batch size 16, the measured speed." in rows[3]
     )
     assert (
         "Room for the Local engine" in rows[3]
@@ -674,13 +669,15 @@ def test_the_screen_says_what_is_proposed_for_the_server_it_is_on():
     assert "The fast lane" not in none
     assert "12  Mail              none" in none and "13  " not in none
 
-    one = screen("1", "48")
-    assert " 9  Transcription     on, with this server's card  (48 GB)" in one
+    one = screen("1", "72")
+    assert " 9  Transcription     on, with this server's card  (72 GB)" in one
     assert "10  The AI assistant  the Local engine, on the same card" in one
     assert "11  The fast lane     off" in one and "13  Mail" in one
 
-    # 24 GB carries transcription and not the engine beside it.
+    # 24 GB carries transcription and not the engine beside it, and nor
+    # does the 48 GB that held the small model (v1.269.0).
     assert "10  The AI assistant  off, no engine" in screen("1", "24")
+    assert "10  The AI assistant  off, no engine" in screen("1", "48")
 
     small = screen("1", "12")
     assert "not installed: the card has 12 GB, under the 16 GB it needs" in small
@@ -1398,3 +1395,351 @@ def test_the_panel_is_read_through_a_command_that_writes_nothing():
         source.index("cmd_engine() {") : source.index("cmd_engine_local_on() {")
     ]
     assert shared.index("stop_the_local_engine") < shared.index("say_the_card_is_free")
+
+
+# The Local engine sized to the card (v1.269.0, ADR 0031) ---------------------------
+
+# A card as the driver lists it: name, MiB in all, MiB in use, UUID.
+_C72 = "NVIDIA RTX PRO 5000 Blackwell, 73415, 300, GPU-aaa"
+_C96 = "NVIDIA RTX PRO 6000 Blackwell, 97887, 500, GPU-aaa"
+_C48 = "NVIDIA RTX A6000, 49140, 0, GPU-aaa"
+_SUMS = [
+    "local_engine_places",
+    "the_place_proposed",
+    "room_in_words",
+    "background_at_once_for",
+    "say_the_sum",
+    "say_the_cards",
+]
+
+
+def _run_file(probe: str, typed: str | None = None):
+    """A stand-in script run from a file rather than on the command line: a
+    long one, or one with a backslash before a quote, does not survive a
+    Windows command line whole."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as folder:
+        script = Path(folder) / "probe.sh"
+        script.write_text(probe, encoding="utf-8", newline="\n")
+        return subprocess.run(
+            [BASH, script.as_posix()],
+            input=typed,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+
+def _places(listing: str, fast: str = "no", then: str = "") -> list[str]:
+    probe = _sourced(_SUMS) + (
+        f"\nprintf '%s\\n' \"{listing}\" | local_engine_places GPU-aaa {fast}{then}\n"
+    )
+    done = _run_file(probe)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.split()
+
+
+@needs_bash
+def test_the_local_engine_is_sized_to_the_card():
+    """Beside transcription the engine is given what transcription and the
+    diarizer do not need; the least card for everything is 72 GB."""
+    # number|UUID|card GB|beside or alone|engine GB|share|working room|free now
+    assert _places(_C72) == ["1|GPU-aaa|72|beside|48|0.66|14|71"]
+    # The 48 GB card that held the small model does not hold the full one.
+    assert _places(_C48) == []
+    # A card large enough keeps the fast lane's 8 GB, on or not.
+    assert _places(_C96) == ["1|GPU-aaa|96|beside|64|0.66|30|95"]
+    assert _places(_C96, "yes") == ["1|GPU-aaa|96|beside|64|0.66|30|95"]
+    # On the least card the fast lane and the model do not both fit.
+    assert _places(_C72, "yes") == []
+
+
+@needs_bash
+def test_a_second_card_may_hold_the_model_to_itself():
+    """The model is never split across cards; a card that is not the
+    transcription card holds it alone, at 0.92, when nothing else is on it."""
+    free72 = "NVIDIA RTX PRO 5000 Blackwell, 73415, 3, GPU-bbb"
+    both = _places(f"{_C96}\n{free72}")
+    assert both == [
+        "1|GPU-aaa|96|beside|64|0.66|30|95",
+        "2|GPU-bbb|72|alone|66|0.92|32|72",
+    ]
+    # Proposed: the place with the most working room.
+    assert _places(f"{_C96}\n{free72}", then=" | the_place_proposed") == [both[1]]
+    # A second card of 48 GB holds it alone, with less room than beside
+    # transcription on a 96 GB card, so the larger room is proposed.
+    free48 = "NVIDIA RTX A6000, 49140, 0, GPU-bbb"
+    assert _places(f"{_C96}\n{free48}") == [
+        both[0],
+        "2|GPU-bbb|48|alone|44|0.92|10|48",
+    ]
+    assert _places(f"{_C96}\n{free48}", then=" | the_place_proposed") == [both[0]]
+    # With a 72 GB transcription card and a 48 GB second card, both fit.
+    assert len(_places(f"{_C72}\n{free48}")) == 2
+    # A card somebody else is using is not ours to take, whatever its size.
+    busy = "NVIDIA RTX PRO 6000 Blackwell, 97887, 92000, GPU-zzz"
+    assert _places(f"{busy}\n{_C96}") == ["2|GPU-aaa|96|beside|64|0.66|30|95"]
+    # Too small for the model alone.
+    assert _places("NVIDIA RTX 5090, 32607, 0, GPU-bbb") == []
+
+
+@needs_bash
+def test_the_scripts_sum_is_the_apps():
+    """The same card, the same answer, in the script and on the Panel."""
+    from core import local_engine
+
+    listing = "\\n".join(f"X, {gb * 1024}, 0, GPU-aaa" for gb in range(40, 131))
+    probe = _sourced(_SUMS) + (
+        f"\nprintf '{listing}\\n' | local_engine_places GPU-aaa no | cut -d'|' -f3,5\n"
+        f"printf '{listing}\\n' | local_engine_places GPU-aaa yes | cut -d'|' -f3,5\n"
+        'for room in 6 10 14 30 32 54; do echo "$room=$(room_in_words $room)'
+        '=$(background_at_once_for $room)"; done\n'
+    )
+    done = _run_file(probe)
+    assert done.returncode == 0, done.stderr
+    lines = done.stdout.splitlines()
+    sums = [one for one in lines if "|" in one]
+    wanted = [
+        f"{gb}|{pieces.engine_gb_beside(gb, fast_lane_on=fast)}"
+        for fast in (False, True)
+        for gb in range(40, 131)
+        if pieces.engine_gb_beside(gb, fast_lane_on=fast)
+    ]
+    assert sums == wanted and len(wanted) > 100
+    words = [one.split("=") for one in lines if "=" in one]
+    assert [(int(room), said) for room, said, _ in words] == [
+        (room, local_engine.room_in_words(room)) for room in (6, 10, 14, 30, 32, 54)
+    ]
+    # Background work at once: one for each whole six-hour reading the
+    # working room holds, two at least and four at most.
+    assert [int(at_once) for _, _, at_once in words] == [2, 2, 2, 3, 3, 4]
+
+
+@needs_bash
+def test_the_install_shows_the_sum_before_it_asks():
+    probe = _sourced(_SUMS) + (
+        '\nsay_the_sum "1|GPU-aaa|72|beside|48|0.66|14|71"; echo ---\n'
+        'say_the_sum "1|GPU-aaa|96|beside|64|0.66|30|95"; echo ---\n'
+        'say_the_sum "2|GPU-bbb|72|alone|66|0.92|32|72"; echo ---\n'
+        f'printf \'%s\\n\' "{_C96}" "NVIDIA RTX A6000, 49140, 0, GPU-bbb"'
+        ' "NVIDIA RTX PRO 6000 Blackwell, 97887, 92000, GPU-zzz"'
+        " | say_the_cards GPU-aaa\n"
+    )
+    done = _run_file(probe)
+    assert done.returncode == 0, done.stderr
+    one, big, alone, cards = (
+        [" ".join(line.split()) for line in part.strip().splitlines()]
+        for part in done.stdout.split("---\n")
+    )
+    assert one == [
+        "How card 1 would be shared:",
+        "Transcription and speakers 24 GB",
+        "The assistant's model 31 GB",
+        "The engine's own overhead 3 GB",
+        "The assistant's working room 14 GB",
+        "about 12 one-hour recordings being read at once, or one of six hours",
+    ]
+    # 24 + 31 + 3 + 14 is the whole 72 GB card: nothing is left over.
+    assert big[-1] == "The fast lane, on or kept free 8 GB"
+    assert "The assistant's working room 30 GB" in big
+    assert alone[0] == "Card 2, to itself:" and alone[-1] == (
+        "Transcription keeps its own card."
+    )
+    assert "Transcription and speakers 24 GB" not in alone
+    assert cards == [
+        "1 NVIDIA RTX PRO 6000 Blackwell 96 GB transcription",
+        "2 NVIDIA RTX A6000 48 GB free",
+        "3 NVIDIA RTX PRO 6000 Blackwell 96 GB 90 GB in use now",
+    ]
+
+
+_ENGINE_QUESTION = _SUMS + [
+    "ask",
+    "ask_choice",
+    "say_what_the_model_needs",
+    "ask_the_engine",
+]
+_ENGINE_STANDS_IN = """
+LOCAL_MODEL_NAME="Qwen3.8-27B"
+transcription_is_on() { true; }
+fast_lane_is_on() { false; }
+service_env_value() { echo GPU-aaa; }
+the_cards() { printf '%s\\n' "$CARDS"; }
+plan_the_local_engine() { echo "PLANNED $*"; }
+cmd_engine() { echo "SHARED"; }
+"""
+
+
+def _engine_question(cards: str, typed: str):
+    probe = (
+        _sourced(_ENGINE_QUESTION, _ENGINE_STANDS_IN + f'CARDS="{cards}"\n')
+        + "\nask_the_engine\n"
+    )
+    return _run_file(probe, typed)
+
+
+@needs_bash
+def test_the_install_asks_whether_the_office_runs_on_its_own():
+    """One plain question: local, shared or none (ADR 0031)."""
+    done = _engine_question(_C72, "\n")
+    assert done.returncode == 0, done.stderr
+    out = done.stdout
+    assert "Does this office run Gideon Transcribe on its own?" in out
+    for word in ("  local   ", "  shared  ", "  none    "):
+        assert word in out, word
+    assert "The model is downloaded once, 31 GB." in out
+    assert "  1  NVIDIA RTX PRO 5000 Blackwell  72 GB  transcription" in out
+    assert "How card 1 would be shared:" in out
+    assert 'Room for "local": yes.' in out
+    # Enter takes what is proposed, and the sum was already shown.
+    assert "PLANNED shown" in out
+    assert "The engine (local/shared/none)" in done.stderr
+    # The office that already runs an engine says so.
+    assert "SHARED" in _engine_question(_C72, "shared\n").stdout
+
+
+@needs_bash
+def test_a_card_too_small_is_told_so_and_is_not_offered_local():
+    done = _engine_question(_C48, "local\n\n")
+    assert done.returncode == 0, done.stderr
+    assert 'Room for "local": no.' in done.stdout
+    assert "The model needs a card of 72 GB beside transcription" in done.stdout
+    assert "48 GB to itself" in done.stdout
+    assert "PLANNED" not in done.stdout
+    assert "The engine (shared/none)" in done.stderr
+    assert "Please answer one of: shared none" in done.stderr
+    assert "No engine. The AI assistant is off" in done.stdout
+
+
+@needs_bash
+def test_a_card_that_cannot_be_read_does_not_end_the_install():
+    """The ledger's v0.3.141 line 2, kept through the new question: under
+    set -e a read that fails must not end the install without a word."""
+    cannot_read = _ENGINE_STANDS_IN.replace(
+        "the_cards() { printf '%s\\n' \"$CARDS\"; }", "the_cards() { return 9; }"
+    ).replace(
+        "service_env_value() { echo GPU-aaa; }", "service_env_value() { return 9; }"
+    )
+    assert "return 9" in cannot_read and cannot_read.count("return 9") == 2
+    probe = _sourced(_ENGINE_QUESTION, cannot_read) + "\nask_the_engine\necho WENT-ON\n"
+    done = _run_file(probe, "\n")
+    assert done.returncode == 0, done.stderr
+    assert 'Room for "local": no.' in done.stdout
+    assert "The engine (shared/none)" in done.stderr
+    assert "WENT-ON" in done.stdout
+    # And a plan that cannot be made, after "local" was offered and taken,
+    # says so and lets the install go on.
+    no_plan = _ENGINE_STANDS_IN.replace(
+        'plan_the_local_engine() { echo "PLANNED $*"; }',
+        "plan_the_local_engine() { echo CANNOT; return 1; }",
+    )
+    assert "CANNOT" in no_plan
+    probe = (
+        _sourced(_ENGINE_QUESTION, no_plan + f'CARDS="{_C72}"\n')
+        + "\nask_the_engine\necho WENT-ON\n"
+    )
+    done = _run_file(probe, "local\n")
+    assert done.returncode == 0, done.stderr
+    assert "CANNOT" in done.stdout and "No engine for now." in done.stdout
+    assert "WENT-ON" in done.stdout
+
+
+@needs_bash
+def test_with_two_places_the_person_picks_the_card_by_its_number():
+    two = "1|GPU-aaa|96|beside|64|0.66|30|95\n2|GPU-bbb|72|alone|66|0.92|32|72"
+    probe = _sourced(_SUMS + ["ask", "choose_the_place"]) + (
+        f'\nPLACES="{two}"\nprintf "%s" "$(choose_the_place "$PLACES")"\n'
+    )
+    done = _run_file(probe, "9\n1\n")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == "1|GPU-aaa|96|beside|64|0.66|30|95"
+    assert "can have a card to itself" in done.stderr
+    assert "Card 2, to itself:" in done.stderr
+    assert "How card 1 would be shared:" in done.stderr
+    assert "[2]" in done.stderr and "Please answer one of: 1 2" in done.stderr
+    # Taken as proposed, nobody is asked and nothing is said.
+    quiet = _run_file(probe.replace("\nPLACES=", "\nTAKE_DEFAULTS=1\nPLACES="), "")
+    assert quiet.returncode == 0, quiet.stderr
+    assert quiet.stdout == "2|GPU-bbb|72|alone|66|0.92|32|72" and quiet.stderr == ""
+
+
+@needs_bash
+def test_the_plan_is_written_where_compose_and_the_panel_read_it(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text(
+        "LLM_LOCAL_MODEL=Qwen/Qwen3.5-4B\nLLM_LOCAL_GPU_FRACTION=0.21\n",
+        encoding="utf-8",
+    )
+    stands_in = (
+        f'ENV_FILE="{env.as_posix()}"\n'
+        'LOCAL_MODEL_DEFAULT="Qwen/Qwen3.8-27B-FP8"\nLOCAL_SMALL_MODEL="Qwen/Qwen3.5-4B"\n'
+        'LOCAL_MODEL_REVISION="abc123"\nLOCAL_HOST_MEMORY="40G"\n'
+        "turn_the_local_engine_profile_on() { echo PROFILE; }\n"
+        "card_memory_gb() { echo 72; }\n"
+    )
+    probe = _sourced(
+        _SUMS
+        + [
+            "env_value",
+            "set_env",
+            "the_model_to_propose",
+            "write_the_local_engine",
+            "local_engine_holds_gb",
+        ],
+        stands_in,
+    ) + (
+        # The small model every .env named before is not what is proposed.
+        '\necho "proposed=$(the_model_to_propose)"\n'
+        'write_the_local_engine "2|GPU-bbb|72|alone|66|0.92|32|72"\n'
+        'echo "proposed=$(the_model_to_propose)"\n'
+        'write_the_local_engine "1|GPU-aaa|72|beside|48|0.66|14|71"\n'
+        'echo "holds=$(local_engine_holds_gb)"\n'
+        "set_env LLM_LOCAL_MODEL some/other-model\n"
+        'echo "proposed=$(the_model_to_propose)"\n'
+    )
+    done = _run_file(probe)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == [
+        "proposed=Qwen/Qwen3.8-27B-FP8",
+        "PROFILE",
+        "proposed=Qwen/Qwen3.8-27B-FP8",
+        "PROFILE",
+        "holds=48",
+        "proposed=some/other-model",
+    ]
+    written = dict(
+        line.split("=", 1) for line in env.read_text(encoding="utf-8").splitlines()
+    )
+    assert written == {
+        "LLM_LOCAL_MODEL": "some/other-model",
+        "LLM_LOCAL_GPU_FRACTION": "0.66",
+        "LLM_LOCAL_GPU_UUID": "GPU-aaa",
+        "LLM_LOCAL_REVISION": "abc123",
+        "LLM_LOCAL_HOST_MEMORY": "40G",
+        "LLM_LOCAL_CARD": "1",
+        "LLM_LOCAL_CARD_GB": "72",
+        "LLM_LOCAL_CARD_ALONE": "no",
+        "BACKGROUND_AT_ONCE": "2",
+    }
+
+
+def test_the_install_and_the_command_share_one_plan():
+    """`engine local on` and the install size the model by the same code,
+    and the engine's closing words carry the command that stops it."""
+    source = text()
+    on = source[source.index("cmd_engine_local_on() {") :]
+    on = on[: on.index("\n}\n")]
+    assert "plan_the_local_engine || return 1" in on
+    assert 'panel_set engine_address "http://vllm:8000/v1"' in on
+    asked = source[source.index("ask_the_engine() {") :]
+    asked = asked[: asked.index("\n}\n")]
+    assert "plan_the_local_engine shown \\\n" in asked
+    said = source[source.index("say_the_local_engine_is_set() {") :]
+    said = said[: said.index("\n}\n")]
+    assert "./transcribe engine local off" in said and './transcribe engine"' in said
+    assert "The first start downloads the model ($MODEL_GB GB)" in said
+    # The fast lane's room counts what the engine really holds.
+    lane = source[source.index("ask_the_fast_lane() {") :]
+    lane = lane[: lane.index("\n}\n")]
+    assert "local_engine_holds_gb" in lane

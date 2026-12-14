@@ -48,6 +48,26 @@
     </p>
   {% endif %}
 
+  {% if engine_story %}
+    <div class="arow" id="row-engine">
+      <div class="lbl">
+        <b>Engine</b>
+        <div class="help">
+          Which engine the assistant talks to. It is chosen on the server,
+          because this page cannot start or stop a model.
+        </div>
+      </div>
+      <div>
+        <span class="pill{% if engine_story.tone == "amber" %} warn{% else %} ok{% endif %}">{{ engine_story.short.name }}</span>
+        <span class="muted small">{{ engine_story.short.says }}</span>
+        {% if engine_story.short.room %}<div class="engine-says">{{ engine_story.short.room }}</div>{% endif %}
+        <div class="engine-says">
+          {{ engine_story.lead }} <code>{{ engine_story.command }}</code>{% if engine_story.after %} {{ engine_story.after }}{% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
   {% if token %}
     <div class="arow">
       <div class="lbl">
