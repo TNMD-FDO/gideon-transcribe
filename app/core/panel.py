@@ -252,7 +252,7 @@ FIXED_RULES = [
     "Three uploads at once per browser; leaving the Upload page abandons them.",
     "The Two-channel call detection thresholds.",
     "Export layouts, file names, and formats, and the Clip caption style.",
-    "The WhisperX service's own settings, in its environment file: batch size, "
+    "The transcription service's own settings, in its environment file: batch size, "
     "voice activity, limits, timeouts, alignment languages, the model cache.",
     "The audit log's field set and the list of what is never logged.",
     "Five sign-in failures, then a fifteen-minute wait.",

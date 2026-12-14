@@ -17,6 +17,59 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.274.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The first change from a review of the Admin Panel: the Status page's card
+for the transcription service says what an Admin needs to know, in the
+order they need it.
+
+- **The card is headed "Transcription service", not "WhisperX service".**
+  Since v1.270.0 Whisper writes only a recording made in the app; the old
+  heading said otherwise. A line under the heading says what the service
+  does. The program itself, its folder, its containers and its commands
+  keep their names: `./transcribe logs whisperx` is still the command.
+- **The page now says whether Qwen3-ASR is answering.** Qwen3-ASR writes
+  the words of every upload, and until now nothing on the Status page said
+  whether it was up. The card's first three rows are the three of the box
+  on Transcription defaults: **Uploads** (Qwen3-ASR), **Recordings made in
+  the app** (the Whisper model, and whether it writes them here or on the
+  Fast lane) and **Speakers** (Nemotron), each with a green "answering" or a
+  red "not answering".
+- **A model that is not answering says what that means and how to look.**
+  For example: "not answering Qwen3-ASR. Uploads wait for it, and fail
+  after half an hour. To see why, on the server: `./transcribe logs
+  recogniser`".
+- **The other rows in plainer words.** "In line: 2 job(s), 41 audio
+  minutes" reads "Waiting: 2 in the line, 41 minutes of sound"; "Running
+  now: transcribe, transcribing" reads "Working on now: one recording,
+  transcribing"; "VRAM" reads "Card memory". The version, how long the
+  service has run, the card's name, the Whisper model it holds, the
+  measured speed and which programs may use it are still there, folded
+  under **More about the service**.
+- **The Fast lane card uses the same words**, and says that it writes the
+  words with Whisper.
+- **The same name wherever an Admin reads it:** the Versions card, the
+  Installation page ("Transcription service", "Transcription service's
+  card", "Transcription service token"), the help under Longest Recording
+  and the list of fixed rules.
+
+Drawn first as
+`docs/spec/mockups/phase-1-status-page-transcription-service.html`. Two
+things differ from the drawing, because the drawing was wrong about the
+app: an upload waits half an hour for a stopped model before it fails (the
+drawing said it fails), and the line counts each side of a two-sided call
+(the drawing said "2 recordings"). The glossary's entry for the WhisperX
+service, the specification (Phase 1 chapter 14), the settings catalogue and
+the admin guide say the same.
+
+Also in this Release: a test of its own for the service's speakers pass
+over a whole recording (written after v1.273.0; no behaviour changes).
+
 ## v1.273.0, 2026-12-14
 
 ```

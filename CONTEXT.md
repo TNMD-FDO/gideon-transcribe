@@ -375,7 +375,7 @@ _Avoid_: queue page, progress page, upload status
 _Avoid_: dashboard, Workspace page, Recordings tab (it is My recordings)
 
 **WhisperX service**:
-The independent transcription engine that runs one job at a time for the whole office, consumed by the app and, later, by other Consumers.
+The independent transcription engine that runs one job at a time for the whole office, consumed by the app and, later, by other Consumers. On a page it reads "Transcription service" (v1.274.0): since ADR 0032 it receives every upload, keeps the line and hands the sound to Qwen3-ASR and Nemotron, and Whisper writes only a recording made in the app, so a page names the job and not a model. The program, its folder, its container and its API document keep the name WhisperX service.
 
 **Run**:
 One Side's pass through the WhisperX service. A Job has one Run per Side, and the app merges the Runs' Segments into the one Transcript by time.

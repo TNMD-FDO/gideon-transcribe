@@ -37,7 +37,7 @@ from core import (
     whisperx,
 )
 from core.cases import Case
-from core.jobs import Job, JobState
+from core.jobs import STEPS, Job, JobState
 from core.models import LoginSession, User
 from core.panel import admins_only, furniture
 from core.recordings import Recording
@@ -194,6 +194,14 @@ def status_lines(request: HttpRequest) -> JsonResponse:
             "service": _whisperx(),
             # The fast lane, when the office turned it on at install.
             "fast_lane": _fast_lane(),
+            # The Transcription service card (v1.274.0): the Whisper model a
+            # recording made in the app is written by, which is the Panel's
+            # setting and not the service's to say, and the plain words for
+            # the service's stages, as the Queue page reads them.
+            "live_model": settings_store.get("model"),
+            "steps": {
+                stage: words[:1].lower() + words[1:] for stage, words in STEPS.items()
+            },
             # The AI assistant's line: what llm-worker's last check found,
             # and the last Test connection. Read from the status row; this
             # container is not on the engine's network and never asks it.
@@ -1220,7 +1228,8 @@ def installation(request: HttpRequest) -> HttpResponse:
         ),
         ("Time zone", os.environ.get("TZ", "not set")),
         ("App data folder", str(django_settings.DATA_DIR)),
-        ("WhisperX service", os.environ.get("WHISPERX_URL", "not set")),
+        # The page word for the WhisperX service (v1.274.0; the glossary).
+        ("Transcription service", os.environ.get("WHISPERX_URL", "not set")),
         ("Engine network", os.environ.get("LLM_NETWORK", "not set")),
         (
             "Compose profiles",
@@ -1235,7 +1244,7 @@ def installation(request: HttpRequest) -> HttpResponse:
     # environment this container cannot see. The HuggingFace token is the
     # service's too, and this app has never had it.
     facts += [
-        ("WhisperX GPU", _the_services_gpu()),
+        ("Transcription service's card", _the_services_gpu()),
     ]
     # Where this server sits on the ladder (v1.92.0): from the card's memory
     # the install recorded, never asked of the card here.
@@ -1257,7 +1266,10 @@ def installation(request: HttpRequest) -> HttpResponse:
     secrets = [
         ("Django key", os.environ.get("DJANGO_SECRET_KEY_FILE", "")),
         ("Database password", os.environ.get("POSTGRES_PASSWORD_FILE", "")),
-        ("WhisperX Consumer token", os.environ.get("WHISPERX_TOKEN_FILE", "")),
+        (
+            "Transcription service token",
+            os.environ.get("WHISPERX_TOKEN_FILE", ""),
+        ),
         ("Engine token", os.environ.get("LLM_API_TOKEN_FILE", "")),
         ("Mail relay password", os.environ.get("SMTP_PASSWORD_FILE", "")),
     ]

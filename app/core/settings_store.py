@@ -1255,7 +1255,7 @@ def _rows() -> list[Definition]:
             unit="minutes",
             what_it_does=(
                 "Longer Recordings are refused when the file is inspected. "
-                "The WhisperX service refuses anything over eight hours "
+                "The transcription service refuses anything over eight hours "
                 "whatever this says."
             ),
             when_changed="The next upload.",

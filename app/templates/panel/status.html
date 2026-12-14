@@ -30,8 +30,24 @@
     </div>
 
     <div class="card">
-      <h2>WhisperX service</h2>
-      <dl id="service" class="kv"></dl>
+      {% comment %}
+        Named for what the program does (v1.274.0, the drawing
+        phase-1-status-page-transcription-service.html): since ADR 0032
+        Whisper writes only recordings made in the app. The first rows say
+        which model writes an upload, which a recording made in the app,
+        and which tells the voices apart, each with whether it answers; the
+        technical rows fold under More.
+      {% endcomment %}
+      <h2>Transcription service</h2>
+      <p class="muted small m0 mb8">
+        Receives every upload, keeps the line of waiting work, and hands the
+        sound to the models that write the words and tell the voices apart.
+      </p>
+      <dl id="service" class="kv kv-long"></dl>
+      <details class="more-facts" id="service-more-fold" hidden>
+        <summary>More about the service</summary>
+        <dl id="service-more" class="kv kv-long"></dl>
+      </details>
     </div>
 
     <div class="card">
@@ -39,7 +55,8 @@
       <p class="muted small m0 mb8">
         A second copy of the service for what must not wait behind a long
         job: a recording made in the app, and later the Interpreter. Turned
-        on at install or with <code>./transcribe fast-lane on</code>.
+        on at install or with <code>./transcribe fast-lane on</code>. It
+        writes the words with Whisper.
       </p>
       <dl id="fast-lane" class="kv"></dl>
     </div>

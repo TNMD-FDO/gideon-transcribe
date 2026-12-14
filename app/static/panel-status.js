@@ -28,6 +28,39 @@
     }).join("");
   }
 
+  // Rows whose values carry a mark (v1.274.0): the name is escaped here, and
+  // each value is HTML its writer has already escaped.
+  function marked(into, rows) {
+    document.getElementById(into).innerHTML = rows.map(function (row) {
+      return "<dt>" + escape(row[0]) + "</dt><dd>" + row[1] + "</dd>";
+    }).join("");
+  }
+  function mark(tone, word) { return "<span class='pill " + tone + "'>" + escape(word) + "</span>"; }
+  function aside(text) { return " <span class='muted small'>" + escape(text) + "</span>"; }
+
+  // A model in a container of its own (v1.274.0): answering, or what its
+  // silence costs and the one command that shows why. Uploads are held for
+  // half an hour before they fail (v1.163.1), and the row says so.
+  function model(name, answers, cost, container) {
+    if (answers) { return mark("ok", "answering") + " <b>" + escape(name) + "</b>"; }
+    return mark("danger", "not answering") + " <b>" + escape(name) + "</b>" +
+      aside(cost + " To see why, on the server:") + " <code>./transcribe logs " + escape(container) + "</code>";
+  }
+
+  // How much is waiting, in the Queue's own word: the line.
+  function waiting(line) {
+    if (line.length === undefined) { return "not reported"; }
+    if (!line.length) { return "nothing"; }
+    return line.length + " in the line" +
+      (line.audio_minutes === undefined ? "" : ", " + line.audio_minutes +
+        (Number(line.audio_minutes) === 1 ? " minute" : " minutes") + " of sound");
+  }
+
+  function memory(gpu) {
+    return (gpu.vram_used_gb === undefined || gpu.vram_used_gb === null) ? "nothing loaded" :
+      gpu.vram_used_gb + " GB used, " + gpu.vram_free_gb + " GB free";
+  }
+
   function draw(state) {
     // The Pieces card (v1.83.0): each piece with its state and, when it is
     // off or not installed, the one command IT runs on the server.
@@ -59,11 +92,21 @@
       }).join("") + "</dl>";
     }
 
+    // The Transcription service card (v1.274.0, the drawing
+    // phase-1-status-page-transcription-service.html). Its first three rows
+    // are the three of the box on Transcription defaults: who writes an
+    // upload, who writes a recording made in the app, who tells the voices
+    // apart (ADR 0032). The technical rows fold under More.
     var service = state.service;
+    var more = document.getElementById("service-more-fold");
+    var lane = state.fast_lane || {};
+    var steps = state.steps || {};
     if (!service.up && service.installed === false) {
       facts("service", [["Installed", "no: this server has no card yet; ./transcribe add transcription"]]);
+      if (more) { more.hidden = true; }
     } else if (!service.up) {
       facts("service", [["Reachable", "no: " + (service.says || "")]]);
+      if (more) { more.hidden = true; }
     } else {
       var gpu = service.gpu || {};
       var line = service.queue || {};
@@ -77,38 +120,59 @@
           one_decimal(one.without_diarization) + "x without";
       });
 
-      facts("service", [
-        ["Model loaded", loaded.model
+      var tokens = service.tokens || [];
+      // Whisper writes a recording made in the app: on the Fast lane when
+      // there is one, here when there is not. The model is the Panel's
+      // "Whisper model for live recordings".
+      var whisper = "<b>" + escape("Whisper " + (state.live_model || "")) + "</b>" + aside(
+        lane.configured
+          ? "on the Fast lane"
+          : (loaded.model && loaded.model === state.live_model
+            ? "loaded" : "loads at the first recording") + "; here while the Fast lane is off");
+
+      marked("service", [
+        // The recogniser's container (service 0.8.0): no row said whether it
+        // answered until v1.274.0, though it writes every upload.
+        ["Uploads", service.recognisers
+          ? model("Qwen3-ASR", service.recognisers["qwen3-asr"],
+            "Uploads wait for it, and fail after half an hour.", "recogniser")
+          : escape("not reported by this service version")],
+        ["Recordings made in the app", whisper],
+        // The one diarizer the app asks for (ADR 0032; v1.272.0). An older
+        // service (before 0.9.0, ADR 0033) also reports pyannote; the page
+        // does not say.
+        ["Speakers", service.diarizers
+          ? model("Nemotron", service.diarizers.nemotron,
+            "Uploads that ask for speakers wait for it, and fail after half an hour.", "diarizer")
+          : escape("not reported by this service version")],
+        ["Waiting", escape(waiting(line))],
+        // Whose job it is matters only when more than one program may use
+        // the service.
+        ["Working on now", escape(running
+          ? "one recording, " + (steps[running.stage] || running.stage || "working") +
+            (tokens.length > 1 && running.consumer ? " (for " + running.consumer + ")" : "")
+          : "nothing")],
+        // The service reports gigabytes (v1.93.0); nothing while no model is loaded.
+        ["Card memory", escape(memory(gpu))],
+        ["Last failure", escape(service.last_failure
+          ? service.last_failure.reason_class + " at " + whenWords(service.last_failure.time)
+          : "none")]
+      ]);
+      facts("service-more", [
+        ["Version", (versions.service || "not reported") + (versions.api ? ", api " + versions.api : "")],
+        ["Running for", service.uptime_seconds
+          ? Math.round(service.uptime_seconds / 3600) + " h" : "not reported"],
+        ["Graphics card", ((gpu.name || "") + " " + (gpu.uuid || "")).trim() || "not reported"],
+        ["Whisper model held", loaded.model
           ? loaded.model + " (" + String(loaded.revision).slice(0, 12) + ")"
           : "none"],
-        // The one diarizer the app asks for (ADR 0032; v1.272.0, the drawing
-        // phase-1-status-page-one-speaker-tool.html). An older service
-        // (before 0.9.0, ADR 0033) also reports pyannote; the page does not say.
-        ["Diarizer", service.diarizers
-          ? "Nemotron, " + (service.diarizers.nemotron ? "up" : "not answering")
-          : "not reported by this service version"],
-        ["GPU", (gpu.name || "") + " " + (gpu.uuid || "")],
-        // The service reports gigabytes (v1.93.0); nothing while no model is loaded.
-        ["VRAM", (gpu.vram_used_gb === undefined || gpu.vram_used_gb === null) ? "nothing loaded" :
-          gpu.vram_used_gb + " GB used, " + gpu.vram_free_gb + " GB free"],
-        ["In line", (line.length === undefined ? "?" : line.length) + " job(s), " +
-          (line.audio_minutes === undefined ? "?" : line.audio_minutes) +
-          " audio minutes"],
-        ["Running now", running
-          ? (running.consumer || "another consumer") + ", " + running.stage
-          : "nothing"],
         ["Measured speed", speeds.join("; ") || "not measured yet"],
-        ["Version", (versions.service || "") + ", api " + (versions.api || "")],
-        ["Uptime", service.uptime_seconds
-          ? Math.round(service.uptime_seconds / 3600) + " h" : ""],
-        ["Last failure", service.last_failure
-          ? service.last_failure.reason_class + " at " + whenWords(service.last_failure.time)
-          : "none"],
-        ["Consumers", (service.tokens || []).join(", ")]
+        ["Allowed to use it", tokens.join(", ") || "not reported"]
       ]);
+      if (more) { more.hidden = false; }
     }
 
-    var lane = state.fast_lane || {};
+    // The Fast lane's rows in the same words as the card beside it (v1.274.0).
     if (!lane.configured) {
       facts("fast-lane", [["Fast lane", "off (turn it on with ./transcribe fast-lane on)"]]);
     } else if (!lane.up) {
@@ -118,12 +182,13 @@
       var laneLine = lane.queue || {};
       var laneGpu = lane.gpu || {};
       facts("fast-lane", [
-        ["Model loaded", laneLoaded.model || "none"],
-        ["GPU", (laneGpu.name || "") + " " + (laneGpu.uuid || "")],
-        ["VRAM", (laneGpu.vram_used_gb === undefined || laneGpu.vram_used_gb === null) ? "nothing loaded" :
-          laneGpu.vram_used_gb + " GB used, " + laneGpu.vram_free_gb + " GB free"],
-        ["In line", (laneLine.length === undefined ? "?" : laneLine.length) + " job(s)"],
-        ["Running now", lane.current_job ? lane.current_job.stage : "nothing"]
+        ["Whisper model", laneLoaded.model ? laneLoaded.model + ", loaded" : "loads at the first recording"],
+        ["Waiting", waiting(laneLine)],
+        ["Working on now", lane.current_job
+          ? "one recording, " + (steps[lane.current_job.stage] || lane.current_job.stage || "working")
+          : "nothing"],
+        ["Card memory", memory(laneGpu)],
+        ["Graphics card", ((laneGpu.name || "") + " " + (laneGpu.uuid || "")).trim() || "not reported"]
       ]);
     }
 
@@ -255,7 +320,7 @@
     facts("versions", [
       ["Release", state.versions.release],
       ["Database migration", state.versions.migration],
-      ["WhisperX service", state.versions.service]
+      ["Transcription service", state.versions.service]
     ]);
   }
 
