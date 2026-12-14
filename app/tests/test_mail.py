@@ -468,11 +468,23 @@ def test_the_users_page_shows_the_column_and_the_filter(db, owner, client):
     owner.save()
     person("eve", "Eve Lin", "")
     signed_in(client, owner)
+    # From v1.276.0 the address is in a user's details, the line carries a
+    # "No email" mark, and the filter is a chip with its count.
     page = client.get(reverse("panel-users")).content.decode()
-    assert "<th>Email</th>" in page and "ana@example.org" in page
-    assert "No email address" in page
+    assert "<th>Email</th>" not in page and "ana@example.org" not in page
+    assert "No email address (1)</button>" in page
+    eve = page.split('data-user="eve"', 1)[1].split("</tr>", 1)[0]
+    ana = page.split('data-user="ana"', 1)[1].split("</tr>", 1)[0]
+    assert 'data-marks="all no-email' in eve and ">No email</span>" in eve
+    assert "no-email" not in ana and ">No email</span>" not in ana
+    hers = client.get(reverse("panel-user-details", args=["eve"])).content.decode()
+    assert '<span class="pill warn">No email address</span>' in hers
+    assert "Fixed in the directory, never here" in hers
+    mine = client.get(reverse("panel-user-details", args=["ana"])).content.decode()
+    assert 'value="ana@example.org"' in mine
+    # The old address of the filter still opens the page on that chip.
     only = client.get(reverse("panel-users") + "?no_email=1").content.decode()
-    assert "eve" in only and "ana@example.org" not in only
+    assert 'data-show="no-email"' in only and 'data-show="all"' in page
     assert mail.people_without_email() == 1
     # A Local admin's address is the one typed address.
     client.post(

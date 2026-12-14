@@ -17,6 +17,48 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.276.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Users page is a list, with one user's details opened when you press
+their line. From the same review of the Admin Panel. Nothing a button does
+has changed; where the buttons are has.
+
+- **One line per user.** Their name, with the sign-in name small beside it;
+  Admin or User; Active, Deactivated or Blocked; their space as a small bar
+  ("10.4 of 50 GB"); and their last sign-in. A user with no email address
+  has a small "No email" mark. With five people the old page was nearly
+  three laptop screens long, and Quota and Last sign-in were off its right
+  edge. Forty people now take a little over two, and every line fits.
+- **Finding someone.** A **Find a user** box narrows the list as you type.
+  Six chips above the list each show their count: Everyone, Admins, Blocked
+  or deactivated, No email address, Never signed in, and Near their quota
+  (80% or more of their space, where the bar turns amber). The headings
+  User, Space used and Last sign-in sort the list.
+- **Press a line to open that user's details.** On a laptop they float in
+  front on the right and the list does not move. On a wide monitor they sit
+  beside the list. Close, or the Escape key, shuts them.
+- **Everything the old row held is in the details**, under six headings:
+  About (email, role and where it comes from, last sign-in, unit), Space
+  (the bar, their Workspace and cases, the quota, Raise for a while), Look
+  (Open their Workspace, Activity, Access to their material), Account (Make
+  an Admin, End sessions, Block), Their cases (Give their cases to, Delete
+  data) and, for a Local admin, Local admin (password, email, delete).
+- **Each red button says beside it what it does**, for example "They cannot
+  sign in until an Admin lifts it." A button that cannot be used is greyed
+  with the reason beside it in words, where it had been in a tooltip.
+- **Create Local admin** is a button at the top right that opens its form
+  where the details open.
+- **An action answers where you pressed it.** After Set quota, Block or any
+  other, the page comes back with that user's details still open.
+- The counts read "Workspace: Busy: 4 recordings, 4.0 GB" and "Cases: 41
+  recordings, 9.0 GB", where the row read "4 in session" and "41 in cases".
+- The Admin guide's Users section is rewritten to match.
+
 ## v1.275.0, 2026-12-14
 
 ```

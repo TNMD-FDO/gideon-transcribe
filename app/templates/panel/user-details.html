@@ -1,0 +1,243 @@
+{% comment %}
+  One user's details, for the Users page's pane (v1.276.0, the drawing
+  phase-1-users-page-list-and-details.html). Every control the page had on
+  that user's row and under More, in six groups: About, Space, Look, Account,
+  Their cases and, for a Local admin, Local admin. Each red button has a few
+  words beside it saying what it does. Drawn into the page when it opens on
+  a user, and fetched alone by the page's script when a line is pressed.
+{% endcomment %}
+<div data-user-details="{{ d.user.username }}">
+  <div class="pane-head">
+    <div class="grow">
+      <h2 class="m0" tabindex="-1">{{ d.name }}</h2>
+      <div class="muted small">{{ d.user.username }} &middot; {% if d.user.is_admin %}Admin{% else %}User{% endif %} &middot; {{ d.status }}</div>
+    </div>
+    <a href="{% url 'panel-users' %}" class="btn small ghost" data-pane-close>Close</a>
+  </div>
+
+  <section class="pane-group">
+    <h3>About</h3>
+    <dl class="kv kv-long">
+      {% if not d.user.is_local %}
+        <dt>Email</dt>
+        <dd>{% if d.user.email %}{{ d.user.email }}{% else %}<span class="pill warn">No email address</span> <span class="muted small">Fixed in the directory, never here; the next sign-in or directory check brings it in.</span>{% endif %}</dd>
+      {% endif %}
+      {% if d.user.directory_address %}<dt>Directory address</dt><dd>{{ d.user.directory_address }}</dd>{% endif %}
+      <dt>Role</dt>
+      <dd>
+        {% if d.user.is_admin %}Admin
+          <span class="muted small">{% if d.admin_source == "Local" %}a Local admin, kept inside the app{% elif d.admin_source == "Manual" %}made an Admin here, by hand{% else %}held through the directory's Admin group{% endif %}</span>
+        {% else %}User{% endif %}
+      </dd>
+      <dt>Last sign-in</dt>
+      <dd>{% if d.user.last_sign_in %}{{ d.user.last_sign_in }}{% else %}Never signed in. <span class="muted small">They cannot be added to a case until they do.</span>{% endif %}</dd>
+      {% comment %}The unit's voice book (v1.146.0; the four line forms and the pin by hand in v1.147.0): the unit, what placed them (the Units line, or by hand), the folder chain, and the picker.{% endcomment %}
+      {% if units %}
+        <dt>Unit</dt>
+        <dd class="unit-line">
+          {% if d.user.unit %}<b>{{ d.user.unit }}</b>{% else %}none{% endif %}
+          {% if d.user.unit_pinned or d.user.is_local %}<span class="muted small">set by hand</span>{% elif d.user.unit_how %}<span class="muted small" title="The Units line that placed this account">by the line {{ d.user.unit_how }}</span>{% elif d.user.folder %}<span class="muted small">no line matched</span>{% else %}<span class="muted small">placed at their next sign-in</span>{% endif %}
+          {% if d.user.folder %}<div class="muted tiny mono" title="The account's folder chain in the directory">{{ d.user.folder }}</div>{% endif %}
+          <form method="post" action="{% url 'panel-user' d.user.username %}" class="row small unit-form">
+            {% csrf_token %}
+            <select name="unit" aria-label="Unit">
+              {% if not d.user.is_local %}<option value="directory"{% if not d.user.unit_pinned %} selected{% endif %}>Follow the directory</option>{% endif %}
+              <option value="none"{% if d.user.unit_pinned and not d.user.unit or d.user.is_local and not d.user.unit %} selected{% endif %}>No unit, by hand</option>
+              {% for one in units %}<option value="{{ one }}"{% if one == d.user.unit and d.user.unit_pinned or one == d.user.unit and d.user.is_local %} selected{% endif %}>{{ one }}, by hand</option>{% endfor %}
+            </select>
+            <button type="submit" name="action" value="unit" class="small ghost">Set unit</button>
+          </form>
+        </dd>
+      {% endif %}
+    </dl>
+  </section>
+
+  <section class="pane-group">
+    <h3>Space</h3>
+    <div class="space big{% if d.near %} near{% endif %}">
+      <span class="space-bar"><i style="width: {{ d.share }}%"></i>{% if d.usual_share != None %}<b style="left: {{ d.usual_share }}%" title="The usual figure they come back to"></b>{% endif %}</span>
+    </div>
+    <p class="m0 small"><b>{{ d.used_gb }} GB</b> of {{ d.limit_gb }} GB used{% if d.near %} <span class="pill warn">near their quota</span>{% endif %}</p>
+    <dl class="kv kv-long">
+      <dt>Workspace</dt>
+      <dd>{{ d.condition }}: {{ d.in_session }} recording{{ d.in_session|pluralize }}, {{ d.gigabytes }} GB</dd>
+      <dt>Cases</dt>
+      <dd>{{ d.in_cases }} recording{{ d.in_cases|pluralize }}, {{ d.cases_gigabytes }} GB</dd>
+      <dt>Quota</dt>
+      <dd>
+        {% comment %}
+          A form of its own (v1.110.0), so that pressing Enter in the box
+          sets a quota and nothing else.
+        {% endcomment %}
+        <form method="post" action="{% url 'panel-user' d.user.username %}" class="row small quota-form">
+          {% csrf_token %}
+          <input type="number" id="quota-{{ d.user.username }}" name="quota_gb"
+                 min="1" max="5000" aria-label="Quota in GB"
+                 value="{{ d.user.quota_gb|default_if_none:'' }}" placeholder="{{ d.quota }}">
+          <button type="submit" name="action" value="quota" class="small ghost">Set quota</button>
+        </form>
+      </dd>
+    </dl>
+    {% comment %}
+      A quota raised for a while (v1.155.0; the drawing
+      phase-5-hearing-window-and-temporary-quota.html, figure 2): the Raise
+      in force with its state, or the last one closed as one grey line; and
+      the form, folded. The bar above carries the line they come back to.
+    {% endcomment %}
+    {% with r=d.raise %}
+    {% if r %}
+      {% if r.state == "raised" %}
+        <div class="quota-raise">
+          <div><b>Raised to {{ r.raise.gigabytes }} GB until {{ r.ends }}</b> <span class="pill acc">{{ r.days_left }} day{{ r.days_left|pluralize }} left</span></div>
+          <div class="muted tiny">raised by {{ r.by }} on {{ r.raised_on }}{% if r.raise.note %} &middot; "{{ r.raise.note }}"{% endif %}</div>
+          <div class="muted tiny">{{ r.used_gb }} GB used &middot; the line on the bar is the {{ r.usual_gb }} GB they come back to</div>
+          <form method="post" action="{% url 'panel-user' d.user.username %}" class="row small">
+            {% csrf_token %}
+            <input type="hidden" name="raise_days" value="{{ raise_days }}">
+            <button type="submit" name="action" value="raise-end" class="tiny ghost">End now</button>
+            <button type="submit" name="action" value="raise-extend" class="tiny ghost">Another {{ raise_days }} days</button>
+          </form>
+        </div>
+      {% elif r.state == "winding" %}
+        <div class="quota-raise winding">
+          <div><b>Was raised to {{ r.raise.gigabytes }} GB; ran out on {{ r.ends }}</b> <span class="pill warn">coming back down</span></div>
+          <div class="muted tiny">{{ r.used_gb }} GB still stored against {{ r.usual_gb }} GB: nothing new fits until it is under {{ r.usual_gb }} GB. Cases unused for {{ retention_days }} days go on their own under the Retention policy, or they delete.</div>
+          <form method="post" action="{% url 'panel-user' d.user.username %}" class="row small">
+            {% csrf_token %}
+            <input type="hidden" name="raise_days" value="{{ raise_days }}">
+            <button type="submit" name="action" value="raise-extend" class="tiny ghost">Another {{ raise_days }} days</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="quota-raise closed muted tiny">Raised to {{ r.raise.gigabytes }} GB from {{ r.raised_on }}, back to {{ r.usual_gb }} GB on {{ r.closed_on }}</div>
+      {% endif %}
+    {% endif %}
+    {% if not r or r.state == "closed" %}
+      <details class="quota-raise-form">
+        <summary class="tiny">Raise for a while...</summary>
+        <form method="post" action="{% url 'panel-user' d.user.username %}" class="form small">
+          {% csrf_token %}
+          <label>Raise to <input type="number" name="raise_gb" min="1" max="5000" placeholder="100" aria-label="Raised quota in GB"> GB</label>
+          <label>for <input type="number" name="raise_days" min="1" max="365" value="{{ raise_days }}" aria-label="Days"> days</label>
+          <label>because <input type="text" name="raise_note" maxlength="200" placeholder="a note for the audit row" aria-label="Why"></label>
+          <button type="submit" name="action" value="raise" class="tiny primary">Raise for a while</button>
+        </form>
+      </details>
+    {% endif %}
+    {% endwith %}
+  </section>
+
+  <section class="pane-group">
+    <h3>Look</h3>
+    <div class="row gap8 wraps">
+      <a href="{% url 'panel-workspace' d.user.username %}" class="btn small">Open their Workspace</a>
+      <a href="{% url 'panel-audit' %}?actor={{ d.user.username|urlencode }}" class="btn small">Activity</a>
+      <a href="{% url 'panel-audit' %}?affected={{ d.user.username|urlencode }}" class="btn small">Access to their material</a>
+    </div>
+    <p class="muted small m0 mt6">Opening their Workspace is written in the Audit log each time. Activity is what they did; Access to their material is what others did with it. Both open the Audit log.</p>
+  </section>
+
+  <section class="pane-group">
+    <h3>Account</h3>
+    <form method="post" action="{% url 'panel-user' d.user.username %}" class="acts">
+      {% csrf_token %}
+      <div class="act">
+        {% if d.admin_source == "Admin group" %}
+          <button type="button" class="small" disabled>Make an Admin</button>
+          <span class="muted small">Held through the directory group, so it cannot be changed here.</span>
+        {% elif d.admin_source == "Local" %}
+          <button type="button" class="small" disabled>Make an Admin</button>
+          <span class="muted small">Every Local admin is an Admin, so this cannot be changed here.</span>
+        {% elif d.user.admin_flag %}
+          <button type="submit" name="action" value="admin-flag" class="small">Take the admin flag off</button>
+          <span class="muted small">They go back to being a User.</span>
+        {% else %}
+          <button type="submit" name="action" value="admin-flag" class="small">Make an Admin</button>
+          <span class="muted small">They can open the Panel and everything in it.</span>
+        {% endif %}
+      </div>
+      <div class="act">
+        <button type="submit" name="action" value="end-sessions" class="small ghost danger"
+                data-confirm-title="End {{ d.user.username }}'s sessions?" data-confirm="This signs them out and removes {{ d.counts.recordings }} recordings and their transcripts from their workspace." data-confirm-ok="End sessions" data-danger>End sessions</button>
+        <span class="muted small">Signs them out and removes the {{ d.counts.recordings }} recording{{ d.counts.recordings|pluralize }} in their Workspace within the minute, unless work is still running. This is how to free their space.</span>
+      </div>
+      <div class="act">
+        {% if d.status == "Blocked" %}
+          <button type="submit" name="action" value="unblock" class="small">Unblock</button>
+          <span class="muted small">They can sign in again.</span>
+        {% else %}
+          <button type="submit" name="action" value="block" class="small ghost danger"
+                  data-confirm-title="Block {{ d.user.username }}?" data-confirm="They cannot sign in until an Admin lifts it." data-confirm-ok="Block" data-danger>Block</button>
+          <span class="muted small">They cannot sign in until an Admin lifts it.</span>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="pane-group">
+    <h3>Their cases</h3>
+    {% comment %}
+      Reassign and Delete data act on Cases, so both are greyed while Folder
+      management is off, with the reason beside them: there is nothing in a
+      Workspace for either of them to act on, and End sessions is how an
+      Admin frees somebody's space. The box and Reassign are a form of their
+      own (v1.275.0), so that Enter in the box can only ever press Reassign.
+    {% endcomment %}
+    <div class="acts">
+      <div class="act">
+        {% if folder_management %}
+          <form method="post" action="{% url 'panel-user' d.user.username %}" class="row small give-cases">
+            {% csrf_token %}
+            <label for="give-to-{{ d.user.username }}">Give their cases to</label>
+            <input type="text" name="to" id="give-to-{{ d.user.username }}" class="small" placeholder="username">
+            <button type="submit" name="action" value="reassign" class="small"
+                    data-confirm-title="Give every case {{ d.user.username }} owns to the named person?" data-confirm="The days left on each case are kept." data-confirm-ok="Reassign">Reassign</button>
+          </form>
+          <span class="muted small">Every case they own goes to that user. The days left on each case are kept.</span>
+        {% else %}
+          <span class="row small give-cases"><span class="muted">Give their cases to</span>
+            <button type="button" class="small" disabled>Reassign</button></span>
+          <span class="muted small">Reassign acts on cases. Turn Folder management on to use it.</span>
+        {% endif %}
+      </div>
+      <div class="act">
+        {% if folder_management %}
+          <form method="post" action="{% url 'panel-user' d.user.username %}">
+            {% csrf_token %}
+            <button type="submit" name="action" value="delete-data" class="small ghost danger"
+                    data-confirm-title="Delete everything in {{ d.user.username }}'s cases?" data-confirm="All {{ d.in_cases }} recording{{ d.in_cases|pluralize }}, {{ d.cases_gigabytes }} GB. This is final." data-confirm-ok="Delete data" data-danger>Delete data</button>
+          </form>
+          <span class="muted small">Deletes all {{ d.in_cases }} recording{{ d.in_cases|pluralize }} in their cases, {{ d.cases_gigabytes }} GB. This is final.</span>
+        {% else %}
+          <button type="button" class="small ghost" disabled>Delete data</button>
+          <span class="muted small">Delete data acts on cases. Turn Folder management on to use it. To free this user's space now, use End sessions.</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if d.user.is_local %}
+    <section class="pane-group">
+      <h3>Local admin</h3>
+      <form method="post" action="{% url 'panel-local-admin' d.user.username %}" class="row small local-line">
+        {% csrf_token %}
+        <label class="muted" for="password-{{ d.user.username }}">New password</label>
+        <input type="password" id="password-{{ d.user.username }}" name="password" autocomplete="new-password">
+        <button type="submit" name="action" value="password" class="small">Change password</button>
+      </form>
+      <form method="post" action="{% url 'panel-local-admin' d.user.username %}" class="row small local-line">
+        {% csrf_token %}
+        <label class="muted" for="email-{{ d.user.username }}">Email</label>
+        <input type="email" id="email-{{ d.user.username }}" name="email"
+               value="{{ d.user.email }}" autocomplete="off" placeholder="none">
+        <button type="submit" name="action" value="email" class="small">Set email</button>
+      </form>
+      <form method="post" action="{% url 'panel-local-admin' d.user.username %}" class="act">
+        {% csrf_token %}
+        <button type="submit" name="action" value="delete" class="small ghost danger"
+                data-confirm-title="Delete the local admin {{ d.user.username }}?" data-confirm="They can no longer sign in. Their recordings go with them." data-confirm-ok="Delete" data-danger>Delete</button>
+        <span class="muted small">They can no longer sign in. The last Local admin cannot be deleted, nor one who still owns a case or holds a recording.</span>
+      </form>
+    </section>
+  {% endif %}
+</div>

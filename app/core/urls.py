@@ -905,6 +905,11 @@ urlpatterns = [
     path("panel/users", panel_pages.users, name="panel-users"),
     path("panel/users/<str:username>", panel_pages.user_action, name="panel-user"),
     path(
+        "panel/users/<str:username>/details",
+        panel_pages.user_details,
+        name="panel-user-details",
+    ),
+    path(
         "panel/users/<str:username>/workspace",
         panel_pages.workspace,
         name="panel-workspace",

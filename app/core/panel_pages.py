@@ -743,65 +743,181 @@ def _reassign(person, to_whom, request) -> int:
 # Users ------------------------------------------------------------------------
 
 
+# The chips above the list, in the order drawn, and what each one keeps. A
+# line carries one mark per chip that fits it, and the page's script filters
+# by the mark.
+CHIPS = (
+    ("all", "Everyone"),
+    ("admins", "Admins"),
+    ("out", "Blocked or deactivated"),
+    ("no-email", "No email address"),
+    ("never", "Never signed in"),
+    ("near", "Near their quota"),
+)
+
+
 @admins_only
 def users(request: HttpRequest) -> HttpResponse:
-    """One row per account, and every action on it applies at once."""
-    rows = []
-    # The one filter: people without an Email address, who get no mail and
-    # are fixed in the directory, never here.
-    no_email = bool(request.GET.get("no_email"))
-    people = User.objects.order_by("username")
-    if no_email:
-        people = people.filter(email="")
+    """One line per account, and one person's details opened on demand
+    (v1.276.0, the drawing phase-1-users-page-list-and-details.html). Every
+    control the page had on every row is in the details; the line keeps who
+    they are, their role, their status, their space and their last sign-in."""
     # Everyone's figures in a few grouped queries (v1.134.0): the page had
     # walked each person's folders and asked a handful of questions per row.
     figures = _people_figures()
-    for person in people:
-        mine = figures["workspace"].get(person.pk, (0, 0))
-        theirs = figures["cases"].get(person.pk, (0, 0))
-        cases_size = theirs[1] + figures["documents"].get(person.pk, 0)
-        rows.append(
-            {
-                "user": person,
-                "condition": lifecycle.condition(person),
-                "recordings": mine[0],
-                # Reads "3 in session, 41 in cases". The Cases half is kept
-                # even while Folder management is off, so IT can see what is
-                # parked.
-                "in_session": mine[0],
-                "in_cases": theirs[0],
-                "cases_gigabytes": f"{cases_size / 1024**3:.1f}",
-                "gigabytes": f"{mine[1] / 1024**3:.1f}",
-                "quota": (
-                    f"{person.quota_gb} GB"
-                    if person.quota_gb
-                    else f"Default ({settings_store.get('default_quota_gb')} GB)"
-                ),
-                # A quota raised for a while (v1.155.0): the Raise in force
-                # or the last one, and the form's default length.
-                "raise": quota_raises.row_for(person),
-                "admin_source": _admin_source(person),
-                "status": person.status.title(),
-                "counts": lifecycle.counts(person),
-            }
-        )
-
-    from core import mail, units
-
+    raised = quota_raises.in_force()
+    lines = [
+        _line(person, figures, raised) for person in User.objects.order_by("username")
+    ]
+    chosen = request.GET.get("user", "")
+    details = next(
+        (_details(line) for line in lines if line["user"].username == chosen), None
+    )
+    # The old address of the one filter the page had still opens that chip.
+    show = "no-email" if request.GET.get("no_email") else request.GET.get("show", "")
+    if show not in dict(CHIPS):
+        show = "all"
     return render(
         request,
         "panel/users.html",
         {
             **furniture(request, "panel-users"),
-            "rows": rows,
-            "raise_days": quota_raises.default_days(),
-            "retention_days": int(settings_store.get("retention_days")),
-            "no_email": no_email,
-            "without_email": mail.people_without_email(),
-            # The unit's voice book (v1.146.0): the Unit column's picker.
-            "units": units.names(),
+            **_details_furniture(),
+            "lines": lines,
+            "chips": [
+                {
+                    "key": key,
+                    "name": name,
+                    "count": sum(1 for line in lines if key in line["marks"]),
+                }
+                for key, name in CHIPS
+            ],
+            "show": show,
+            "d": details,
+            "creating": bool(request.GET.get("create")) and details is None,
         },
     )
+
+
+@admins_only
+def user_details(request: HttpRequest, username: str) -> HttpResponse:
+    """One person's details alone, for the page's script to put in the pane
+    without the list moving. Reading them writes nothing, as reading the
+    Users page never has."""
+    from django.http import Http404
+
+    person = User.objects.filter(username=username).first()
+    if person is None:
+        raise Http404("No account by that name.")
+    line = _line(person, _people_figures(), quota_raises.in_force())
+    return render(
+        request,
+        "panel/user-details.html",
+        {**_details_furniture(), "d": _details(line)},
+    )
+
+
+def _details_furniture() -> dict:
+    """What the details are drawn with whoever they are about."""
+    from core import units
+
+    return {
+        "raise_days": quota_raises.default_days(),
+        "retention_days": int(settings_store.get("retention_days")),
+        # The unit's voice book (v1.146.0): the Unit picker.
+        "units": units.names(),
+    }
+
+
+def _line(person, figures: dict, raised: dict) -> dict:
+    """One person's line in the list: who, role, status, space, last sign-in,
+    and the marks the chips filter by."""
+    from core import uploads
+
+    gb = settings_store.GB
+    mine = figures["workspace"].get(person.pk, (0, 0))
+    theirs = figures["cases"].get(person.pk, (0, 0))
+    cases_size = theirs[1] + figures["documents"].get(person.pk, 0)
+    # The same sum uploads.used_bytes makes, from the figures already read.
+    used = mine[1] + cases_size
+    one = raised.get(person.pk)
+    usual = quota_raises.usual_bytes(person)
+    limit = quota_raises.space_given(usual, one, used)
+    status = person.status.title()
+    # Near their quota: the mark at which the person is already warned.
+    near = bool(limit) and used >= limit * uploads.QUOTA_WARNING_SHARE
+    marks = ["all"]
+    if person.is_admin:
+        marks.append("admins")
+    if status != "Active":
+        marks.append("out")
+    if not person.email:
+        marks.append("no-email")
+    if not person.last_sign_in:
+        marks.append("never")
+    if near:
+        marks.append("near")
+    return {
+        "user": person,
+        "name": person.display_name or person.username,
+        "status": status,
+        "marks": marks,
+        "near": near,
+        "used_gb": f"{used / gb:.1f}",
+        "limit_gb": f"{limit / gb:.0f}",
+        "share": min(100, round(100 * used / limit)) if limit else 0,
+        # What the Space used heading sorts by: the share, unrounded.
+        "space_sort": f"{used / limit:.4f}" if limit else "0",
+        # While a Raise is in force, the line on the bar is the usual figure
+        # they come back to.
+        "usual_share": (
+            round(100 * usual / limit)
+            if one is not None and limit and usual < limit
+            else None
+        ),
+        "last_sort": (
+            int(person.last_sign_in.timestamp()) if person.last_sign_in else 0
+        ),
+        # Reads "3 recordings" for the Workspace and "41 recordings" for the
+        # Cases. The Cases half is kept even while Folder management is off,
+        # so IT can see what is parked.
+        "in_session": mine[0],
+        "gigabytes": f"{mine[1] / gb:.1f}",
+        "in_cases": theirs[0],
+        "cases_gigabytes": f"{cases_size / gb:.1f}",
+    }
+
+
+def _details(line: dict) -> dict:
+    """The line, and what only the opened details show."""
+    person = line["user"]
+    return {
+        **line,
+        "condition": lifecycle.condition(person),
+        "quota": (
+            f"{person.quota_gb} GB"
+            if person.quota_gb
+            else f"Default ({settings_store.get('default_quota_gb')} GB)"
+        ),
+        # A quota raised for a while (v1.155.0): the Raise in force or the
+        # last one, and the form's default length.
+        "raise": quota_raises.row_for(person),
+        "admin_source": _admin_source(person),
+        "counts": lifecycle.counts(person),
+    }
+
+
+def _back_to(username: str = "", create: bool = False) -> HttpResponse:
+    """Back to the Users page with this person's details open, so an action
+    answers where it was pressed."""
+    from urllib.parse import urlencode
+
+    where = reverse("panel-users")
+    if username:
+        where += "?" + urlencode({"user": username})
+    elif create:
+        where += "?create=1"
+    return redirect(where)
 
 
 def _people_figures() -> dict:
@@ -1036,7 +1152,7 @@ def user_action(request: HttpRequest, username: str) -> HttpResponse:
             gigabytes=person.quota_gb or "default",
         )
 
-    return redirect(reverse("panel-users"))
+    return _back_to(person.username)
 
 
 def _end_sessions(request, person, cause=LoginSession.ADMIN_ENDED) -> int:
@@ -1072,10 +1188,10 @@ def create_local_admin(request: HttpRequest) -> HttpResponse:
 
     if not username or not password:
         _tell(request, "A Local admin needs a username and a password.")
-        return redirect(reverse("panel-users"))
+        return _back_to(create=True)
     if User.objects.filter(username=username).exists():
         _tell(request, f"There is already an account called {username}.")
-        return redirect(reverse("panel-users"))
+        return _back_to(create=True)
 
     person = User.objects.create_local_admin(username, password)
     if shown_name:
@@ -1092,7 +1208,7 @@ def create_local_admin(request: HttpRequest) -> HttpResponse:
         affected_user=person,
     )
     _tell(request, f"{username} can sign in as a Local admin.")
-    return redirect(reverse("panel-users"))
+    return _back_to(username)
 
 
 @admins_only
@@ -1109,7 +1225,7 @@ def local_admin_action(request: HttpRequest, username: str) -> HttpResponse:
         password = request.POST.get("password", "")
         if not password:
             _tell(request, "A password is needed.")
-            return redirect(reverse("panel-users"))
+            return _back_to(person.username)
         person.set_password(password)
         person.save(update_fields=["password"])
         audit.write(
@@ -1136,7 +1252,7 @@ def local_admin_action(request: HttpRequest, username: str) -> HttpResponse:
     elif doing == "delete":
         if User.objects.filter(is_local=True).count() <= 1:
             _tell(request, "The last Local admin cannot be deleted.")
-            return redirect(reverse("panel-users"))
+            return _back_to(person.username)
         # Not while they own a case or hold a recording (v1.131.0): the delete
         # had crashed on a case, and taken a Workspace silently.
         from core.cases import Case
@@ -1150,7 +1266,7 @@ def local_admin_action(request: HttpRequest, username: str) -> HttpResponse:
                 f"{username} owns {owned} case(s) and {held} recording(s). "
                 "Transfer the cases and delete or move the recordings first.",
             )
-            return redirect(reverse("panel-users"))
+            return _back_to(person.username)
         audit.write(
             audit.Category.ACCOUNTS,
             "local admin deleted",
@@ -1160,8 +1276,9 @@ def local_admin_action(request: HttpRequest, username: str) -> HttpResponse:
         )
         person.delete()
         _tell(request, f"{username} was deleted.")
+        return redirect(reverse("panel-users"))
 
-    return redirect(reverse("panel-users"))
+    return _back_to(person.username)
 
 
 @admins_only

@@ -215,12 +215,16 @@ def test_a_unit_is_set_by_hand_on_any_account_and_the_directory_then_leaves_it(
     assert Row.objects.filter(event="Unit follows the directory").count() == 1
     with pytest.raises(ValueError, match="not in the directory"):
         units.follow_directory(owner, by=owner)
-    # The People page: the picker on every row, the placing line shown.
+    # The Users page: the picker in every user's details (from v1.276.0;
+    # it had stood on every row), the placing line shown.
     signed_in(client, owner)
-    page = client.get("/panel/users").content.decode()
-    assert "set by hand" in page and "OU=Appeals,OU=Staff" in page
-    assert "by the line Appeals | OU=Appeals,OU=Staff" in page
-    assert page.count("Follow the directory") == 1  # the directory account's row
+    mine = client.get("/panel/users/case-owner/details").content.decode()
+    theirs = client.get("/panel/users/r.diaz/details").content.decode()
+    assert "set by hand" in mine and "OU=Appeals,OU=Staff" in theirs
+    assert "by the line Appeals | OU=Appeals,OU=Staff" in theirs
+    # Follow the directory is a directory account's choice alone.
+    assert theirs.count("Follow the directory") == 1
+    assert "Follow the directory" not in mine
     assert (
         client.post(
             "/panel/users/r.diaz", {"action": "unit", "unit": "none"}
@@ -591,7 +595,9 @@ def test_the_pages_carry_the_strings():
     assert "voice_book.on" in rail and 'id="i-voices"' in (
         HERE / "templates" / "icons.html"
     ).read_text(encoding="utf-8")
-    users = (HERE / "templates" / "panel" / "users.html").read_text(encoding="utf-8")
+    users = (HERE / "templates" / "panel" / "user-details.html").read_text(
+        encoding="utf-8"
+    )
     assert "unit-line" in users and 'value="unit"' in users
     assert "Follow the directory" in users and "No unit, by hand" in users
     panel = (HERE / "static" / "panel-directory.js").read_text(encoding="utf-8")

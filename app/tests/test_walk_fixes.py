@@ -243,27 +243,45 @@ def test_the_case_pages_actions_are_gathered():
     assert "document-more.html" in page
 
 
-def test_the_users_pages_row_is_two_actions_and_more():
-    """v1.110.0, the walk's item 16: Block on the row, the rest under More
-    (opened in place, since the card scrolls sideways), the quota set in its
-    own column. The actions keep their names, so the Admin guide's words
-    hold. From v1.275.0 (the drawing phase-1-panel-plain-words.html, at the
-    maintainer's word) More stands before Block, and Reassign is under More
-    with its label, where both had stood on the row before More."""
-    css = (APP / "static" / "app.css").read_text(encoding="utf-8")
-    page = (APP / "templates" / "panel" / "users.html").read_text(encoding="utf-8")
-    more = page.index('<details class="more-acts">')
-    assert more < page.index('value="end-sessions"') < page.index('value="block"')
-    assert more < page.index('value="reassign"') < page.index('value="block"')
+def test_the_users_pages_actions_keep_their_names_in_the_details():
+    """v1.110.0, the walk's item 16, had Block on the row and the rest under
+    More; v1.275.0 put More before Block. From v1.276.0 (the drawing
+    phase-1-users-page-list-and-details.html, at the maintainer's word) no
+    action stands on a line of the list: each is in that user's details,
+    under its heading, with the name it always had, so the Admin guide's
+    words hold. The quota keeps a form of its own."""
+    folder = APP / "templates" / "panel"
+    page = (folder / "users.html").read_text(encoding="utf-8")
+    details = (folder / "user-details.html").read_text(encoding="utf-8")
+    for action in (
+        "unit",
+        "quota",
+        "raise",
+        "raise-end",
+        "raise-extend",
+        "admin-flag",
+        "end-sessions",
+        "block",
+        "unblock",
+        "reassign",
+        "delete-data",
+        "password",
+        "email",
+        "delete",
+    ):
+        assert f'name="action" value="{action}"' in details, action
+        assert f'value="{action}"' not in page, action
     for name in ("Open their Workspace", "Activity", "Access to their material"):
-        assert more < page.index(f">{name}</a>")
-    assert more < page.index('value="admin-flag"')
-    assert more < page.index('value="delete-data"')
-    assert page.index('class="row small quota-form"') < page.index('"row user-acts"')
-    assert ".more-acts .menu { flex-basis: 100%;" in css
-    assert ".more-acts:not([open]) .menu { display: none; }" in css
+        assert f">{name}</a>" in details
+    order = [
+        details.index(f"<h3>{name}</h3>")
+        for name in ("About", "Space", "Look", "Account", "Their cases", "Local admin")
+    ]
+    assert order == sorted(order)
+    assert 'class="row small quota-form"' in details
+    assert "more-acts" not in page + details
     guide = (APP.parent / "docs" / "admin-guide.md").read_text(encoding="utf-8")
-    assert "the rest are under **More**" in guide
+    assert "**About**, **Space**, **Look**, **Account**, **Their cases**" in guide
 
 
 def test_the_small_placement_items_of_the_walk():

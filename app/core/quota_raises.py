@@ -104,15 +104,35 @@ def effective_bytes(user) -> int:
     """This person's space now, the one number every reader uses."""
     usual = usual_bytes(user)
     one = current(user)
+    used = 0
+    if one is not None and not one.running:
+        from core import uploads
+
+        used = uploads.used_bytes(user)
+    return space_given(usual, one, used)
+
+
+def space_given(usual: int, one: QuotaRaise | None, used: int) -> int:
+    """The rule itself, for a reader that already holds the figures (the
+    Users page's list, which has everyone's in a few queries): the usual
+    figure, the Raise's while one runs, or what is stored while a Raise comes
+    back down."""
     if one is None:
         return usual
     if one.running:
         return max(usual, one.gigabytes * settings_store.GB)
     # The days ran out (whether or not the sweep has passed yet) or an Admin
     # ended it: what is stored, and no more.
-    from core import uploads
+    return max(usual, used)
 
-    return max(usual, uploads.used_bytes(user))
+
+def in_force() -> dict:
+    """Every Raise in force, running or coming back down, by user id: one
+    query for the Users page's whole list."""
+    found: dict = {}
+    for one in QuotaRaise.objects.exclude(state=CLOSED):
+        found.setdefault(one.user_id, one)
+    return found
 
 
 def _when(moment: datetime) -> str:

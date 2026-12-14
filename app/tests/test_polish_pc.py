@@ -34,8 +34,11 @@ def test_the_name_column_is_floored_by_its_own_class():
 def test_the_panels_wide_tables_wrap_or_scroll_in_a_box():
     audit = ".panes.audit .tbl td { white-space: normal; overflow-wrap: break-word; }"
     assert audit in CSS
-    assert ".tbl.users td.small, .tbl.users td.muted { min-width: 9rem; }" in CSS
-    for name in ("users.html", "audit.html"):
+    # The Users table was the other (v1.175.0); from v1.276.0 it is five
+    # short columns that fit a laptop, so it needs no floor and no box.
+    assert ".tbl.users td" not in CSS
+    assert ".tbl.users-list th, .tbl.users-list td {" in CSS
+    for name in ("audit.html",):
         page = (TEMPLATES / "panel" / name).read_text(encoding="utf-8")
         assert '<div class="tbl-wrap">' in page and page.count("</div>") >= 1, name
 
@@ -183,7 +186,9 @@ def test_the_production_walk_fixes_hold():
         ".chron .lane-row .lane-name .w > span { display: block; flex: 1 1 auto;",
         ".map-help > div { left: auto; right: 0; max-width: calc(100vw - 48px); }",
         ".map-row .tk-none { display: block; width: 14px; height: 14px; }",
-        "(max-width: 1599px) { .panes.users { grid-template-columns: minmax(0, 1fr);",
+        # The Users page is one column under 1800 from v1.276.0, where its
+        # details float in front (it was one column under 1600).
+        ".panes.users { grid-template-columns: minmax(0, 1fr); }",
         ".quota-raise-form .form input[type=text] { width: 100%; min-width: 0;",
     ):
         assert rule in CSS, rule

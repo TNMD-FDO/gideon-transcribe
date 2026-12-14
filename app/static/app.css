@@ -502,22 +502,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 /* A Person's Role, after the name, in the viewer's Speakers panel. */
 .pill.role { font-size: var(--t-label); padding: 0 6px; margin-left: 4px; }
 
-/* The Users page's row (v1.110.0, the walk's item 16): Block and Reassign in
-   view, the rest under More, which opens them in place on a line of their
-   own (a floating menu would be clipped by the card that scrolls sideways
-   on a narrow window). The quota is set in its own column. */
-/* The Users table's email and figures cells had wrapped a word a line at
-   every width (v1.175.0): a floor each, and the table scrolls in its box. */
-.tbl.users td.small, .tbl.users td.muted { min-width: 9rem; }
-.tbl.users .user-acts { gap: 6px; align-items: center; }
-.tbl.users .user-acts .more-acts { display: contents; }
-.tbl.users .user-acts .more-acts summary { list-style: none; cursor: pointer; }
-.tbl.users .user-acts .more-acts summary::-webkit-details-marker { display: none; }
-.tbl.users .user-acts .more-acts[open] summary { background: var(--surface-2); }
-.tbl.users .user-acts .more-acts:not([open]) .menu { display: none; }
-.tbl.users .user-acts .more-acts .menu { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
-.tbl.users .quota-form { gap: 4px; flex-wrap: nowrap; }
-.tbl.users .quota-form input { width: 5.5rem; min-height: 28px; }
 /* The Case page's side column (v1.109.0, the walk's item 10): the facts,
    then one row of the case's actions (Rename, Share, Download), then Shared
    with, and Delete alone at the foot in red. */
@@ -1925,7 +1909,6 @@ body.window main { display: flex; flex-direction: column; height: 100%; }
 /* v1.89.0, from the walk: a Users row's buttons wrap rather than clip; a
    case name on the Cases page underlines on hover, as Home's rows do; a
    chevron on a case's recording rows says a press opens the details. */
-.tbl.users td.acts { white-space: normal; }
 .tbl a.plain:hover b { text-decoration: underline; }
 .tbl .chev { color: var(--muted); font-size: 1.1em; margin-right: 2px; }
 .tbl tr.pick.on .chev { color: var(--accent); }
@@ -2023,7 +2006,6 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
   /* Stays put only beside the table, from 1500 (v1.275.0). It had been sticky
      from 1280, where it sits above the table, and slid over the rows. */
   .pane-filters { position: static; }
-  .panes.users { grid-template-columns: minmax(0, 1fr) 300px; }
   .panes.settings { grid-template-columns: minmax(0, 1fr) 260px; }
   .panes.templates { grid-template-columns: minmax(0, 1fr) 320px; }
 
@@ -2073,14 +2055,6 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 .fold-head > summary { cursor: pointer; }
 .fold-head > summary b { font-size: var(--t-heading); }
 .fold-head[open] > summary { margin-bottom: 6px; }
-/* The Users page: Block stays beside More when More is opened, the opened
-   list under both; and under More, Reassign with its label on a line of its
-   own. */
-.tbl.users .user-acts .more-acts .menu { order: 1; }
-/* A current browser wraps what More holds in a box of its own, and that box
-   is what the row lays out; an older one lays out the list itself. */
-.tbl.users .user-acts .more-acts::details-content { order: 1; flex-basis: 100%; }
-.tbl.users .user-acts .more-acts .menu .give-cases { flex-basis: 100%; gap: 6px; align-items: center; }
 .more-facts { margin-top: 10px; }
 .more-facts summary { cursor: pointer; color: var(--muted); font-size: var(--t-small); }
 .more-facts .kv { margin-top: 8px; }
@@ -4922,10 +4896,8 @@ details.menu .menu-body label.small { min-width: 0; max-width: 100%; }
    still waiting) keeps an empty first cell, so its name takes the name
    column and not the dot's. */
 .map-row .tk-none { display: block; width: 14px; height: 14px; }
-/* 20. The Panel's Users page under 1600: the Create form drops under the
-   table, which gets the width; the Raise for a while form wraps inside its
-   cell at every width. */
-@media (min-width: 1280px) and (max-width: 1599px) { .panes.users { grid-template-columns: minmax(0, 1fr); } }
+/* 20. The Raise for a while form wraps inside its box at every width. (The
+   Users page's own columns are with its other rules, from v1.276.0.) */
 .quota-raise-form .form { max-width: 100%; min-width: 0; }
 .quota-raise-form .form label { display: flex; gap: 4px; align-items: center; min-width: 0; max-width: 100%; flex-wrap: wrap; }
 .quota-raise-form .form input[type=text] { width: 100%; min-width: 0; flex: 1 1 6rem; }
@@ -5472,3 +5444,72 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .maintenance-rows td.acts { white-space: nowrap; text-align: right; }
 .maintenance-rows td.acts form { display: inline; }
 .maintenance-foot { margin: 8px 0 0; }
+
+/* The Users page as a list with details (v1.276.0, the drawing
+   phase-1-users-page-list-and-details.html): one line per user, and one
+   user's details in a pane. Under 1800 pixels the pane floats in front on
+   the right and the list keeps its place; from 1800 it is a column beside
+   the list, wider from 2560. The drawing put that at 1600, where the list
+   beside a pane of 440 was left 575 pixels and lost its last column; at 1800
+   it has 775. */
+.panes.users { grid-template-columns: minmax(0, 1fr); }
+.users-head { align-items: center; gap: 12px; }
+.users-tools { align-items: center; flex-wrap: wrap; }
+.users-tools input[type="search"] { width: 15rem; }
+.users-card { padding: 0; overflow: hidden; }
+.tbl.users-list { width: 100%; }
+.tbl.users-list th, .tbl.users-list td { padding: 9px 9px; vertical-align: middle; white-space: nowrap; }
+.tbl.users-list td:first-child { max-width: 290px; overflow: hidden; text-overflow: ellipsis; }
+.tbl.users-list tbody tr { cursor: pointer; }
+.tbl.users-list tbody tr.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.tbl.users-list .who { color: inherit; text-decoration: none; }
+.tbl.users-list .who:hover b { text-decoration: underline; }
+.tbl.users-list .sort { all: unset; cursor: pointer; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+.tbl.users-list .sort:hover, .tbl.users-list th:not([aria-sort="none"]) .sort { color: var(--text); }
+.tbl.users-list .sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
+.tbl.users-list .sort::after { text-transform: none; letter-spacing: 0; }
+.tbl.users-list th[aria-sort="ascending"] .sort::after { content: " (A to Z)"; }
+.tbl.users-list th[aria-sort="descending"] .sort::after { content: " (Z to A)"; }
+.tbl.users-list th[aria-sort="ascending"] .sort[data-sort="space"]::after { content: " (least first)"; }
+.tbl.users-list th[aria-sort="descending"] .sort[data-sort="space"]::after { content: " (most first)"; }
+.tbl.users-list th[aria-sort="ascending"] .sort[data-sort="last"]::after { content: " (oldest first)"; }
+.tbl.users-list th[aria-sort="descending"] .sort[data-sort="last"]::after { content: " (newest first)"; }
+/* A user's space as a small bar: amber from the mark at which they are
+   warned, and a line where a quota raised for a while comes back to. */
+.space { display: inline-flex; align-items: center; gap: 8px; }
+.space-bar { position: relative; display: inline-block; width: 72px; height: 8px; border-radius: 4px; background: var(--surface-2); }
+.space-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); max-width: 100%; }
+.space-bar b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+.space.near .space-bar i { background: var(--warn); }
+.space-words { font-size: var(--t-small); color: var(--muted); }
+.space.big { display: flex; margin-bottom: 4px; }
+.space.big .space-bar { width: 100%; height: 10px; }
+.user-pane { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: min(440px, 92vw); padding: 16px 18px 40px; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 28px rgba(0, 0, 0, 0.28); overflow-y: auto; overscroll-behavior: contain; display: none; }
+.user-pane.open { display: block; }
+.user-pane h2:focus { outline: none; }
+.pane-head { display: flex; align-items: flex-start; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.pane-group { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pane-group:last-child { border-bottom: 0; }
+.pane-group h3 { margin: 0 0 8px; font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pane-group .kv { margin: 0; }
+.pane-group .kv + .quota-raise, .pane-group .kv + .quota-raise-form { margin-top: 8px; }
+.pane-group .unit-form { gap: 4px; margin-top: 6px; }
+.pane-group .quota-form { gap: 4px; flex-wrap: nowrap; }
+.pane-group .quota-form input { width: 9.5rem; min-height: 28px; }
+.pane-group .acts { display: flex; flex-direction: column; gap: 10px; }
+.pane-group .act { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.pane-group .act > .muted { flex: 1 1 12rem; }
+.pane-group .give-cases { gap: 6px; align-items: center; flex-wrap: wrap; }
+.pane-group .give-cases input { max-width: 10rem; }
+.pane-group .local-line { gap: 6px; align-items: center; margin-bottom: 8px; }
+.pane-group .local-line label { width: 6.5rem; }
+.pane-group .local-line input { flex: 1 1 6rem; min-width: 0; }
+.pane-group .wraps { flex-wrap: wrap; }
+@media (min-width: 1800px) {
+  .panes.users { grid-template-columns: minmax(0, 1fr) 440px; }
+  .user-pane { position: sticky; top: 12px; right: auto; bottom: auto; z-index: auto; width: auto; max-height: calc(100vh - 24px); padding: 0 0 0 18px; background: transparent; box-shadow: none; display: block; }
+}
+@media (min-width: 2560px) {
+  .panes.users { grid-template-columns: minmax(0, 1fr) 520px; }
+  .tbl.users-list td:first-child { max-width: 520px; }
+}

@@ -203,9 +203,15 @@ def test_the_status_and_users_pages_never_walk_the_disk(
     assert told["gigabytes"] == "4.0"
     assert told["cases"] == 1 and told["cases_gigabytes"] == "8.0"
     assert told["binned"] == 1 and told["binned_gigabytes"] == "1.0"
+    # The list's line, and the details' two figures (from v1.276.0).
     page = client.get(reverse("panel-users")).content.decode()
-    assert "4 in session, 4.0 GB" in page
-    assert "5 in cases, 9.0 GB" in page
+    line = page.split(f'data-user="{owner.username}"', 1)[1].split("</tr>", 1)[0]
+    assert "13.0 of " in line
+    page = client.get(
+        reverse("panel-user-details", args=[owner.username])
+    ).content.decode()
+    assert "4 recordings, 4.0 GB" in page
+    assert "5 recordings, 9.0 GB" in page
     # What a Delete would take, from the same figures.
     told = client.get(reverse("what-would-go", args=[case.pk])).json()
     assert told["recordings"] == 4 and told["transcripts"] == 4

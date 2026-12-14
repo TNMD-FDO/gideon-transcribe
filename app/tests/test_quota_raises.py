@@ -153,7 +153,10 @@ def test_the_users_page_raises_ends_and_extends(admin, person, monkeypatch, clie
     settings_store.set_to("temporary_quota_days", 30)
     stored(monkeypatch, 20)
     signed_in(client, admin)
-    body = client.get("/panel/users").content.decode()
+    # From v1.276.0 the quota and its Raise are in the user's details.
+    details = f"/panel/users/{person.username}/details"
+    assert 'name="raise_gb"' not in client.get("/panel/users").content.decode()
+    body = client.get(details).content.decode()
     assert "Raise for a while..." in body and 'name="raise_gb"' in body
     assert 'value="30"' in body  # the setting is the form's default
     answer = client.post(
@@ -163,14 +166,15 @@ def test_the_users_page_raises_ends_and_extends(admin, person, monkeypatch, clie
     assert answer.status_code == 302
     made = quota_raises.current(person)
     assert made.gigabytes == 100 and made.days == 30 and made.note == "Reyes"
-    body = client.get("/panel/users").content.decode()
+    body = client.get(details).content.decode()
     assert "Raised to 100 GB until" in body and "30 days left" in body
     assert "End now" in body and "Another 30 days" in body
-    assert (
-        "Raise for a while..."
-        not in body.split(person.username, 1)[1].split("</tr>", 1)[0]
-    )
-    # Extend from the row.
+    assert "Raise for a while..." not in body
+    # The line in the list shows the raised figure, and where they come back to.
+    line = client.get("/panel/users").content.decode()
+    line = line.split(f'data-user="{person.username}"', 1)[1].split("</tr>", 1)[0]
+    assert "of 100 GB" in line and 'style="left: 50%"' in line
+    # Extend from the details.
     client.post(
         f"/panel/users/{person.username}",
         {"action": "raise-extend", "raise_days": "30"},
@@ -189,7 +193,7 @@ def test_the_users_page_raises_ends_and_extends(admin, person, monkeypatch, clie
     client.post(f"/panel/users/{person.username}", {"action": "raise-end"})
     made.refresh_from_db()
     assert made.state == quota_raises.WINDING
-    body = client.get("/panel/users").content.decode()
+    body = client.get(details).content.decode()
     assert (
         "coming back down" in body
         and "nothing new fits until it is under 50 GB" in body
@@ -197,7 +201,7 @@ def test_the_users_page_raises_ends_and_extends(admin, person, monkeypatch, clie
     # Nothing in force: the form is back once the storage comes down.
     stored(monkeypatch, 10)
     quota_raises.sweep()
-    body = client.get("/panel/users").content.decode()
+    body = client.get(details).content.decode()
     assert "Raise for a while..." in body and "back to 50 GB on" in body
 
 

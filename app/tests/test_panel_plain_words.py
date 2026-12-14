@@ -129,27 +129,18 @@ def test_free_space_carries_its_thousands_mark(admin, client, monkeypatch):
 
 
 def test_the_users_page_buttons_say_what_they_set():
+    # From v1.276.0 the buttons are in a user's details, not on every row.
     page = template("users.html")
+    details = template("user-details.html")
     for name in ("Set unit", "Set quota", "Set email"):
-        assert f">{name}</button>" in page, name
-    assert ">Set</button>" not in page
-    assert "outside the tray" not in page
+        assert f">{name}</button>" in details, name
+    assert ">Set</button>" not in page + details
+    assert "outside the tray" not in page + details
     assert "Never signed in" in page
     assert (
-        "A user who has never signed in cannot be added to a case until they do."
-        in page
+        'Never signed in. <span class="muted small">They cannot be added to a '
+        "case until they do.</span>" in details
     )
-    # Block stays beside More when More is opened, in a current browser
-    # (which lays out the box More's list sits in) and an older one.
-    sheet = static("app.css")
-    assert (
-        ".user-acts .more-acts::details-content { order: 1; flex-basis: 100%; }"
-        in sheet
-    )
-    assert ".user-acts .more-acts .menu { order: 1; }" in sheet
-    # More stands before Block on the row.
-    acts = page.split('class="row user-acts"', 1)[1]
-    assert acts.index('<details class="more-acts">') < acts.index('value="block"')
 
 
 @pytest.mark.django_db
@@ -157,13 +148,15 @@ def test_reassign_has_a_label_and_a_form_of_its_own(admin, client):
     settings_store.set_to("folder_management", True)
     other = User.objects.create(username="keeper", display_name="Keeper")
     signed_in(client, admin)
-    page = client.get(reverse("panel-users")).content.decode()
+    page = client.get(
+        reverse("panel-user-details", args=[other.username])
+    ).content.decode()
     assert f'<label for="give-to-{other.username}">Give their cases to</label>' in page
-    assert f'id="give-to-{other.username}" form="give-{other.username}"' in page
-    # The form the box and the button belong to carries the token and
-    # nothing else, so Enter in the box can only press Reassign.
-    form = page.split(f'id="give-{other.username}">', 1)[1].split("</form>", 1)[0]
-    assert "csrfmiddlewaretoken" in form and "<button" not in form
+    # The box and Reassign are a form of their own (from v1.276.0 a plain
+    # one, in the details), so Enter in the box can only press Reassign.
+    form = page.split('class="row small give-cases">', 1)[1].split("</form>", 1)[0]
+    assert "csrfmiddlewaretoken" in form and f'id="give-to-{other.username}"' in form
+    assert form.count("<button") == 1 and 'value="reassign"' in form
     assert 'placeholder="username" aria-label=' not in page
 
 
