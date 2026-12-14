@@ -7,17 +7,13 @@
 (function () {
   "use strict";
 
-  var hint = document.getElementById("hint");
+  // No speaker-count hint from v1.271.0: it was pyannote's alone, and the app
+  // tells voices apart with Nemotron, which counts them itself (ADR 0032).
   var diarizeBox = document.getElementById("diarize");
-  if (!hint || !diarizeBox) { return; }
+  if (!diarizeBox) { return; }
   var diarizeWarning = document.getElementById("diarize-warning");
 
   function by(id) { return document.getElementById(id); }
-
-  function showHintBoxes() {
-    by("hint-a").hidden = hint.value === "";
-    by("hint-b").hidden = hint.value !== "between";
-  }
 
   // The warning under the box is shown while speaker separation is on, for
   // the batch or for one file.
@@ -26,12 +22,6 @@
   }
 
   function read() {
-    var speakers = null;
-    if (hint.value === "exactly") {
-      speakers = { exactly: parseInt(by("hint-a").value, 10) };
-    } else if (hint.value === "between") {
-      speakers = { between: [parseInt(by("hint-a").value, 10), parseInt(by("hint-b").value, 10)] };
-    }
     var intoCase = by("add-to-case");
     var whatKind = by("recording-type");
     var mailMe = by("email-when-done");
@@ -48,7 +38,6 @@
       // Enrich with vision (Phase 4 chapter 5): only while its tick is shown.
       enrich: !!(enrich && tick && !tick.hidden && enrich.checked),
       diarize: diarizeBox.checked,
-      speakers: speakers,
       translate: by("translate").checked,
       language: by("language").value,
       vocabulary: by("vocabulary").value.split("\n"),
@@ -81,19 +70,6 @@
       // is chosen.
       by("type-field").hidden = !intoCase.value;
     }
-
-    var speakers = values.speakers;
-    if (speakers && speakers.exactly) {
-      hint.value = "exactly";
-      by("hint-a").value = speakers.exactly;
-    } else if (speakers && speakers.between) {
-      hint.value = "between";
-      by("hint-a").value = speakers.between[0];
-      by("hint-b").value = speakers.between[1];
-    } else {
-      hint.value = "";
-    }
-    showHintBoxes();
   }
 
   function enable(on) {
@@ -101,10 +77,9 @@
       document.querySelectorAll("#the-settings input, #the-settings select, #the-settings textarea"),
       function (control) { control.disabled = !on; }
     );
-    // The two controls greyed for a reason of their own stay greyed.
+    // The control greyed for a reason of its own stays greyed.
     var translate = by("translate");
     if (translate && translate.dataset.greyed === "yes") { translate.disabled = true; }
-    if (hint.dataset.greyed === "yes") { hint.disabled = true; }
   }
 
   function onChange(fn) {
@@ -119,14 +94,12 @@
 
   function copyOf(values) { return JSON.parse(JSON.stringify(values)); }
 
-  // The controls greyed by the page for a reason (the hint under Nemotron,
-  // Translate under Qwen3-ASR with no engine) are remembered, so enabling
-  // the card for one file's own settings never ungreys them.
-  if (hint.disabled) { hint.dataset.greyed = "yes"; }
+  // A control greyed by the page for a reason (Translate to English with no
+  // engine) is remembered, so enabling the card for one file's own settings
+  // never ungreys it.
   if (by("translate").disabled) { by("translate").dataset.greyed = "yes"; }
 
   diarizeBox.addEventListener("change", showDiarizeWarning);
-  hint.addEventListener("change", showHintBoxes);
 
   // The help behind the question mark (v1.182.0, the drawing
   // phase-8-upload-page.html): a mark opens its own setting's help; Show
@@ -153,5 +126,5 @@
     if (block) { block.classList.toggle("open"); }
   });
 
-  window.UploadSettings = { read: read, write: write, enable: enable, onChange: onChange, copyOf: copyOf, showHintBoxes: showHintBoxes };
+  window.UploadSettings = { read: read, write: write, enable: enable, onChange: onChange, copyOf: copyOf };
 })();

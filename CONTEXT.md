@@ -28,7 +28,7 @@ One distinct sound source of a Recording, transcribed on its own: a channel of a
 _Avoid_: channel, track (those are the technical facts a Side is made from)
 
 **Speaker-count hint**:
-The user's guidance to Diarization: let the app decide, exactly a number, or between a minimum and a maximum.
+The user's guidance to Diarization, until v1.271.0: let the app decide, exactly a number, or between a minimum and a maximum. It was pyannote's alone; the app tells voices apart with Nemotron, which counts them itself (ADR 0032), so no page offers a hint now. A Recording given one in the past keeps it, and its Details tab says so.
 
 **Provenance**:
 The record kept for every Recording of where it came from and how it was processed: the original name, hash, uploader, technical facts, and every setting and model used. Shown in the Details panel and on every export.
@@ -68,7 +68,7 @@ The model that tells a Recording's voices apart: Nemotron 3 Diarization, always 
 _Avoid_: engine (the AI assistant's word), model alone, "speaker separation model"
 
 **Diarization**:
-The step that separates a Recording into Speakers. Always a user choice per Recording, with a speaker-count hint (pyannote's alone; greyed under the Nemotron Diarizer). The pages call the choice "Diarize" and carry a short warning that automatic speaker separation is sometimes wrong. On a Two-channel call it runs per Side with the app deciding the count; a Side with one Speaker is labelled by its Side alone.
+The step that separates a Recording into Speakers. Always a user choice per Recording. The app counts the voices itself, up to eight; the speaker-count hint that came with the choice left the pages in v1.271.0. The pages call the choice "Diarize" and carry a short warning that automatic speaker separation is sometimes wrong. On a Two-channel call it runs per Side with the app deciding the count; a Side with one Speaker is labelled by its Side alone.
 _Avoid_: separate speakers (in a label), speaker identification (that is naming)
 
 **Spoken language**:

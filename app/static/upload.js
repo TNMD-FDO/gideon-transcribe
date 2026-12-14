@@ -184,7 +184,7 @@
     sayNames();
   }
 
-  // The card's own behaviour (the hint boxes, the warning under Tell the
+  // The card's own behaviour (the help marks, the warning under Tell the
   // speakers apart) lives in upload-settings.js (v1.174.0).
 
   // The three steps -----------------------------------------------------------
@@ -324,13 +324,7 @@
   // The exceptions table ------------------------------------------------------
 
   function speakersInWords(values) {
-    var speakers = values.speakers;
-    if (!values.diarize) { return "not separated"; }
-    if (speakers && speakers.exactly) { return "exactly " + speakers.exactly; }
-    if (speakers && speakers.between) {
-      return "between " + speakers.between[0] + " and " + speakers.between[1];
-    }
-    return "the app decides";
+    return values.diarize ? "told apart" : "not separated";
   }
 
   function drawExceptions() {

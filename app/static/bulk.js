@@ -129,11 +129,7 @@
   // The one line under Settings: what is set for the batch, and how many
   // files have their own.
   function speakersInWords(values) {
-    var speakers = values.speakers;
-    if (!values.diarize) { return "speakers not told apart"; }
-    if (speakers && speakers.exactly) { return "exactly " + speakers.exactly + " speakers"; }
-    if (speakers && speakers.between) { return "between " + speakers.between[0] + " and " + speakers.between[1] + " speakers"; }
-    return "speakers told apart";
+    return values.diarize ? "speakers told apart" : "speakers not told apart";
   }
   function sayLine() {
     var values = settings();

@@ -1979,9 +1979,17 @@ def details(request: HttpRequest, recording_id) -> JsonResponse:
             ),
             ("Diarization", "yes" if used.get("diarize") else "no"),
             ("Voices told apart by", exports.diarizer_words(used)),
-            (
-                "Speaker hint",
-                str(recording.speakers_exactly or recording.speakers_between or "none"),
+            # Only on a Recording that was given one: no hint is taken from
+            # v1.271.0 (ADR 0032), and "none" on every page said nothing.
+            *(
+                [
+                    (
+                        "Speaker hint",
+                        str(recording.speakers_exactly or recording.speakers_between),
+                    )
+                ]
+                if recording.speakers_exactly or recording.speakers_between
+                else []
             ),
             (
                 "Vocabulary",

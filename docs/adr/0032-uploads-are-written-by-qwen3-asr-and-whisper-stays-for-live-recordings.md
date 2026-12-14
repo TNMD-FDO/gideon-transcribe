@@ -114,6 +114,8 @@ its own piece of work with its own drawing or plan:
   the app no longer asks for either. Whisper itself stays for good.
 - The Upload page still shows the speaker-count hint, greyed, with its
   reason. Taking it off the page is a page change and is drawn first.
+  Taken off the page in v1.271.0, from the drawing
+  `docs/spec/mockups/phase-1-upload-page-without-the-speaker-hint.html`.
 - The Status page still reports pyannote as installed or not, and the
   install still asks for the Hugging Face token pyannote's model needs.
 - `docs/whisperx-api.md`, the service's contract, is unchanged: the fields

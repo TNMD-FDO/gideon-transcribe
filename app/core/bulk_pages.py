@@ -74,7 +74,6 @@ def page(request: HttpRequest) -> HttpResponse:
             "vision": vision.tick(request.user),
             "summaries": {"offered": False},
             "batch_mail": batch_mail_for(request.user),
-            "diarizer": settings_store.diarizer(),
             "limits": {
                 "largest_file": uploads.as_gb(settings_store.largest_file_bytes()),
                 "longest_hours": settings_store.longest_recording_seconds() // 3600,

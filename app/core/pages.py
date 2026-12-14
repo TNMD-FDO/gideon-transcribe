@@ -370,8 +370,6 @@ def upload(request: HttpRequest) -> HttpResponse:
             "quota_notice": quota_raises.notice(request.user),
             "service_is_up": whisperx.alive_lately(),
             "transcription_installed": pieces.transcription_installed(),
-            # The speaker hint is pyannote's alone (Phase 5 chapter 4).
-            "diarizer": settings_store.diarizer(),
             # Under Qwen3-ASR the English is the chat engine's (ADR 0026):
             # Translate to English greys only when there is no engine.
             "translation_offered": translation.offered(),
@@ -492,7 +490,6 @@ def submit(request: HttpRequest) -> JsonResponse:
         recordings=[
             {
                 "diarize": recording.diarize,
-                "speakers": recording.speakers_exactly or recording.speakers_between,
                 "translate": recording.translate,
                 "language": recording.spoken_language,
                 "vocabulary_given": bool(recording.vocabulary),
@@ -534,12 +531,11 @@ def _case_for(user, one: dict, batch_settings: dict):
 def _settings_from(one: dict, batch_settings: dict) -> dict:
     """What this file was asked for: its own settings, or the Batch's."""
     chosen = one.get("settings") or batch_settings
-    hint = chosen.get("speakers") or {}
 
+    # No speaker-count hint is taken from v1.271.0 (ADR 0032): it was
+    # pyannote's alone. The two fields stay on the Recordings that have one.
     return {
         "diarize": bool(chosen.get("diarize")),
-        "speakers_exactly": hint.get("exactly"),
-        "speakers_between": hint.get("between"),
         "translate": bool(chosen.get("translate")),
         "spoken_language": (chosen.get("language") or "")[:10],
         "vocabulary": [

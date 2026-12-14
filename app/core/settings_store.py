@@ -241,10 +241,7 @@ def _rows() -> list[Definition]:
             name="Diarization available",
             kind=TOGGLE,
             default=True,
-            what_it_does=(
-                "Users may separate a Recording into Speakers, with a "
-                "speaker-count hint."
-            ),
+            what_it_does=("Users may separate a Recording into Speakers."),
             when_changed=(
                 "Off hides the Diarization choice on the Upload page. "
                 "Recordings already processed keep their Speakers, and Jobs "

@@ -2,14 +2,15 @@
 
 The rules checked here: voices are always told apart by Nemotron and there
 is no Diarizer setting; every job carries it; no speaker-count hint and no
-stretch embeddings are sent; the Upload page greys the hint with its reason;
-the Details tab and the exports say which model told the voices apart.
+stretch embeddings are sent; from v1.271.0 the Upload page and Bulk
+transcription offer no hint and none is kept from a submitted batch; the
+Details tab and the exports say which model told the voices apart.
 """
 
 from __future__ import annotations
 
 import pytest
-from core import exports, queue, settings_store, uploads, whisperx
+from core import exports, pages, queue, settings_store, uploads, whisperx
 from core.jobs import Job, Run
 from core.models import LoginSession, User
 from core.recordings import Batch, MediaState, Recording, Side
@@ -54,14 +55,46 @@ def test_voices_are_always_nemotrons_and_no_hint_is_sent(person):
 
 
 @pytest.mark.django_db
-def test_the_upload_page_greys_the_hint(client, person, monkeypatch):
+def test_the_pages_offer_no_speaker_hint_and_say_the_app_counts(
+    client, person, monkeypatch
+):
     monkeypatch.setattr(whisperx, "is_alive", lambda *a, **k: True)
     monkeypatch.setattr(uploads, "free_disk_bytes", lambda: 10**15)
     client.force_login(person)
     LoginSession.objects.create(user=person, session_key=client.session.session_key)
-    page = client.get(reverse("upload")).content.decode()
-    assert 'id="hint" disabled' in page
-    assert "The diarizer counts the speakers itself" in page
+    for name in ("upload", "bulk"):
+        page = client.get(reverse(name), follow=True).content.decode()
+        assert 'id="diarize"' in page, name
+        # The field that stood greyed under the ticks is gone (v1.271.0, the
+        # drawing phase-1-upload-page-without-the-speaker-hint.html).
+        assert 'id="hint"' not in page and 'id="hint-wrap"' not in page, name
+        assert "the hint is not used" not in page, name
+        # The help behind the question mark says what the hint used to.
+        assert "The app counts the voices itself, up to eight." in page, name
+
+
+def test_a_hint_sent_all_the_same_is_not_kept():
+    # An old page still open in a browser may send one; nothing reads it.
+    asked = {"diarize": True, "speakers": {"exactly": 3}}
+    kept = pages._settings_from({"settings": asked}, {})
+    assert kept["diarize"] is True
+    assert "speakers_exactly" not in kept and "speakers_between" not in kept
+    kept = pages._settings_from({}, {"diarize": True, "speakers": {"between": [2, 4]}})
+    assert "speakers_exactly" not in kept and "speakers_between" not in kept
+
+
+def test_the_scripts_carry_no_hint():
+    from pathlib import Path
+
+    static = Path(pages.__file__).resolve().parent.parent / "static"
+    card = (static / "upload-settings.js").read_text(encoding="utf-8")
+    assert "hint-a" not in card and "speakers:" not in card
+    # The narrow window's table of single files, and Bulk's one line.
+    assert '"told apart" : "not separated"' in (static / "upload.js").read_text(
+        encoding="utf-8"
+    )
+    assert "the app decides" not in (static / "upload.js").read_text(encoding="utf-8")
+    assert "exactly" not in (static / "bulk.js").read_text(encoding="utf-8")
 
 
 def test_the_words_for_which_diarizer_ran():

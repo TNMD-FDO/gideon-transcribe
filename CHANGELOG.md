@@ -17,6 +17,33 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.271.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Upload page no longer shows a field nobody could use.
+
+- **The Speakers field is gone from the Settings card**, on the Upload
+  files page and on Bulk transcription. It asked how many people were
+  talking, as a hint for the older speaker tool (pyannote). Since v1.270.0
+  the app tells voices apart with Nemotron, which counts them itself, so
+  the field stood greyed for every office. Nothing takes its place.
+- **The help says what the field used to.** The question mark beside Tell
+  the speakers apart now ends: "The app counts the voices itself, up to
+  eight."
+- **A recording's Details tab** no longer says "Speaker hint: none". A
+  recording that was given a hint in the past keeps its line.
+- **On a narrow window**, the table of single files on the Upload page
+  says "told apart" where it said "the app decides".
+- The audit row for a submitted batch no longer carries a speaker hint for
+  each recording, since there is none to record.
+
+Nothing in the database changes: the hint an older recording was given is
+kept where it is.
+
 ## v1.270.0, 2026-12-14
 
 ```

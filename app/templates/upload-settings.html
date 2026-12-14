@@ -76,6 +76,7 @@
         Off unless you turn it on. Speaker separation is not always right:
         it can run two people together or split one person in two, and the
         labels are guesses until somebody checks them against the audio.
+        The app counts the voices itself, up to eight.
       </p>
     </div>
 
@@ -172,26 +173,9 @@
     need who said what, and read the result with that in mind.
   </p>
 
-  <div id="hint-wrap" style="margin-left: 24px"{% if diarizer == "nemotron" %} title="The diarizer counts the speakers itself"{% endif %}>
-    <div class="field">
-      <label for="hint">Speakers</label>
-      {% if diarizer == "nemotron" %}
-        {% comment %}Phase 5 chapter 4: the hint is pyannote's; greyed with the reason, never hidden.{% endcomment %}
-        <span class="muted small">The diarizer counts the speakers itself; the hint is not used.</span>
-      {% endif %}
-      <span class="row">
-        <select id="hint"{% if diarizer == "nemotron" %} disabled{% endif %}>
-          <option value="">Let the app decide</option>
-          <option value="exactly">Exactly</option>
-          <option value="between">Between</option>
-        </select>
-        <input type="number" id="hint-a" min="1" max="20" value="2" hidden>
-        <input type="number" id="hint-b" min="1" max="20" value="4" hidden>
-      </span>
-    </div>
-  </div>
+  {% comment %}The speaker-count hint stood here until v1.271.0: it was pyannote's alone, and the app tells voices apart with Nemotron, always (ADR 0032; the drawing phase-1-upload-page-without-the-speaker-hint.html).{% endcomment %}
 
-  {% comment %}The More options: a fold on the Upload page, plain fields on Bulk transcription, where the whole card is one fold already.{% endcomment %}
+{% comment %}The More options: a fold on the Upload page, plain fields on Bulk transcription, where the whole card is one fold already.{% endcomment %}
   {% if for_bulk %}<div id="more" class="more-plain">{% else %}<details class="mt10" id="more"><summary>More options: language, vocabulary, context, audio clean-up</summary>{% endif %}
 
     <div class="field mt10">

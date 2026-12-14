@@ -33,9 +33,9 @@ def person(db) -> User:
     return one
 
 
+# No speaker-count hint from v1.271.0 (ADR 0032; test_diarizer.py).
 CARD = (
     'id="diarize"',
-    'id="hint"',
     'id="translate"',
     'id="language"',
     'id="vocabulary"',
