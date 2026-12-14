@@ -3,6 +3,8 @@ container. The step that gives the words their Speakers, and the
 diarize-only pass, run here with stand-ins for whisperx and the container,
 because no test machine has a card and these are the lines that changed."""
 
+import json
+import queue
 import sys
 import types
 from pathlib import Path
@@ -110,6 +112,87 @@ def test_a_job_stored_with_the_old_diarizer_is_run_by_nemotron_all_the_same(
     # Every result names the diarizer that ran, not the one that was asked.
     assert 'request.get("diarizer"' not in source
     assert source.count('"diarizer": used.get("name") if used else None,') == 2
+
+
+class Table(list):
+    """The one thing the pass asks of pandas' table: its rows, numbered."""
+
+    def iterrows(self):
+        return enumerate(self)
+
+
+@pytest.fixture
+def whole_pass(monkeypatch, tmp_path):
+    """The diarize-only pass with the container and the card stood in: the
+    app asks for it when a recording made in the app has more than one
+    stretch with speakers, to match the speakers across them."""
+    asked = []
+
+    def diarize(path, timeout):
+        asked.append((str(path), timeout))
+        # Out of order on purpose: the pass sorts the turns.
+        return {**ANSWER, "spans": list(reversed(SPANS))}
+
+    monkeypatch.setattr(diarizer_client, "diarize", diarize)
+    monkeypatch.setattr(model_process, "_spans_frame", Table)
+    # No test machine has a card: the two readings of it are stood in.
+    monkeypatch.setattr(model_process, "_vram", lambda: (0.0, 0.0))
+    monkeypatch.setattr(model_process, "_card", lambda: {"uuid": None, "name": None})
+
+    def run(**request):
+        job = a_job(task="diarize", diarize=True, **request)
+        job["audio_path"] = str(tmp_path / "j1.wav")
+        job["result_path"] = str(tmp_path / "j1.json")
+        outbox = queue.Queue()
+        stages = []
+        model_process._run_diarize_only(Engine(), job, outbox, stages.append)
+        result = json.loads((tmp_path / "j1.json").read_text(encoding="utf-8"))
+        return result, stages, outbox.get_nowait(), asked
+
+    return run
+
+
+def test_the_whole_recording_pass_gives_the_turns_and_no_words(whole_pass):
+    result, stages, message, asked = whole_pass(diarizer="nemotron")
+    assert stages == ["diarizing", "finishing"]
+    assert len(asked) == 1 and asked[0][0].endswith("j1.wav")
+    assert result["segments"] == []
+    assert result["word_timestamps"] == {"present": False, "reason": "diarize_only"}
+    assert result["speakers"] == {
+        "labels": ["speaker_0", "speaker_1"],
+        "turns": [
+            {"start": 0.0, "end": 2.0, "speaker": "speaker_0"},
+            {"start": 2.0, "end": 4.0, "speaker": "speaker_1"},
+        ],
+    }
+    used = result["settings_used"]
+    assert used["task"] == "diarize" and used["diarize"] is True
+    assert used["diarizer"] == "nemotron"
+    assert used["diarizer_version"] == "f667ed7"
+    assert used["diarizer_nemo"] == "abc123"
+    assert used["return_speaker_embeddings"] is False
+    assert "embeddings" not in result["speakers"]
+    assert result["service"]["version"] == "0.9.0"
+    assert message["type"] == "result" and message["job_id"] == "j1"
+    assert message["path"].endswith("j1.json")
+
+
+def test_the_whole_recording_pass_stored_with_the_old_diarizer_is_nemotrons(
+    whole_pass,
+):
+    """As for a transcription: a pass already in the line at the upgrade is
+    run by the one diarizer there is, and the result names it."""
+    result, _, message, _ = whole_pass(diarizer="pyannote", speakers={"exactly": 2})
+    assert result["settings_used"]["diarizer"] == "nemotron"
+    assert result["speakers"]["labels"] == ["speaker_0", "speaker_1"]
+    assert message["type"] == "result"
+
+
+def test_a_diarize_task_goes_to_the_whole_recording_pass():
+    source = (HERE / "service" / "model_process.py").read_text(encoding="utf-8")
+    start = source.index("def _run_one(")
+    body = source[start : source.index("\ndef ", start + 1)]
+    assert "_run_diarize_only(engine, job, outbox, stage)" in body
 
 
 def test_the_job_code_holds_nothing_of_pyannotes():
