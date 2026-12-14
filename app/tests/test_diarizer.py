@@ -83,6 +83,27 @@ def test_a_hint_sent_all_the_same_is_not_kept():
     assert "speakers_exactly" not in kept and "speakers_between" not in kept
 
 
+def test_the_status_page_names_the_one_diarizer_and_no_message_offers_another():
+    """v1.272.0, the drawing phase-1-status-page-one-speaker-tool.html."""
+    from pathlib import Path
+
+    from core.jobs import Reason
+
+    static = Path(pages.__file__).resolve().parent.parent / "static"
+    status = (static / "panel-status.js").read_text(encoding="utf-8")
+    assert '["Diarizer", service.diarizers' in status
+    assert (
+        '"Nemotron, " + (service.diarizers.nemotron ? "up" : "not answering")' in status
+    )
+    assert "Diarizers" not in status and "pyannote " not in status
+    assert "Hugging Face" not in status
+    # There is no other recogniser or diarizer to choose (ADR 0032).
+    for reason in (Reason.RECOGNISER_UNAVAILABLE, Reason.DIARIZER_UNAVAILABLE):
+        words = Reason.MESSAGES[reason]
+        assert "choose" not in words, words
+        assert words.endswith("Check that its container is running."), words
+
+
 def test_the_scripts_carry_no_hint():
     from pathlib import Path
 

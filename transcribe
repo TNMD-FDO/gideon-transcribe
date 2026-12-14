@@ -1480,7 +1480,7 @@ configure_transcription() {
       green "That card has ${gb} GB, enough for the service and the diarizer at batch size $batch."
     fi
   fi
-  ask_the_hugging_face_token || true
+  keep_the_hugging_face_file
   set_env WHISPERX_URL "http://whisperx:8000"
   profile_add transcription
   green "Transcription is on; the service starts with the stack."
@@ -2641,35 +2641,17 @@ secret_exists() {
   if [ -r "$(dirname "$path")" ]; then [ -e "$path" ]; else sudo test -e "$path"; fi
 }
 
-ask_the_hugging_face_token() {
-  echo
-  echo "The diarization model is fetched once from Hugging Face, with a token"
-  echo "belonging to an account that has accepted the model's conditions."
-  echo "It is used at install and at upgrade and never while the app runs."
-  local token again
-  token=""
-  if [ -z "${TAKE_DEFAULTS:-}" ]; then
-    printf 'The Hugging Face token (nothing is shown as you type;\n  press Enter alone to keep the one already stored): ' >&2
-    read -rs token
-    echo >&2
+keep_the_hugging_face_file() {
+  # No token is asked for from v1.272.0 (ADR 0032). The model behind Hugging
+  # Face's gate is pyannote's, and the app tells voices apart with Nemotron,
+  # which needs none. The file still has to exist, empty, because a Compose
+  # secret whose file is missing stops the whole stack. A token an office
+  # stored before is left exactly as it is, and nothing is said either way.
+  if secret_exists "$SERVICE_SECRETS/hf_token"; then
+    return 0
   fi
-
-  if [ -n "$token" ]; then
-    printf 'And again: ' >&2
-    read -rs again
-    echo >&2
-    if [ "$token" != "$again" ]; then
-      red "Those did not match. Nothing was written."
-      return 1
-    fi
-    write_secret "$SERVICE_SECRETS/hf_token" "$token"
-    own_the_secrets
-    green "The Hugging Face token was written."
-  elif secret_present "$SERVICE_SECRETS/hf_token"; then
-    green "The stored Hugging Face token was kept."
-  else
-    amber "There is no Hugging Face token stored: the pull skips pyannote; Nemotron, the default diarizer, needs no token."
-  fi
+  write_secret "$SERVICE_SECRETS/hf_token" ""
+  own_the_secrets
 }
 
 service_env_value() {
@@ -4900,6 +4882,8 @@ finish_the_upgrade() {
   write_the_cpu_limit
   make_the_data_folders
   ensure_the_token_file
+  # An office that gave no Hugging Face token never had the file made.
+  keep_the_hugging_face_file
 
   echo
   if [ "$build" = "yes" ]; then

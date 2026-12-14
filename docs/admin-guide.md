@@ -52,7 +52,7 @@ Everything on it is read again every five seconds while you are looking at it, l
 
 **Services**: each container, whether it is listening, and whether its own health check passes. Amber is slow or waiting; red is down. The transcription service reads "not installed" on a server with no card yet. The **workers** row counts the three background workers from their heartbeats ("3 of 3 alive" and the newest heartbeat's age) and goes red when one is missing; the AI assistant's line goes to "not checked for N minutes" when the worker that checks the engine has stopped. "Healthy" on a container means its own check passed, which tests the program and the database rather than the work; the workers row and the queue are what say the work is moving.
 
-**WhisperX service**: whether the transcription service answers, which model it has loaded, what it is doing, and which diarizers are installed: Nemotron when its container is up with the model loaded, pyannote when its weights were fetched with a token.
+**WhisperX service**: whether the transcription service answers, which model it has loaded, what it is doing, and whether the diarizer answers: the row **Diarizer** says "Nemotron, up" when its container is up with the model loaded, and "Nemotron, not answering" when it is not (until v1.272.0 the row also said whether pyannote was installed, which the app no longer uses).
 
 **Storage and workspaces**: free disk against the minimum, how many people are signed in, and how much they are holding between them; and from v1.187.0 the **street map** line, whether the file for the Map tab is in place with its size and date (see Maps).
 

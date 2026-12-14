@@ -17,6 +17,39 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.272.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Status page and the install stop speaking of a speaker tool the app no
+longer uses.
+
+- **The Status page names one diarizer.** In the WhisperX service card the
+  row "Diarizers" said "Nemotron up, pyannote not installed (no Hugging
+  Face token at the pull)", which read as if something were missing.
+  Nothing was: since v1.270.0 the app tells voices apart with Nemotron
+  alone. The row is now "Diarizer" and says "Nemotron, up", or "Nemotron,
+  not answering" when its container is down.
+- **The install no longer asks for a Hugging Face token.** The token opened
+  the gate on pyannote's model and nothing else. `./transcribe install`,
+  `install --reconfigure` and `add transcription` no longer ask, and the
+  install guide's section on the Hugging Face account is replaced by a
+  short one saying none is needed.
+- **A token your office already stored is left where it is**, in
+  `whisperx-service/secrets/hf_token`. The app does not need it.
+- **Two messages on a failed recording** no longer end "or choose the
+  Whisper recogniser" and "or choose the pyannote diarizer". There is no
+  other to choose; they now end at "Check that its container is running."
+
+Not changed by this release: the model fetch inside the transcription
+service. With a stored token it still fetches pyannote at each fetch;
+without one it prints one line saying a gated model was skipped. That line
+is expected and nothing is missing. Both go when the service itself is
+tidied.
+
 ## v1.271.0, 2026-12-14
 
 ```

@@ -81,10 +81,11 @@
         ["Model loaded", loaded.model
           ? loaded.model + " (" + String(loaded.revision).slice(0, 12) + ")"
           : "none"],
-        // Which diarizers a job may ask for (Phase 5 chapter 4).
-        ["Diarizers", service.diarizers
-          ? "Nemotron " + (service.diarizers.nemotron ? "up" : "not answering") +
-            ", pyannote " + (service.diarizers.pyannote ? "installed" : "not installed (no Hugging Face token at the pull)")
+        // The one diarizer the app asks for (ADR 0032; v1.272.0, the drawing
+        // phase-1-status-page-one-speaker-tool.html). The service still
+        // reports pyannote; nothing asks for it, so the page does not say.
+        ["Diarizer", service.diarizers
+          ? "Nemotron, " + (service.diarizers.nemotron ? "up" : "not answering")
           : "not reported by this service version"],
         ["GPU", (gpu.name || "") + " " + (gpu.uuid || "")],
         // The service reports gigabytes (v1.93.0); nothing while no model is loaded.

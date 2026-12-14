@@ -66,7 +66,7 @@ The shortest way from a fresh server to the app in a browser: the server alone, 
 | Section | What it is for |
 |---|---|
 | [1. What you need](#1-what-you-need-by-what-the-server-has) | What a graphics card opens, by its memory, and what the server itself needs. Read it before buying. |
-| [2. Before you start](#2-before-you-start) | Three preparations done away from the server, all optional: the directory, your own certificate, a Hugging Face token. |
+| [2. Before you start](#2-before-you-start) | Two preparations done away from the server, both optional: the directory and your own certificate. |
 | [3. Install](#3-install) | Every step in full, then each piece that can be added later. |
 | [4. Check](#4-check) | What each line of `./transcribe check` means. |
 | [5. First sign-in](#5-first-sign-in) | The first recording, once round. |
@@ -115,7 +115,7 @@ The other pieces need no hardware: **the office directory** (sign-in with office
 
 ## 2. Before you start
 
-**Everything in this section is optional.** Three things are done away from the server, and each needs somebody with the right permissions. Do the ones your office wants first, so the install itself is not held up. None of them is required to install: without the directory the app runs with Local admins (`./transcribe add directory` later), without a certificate from the office the install makes a self-signed one (below), and without a Hugging Face token the default diarizer needs none.
+**Everything in this section is optional.** Two things are done away from the server, and each needs somebody with the right permissions. Do the ones your office wants first, so the install itself is not held up. None of them is required to install: without the directory the app runs with Local admins (`./transcribe add directory` later), without a certificate from the office the install makes a self-signed one (below).
 
 ### The directory checklist (optional)
 
@@ -189,17 +189,11 @@ The app's certificate comes from your office CA, on the Web Server template, for
 
 5. **Create the DNS record for the hostname now**, pointing at the server's LAN address, before anybody tries the name. The zone lives on your domain controllers, and a caching resolver in front of them remembers "that name does not exist" for the zone's negative TTL, usually an hour. A name that is looked up before it exists goes on failing for that long.
 
-### The Hugging Face account and token (optional)
+### No Hugging Face account is needed
 
-The app tells voices apart with Nemotron 3 Diarization, whose weights are open and need no account. **From v1.270.0 you can skip this section: the app no longer uses pyannote, the other diarizer, for anything (ADR 0032), so press Enter when the install asks for a token.** The rest is kept for an office that wants the model in its folder all the same: it is downloaded once, by the server, from Hugging Face, and it is behind a gate: somebody has to accept its conditions before it can be fetched.
+Until v1.272.0 the install asked for a Hugging Face token, which opened the gate on pyannote, a second model for telling voices apart. The app no longer uses pyannote for anything (v1.270.0, ADR 0032): voices are told apart by Nemotron 3 Diarization, whose weights are open and need no account. So the install no longer asks, and there is nothing to prepare.
 
-1. **The account must be a user account**, not an organisation. Acceptance is granted to individuals. An office is better served by a shared account that outlives one person, with its password kept where the office keeps such things.
-2. **Accept the conditions** of the model named in the service's README. The gate's form asks for a company or university and a use case whose options are all commercial; "Other" is the honest answer.
-3. **Make a token** for that account: a plain Read token, or a fine-grained one with "Read access to contents of all public gated repos you can access" ticked.
-4. **Both are needed.** A token from an account that has not accepted is refused, and acceptance without a token cannot download anything.
-5. Each office accepts the licence itself. The model is never redistributed with the app.
-
-You will type the token once, into `./transcribe install`, or press Enter to give none. Nothing is shown as you type, and it goes into a file only the service reads. Without one the model fetch skips pyannote and says so, which changes nothing in the app; `./transcribe install --reconfigure` takes a token later.
+An office that gave a token before keeps it where it is, in `whisperx-service/secrets/hf_token`; nothing reads it but the model fetch, which goes on fetching pyannote with it until the transcription service itself is tidied. An office with no token will see one line during the model fetch saying that the gated model was skipped. That line is expected and nothing is missing.
 
 ## 3. Install
 
@@ -394,7 +388,7 @@ docker compose build
 docker compose run --rm whisperx selftest
 ```
 
-**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, which write the words of every upload from v1.270.0). The Hugging Face token, if you gave one, is used here for pyannote; without one the pull says that model was skipped and goes on:
+**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, which write the words of every upload from v1.270.0). One line of the fetch says a gated model was skipped (pyannote, which the app no longer uses); that is expected:
 
 ```bash
 docker compose run --rm whisperx pull
@@ -436,7 +430,7 @@ lists the pieces with their state (on, off, not installed) and the command for e
 ./transcribe add transcription
 ```
 
-when the card and its driver are in: it lists the cards, names one, takes the Hugging Face token if you have one, pulls the two images, runs the self-test, fetches the models, starts the service and the diarizer, and checks that the service answers. Recordings uploaded while there was no card are picked up within a minute. `./transcribe add engine` (below, the Local engine or a shared one), `./transcribe add fast-lane`, `./transcribe add directory`, `./transcribe add mail` and `./transcribe add backup` are the rest. `./transcribe remove transcription`, `fast-lane` or `engine` stop a piece and free its memory; the directory, mail and the backup are changed by running `add` again.
+when the card and its driver are in: it lists the cards, names one, pulls the two images, runs the self-test, fetches the models, starts the service and the diarizer, and checks that the service answers. Recordings uploaded while there was no card are picked up within a minute. `./transcribe add engine` (below, the Local engine or a shared one), `./transcribe add fast-lane`, `./transcribe add directory`, `./transcribe add mail` and `./transcribe add backup` are the rest. `./transcribe remove transcription`, `fast-lane` or `engine` stop a piece and free its memory; the directory, mail and the backup are changed by running `add` again.
 
 **When the hardware changes**, the paths are these, one command each:
 
@@ -630,7 +624,7 @@ The last line is either `Everything checked passed.` or a count of what did not.
 | `Recording needs the transcription piece` (in the app) | Record and Record now cannot wait for a card the way an upload can. | The same. |
 | `transcription is not installed (no card yet)` from `check` | A note, not a failure: the office chose to install without a card. | Nothing, until the card arrives. |
 | `There is already a .env here.` | `install` was run before. | It will not overwrite anything. `./transcribe install --reconfigure` changes the office facts; `./transcribe directory` changes only the directory. |
-| `There is no Hugging Face token stored: the pull skips pyannote` | The token step was skipped, or Enter was pressed with nothing stored. Not an error: Nemotron, the diarizer the app uses, needs no token. | Nothing to do. To have pyannote in the model folder all the same, `./transcribe install --reconfigure`, type the token when asked, and run the pull again. |
+| `skipped: no HuggingFace token, so the licence gate cannot open` (during the model fetch) | The fetch passed over pyannote, a model the app no longer uses. The install stopped asking for the token in v1.272.0. | Nothing to do: Nemotron, the diarizer the app uses, needs no token. |
 | `user: <uid>:<gid>` or `/replace/with/the/app-data-folder` in a `docker compose` error | An install from a tag before v1.82.1 left the service's environment file half written. | `./transcribe upgrade` to v1.82.1 or later completes `whisperx-service/.env`; or fill in `WHISPERX_UID`, `WHISPERX_GID`, `WHISPERX_MODELS_DIR` and `WHISPERX_STATE_DIR` by hand. |
 | `There is no Docker network called '...' on this server.` | The engine's network was mistyped, or the engine's own stack is not running. | `docker network ls` lists them; start the engine's stack first, then `./transcribe engine`. |
 | `The AI assistant refused the connection. Ask IT.` (in the app) | The engine wants a different token from the one in `secrets/llm_api_token`, or the file is empty. | `./transcribe engine`, paste the engine's token, then `docker compose up -d`. |
@@ -837,7 +831,7 @@ All in the install home and all ignored by git, so none of them is ever committe
 | File | What it is |
 |---|---|
 | `whisperx-service/.env` | The transcription service's own settings, written by `./transcribe install`: the card's UUID (`WHISPERX_GPU_UUID`), the account's numbers (`WHISPERX_UID`, `WHISPERX_GID`) and its two folders under the App data folder (`WHISPERX_MODELS_DIR`, `WHISPERX_STATE_DIR`), which the service refuses to start without. |
-| `whisperx-service/secrets/` | The service's tokens file and the Hugging Face token. |
+| `whisperx-service/secrets/` | The service's tokens file, and `hf_token`: empty, or the Hugging Face token an office gave before v1.272.0, which the app no longer needs. |
 | `secrets/` | The app's secret files named above. |
 | `tls/cert.pem`, `tls/key.pem` | The certificate and its key, the key mode 0600. |
 | `tls/self-signed-root.pem`, `tls/self-signed-root.key` | The self-signed root and its key, only when the install made one; the root is what the workstations trust. |

@@ -237,10 +237,10 @@ Nothing office-specific or secret is in the images, the repository, or the compo
 | `secrets/ldap_bind_password` | the Bind account's password | the install, asked on the terminal | app, workers |
 | `secrets/whisperx_consumer_token` | the app's Consumer token for the WhisperX service | the install, random, with the matching line in `whisperx-service/secrets/tokens` | app, worker |
 | `secrets/llm_api_token` | the engine's bearer token: a copy of the Shared engine's token, or the token the Local engine serves with | copied from the Shared engine's operator; for the Local engine see Left to the build | llm-worker, vllm |
-| `whisperx-service/secrets/hf_token` | the HuggingFace token, for the model pull; mode 0400, owned by the admin who installs | the install, asked on the terminal | whisperx |
+| `whisperx-service/secrets/hf_token` | until v1.272.0 the HuggingFace token, for the model pull; from then an empty file the install makes without asking (ADR 0032; a token already stored is kept as it is); mode 0400, owned by the admin who installs | the install | whisperx |
 | `whisperx-service/secrets/tokens` | one named bearer token per Consumer, one per line, an `admin` mark allowed | the install writes the app's line | whisperx |
 
-The HuggingFace token file is the whole of what the service needs beside the accepted model licence. The Bind account's password stays in the office's password store until the install asks for it; nothing else about it is placed on the box.
+The HuggingFace token file was the whole of what the service needed beside the accepted model licence, while pyannote was a diarizer the app could ask for; from v1.272.0 the app asks nobody for a token and the file exists only because a Compose secret whose file is missing stops the stack. The Bind account's password stays in the office's password store until the install asks for it; nothing else about it is placed on the box.
 
 ### Environment keys
 
@@ -346,7 +346,7 @@ Off by default. The panel's defaults are what the profile serves: engine address
 
 | Subcommand | What it does |
 |---|---|
-| `install` | checks the prerequisites; asks the office facts on the terminal and writes both `.env` files; writes the GPU UUID into both from `nvidia-smi -L`; generates the random secrets; asks for the Bind account's password and the HuggingFace token; hands `postgres/` to the database container's own user; reports what is missing. `--reconfigure` is the only way to overwrite an existing `.env`, `secrets/`, or `tls/`. `--build` builds the two images on the server instead of pulling them |
+| `install` | checks the prerequisites; asks the office facts on the terminal and writes both `.env` files; writes the GPU UUID into both from `nvidia-smi -L`; generates the random secrets; asks for the Bind account's password (and, until v1.272.0, the HuggingFace token); hands `postgres/` to the database container's own user; reports what is missing. `--reconfigure` is the only way to overwrite an existing `.env`, `secrets/`, or `tls/`. `--build` builds the two images on the server instead of pulling them |
 | `preflight` | (v1.229.0) the checks `install` opens with, on their own: one list of what the server has, each line a pass, a note with what to do, or a FAIL naming the guide's step; it needs no `.env` and changes nothing |
 | `status` | the compose state plus the health lines |
 | `check` | the smoke checks as a plain report; nothing in it reaches GitHub, since nothing on the box phones home |
@@ -361,8 +361,8 @@ Phase 2 adds `backup`, `snapshots`, `restore <snapshot>`, and `restore-drill`.
 1. **Host prerequisites.** The NVIDIA driver and the NVIDIA container toolkit with CDI enabled in the Docker daemon, Docker with the Compose plugin, the daemon's default log driver set to journald, and a data drive. An office whose server provisioning already provides these starts at step 2; another office follows the install guide's checklist.
 2. **One `sudo` session, then the clone.** Create the `transcribe` system user (no login, not in the docker group), the App data folder tree with its ownership and modes, and the Install home, empty and owned by the admin who runs compose. Then, as that admin, clone the Release tag into the empty Install home. While the repository is private the clone goes over SSH with a read-only deploy key through an SSH nickname; once it is public, HTTPS with no key works too. The clone must be at a Release tag, never at `main`; `./transcribe upgrade` and, in Phase 2, `restore` both check that. The commands are under Server preparation.
 3. **Place the certificate, key, and CA root.** Move `cert.pem`, `key.pem`, and `office-root.pem` from the staging folder on the box into `<Install home>/tls/` and `<Install home>/ca/` (`key.pem` mode 0600; all three owned by the admin who runs compose). This happens after the clone and never before, because the Install home must be empty at clone time. Then delete the staging folder with everything else in it. The certificate is requested before this step (see DNS and certificate); the private key was generated on the box and never leaves it.
-4. **`./transcribe install`.** It checks the prerequisites, asks the office facts and writes both `.env` files, writes the GPU UUID into both, generates the secrets, asks for the Bind account's password and the HuggingFace token, and reports what is missing.
-5. **The models.** `docker compose run --rm whisperx pull` (needs the HuggingFace token and the accepted model licence). With the Local engine: `docker compose run --rm vllm pull` as well.
+4. **`./transcribe install`.** It checks the prerequisites, asks the office facts and writes both `.env` files, writes the GPU UUID into both, generates the secrets, asks for the Bind account's password (and, until v1.272.0, the HuggingFace token), and reports what is missing.
+5. **The models.** `docker compose run --rm whisperx pull` (until v1.272.0 with the HuggingFace token and the accepted model licence; the models the app uses need neither). With the Local engine: `docker compose run --rm vllm pull` as well.
 6. **Start.** `docker compose up -d`; migrations run as `app` starts; `docker compose ps` shows every service healthy.
 7. **The Local admin.** `docker compose run --rm app create-local-admin`.
 8. **Smoke test.** Open the address, sign in as the Local admin, see the status page green on directory, service, disk, and (when an engine exists) AI assistant; upload one corpus file and watch it through to a Transcript. `./transcribe check` prints the same checks as a plain report.
@@ -551,6 +551,7 @@ Deployment topology on the rebuilt server; Relationship to the platform project 
 
 ### Amendments applied
 
+- **2026-12-14, v1.272.0 (ADR 0032), at the maintainer's word** ("Yes, build it", with the Status page's drawing `docs/spec/mockups/phase-1-status-page-one-speaker-tool.html`). The install no longer asks for a HuggingFace token: `whisperx-service/secrets/hf_token` is made empty where transcription is set up and at every upgrade, because the service's Compose secret needs the file, and a token an office stored before is left as it is. The service's own model fetch is not changed by this: it still fetches pyannote where a token is stored and says it skipped a gated model where none is.
 - **2026-12-14, v1.269.1 (ADR 0031, "Measured on 2026-12-14").** To the `.env` table and "The Shared engine file and the Local engine profile", from the load test the maintainer ordered: the Local engine's share beside transcription leaves out the 1.3 GB the engine holds beyond it (0.64 of a 72 GB card, where v1.269.0 wrote 0.66), and `BACKGROUND_AT_ONCE` is written as 4 for a Local engine at the maintainer's word ("Yes, start at 4").
 - **2026-12-13, v1.269.0 (ADR 0031).** To "The Shared engine file and the Local engine profile" and the `.env` table: the Local engine's model is the full one, `Qwen/Qwen3.8-27B-FP8`, pinned at a revision, and its share is sized to the card instead of a fixed 20 GB: 48 GB at least beside transcription (a 72 GB card), or a second card of 48 GB to itself at 0.92. The install asks one question, whether the office runs the app on its own (`local`, `shared` or `none`), lists every card, and shows the sum before the answer. Five `.env` keys carry what Compose and the Panel need. Left to the build by the ADR and decided here: the share is rounded down to two places; the place proposed is the one with the most working room; a card somebody else is using is never offered to the model alone; the fast lane's 8 GB is kept on a card of 80 GB or more whether or not the lane is on.
 - **2026-12-13, v1.268.6 (ADR 0031).** To "The Shared engine file and the Local engine profile": the Local engine is started with `--scheduling-policy priority`; and the sentence that the app sends no `priority` is corrected, since every request has carried `priority` 1 since v1.38.0 (Phase 4).
@@ -741,7 +742,7 @@ A bash script at the repository root. Its subcommands:
    6. directory sign-in on or off, and if on the eight directory facts (the `LDAP_*` keys), with the bind password typed hidden;
    7. the AI assistant's engine: a Shared engine's network name, or the Local engine and its GPU;
    8. the GPU for the WhisperX service, picked from the list `nvidia-smi -L` prints;
-   9. the Hugging Face token, typed hidden;
+   9. the Hugging Face token, typed hidden (not asked from v1.272.0; ADR 0032);
    10. (Phase 2) the Backup target. The script uses the backup key it finds at `secrets/backup_ssh_key` and generates one only when there is none; it prints the public half for the backup store only in that case;
    11. (Phase 2) the mail facts, after the Backup target: the relay's host and port; whether the relay needs a password, and if so the user and the password typed hidden into `secrets/smtp_password`; the sender address; and the Operator address. A blank host means no mail, and the install says what that loses.
 2. It then generates the secrets, writes the systemd units, and prints the next step.
@@ -817,7 +818,7 @@ The app serves the user guide at `/help/` and the admin guide from a Help link i
 `docs/install.md`, written for an IT generalist who is not a programmer, one command per step and nothing to choose from. Its chapters:
 
 1. **What you need.** The hardware: one NVIDIA GPU with enough memory for the WhisperX service (the Phase 1 benchmark gate fills in the number). Ubuntu Server 24.04 or newer. The NVIDIA driver. The container toolkit with CDI. Docker with the Compose plugin. A data drive. A hostname and a certificate from the office's own CA. The hosts the server must reach (the appendix).
-2. **Before you start.** The directory checklist; the certificate request; accepting the diarization model's terms on Hugging Face and creating the read token; and in Phase 2 the backup account on the office's store and the mail facts (see Carried for Phase 2). Each is written out below.
+2. **Before you start.** The directory checklist; the certificate request; (until v1.272.0) accepting the diarization model's terms on Hugging Face and creating the read token; and in Phase 2 the backup account on the office's store and the mail facts (see Carried for Phase 2). Each is written out below.
 3. **Install.** The eight steps of the Architecture and deployment chapter, with `./transcribe install` doing the middle ones. The server-preparation step and the placing of the certificate are written out below.
 4. **Check.** `./transcribe check` and what each line means.
 5. **First sign-in.** The Local admin, the status page, and the first Recording taken from upload to Transcript. The first sign-in test needs at least one member of the Sign-in group who is not in the Admin group, so that the ordinary User role is exercised.
@@ -879,6 +880,8 @@ certreq -submit -attrib "CertificateTemplate:WebServer" -config "<CA config stri
 5. The CA root comes from any domain-joined machine (the export in the directory checklist) or from a PEM the office already trusts.
 
 #### Before you start: the Hugging Face account and token
+
+**Not part of the install from v1.272.0 (ADR 0032): the model behind the gate is pyannote's, which the app no longer asks for, so the install asks for no token and the guide says so in a short section, "No Hugging Face account is needed". The five points below are the record of what was specified.**
 
 1. The Hugging Face account must be a user account, since acceptance of the model's conditions is granted to individual users and never to an organisation. An office is better served by a shared account that outlives one person.
 2. The gate's form asks Company/university and a Use case whose options are all commercial; Other is the honest answer.
@@ -1014,6 +1017,7 @@ GitHub distribution and install story (ticket 23, with the facts it gathered fro
 
 ### Amendments applied
 
+- **2026-12-14, v1.272.0 (ADR 0032), at the maintainer's word** ("Yes, build it", with the Status page's drawing `docs/spec/mockups/phase-1-status-page-one-speaker-tool.html`). The install no longer asks for a HuggingFace token: the question leaves `./transcribe install`, `--reconfigure` and `add transcription`; the install guide's "Before you start" loses the Hugging Face account, and says in its place that none is needed.
 - Correction after the round (from the GitHub distribution research file) to Images rule 5: container images on ghcr.io are free even while private, so publishing may start at any tag before `v1.0.0`; the build path stays the fallback.
 - Correction after the round (from the GitHub distribution research file) to Access rule 2: a rule on `main` cannot be set on a private Free-plan repository, so the ruleset is set at the public flip.
 - From the DNS-and-certificate ticket (recorded in the ticket's Comments) to the install guide: the certificate request steps; to the admin guide: the expiry date, the renewal steps, and the DNS note.
@@ -4149,6 +4153,7 @@ Admin settings catalogue and panel (its Answer; the facts it carries from the LD
 
 ### Amendments applied
 
+- **2026-12-14, v1.272.0 (ADR 0032), at the maintainer's word** (drawn first as `docs/spec/mockups/phase-1-status-page-one-speaker-tool.html`; "Yes, build it"). The Status page's WhisperX service card names the one diarizer the app asks for: the row Diarizers ("Nemotron up, pyannote installed" or "not installed (no Hugging Face token at the pull)") becomes Diarizer, "Nemotron, up" or "Nemotron, not answering". The service still reports pyannote; the page no longer says. With it, the failure messages for a recogniser or a diarizer that did not answer lose "or choose the Whisper recogniser" and "or choose the pyannote diarizer": there is no other to choose.
 - From the Case folder ticket, to the Users page and the Status page: Recordings and GB include Cases, the quota's Phase 2 description, Reassign and Delete data's Phase 2 meanings, the Owner deactivated filter, the Cases line (all carried for Phase 2).
 - From the sharing ticket, to the Cases rows: Sharing fixed as On or Off, default Off, greyed while Folder management is Off, Off hiding and never deleting (carried).
 - From the Retention policy ticket, to the Cases rows and pages: Retention period, Warning before deletion, and Recycle bin defined; the Recycle bin page; the Expiring filter; the fuller Cases line; Delete data wiping binned Cases (carried).

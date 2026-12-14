@@ -89,11 +89,11 @@ class Reason:
         MERGE_FAILED: "The transcript could not be stored. Try again.",
         RECOGNISER_UNAVAILABLE: (
             "The recogniser did not answer for half an hour. Check that its "
-            "container is running, or choose the Whisper recogniser."
+            "container is running."
         ),
         DIARIZER_UNAVAILABLE: (
             "The diarizer did not answer for half an hour. Check that its "
-            "container is running, or choose the pyannote diarizer."
+            "container is running."
         ),
     }
 

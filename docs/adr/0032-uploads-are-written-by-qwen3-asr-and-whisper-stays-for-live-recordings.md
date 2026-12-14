@@ -118,6 +118,10 @@ its own piece of work with its own drawing or plan:
   `docs/spec/mockups/phase-1-upload-page-without-the-speaker-hint.html`.
 - The Status page still reports pyannote as installed or not, and the
   install still asks for the Hugging Face token pyannote's model needs.
+  Both mended in v1.272.0: the Status page names Nemotron alone, and the
+  install asks for no token (the file is made empty so the stack starts).
+  The service's own model fetch still fetches pyannote where a token is
+  stored; that goes with the service's own tidy, the first item above.
 - `docs/whisperx-api.md`, the service's contract, is unchanged: the fields
   are still there for another Consumer.
 
