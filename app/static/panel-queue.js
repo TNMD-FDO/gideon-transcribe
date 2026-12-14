@@ -18,6 +18,12 @@
   }
 
   function draw(state) {
+    // An empty Queue says so (v1.275.0): bare column headings had stood.
+    if (!state.jobs.length) {
+      rows.innerHTML = "<tr><td colspan='7' class='muted'>No jobs yet. " +
+        "One appears here when a recording is uploaded.</td></tr>";
+      return;
+    }
     rows.innerHTML = state.jobs.map(function (one) {
       var step = one.step || "";
       if (one.position) { step += " (" + one.position + " ahead)"; }

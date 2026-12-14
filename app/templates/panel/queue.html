@@ -4,9 +4,10 @@
 
 {% block panel %}
   <h1>Queue</h1>
+  {% comment %}v1.275.0 (the drawing phase-1-panel-plain-words.html): what the page shows. "No priority and no pause" is a fixed rule and stays in that list.{% endcomment %}
   <p class="lead">
-    Every job, newest first. There is no priority and no pause: a job is in
-    the line, running, or ended.
+    Every job, newest first, and where it stands: in the line, running, or
+    ended.
   </p>
   <p id="poll-paused" class="muted small" hidden>Paused: this page was left alone for an hour. Click anywhere to resume.</p>
   <div class="card">
@@ -17,7 +18,7 @@
           <th>State</th><th>Step</th><th></th>
         </tr>
       </thead>
-      <tbody id="jobs"></tbody>
+      <tbody id="jobs"><tr><td colspan="7" class="muted">Reading...</td></tr></tbody>
     </table>
   </div>
   <script src="{% static 'panel-queue.js' %}"></script>

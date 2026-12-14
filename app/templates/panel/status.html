@@ -4,7 +4,13 @@
 
 {% block panel %}
   <h1>Status</h1>
-  <p class="lead">Everything here is read again every five seconds.</p>
+  {% comment %}
+    v1.275.0, the drawing phase-1-panel-plain-words.html: the opening says
+    what the page is for; no decision record's number and no talk of how
+    the app is built stands on the page (they are in the admin guide); and
+    each card says Reading until its first answer, where it stood empty.
+  {% endcomment %}
+  <p class="lead">Whether each part of this installation is working. Read again every five seconds.</p>
   <p id="poll-paused" class="muted small" hidden>Paused: this page was left alone for an hour. Click anywhere to resume.</p>
   {% if reports_new %}
     <p class="notice warn" id="reports-line"><a href="{% url 'panel-reports' %}">{{ reports_new }} report{{ reports_new|pluralize }} not yet seen</a>: what people sent with Report a problem.</p>
@@ -15,18 +21,18 @@
       <h2>Pieces</h2>
       <p class="muted small">
         The optional parts of this installation. Each is added on the server
-        with one command; this page runs nothing (ADR 0009).
+        with one command; nothing is run from this page.
       </p>
-      <div id="pieces"></div>
+      <div id="pieces"><span class="muted small">Reading...</span></div>
     </div>
 
     <div class="card">
       <h2>Services</h2>
       <p class="muted small">
-        Each one asked directly. The app is never given the Docker socket,
-        which is root on this server (ADR 0009).
+        The programs the app is made of. Each is asked directly whether it
+        answers.
       </p>
-      <div id="services"></div>
+      <div id="services"><span class="muted small">Reading...</span></div>
     </div>
 
     <div class="card">
@@ -43,7 +49,7 @@
         Receives every upload, keeps the line of waiting work, and hands the
         sound to the models that write the words and tell the voices apart.
       </p>
-      <dl id="service" class="kv kv-long"></dl>
+      <dl id="service" class="kv kv-long"><dt class="muted">Reading...</dt></dl>
       <details class="more-facts" id="service-more-fold" hidden>
         <summary>More about the service</summary>
         <dl id="service-more" class="kv kv-long"></dl>
@@ -58,24 +64,24 @@
         on at install or with <code>./transcribe fast-lane on</code>. It
         writes the words with Whisper.
       </p>
-      <dl id="fast-lane" class="kv"></dl>
+      <dl id="fast-lane" class="kv"><dt class="muted">Reading...</dt></dl>
     </div>
 
     <div class="card">
       <h2>Backup</h2>
-      <p id="backup"></p>
+      <p id="backup" class="muted small">Reading...</p>
       <p id="backup-drill" class="muted small"></p>
     </div>
 
     <div class="card">
       <h2>Email</h2>
-      <p id="email"></p>
+      <p id="email" class="muted small">Reading...</p>
       <p id="email-without" class="muted small"></p>
     </div>
 
     <div class="card">
       <h2>AI assistant</h2>
-      <p id="assistant"></p>
+      <p id="assistant" class="muted small">Reading...</p>
       {% comment %}
         Which engine this office uses, what its own model holds of which
         card, and the one server command that changes it (ADR 0031). Amber
@@ -97,7 +103,7 @@
 
     <div class="card">
       <h2>Storage and workspaces</h2>
-      <p id="storage"></p>
+      <p id="storage" class="muted small">Reading...</p>
       <p id="workspaces" class="muted small"></p>
       <p id="cases" class="muted small"></p>
       <p id="media" class="muted small"></p>
@@ -106,7 +112,7 @@
 
     <div class="card">
       <h2>Directory</h2>
-      <p id="directory"></p>
+      <p id="directory" class="muted small">Reading...</p>
       <div class="dialog">
         <button type="button" id="test-directory">Test directory connection</button>
         <button type="button" id="check-directory">Check directory now</button>
@@ -128,7 +134,7 @@
 
     <div class="card">
       <h2>Versions</h2>
-      <dl id="versions" class="kv"></dl>
+      <dl id="versions" class="kv"><dt class="muted">Reading...</dt></dl>
     </div>
   </div>
 

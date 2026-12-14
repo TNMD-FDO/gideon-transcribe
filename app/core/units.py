@@ -20,7 +20,7 @@ The lines are tried in the Admin's order and the first that fits places the
 account, so a nested unit is listed above its parent. The unit, what placed
 it, and the folder chain are kept on the account as words, so the People
 page shows them and a wrong placement is seen, not guessed. An Admin may
-also pin any account's unit by hand on the People page; a pinned account
+also pin any account's unit by hand on the Users page; a pinned account
 keeps its unit through every sign-in and nightly check until the Admin lets
 the directory decide again. A Local admin is not in the directory and is
 always placed by hand. An Admin is in one unit like anyone and reads every

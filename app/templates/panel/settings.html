@@ -6,10 +6,10 @@
 
 {% block panel %}
   <h1>{{ title }}</h1>
+  {% comment %}v1.275.0 (the drawing phase-1-panel-plain-words.html): two sentences, and the tray named where it is, at the top of the page since v1.181.0; the opening had still said "at the foot of the panel".{% endcomment %}
   <p class="lead">
-    A setting never applies as it is edited. Changes collect in the tray at the
-    foot of the panel and are applied together, and each one is recorded in the
-    audit log with the note you type there.
+    Changes wait in the tray at the top of the page until you press Apply.
+    Each one is recorded in the audit log with the note you type there.
   </p>
 
   {% if vision_said %}<p class="notice">{{ vision_said }}</p>{% endif %}
@@ -325,13 +325,16 @@
     </div>
   {% endif %}
 
-  <h2 class="mt28">Fixed rules, not settings</h2>
-  <p class="muted small">
-    These are fixed in the app, so that nobody looks for them here.
-  </p>
-  <ul class="muted small">
-    {% for rule in fixed_rules %}<li>{{ rule }}</li>{% endfor %}
-  </ul>
+  {% comment %}Folded shut from v1.275.0: the same sixteen lines had stood open at the foot of all fourteen settings pages.{% endcomment %}
+  <details class="fold-head mt28">
+    <summary><b>Fixed rules, not settings</b> <span class="muted small">{{ fixed_rules|length }}, fixed in the app</span></summary>
+    <p class="muted small">
+      These are fixed in the app, so that nobody looks for them here.
+    </p>
+    <ul class="muted small">
+      {% for rule in fixed_rules %}<li>{{ rule }}</li>{% endfor %}
+    </ul>
+  </details>
     </div>
     <aside class="pane-detail jumplist">
       <h2>On this page</h2>

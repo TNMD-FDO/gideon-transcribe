@@ -222,7 +222,8 @@ def status_lines(request: HttpRequest) -> JsonResponse:
             # with the count of people who get no mail.
             "email": mail.status_for_the_panel(),
             "storage": {
-                "free": uploads.as_gb(free),
+                # With its thousands marked (v1.275.0): "13,721 GB".
+                "free": f"{free / 1024**3:,.0f} GB",
                 "colour": "red"
                 if free < floor
                 else ("amber" if free < floor * 2 else "plain"),
@@ -281,7 +282,7 @@ def _services() -> list[dict]:
     service that answers on the network is asked directly, and the two
     workers, which listen on nothing, are read from the work they have done.
     """
-    return [
+    rows = [
         {"name": "app", "state": "healthy", "says": "answering this page"},
         _remembered("caddy", lambda: _listening("caddy", "caddy", 443)),
         _remembered(
@@ -294,6 +295,44 @@ def _services() -> list[dict]:
         _service_health(),
         _workers(),
     ]
+    return [_for_a_reader(dict(row)) for row in rows]
+
+
+# What each program is for, in the words the Status page shows (v1.275.0, the
+# drawing phase-1-panel-plain-words.html). The program's own name stays
+# beside it, small, because it is the name the server's commands take.
+SERVICE_TITLES = {
+    "app": "The app",
+    "caddy": "Web server",
+    "tusd": "Upload receiver",
+    "postgres": "Database",
+    "whisperx": "Transcription service",
+    "workers": "Background workers",
+}
+
+# What a network error means, by the words the system puts in it. The first
+# that fits is said; the error itself is kept for the pointer to show.
+ERRORS_IN_PLAIN_WORDS = (
+    ("getaddrinfo", "its name was not found on the network"),
+    ("name or service not known", "its name was not found on the network"),
+    ("name resolution", "its name was not found on the network"),
+    ("connection refused", "it is not accepting connections"),
+    ("actively refused", "it is not accepting connections"),
+    ("timed out", "it did not answer in time"),
+    ("unreachable", "the network could not reach it"),
+)
+
+
+def _for_a_reader(row: dict) -> dict:
+    """A service's row with its plain name, and its error in plain words."""
+    row["title"] = SERVICE_TITLES.get(row["name"], row["name"])
+    if row["state"] == "unreachable":
+        raw = row["says"]
+        for sign, meaning in ERRORS_IN_PLAIN_WORDS:
+            if sign in raw.lower():
+                row["says"], row["raw"] = meaning, raw
+                break
+    return row
 
 
 EXPECTED_WORKERS = 3
@@ -1362,7 +1401,7 @@ def group_divides(rows) -> list[dict]:
 @admins_only
 def audit_log(request: HttpRequest) -> HttpResponse:
     """The audit viewer. Opening or filtering it is not itself logged."""
-    from core.audit import Category, Row
+    from core.audit import CATEGORY_NAMES, Category, Row
 
     rows = Row.objects.order_by("-at", "-id")
     asked = {
@@ -1448,8 +1487,10 @@ def audit_log(request: HttpRequest) -> HttpResponse:
             "pages": pages,
             "asked": asked,
             "carried": query.urlencode(),
+            # Each with the name the page shows (v1.275.0): "AI assistant",
+            # where the list had offered "llm". The value sent is unchanged.
             "categories": [
-                value
+                (value, CATEGORY_NAMES.get(value, value))
                 for name, value in vars(Category).items()
                 if not name.startswith("_")
             ],

@@ -244,15 +244,17 @@ def test_the_case_pages_actions_are_gathered():
 
 
 def test_the_users_pages_row_is_two_actions_and_more():
-    """v1.110.0, the walk's item 16: Block and Reassign on the row, the rest
-    under More (opened in place, since the card scrolls sideways), the quota
-    set in its own column. The actions keep their names, so the Admin guide's
-    words hold."""
+    """v1.110.0, the walk's item 16: Block on the row, the rest under More
+    (opened in place, since the card scrolls sideways), the quota set in its
+    own column. The actions keep their names, so the Admin guide's words
+    hold. From v1.275.0 (the drawing phase-1-panel-plain-words.html, at the
+    maintainer's word) More stands before Block, and Reassign is under More
+    with its label, where both had stood on the row before More."""
     css = (APP / "static" / "app.css").read_text(encoding="utf-8")
     page = (APP / "templates" / "panel" / "users.html").read_text(encoding="utf-8")
     more = page.index('<details class="more-acts">')
-    assert page.index('value="block"') < more < page.index('value="end-sessions"')
-    assert page.index('value="reassign"') < more
+    assert more < page.index('value="end-sessions"') < page.index('value="block"')
+    assert more < page.index('value="reassign"') < page.index('value="block"')
     for name in ("Open their Workspace", "Activity", "Access to their material"):
         assert more < page.index(f">{name}</a>")
     assert more < page.index('value="admin-flag"')

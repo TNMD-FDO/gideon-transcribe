@@ -6,7 +6,7 @@
 {% block panel %}
   <h1>Users</h1>
   <p class="lead">
-    Every action here applies at once, outside the tray. Ending somebody's
+    Every action here applies at once. Ending somebody's
     sessions removes their recordings within the minute unless work is still
     running, which is the way to free their space.
   </p>
@@ -22,6 +22,8 @@
     <a href="{% url 'panel-users' %}?no_email=1" class="btn small{% if no_email %} on{% endif %}">No email address{% if without_email %} ({{ without_email }}){% endif %}</a>
     <span class="muted small">A missing address is fixed in the directory, never here; the next sign-in or directory check brings it in.</span>
   </div>
+  {% comment %}Said once here (v1.275.0, the drawing phase-1-panel-plain-words.html); it had stood in every such person's row.{% endcomment %}
+  <p class="muted small m0 mb8">A user who has never signed in cannot be added to a case until they do.</p>
   <div class="card scroll-x">
     {% comment %}In a scrolling box (v1.175.0): nine columns crushed the email and figures cells a word a line at every width.{% endcomment %}
     <div class="tbl-wrap">
@@ -54,7 +56,7 @@
                       <option value="none"{% if row.user.unit_pinned and not row.user.unit or row.user.is_local and not row.user.unit %} selected{% endif %}>No unit, by hand</option>
                       {% for one in units %}<option value="{{ one }}"{% if one == row.user.unit and row.user.unit_pinned or one == row.user.unit and row.user.is_local %} selected{% endif %}>{{ one }}, by hand</option>{% endfor %}
                     </select>
-                    <button type="submit" name="action" value="unit" class="small ghost">Set</button>
+                    <button type="submit" name="action" value="unit" class="small ghost">Set unit</button>
                   </form>
                 </div>
               {% endif %}
@@ -90,7 +92,7 @@
                 <input type="number" id="quota-{{ row.user.username }}" name="quota_gb"
                        min="1" max="5000" aria-label="Quota in GB"
                        value="{{ row.user.quota_gb|default_if_none:'' }}" placeholder="{{ row.quota }}">
-                <button type="submit" name="action" value="quota" class="small ghost">Set</button>
+                <button type="submit" name="action" value="quota" class="small ghost">Set quota</button>
               </form>
               {% comment %}
                 A quota raised for a while (v1.155.0; the drawing
@@ -142,43 +144,26 @@
               {% endif %}
               {% endwith %}
             </td>
-            <td class="muted">{% if row.user.last_sign_in %}{{ row.user.last_sign_in }}{% else %}never <span class="small">(cannot be added to a case until they sign in)</span>{% endif %}</td>
+            <td class="muted">{% if row.user.last_sign_in %}{{ row.user.last_sign_in }}{% else %}Never signed in{% endif %}</td>
           </tr>
           <tr>
             <td colspan="8" style="padding-bottom: 14px">
               {% comment %}
-                The row's actions (v1.110.0, the walk's item 16): Block and
-                Reassign in view, the rest under More, which opens them in
-                place on a line of their own. Six buttons and a box had stood
-                in a row for every person down the page.
+                The row's actions (v1.110.0, the walk's item 16): the rest
+                under More, which opens them in place on a line of their own.
+                From v1.275.0 (the drawing phase-1-panel-plain-words.html)
+                More comes first and Block after it, where the red button
+                had stood first on every person; and Reassign, with its box
+                now labelled "Give their cases to", is on a line of its own
+                under More, where a bare box saying "username" had stood
+                beside Block. The box and its button belong to a form of
+                their own (the one after this form), so that Enter in the
+                box can only ever press Reassign.
               {% endcomment %}
               <form method="post" action="{% url 'panel-user' row.user.username %}" class="row user-acts">
                 {% csrf_token %}
-                {% if row.status == "Blocked" %}
-                  <button type="submit" name="action" value="unblock" class="small">Unblock</button>
-                {% else %}
-                  <button type="submit" name="action" value="block" class="small ghost danger"
-                          data-confirm-title="Block {{ row.user.username }}?" data-confirm="They cannot sign in until an Admin lifts it." data-confirm-ok="Block" data-danger>Block</button>
-                {% endif %}
-
-                {% comment %}
-                  Reassign and Delete data act on Cases, so both are greyed
-                  while Folder management is off: there is nothing in a
-                  Workspace for either of them to act on, and End sessions is
-                  how an Admin frees somebody's space.
-                {% endcomment %}
-                {% if folder_management %}
-                  <input type="text" name="to" class="small" style="max-width: 10rem"
-                         placeholder="username" aria-label="Reassign their cases to this username">
-                  <button type="submit" name="action" value="reassign" class="small"
-                          data-confirm-title="Give every case {{ row.user.username }} owns to the named person?" data-confirm="The days left on each case are kept." data-confirm-ok="Reassign">Reassign</button>
-                {% else %}
-                  <button type="button" class="small" disabled
-                          title="Reassign acts on cases. Turn Folder management on to use it.">Reassign</button>
-                {% endif %}
-
                 <details class="more-acts">
-                  <summary class="btn small ghost" title="Open their Workspace, Activity, Access to their material, the admin flag, End sessions, Delete data">More</summary>
+                  <summary class="btn small ghost" title="Open their Workspace, Activity, Access to their material, the admin flag, End sessions, Delete data, Give their cases to somebody">More</summary>
                   <div class="menu">
                     <a href="{% url 'panel-workspace' row.user.username %}" class="btn small">Open their Workspace</a>
                     <a href="{% url 'panel-audit' %}?actor={{ row.user.username }}" class="btn small">Activity</a>
@@ -196,9 +181,37 @@
                       <button type="button" class="small ghost" disabled
                               title="Delete data acts on cases. Turn Folder management on to use it. To free this person's space now, use End sessions: their recordings go within the minute.">Delete data</button>
                     {% endif %}
+                    {% comment %}
+                      Reassign and Delete data act on Cases, so both are greyed
+                      while Folder management is off: there is nothing in a
+                      Workspace for either of them to act on, and End sessions is
+                      how an Admin frees somebody's space.
+                    {% endcomment %}
+                    <span class="row small give-cases">
+                      {% if folder_management %}
+                        <label for="give-to-{{ row.user.username }}">Give their cases to</label>
+                        <input type="text" name="to" id="give-to-{{ row.user.username }}" form="give-{{ row.user.username }}" class="small" style="max-width: 10rem"
+                               placeholder="username">
+                        <button type="submit" name="action" value="reassign" form="give-{{ row.user.username }}" class="small"
+                                data-confirm-title="Give every case {{ row.user.username }} owns to the named person?" data-confirm="The days left on each case are kept." data-confirm-ok="Reassign">Reassign</button>
+                      {% else %}
+                        <span class="muted">Give their cases to</span>
+                        <button type="button" class="small" disabled
+                                title="Reassign acts on cases. Turn Folder management on to use it.">Reassign</button>
+                      {% endif %}
+                    </span>
                   </div>
                 </details>
+                {% if row.status == "Blocked" %}
+                  <button type="submit" name="action" value="unblock" class="small">Unblock</button>
+                {% else %}
+                  <button type="submit" name="action" value="block" class="small ghost danger"
+                          data-confirm-title="Block {{ row.user.username }}?" data-confirm="They cannot sign in until an Admin lifts it." data-confirm-ok="Block" data-danger>Block</button>
+                {% endif %}
               </form>
+              {% if folder_management %}
+                <form method="post" action="{% url 'panel-user' row.user.username %}" id="give-{{ row.user.username }}">{% csrf_token %}</form>
+              {% endif %}
 
               {% if row.user.is_local %}
                 <form method="post" action="{% url 'panel-local-admin' row.user.username %}"
@@ -217,7 +230,7 @@
                   <label class="muted" for="email-{{ row.user.username }}">Email</label>
                   <input type="email" id="email-{{ row.user.username }}" name="email"
                          value="{{ row.user.email }}" autocomplete="off" placeholder="none">
-                  <button type="submit" name="action" value="email" class="small">Set</button>
+                  <button type="submit" name="action" value="email" class="small">Set email</button>
                 </form>
               {% endif %}
             </td>

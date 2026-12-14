@@ -246,7 +246,9 @@ FIXED_RULES = [
     "The grace period after a session's last Job equals the idle timeout.",
     "No Queue priority and no Pause.",
     "The Discard runs within a minute, and the sweeper at 03:30.",
-    "Spoken language starts at Automatic, with Whisper's own list.",
+    # v1.275.0: the Upload page offers these three; "with Whisper's own
+    # list" had stood here since the list was cut down.
+    "Spoken language starts at Automatic; the other choices are English and Spanish.",
     "The AI assistant's sampling, answer caps, and time limits.",
     "Pages ask again every five seconds and the worker every three.",
     "Three uploads at once per browser; leaving the Upload page abandons them.",

@@ -2020,7 +2020,9 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
      at 1366, and it scrolled inside its box. */
   .panes.audit { grid-template-columns: minmax(0, 1fr); }
   .panes.audit .filters { grid-template-columns: minmax(0, 1fr); }
-  .pane-filters { position: sticky; top: 12px; }
+  /* Stays put only beside the table, from 1500 (v1.275.0). It had been sticky
+     from 1280, where it sits above the table, and slid over the rows. */
+  .pane-filters { position: static; }
   .panes.users { grid-template-columns: minmax(0, 1fr) 300px; }
   .panes.settings { grid-template-columns: minmax(0, 1fr) 260px; }
   .panes.templates { grid-template-columns: minmax(0, 1fr) 320px; }
@@ -2065,6 +2067,20 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 
 .panel-page { padding: 20px 28px 120px; min-width: 0; max-width: 1100px; }
 /* The Status page's Transcription service card (v1.274.0): its technical rows, folded. */
+/* A heading that folds what is under it (v1.275.0): the fixed rules at the
+   foot of every settings page, and the Audit log's list of what is never
+   written. */
+.fold-head > summary { cursor: pointer; }
+.fold-head > summary b { font-size: var(--t-heading); }
+.fold-head[open] > summary { margin-bottom: 6px; }
+/* The Users page: Block stays beside More when More is opened, the opened
+   list under both; and under More, Reassign with its label on a line of its
+   own. */
+.tbl.users .user-acts .more-acts .menu { order: 1; }
+/* A current browser wraps what More holds in a box of its own, and that box
+   is what the row lays out; an older one lays out the list itself. */
+.tbl.users .user-acts .more-acts::details-content { order: 1; flex-basis: 100%; }
+.tbl.users .user-acts .more-acts .menu .give-cases { flex-basis: 100%; gap: 6px; align-items: center; }
 .more-facts { margin-top: 10px; }
 .more-facts summary { cursor: pointer; color: var(--muted); font-size: var(--t-small); }
 .more-facts .kv { margin-top: 8px; }
@@ -4028,6 +4044,7 @@ nav.rail { view-transition-name: rail; }
 /* The Audit log's two panes, filters beside the table, from 1500 wide (v1.175.0). */
 @media (min-width: 1500px) {
   .panes.audit { grid-template-columns: 250px minmax(0, 1fr); }
+  .panes.audit .pane-filters { position: sticky; top: 12px; }
 }
 
 /* The motion release (v1.176.0): what arrives after the paint keeps its place.

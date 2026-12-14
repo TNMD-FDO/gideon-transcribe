@@ -17,6 +17,54 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.275.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Admin Panel in plainer words, from the same review. Nothing the Panel
+does has changed; what its pages say has. One fault is mended with it.
+
+- **Status.** The page opens by saying what it is for. The Services card
+  names each program for what it does, with its own name small beside it:
+  "Web server caddy", "Upload receiver tusd", "Database postgres",
+  "Transcription service whisperx". When one cannot be reached the row says
+  why in plain words, for example "its name was not found on the network",
+  and resting the pointer on those words shows the error itself. A card's
+  line no longer repeats its heading ("Off: ..." under Backup, where it
+  read "Backup: off: ..."), free space reads "13,721 GB", and "1 media
+  job(s) running" reads "1 media job running". Each card says "Reading..."
+  until its first answer, where it stood empty.
+- **Users.** The small buttons say what they set: **Set unit**, **Set
+  quota**, **Set email**. A person who has never signed in reads "Never
+  signed in", and one line above the list says what that means. On each
+  row **More** now comes first and **Block** after it. **Reassign** is
+  under More on a line of its own, and its box has a label: "Give their
+  cases to".
+- **Every settings page.** The opening is two sentences and says where the
+  tray is: at the top of the page. Help says "Users may" throughout, where
+  it had mixed "Users" and "People". "At once." always comes first in a
+  "When changed" line. The list of fixed rules at the foot is folded shut
+  under its heading. In the Panel's menu, "Cases" under Settings reads
+  **Case settings**, so that it is not taken for the app's own Cases.
+- **A fixed rule corrected.** The list said spoken language uses "Whisper's
+  own list". The Upload page offers Automatic, English and Spanish, and the
+  rule now says so.
+- **Queue.** A one-line opening, and an empty Queue says "No jobs yet. One
+  appears here when a recording is uploaded."
+- **Audit log.** A one-line opening, with the full list of what is never
+  written one press away under **What is never written here**. The
+  Category filter and column show plain names, for example "AI assistant"
+  where they showed "llm". What is stored, and a filter link already
+  saved, are unchanged.
+- **Mended: the Audit log on a laptop.** On a screen 1,280 to 1,499 wide
+  the filters stayed fixed at the top and slid over the log as the page
+  scrolled, so the rows could not be read. They now scroll away with the
+  page, and stay put only on a wider screen, where they sit beside the log.
+- Reports and Templates say "applies at once", without "outside the tray".
+
 ## v1.274.0, 2026-12-14
 
 ```

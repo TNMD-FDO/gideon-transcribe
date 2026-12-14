@@ -56,6 +56,13 @@
         (Number(line.audio_minutes) === 1 ? " minute" : " minutes") + " of sound");
   }
 
+  // A line that stood after its card's name and a colon now stands alone,
+  // so it starts with a capital (v1.275.0).
+  function sentence(text) {
+    var said = String(text === undefined || text === null ? "" : text);
+    return said.charAt(0).toUpperCase() + said.slice(1);
+  }
+
   function memory(gpu) {
     return (gpu.vram_used_gb === undefined || gpu.vram_used_gb === null) ? "nothing loaded" :
       gpu.vram_used_gb + " GB used, " + gpu.vram_free_gb + " GB free";
@@ -87,8 +94,15 @@
           : one.state === "not installed"
             ? "<span class='pill'>not installed</span>"
             : "<span class='pill danger'>" + escape(one.state) + "</span>";
-        return "<dt>" + escape(one.name) + "</dt><dd>" + mark +
-          " <span class='muted small'>" + escape(one.says) + "</span></dd>";
+        // The plain name, and the program's own name small beside it where
+        // the two differ in more than a word (v1.275.0, the drawing
+        // phase-1-panel-plain-words.html). An error is said in plain words;
+        // the error itself shows when the pointer rests on it.
+        var own = one.name === "app" || one.name === "workers" || !one.title
+          ? "" : " <span class='muted small'>" + escape(one.name) + "</span>";
+        return "<dt>" + escape(one.title || one.name) + own + "</dt><dd>" + mark +
+          " <span class='muted small'" + (one.raw ? " title='" + escape(one.raw) + "'" : "") + ">" +
+          escape(one.says) + "</span></dd>";
       }).join("") + "</dl>";
     }
 
@@ -222,9 +236,12 @@
           : "");
     }
 
+    // Counted in words a person would say (v1.275.0), where a bracketed
+    // plural had stood.
+    var counted = function (n, one, many) { return (n ? n : "no") + " " + (n === 1 ? one : many); };
     document.getElementById("media").textContent =
-      state.media.running + " media job(s) running, " +
-      state.media.pieces + " upload part(s) pending";
+      counted(state.media.running, "media job", "media jobs") + " running, " +
+      counted(state.media.pieces, "upload part", "upload parts") + " pending";
 
     // The street map (Phase 12): fetched or placed on the server by ./transcribe basemap; the app never fetches it.
     var maps = document.getElementById("maps");
@@ -252,7 +269,8 @@
     var assistant = document.getElementById("assistant");
     if (assistant && state.assistant) {
       var engineTold = state.assistant;
-      assistant.textContent = "AI assistant: " + engineTold.says;
+      // A line does not repeat its card's heading (v1.275.0).
+      assistant.textContent = sentence(engineTold.says);
       assistant.className = engineTold.state === "unreachable" ? "notice danger"
         : engineTold.state === "reachable" ? "notice" : "muted";
       // Which engine this office uses and the server command that changes
@@ -300,7 +318,7 @@
     // first Snapshot is still to come or a drill is late; plain otherwise.
     var backup = document.getElementById("backup");
     if (backup && state.backup) {
-      backup.textContent = "Backup: " + state.backup.says;
+      backup.textContent = sentence(state.backup.says);
       backup.className = state.backup.colour === "red" ? "notice danger"
         : state.backup.colour === "amber" ? "notice warn" : "notice";
       var drillLine = document.getElementById("backup-drill");
@@ -311,7 +329,7 @@
     // while the most recent try failed.
     var email = document.getElementById("email");
     if (email && state.email) {
-      email.textContent = "Email: " + state.email.says;
+      email.textContent = sentence(state.email.says);
       email.className = state.email.colour === "red" ? "notice danger" : "notice";
       document.getElementById("email-without").textContent =
         "People without an email address: " + state.email.without_email;

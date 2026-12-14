@@ -3950,7 +3950,7 @@ At the foot of the Settings pages sits the list of fixed rules that are not sett
 
 #### 2. Saving: the tray
 
-A setting never applies as it is edited. Edits collect in a tray fixed at the bottom of the panel and kept across pages. The tray lists each change as the setting's name with its old and new value. It carries one optional note for the audit log (a ticket number or the reason). **Apply** writes every change in one step. **Cancel all** drops them. Leaving the panel with a tray that is not empty asks whether to apply or drop. Each Apply writes one audit row per changed setting, and each row carries the note (the Setting changed row under Audit rows).
+A setting never applies as it is edited. Edits collect in a tray fixed at the top of the window (at the foot of the panel until v1.181.0) and kept across pages. The tray lists each change as the setting's name with its old and new value. It carries one optional note for the audit log (a ticket number or the reason). **Apply** writes every change in one step. **Cancel all** drops them. Leaving the panel with a tray that is not empty asks whether to apply or drop. Each Apply writes one audit row per changed setting, and each row carries the note (the Setting changed row under Audit rows).
 
 Two things sit outside the tray and apply at once, with their own confirmation where one is needed:
 
@@ -3999,7 +3999,7 @@ One page of lines, refreshed every five seconds. Every line the sources name, wi
 
 | Line | Shows | Phase |
 |---|---|---|
-| Services | A health row per container from Docker's health state: `caddy`, `app`, `media-worker`, `worker`, `llm-worker`, `tusd`, `postgres`, `whisperx`, and `vllm` when the Local engine profile is on. | 1 |
+| Services | A health row per container from Docker's health state: `caddy`, `app`, `media-worker`, `worker`, `llm-worker`, `tusd`, `postgres`, `whisperx`, and `vllm` when the Local engine profile is on. From v1.275.0 each row is headed by what the program is for (The app, Web server, Upload receiver, Database, Transcription service, Background workers) with the program's own name small beside it, and a network error is said in plain words with the error itself shown when the pointer rests on it. | 1 |
 | Transcription service | The WhisperX service's status endpoint rendered for Admins, under the page name "Transcription service" (v1.274.0), with one line of what the service does. Its rows: **Uploads**, Qwen3-ASR and whether its container answers; **Recordings made in the app**, the Whisper model that writes them (the Panel's Whisper model for live recordings) and whether it does so here or on the Fast lane; **Speakers**, Nemotron and whether it answers; **Waiting**, how many are in the line and their minutes of sound; **Working on now**, the plain-word Step, with the Consumer when more than one may use the service; **Card memory**, used and free; **Last failure**, its class and time. A model that does not answer is red, says what waits and for how long, and gives the one command that shows why. Folded under "More about the service": versions, uptime, the card's name and UUID, the Whisper model held, measured speed per model, and the Consumers' names. | 1 |
 | Storage | Free space on the App data folder. Amber under twice the Minimum free disk space; red under it. | 1 |
 | Workspaces | "Workspaces: N open, M busy, X GB in scratch". | 1 |
@@ -4057,11 +4057,11 @@ Per person, from the row:
 - **Change password** and **Delete**, on Local admins only: Delete confirms; the last Local admin cannot be deleted.
 - **Reassign to a named user** and **Delete data**: present but greyed until Phase 2 (nothing to reassign or delete in Phase 1; End sessions frees space).
 
-At page level: **Create Local admin** (username, display name, password). The install creates the first Local admin, `transcribe-admin`. Every Users page action applies at once, outside the tray.
+At page level: **Create Local admin** (username, display name, password). The install creates the first Local admin, `transcribe-admin`. Every Users page action applies at once, outside the tray. From v1.275.0 the row shows **More** and then **Block**; Reassign, labelled "Give their cases to", is on a line of its own under More; the three small buttons read Set unit, Set quota and Set email; and a line above the list says once that a user who has never signed in cannot be added to a case until they do.
 
 ### The Audit log page
 
-The audit log viewer, defined in the Audit log and logging chapter: newest first, 100 rows a page; filters for date range, actor, affected user, category, event, outcome, object (an id or part of a file name), and client address, in a pane on the left that stays put while the rows scroll from 1280 pixels and above the table on a narrower window; a row expands to its details block. No export button. There is no user-facing view of the audit log anywhere.
+The audit log viewer, defined in the Audit log and logging chapter: newest first, 100 rows a page; filters for date range, actor, affected user, category, event, outcome, object (an id or part of a file name), and client address, in a pane on the left that stays put while the rows scroll from 1500 pixels, and above the table, scrolling away with the page, on a narrower window; the Category filter and column show plain names ("AI assistant" for `llm`, v1.275.0) while the stored value is unchanged; a row expands to its details block. No export button. There is no user-facing view of the audit log anywhere.
 
 ### The Installation page
 
@@ -4084,14 +4084,14 @@ The rail carries a Help link that opens the admin guide, rendered inside the app
 
 ### Fixed rules, not settings
 
-Listed at the foot of the Settings pages so nobody looks for them:
+Listed at the foot of the Settings pages so nobody looks for them, folded shut under their heading from v1.275.0:
 
 - one unfinished Batch per user, Admins included (so there is no queued-Jobs-per-user setting);
 - one sign-in per user at a time;
 - the keep-alive grace period equals the idle timeout;
 - no Queue priority and no Pause;
 - the Discard within a minute and the sweeper at 03:30;
-- Spoken language starts Automatic, with Whisper's own list (there is no Spoken language default);
+- Spoken language starts Automatic; the other choices are English and Spanish (there is no Spoken language default; "with Whisper's own list" stood here until v1.275.0, long after the list was cut to these three);
 - the AI assistant's sampling (its answer caps, time limits, and budgets are settings since v1.37.0);
 - pages poll every five seconds and the worker every three;
 - three uploads at once per browser, and leaving the Upload page abandons them;
@@ -4155,6 +4155,7 @@ Admin settings catalogue and panel (its Answer; the facts it carries from the LD
 
 ### Amendments applied
 
+- **2026-12-14, v1.275.0, at the maintainer's word** (the wording findings of the Admin Panel review of the same day, 4, 7, 8, 10, 15, 16 and the word parts of 17; drawn first as `docs/spec/mockups/phase-1-panel-plain-words.html`; "Yes, build it"). No behaviour changes; the Panel's words do. **Status:** the opening says what the page is for; no decision record's number and no talk of the Docker socket stands on the page; Services rows are headed by what each program is for, with its own name beside it; an error is said in plain words; a card's line no longer repeats its heading ("Off: ...", not "Backup: off: ..."); free space carries its thousands mark; "1 media job running, no upload parts pending"; each card says "Reading..." until its first answer. **Users:** as the Users page section says. **Settings pages:** the opening is two sentences and names the tray where it is, at the top; the rail's "Cases" under Settings is "Case settings", as is that page's heading; help sentences say "Users may" throughout (the maintainer: "It's okay to call people 'Users', only admins see this afterall"); "At once." stands first in a When changed line; the fixed rules fold shut; the Spoken language rule is corrected. **Queue:** a one-line opening, and an empty Queue says "No jobs yet". **Audit log:** a one-line opening with the list of what is never written one press away; plain Category names. Reports and Templates say "applies at once". One fault mended with it: from 1280 to 1499 pixels the Audit log's filters stayed put above the table and slid over the rows; they stay put only beside the table, from 1500.
 - **2026-12-14, v1.274.0, at the maintainer's word** (from the Admin Panel review of the same day; drawn first as `docs/spec/mockups/phase-1-status-page-transcription-service.html`; "Yes, build it"). The Status page's card "WhisperX service" is headed "Transcription service": Whisper writes only recordings made in the app since ADR 0032, and the name said otherwise. Its rows are the table's above. Until now no row on the page said whether Qwen3-ASR, which writes every upload, was answering, though the service has reported it since 0.8.0. Two things differ from the drawing, both because the drawing was wrong about the app: a model that does not answer reads "Uploads wait for it, and fail after half an hour" (the drawing said they fail; the hand-over is held for half an hour, v1.163.1), and Waiting reads "2 in the line" (the drawing said "2 recordings"; a call with two Sides is two in the line). The Fast lane card's rows take the same words (Whisper model, Waiting, Working on now, Card memory, Graphics card) and its lead gains "It writes the words with Whisper". The same page name is used wherever an Admin reads it: the Versions card's row, the Installation page ("Transcription service", "Transcription service's card", "Transcription service token"), the Longest Recording help line and the fixed rule about the service's own settings. The program, its folder, its container and its API document keep the name WhisperX service, as do this specification's other chapters; the glossary's entry says so.
 - **2026-12-14, v1.272.0 (ADR 0032), at the maintainer's word** (drawn first as `docs/spec/mockups/phase-1-status-page-one-speaker-tool.html`; "Yes, build it"). The Status page's WhisperX service card names the one diarizer the app asks for: the row Diarizers ("Nemotron up, pyannote installed" or "not installed (no Hugging Face token at the pull)") becomes Diarizer, "Nemotron, up" or "Nemotron, not answering". The service still reports pyannote; the page no longer says. With it, the failure messages for a recogniser or a diarizer that did not answer lose "or choose the Whisper recogniser" and "or choose the pyannote diarizer": there is no other to choose.
 - From the Case folder ticket, to the Users page and the Status page: Recordings and GB include Cases, the quota's Phase 2 description, Reassign and Delete data's Phase 2 meanings, the Owner deactivated filter, the Cases line (all carried for Phase 2).

@@ -83,6 +83,26 @@ class Category:
     EMAIL = "email"
 
 
+# A category as the Audit log page shows it (v1.275.0, the drawing
+# phase-1-panel-plain-words.html). The stored value, the filter's value in
+# the address and an exported file keep the words above; only the page reads
+# these. "llm" had stood on the page, a word nobody in an office says.
+CATEGORY_NAMES = {
+    Category.SIGN_IN: "Sign-in",
+    Category.ACCOUNTS: "Accounts",
+    Category.RECORDINGS: "Recordings",
+    Category.JOBS: "Jobs",
+    Category.EDITS: "Edits",
+    Category.EXPORTS: "Exports",
+    Category.CLIPS: "Clips",
+    Category.CASES: "Cases",
+    Category.LLM: "AI assistant",
+    Category.ADMIN: "Admin",
+    Category.SYSTEM: "System",
+    Category.EMAIL: "Email",
+}
+
+
 class Outcome:
     SUCCESS = "success"
     FAILURE = "failure"
@@ -176,6 +196,11 @@ class Row(models.Model):
             models.Index(fields=["category", "event"]),
             models.Index(fields=["actor_user_id"]),
         ]
+
+    @property
+    def category_name(self) -> str:
+        """The category as the Audit log page shows it."""
+        return CATEGORY_NAMES.get(self.category, self.category)
 
     def __str__(self) -> str:
         return f"{self.at:%Y-%m-%d %H:%M} {self.category}/{self.event}"

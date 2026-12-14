@@ -179,7 +179,9 @@ PAGES = [
     (NOTICES, "Notices"),
     (SIGN_IN, "Sign-in and directory"),
     (AUDIT, "Audit settings"),
-    (CASES, "Cases"),
+    # "Case settings" from v1.275.0: "Cases" in the Panel's menu read as the
+    # app's own Cases place, two entries under the app menu's.
+    (CASES, "Case settings"),
     (DOCUMENTS, "Documents"),
     (APPEARANCE, "Appearance"),
     (EMAIL, "Email"),
@@ -286,14 +288,14 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=True,
             what_it_does=(
-                "People may add a PDF to a case as a police report (Add a "
+                "Users may add a PDF to a case as a police report (Add a "
                 "document on the Documents tab) and read it against the case, "
                 "an incident or a camera."
             ),
             when_changed=(
-                "Off hides the Documents tab, Add a document and the Reports line "
-                "on Details; documents already there stay and are read by "
-                "nothing. At once."
+                "At once. Off hides the Documents tab, Add a document and the "
+                "Reports line on Details; documents already there stay and are "
+                "read by nothing."
             ),
         ),
         Definition(
@@ -465,10 +467,10 @@ def _rows() -> list[Definition]:
             name="Reports",
             kind=TOGGLE,
             default=True,
-            what_it_does="People may send a Report from any page (Report a problem).",
+            what_it_does="Users may send a Report from any page (Report a problem).",
             when_changed=(
-                "Off hides the link on every page and refuses the endpoint; "
-                "the Reports page and its reports stay for the Admins. At once."
+                "At once. Off hides the link on every page and refuses the "
+                "endpoint; the Reports page and its reports stay for the Admins."
             ),
         ),
         # Cases ----------------------------------------------------------------
@@ -504,8 +506,8 @@ def _rows() -> list[Definition]:
                 "added from the Map tab."
             ),
             when_changed=(
-                "Off hides the Map tab, the path endpoints and the street map; "
-                "path files already there stay. At once."
+                "At once. Off hides the Map tab, the path endpoints and the "
+                "street map; path files already there stay."
             ),
         ),
         Definition(
@@ -516,7 +518,7 @@ def _rows() -> list[Definition]:
             default=False,
             needs="folder_management",
             what_it_does=(
-                "People may make a recording in the browser on an office "
+                "Users may make a recording in the browser on an office "
                 "computer, from the microphone, into a case; it is transcribed "
                 "at the front of the queue when it ends."
             ),
@@ -533,7 +535,7 @@ def _rows() -> list[Definition]:
             default=False,
             needs="live_recording",
             what_it_does=(
-                "People may record from the Start page, choosing a dictation, a "
+                "Users may record from the Start page, choosing a dictation, a "
                 "meeting in the room, or a call on the computer: a recording "
                 "kept on its own under Recorded here on My recordings, with a "
                 "memo or summary one click away, sent to colleagues one at a time."
@@ -3316,8 +3318,8 @@ def _rows() -> list[Definition]:
                 "department=Trial Division), or everyone (Office | everyone). The "
                 "lines are tried in order at each sign-in and the first that fits "
                 "places the account; an account no line fits is in no unit. A "
-                "nested unit goes above its parent. The People page shows each "
-                "person's unit and the line that placed them, and an Admin may pin "
+                "nested unit goes above its parent. The Users page shows each "
+                "user's unit and the line that placed them, and an Admin may pin "
                 "any account's unit by hand there, which the directory then leaves "
                 "alone. Check directory now counts the accounts per unit and lists "
                 "the ones in no listed unit with their folder chains."
