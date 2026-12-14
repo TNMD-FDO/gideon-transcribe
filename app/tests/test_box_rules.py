@@ -255,6 +255,9 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.268.5 (one release since the v1.268.4 entry" in ours
     assert "at v1.268.6 (one release since the v1.268.5 entry" in ours
     assert "at v1.269.0 (one release since the v1.268.6 entry" in ours
+    # The load test of the Local engine on the shared server (ADR 0031): the
+    # line the v1.269.0 entry promised, written before the engine was started.
+    assert "the load test of our Local engine, announced before it starts" in ours
     assert "taken on 2026-12-13 at this release, at 2026-12-13.1" in ours
     assert "at v1.268.2 (one release since the v1.268.1 entry" in ours
     assert "at v1.268.1 (one release since the v1.268.0 entry" in ours
