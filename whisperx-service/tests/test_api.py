@@ -102,9 +102,6 @@ def client(settings, store, runner):
             ),
             Model("large-v3-turbo", "mobiuslabsgmbh/x", "0a363e9", "MIT"),
         ],
-        Model(
-            "diarization", "pyannote/speaker-diarization-community-1", "3533c8c", "CC"
-        ),
     )
     app = create_app(
         settings,
@@ -213,18 +210,15 @@ def test_a_speaker_hint_without_diarize_is_refused(client):
     assert "without diarize" in answer.json()["error"]
 
 
-def test_a_hint_whose_least_is_above_its_most_is_refused(client):
-    answer = submit(client, diarize=True, speakers={"between": [4, 2]})
-    assert answer.status_code == 400
-
-
-def test_a_hint_is_accepted_with_diarize(client):
-    assert (
-        submit(
-            client, diarize=True, diarizer="pyannote", speakers={"between": [2, 4]}
-        ).status_code
-        == 202
-    )
+def test_a_hint_of_any_shape_is_refused_with_diarize(client):
+    """Service 0.9.0: the hint was pyannote's, and pyannote is gone."""
+    for hint in ({"between": [4, 2]}, {"between": [2, 4]}, {"exactly": 3}, "three"):
+        answer = submit(client, diarize=True, speakers=hint)
+        assert answer.status_code == 400, hint
+        assert answer.json()["reason_class"] == "hint_not_supported", hint
+        assert "taken out in service 0.9.0" in answer.json()["error"]
+    # An empty one is nothing given, as before.
+    assert submit(client, diarize=True, speakers={}).status_code == 202
 
 
 def test_too_much_vocabulary_is_refused(client):
@@ -252,7 +246,6 @@ def test_a_body_over_the_size_limit_is_refused(client, settings):
 def test_audio_longer_than_the_limit_is_refused(settings, store, runner):
     models = CachedModels(
         [Model("large-v3", "Systran/faster-whisper-large-v3", "edaa852", "MIT", True)],
-        Model("diarization", "pyannote/x", "3533c8c", "CC"),
     )
     settings.tokens_file.write_text(format_line(Consumer("transcribe", APP_TOKEN)))
     app = create_app(
@@ -437,30 +430,42 @@ def test_a_consumer_sees_its_own_running_job_in_full(client, store):
 # The diarizer (Phase 5 chapter 4) ------------------------------------------------
 
 
-def test_the_diarizer_is_a_choice_and_nemotron_is_the_default(client):
-    answer = submit(client, diarize=True)
+def test_the_diarizer_is_nemotron_and_pyannote_is_refused_by_name(client, store):
+    """Service 0.9.0 (the app's ADR 0033): the field stays with one value."""
+    answer = submit(client, diarize=True, client_reference="plain")
     assert answer.status_code == 202, answer.text
-    answer = submit(client, diarize=True, diarizer="pyannote")
+    assert store.job(answer.json()["id"]).request["diarizer"] == "nemotron"
+    answer = submit(client, diarize=True, diarizer="nemotron", client_reference="named")
     assert answer.status_code == 202, answer.text
+    # With speakers or without: the old value is told why, not just refused.
+    for asked in ({"diarize": True}, {}, {"task": "diarize"}):
+        answer = submit(client, diarizer="pyannote", **asked)
+        assert answer.status_code == 400, asked
+        assert "taken out of the service in 0.9.0" in answer.json()["error"]
     answer = submit(client, diarize=True, diarizer="whisper")
     assert answer.status_code == 400
-    assert "diarizer must be one of" in answer.json()["error"]
+    assert "diarizer must be: nemotron" in answer.json()["error"]
 
 
-def test_a_hint_or_embeddings_with_nemotron_is_refused(client):
+def test_a_hint_or_embeddings_is_refused(client, store):
     answer = submit(client, diarize=True, speakers={"exactly": 2})
     assert answer.status_code == 400
     assert answer.json()["reason_class"] == "hint_not_supported"
     answer = submit(client, diarize=True, return_speaker_embeddings=True)
     assert answer.status_code == 400
     assert answer.json()["reason_class"] == "embeddings_not_supported"
-    # With pyannote both are as they were.
-    answer = submit(client, diarize=True, diarizer="pyannote", speakers={"exactly": 2})
+    assert "taken out in service 0.9.0" in answer.json()["error"]
+    # Without diarize the nearer fault is named, as it always was.
+    answer = submit(client, return_speaker_embeddings=True)
+    assert answer.status_code == 400
+    assert "without diarize" in answer.json()["error"]
+    # What the app sends (false, and no hint) is taken, and the stored
+    # request keeps the two keys every result has echoed.
+    answer = submit(client, diarize=True, return_speaker_embeddings=False)
     assert answer.status_code == 202, answer.text
-    answer = submit(
-        client, diarize=True, diarizer="pyannote", return_speaker_embeddings=True
-    )
-    assert answer.status_code == 202, answer.text
+    kept = store.job(answer.json()["id"]).request
+    assert kept["speakers"] is None
+    assert kept["return_speaker_embeddings"] is False
 
 
 def test_the_diarize_task_is_accepted_and_implies_diarize(client, runner):
@@ -468,10 +473,6 @@ def test_the_diarize_task_is_accepted_and_implies_diarize(client, runner):
     no words; it needs its diarizer like any job with speakers, and the
     Nemotron rules on hints and vectors still hold."""
     answer = submit(client, task="diarize")
-    assert answer.status_code == 202, answer.text
-    answer = submit(
-        client, task="diarize", diarizer="pyannote", speakers={"exactly": 2}
-    )
     assert answer.status_code == 202, answer.text
     answer = submit(client, task="diarize", speakers={"exactly": 2})
     assert answer.status_code == 400
@@ -491,11 +492,11 @@ def test_a_nemotron_job_needs_the_diarizer_container(client, runner):
     answer = submit(client, diarize=True)
     assert answer.status_code == 503
     assert answer.json()["reason_class"] == "diarizer_unavailable"
-    # A job without diarization, and a pyannote job, do not need it.
+    # A job without diarization does not need it.
     assert submit(client).status_code == 202
-    assert submit(client, diarize=True, diarizer="pyannote").status_code == 202
     told = client.get("/v1/status", headers=headers()).json()
-    assert told["diarizers"] == {"nemotron": False, "pyannote": True, "voices": False}
+    # Service 0.9.0: pyannote is no longer reported; there is none.
+    assert told["diarizers"] == {"nemotron": False, "voices": False}
 
 
 # The recogniser (Phase 1 chapter 7, ADR 0025) ---------------------------------

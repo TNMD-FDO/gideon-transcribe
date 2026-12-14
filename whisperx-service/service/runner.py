@@ -239,7 +239,6 @@ class Runner:
             "batch_size": self.settings.batch_size,
             "vad_onset": self.settings.vad_onset,
             "vad_offset": self.settings.vad_offset,
-            "diarization_model": self._diarization_model(),
             # Each ASR model's pinned folder, for the loader (service 0.5.0).
             "model_folders": self._model_folders(),
             "model_revisions": {
@@ -270,13 +269,6 @@ class Runner:
             if snapshot is not None:
                 found[model.name] = str(snapshot)
         return found
-
-    def _diarization_model(self) -> str:
-        """The pinned diarization model, as a path when it is on disk."""
-        snapshot = self.models.snapshot(self.models.diarization)
-        if snapshot is not None:
-            return str(snapshot / "config.yaml")
-        return self.models.diarization.repository
 
     def _kill(self) -> None:
         process = self._process

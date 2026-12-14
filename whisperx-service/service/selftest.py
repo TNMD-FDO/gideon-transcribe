@@ -17,7 +17,7 @@ from importlib.metadata import version as package_version
 
 # The folders the image expects, and what each one holds.
 FOLDERS = {
-    "HF_HOME": "the ASR, diarization, and alignment models",
+    "HF_HOME": "the ASR and alignment models",
     "TORCH_HOME": "the torchaudio alignment bundles",
     "CUDA_CACHE_PATH": "the driver's compiled kernels",
 }

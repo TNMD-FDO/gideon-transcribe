@@ -300,6 +300,7 @@ Admin settings catalogue and panel (its Answer; the facts it carries from the LD
 
 ## Amendments applied
 
+- **2026-12-14, v1.273.0 (ADR 0033), at the maintainer's word** (the plan of 2026-12-14; "Yes, build it, be sure to update any related documents"). No setting changes. pyannote, the other value of the retired setting Diarizer, is taken out of the transcription service itself, with its gated model and the Hugging Face token; nothing in this catalogue reads any of them.
 - 2026-10-26, v1.159.0: no new row; Call system's switch covers the phone system's voice too (Phase 5 chapter 2, "The phone system's voice"): Off deletes the phone systems' prints and leaves the transcripts as they are.
 - 2026-10-26, v1.158.0: Roles kept for the unit retired (ADR 0024): the Role no longer gates Keep for the unit; Keep voices for the unit's wording says "in any role".
 - 2026-10-22, v1.149.0: no new row; Call system's wording says an untyped recording is found by three lines carrying the phrases, with the type left to a person and offered in the no-type line.

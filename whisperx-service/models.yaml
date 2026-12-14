@@ -7,9 +7,13 @@
 # such a language made one fetch attempt at run time; it no longer does).
 #
 # The revisions and checksums below are the ones the specification left to the
-# build. The diarization model's revision was fixed by the planning tickets;
-# the rest were written down from what the first pull fetched on 2026-09-03, so
-# that every office afterwards gets the same files.
+# build, written down from what the first pull fetched on 2026-09-03, so that
+# every office afterwards gets the same files.
+#
+# Every model here is open: none is behind a licence gate, and the pull needs
+# no HuggingFace account and no token. Until service 0.9.0 this file also
+# listed `diarization`, pyannote's gated speaker-diarization-community-1; it
+# was taken out with the pyannote diarizer (the app's ADR 0033).
 
 # The two models a job may name. The English-only distil model is deliberately
 # absent: it cannot translate.
@@ -33,18 +37,9 @@ asr:
     # about whether a name or a number is right.
     default: true
 
-# One model, one licence acceptance, one token. This repository carries its own
-# segmentation, embedding, and plda files, so there is no second gated
-# repository to accept, as pyannote 3.1 had.
-diarization:
-  repository: pyannote/speaker-diarization-community-1
-  revision: 3533c8cf8e369892e6b79ff1bf80f7b0286a54ee
-  licence: CC-BY-4.0
-  gated: true
-  size_gb: 0.033
-
 # The diarizer container's model (Phase 5 chapter 4, ADR 0014): Nemotron 3
-# Diarization, open weights, no gate and no token. Served by the `diarizer`
+# Diarization, open weights, no gate and no token. The only model that tells
+# voices apart, from service 0.9.0. Served by the `diarizer`
 # service in the Compose file, which reads this snapshot offline. The
 # revision was the repository's head when the probe of 2026-09-24 ran and the
 # chapter was built; it moves only through a research ticket, like every pin.

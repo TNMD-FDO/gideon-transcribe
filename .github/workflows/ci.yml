@@ -109,7 +109,6 @@ jobs:
         run: |
           cp whisperx-service/.env.example whisperx-service/.env
           mkdir -p whisperx-service/secrets
-          : > whisperx-service/secrets/hf_token
           : > whisperx-service/secrets/tokens
           docker compose -f whisperx-service/compose.yaml config --quiet
           # The transcription piece (v1.83.0): the service and the diarizer are

@@ -44,7 +44,6 @@ def a_client(settings, store, runner, seconds):  # noqa: F811
     settings.tokens_file.write_text(format_line(Consumer("transcribe", APP_TOKEN)))
     models = CachedModels(
         [Model("large-v3", "Systran/x", "edaa852", "MIT", True)],
-        Model("diarization", "pyannote/x", "3533c8c", "CC"),
     )
     app = create_app(
         settings,

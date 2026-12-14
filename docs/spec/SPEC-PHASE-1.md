@@ -194,7 +194,7 @@ The Install home, on the OS drive, is the clone of the Release tag: code, compos
   whisperx-service/                  the service: Dockerfile, compose.yaml, models.yaml, README
     .env                             its settings: GPU UUID, limits, VAD, alignment languages
     .env.example                     every key with a comment
-    secrets/hf_token                 the HuggingFace token, mode 0400
+    secrets/hf_token                 until v1.273.0 the HuggingFace token; not made or read since (ADR 0033)
     secrets/tokens                   one Consumer per line; the app's line written by the install
 ```
 
@@ -237,10 +237,10 @@ Nothing office-specific or secret is in the images, the repository, or the compo
 | `secrets/ldap_bind_password` | the Bind account's password | the install, asked on the terminal | app, workers |
 | `secrets/whisperx_consumer_token` | the app's Consumer token for the WhisperX service | the install, random, with the matching line in `whisperx-service/secrets/tokens` | app, worker |
 | `secrets/llm_api_token` | the engine's bearer token: a copy of the Shared engine's token, or the token the Local engine serves with | copied from the Shared engine's operator; for the Local engine see Left to the build | llm-worker, vllm |
-| `whisperx-service/secrets/hf_token` | until v1.272.0 the HuggingFace token, for the model pull; from then an empty file the install makes without asking (ADR 0032; a token already stored is kept as it is); mode 0400, owned by the admin who installs | the install | whisperx |
+| `whisperx-service/secrets/hf_token` | **not a secret of the app from v1.273.0 (ADR 0033): the service mounts no such file and the install makes none.** Until v1.272.0 it was the HuggingFace token, for the model pull, asked on the terminal; in v1.272.0 an empty file the install made without asking. A file an office still has from then is left where it is and read by nothing | nobody | nobody |
 | `whisperx-service/secrets/tokens` | one named bearer token per Consumer, one per line, an `admin` mark allowed | the install writes the app's line | whisperx |
 
-The HuggingFace token file was the whole of what the service needed beside the accepted model licence, while pyannote was a diarizer the app could ask for; from v1.272.0 the app asks nobody for a token and the file exists only because a Compose secret whose file is missing stops the stack. The Bind account's password stays in the office's password store until the install asks for it; nothing else about it is placed on the box.
+The HuggingFace token file was the whole of what the service needed beside the accepted model licence, while pyannote was a diarizer the app could ask for; from v1.272.0 the app asks nobody for a token, and from v1.273.0 pyannote is out of the service and there is no token file at all (ADR 0033): every model is open. The Bind account's password stays in the office's password store until the install asks for it; nothing else about it is placed on the box.
 
 ### Environment keys
 
@@ -277,7 +277,7 @@ Two files: the app's `<Install home>/.env` and the service's `<Install home>/whi
 | `WHISPERX_GPU_UUID` | `whisperx-service/.env` | the service's GPU, by UUID | `<GPU UUID>`; no default |
 | `WHISPERX_ALIGN_LANGUAGES` | `whisperx-service/.env` | the alignment languages | see the WhisperX service API document |
 | the limits, timeouts, VAD thresholds, and batch size | `whisperx-service/.env` | the service's operating settings | see the WhisperX service API document |
-| `HF_TOKEN_FILE` | `whisperx-service/.env` | the HuggingFace token file | `secrets/hf_token` |
+| `HF_TOKEN_FILE` | `whisperx-service/.env` | until v1.273.0 the HuggingFace token file; the key is read by nothing since (ADR 0033) and is no longer in the example file | none |
 
 The Phase 2 keys (Backup and mail) are listed under Carried for Phase 2. Two things are panel settings and not `.env` keys: the engine address and the model name, and the AI assistant toggle (see Settings).
 
@@ -362,7 +362,7 @@ Phase 2 adds `backup`, `snapshots`, `restore <snapshot>`, and `restore-drill`.
 2. **One `sudo` session, then the clone.** Create the `transcribe` system user (no login, not in the docker group), the App data folder tree with its ownership and modes, and the Install home, empty and owned by the admin who runs compose. Then, as that admin, clone the Release tag into the empty Install home. While the repository is private the clone goes over SSH with a read-only deploy key through an SSH nickname; once it is public, HTTPS with no key works too. The clone must be at a Release tag, never at `main`; `./transcribe upgrade` and, in Phase 2, `restore` both check that. The commands are under Server preparation.
 3. **Place the certificate, key, and CA root.** Move `cert.pem`, `key.pem`, and `office-root.pem` from the staging folder on the box into `<Install home>/tls/` and `<Install home>/ca/` (`key.pem` mode 0600; all three owned by the admin who runs compose). This happens after the clone and never before, because the Install home must be empty at clone time. Then delete the staging folder with everything else in it. The certificate is requested before this step (see DNS and certificate); the private key was generated on the box and never leaves it.
 4. **`./transcribe install`.** It checks the prerequisites, asks the office facts and writes both `.env` files, writes the GPU UUID into both, generates the secrets, asks for the Bind account's password (and, until v1.272.0, the HuggingFace token), and reports what is missing.
-5. **The models.** `docker compose run --rm whisperx pull` (until v1.272.0 with the HuggingFace token and the accepted model licence; the models the app uses need neither). With the Local engine: `docker compose run --rm vllm pull` as well.
+5. **The models.** `docker compose run --rm whisperx pull` (until v1.272.0 with the HuggingFace token and the accepted model licence; every model is open from v1.273.0, and the pull reads no token). With the Local engine: `docker compose run --rm vllm pull` as well.
 6. **Start.** `docker compose up -d`; migrations run as `app` starts; `docker compose ps` shows every service healthy.
 7. **The Local admin.** `docker compose run --rm app create-local-admin`.
 8. **Smoke test.** Open the address, sign in as the Local admin, see the status page green on directory, service, disk, and (when an engine exists) AI assistant; upload one corpus file and watch it through to a Transcript. `./transcribe check` prints the same checks as a plain report.
@@ -551,6 +551,7 @@ Deployment topology on the rebuilt server; Relationship to the platform project 
 
 ### Amendments applied
 
+- **2026-12-14, v1.273.0 (ADR 0033), at the maintainer's word** (the plan of 2026-12-14; "Yes, build it, be sure to update any related documents"). The WhisperX service has no pyannote diarizer, no gated model and no HuggingFace token: the Compose secret `hf_token`, its mount in both copies of the service and the key `HF_TOKEN_FILE` are gone, and the empty file v1.272.0 made is no longer made. The secrets table, the environment table and the folder listing say so in place. A file, a key or a model copy left on an office's server by an earlier version is left alone and read by nothing; the install guide gives the commands to remove them. The pyannote.audio package stays in the image at its pin, because WhisperX requires it, so nothing in the pinned stack moves.
 - **2026-12-14, v1.272.0 (ADR 0032), at the maintainer's word** ("Yes, build it", with the Status page's drawing `docs/spec/mockups/phase-1-status-page-one-speaker-tool.html`). The install no longer asks for a HuggingFace token: `whisperx-service/secrets/hf_token` is made empty where transcription is set up and at every upgrade, because the service's Compose secret needs the file, and a token an office stored before is left as it is. The service's own model fetch is not changed by this: it still fetches pyannote where a token is stored and says it skipped a gated model where none is.
 - **2026-12-14, v1.269.1 (ADR 0031, "Measured on 2026-12-14").** To the `.env` table and "The Shared engine file and the Local engine profile", from the load test the maintainer ordered: the Local engine's share beside transcription leaves out the 1.3 GB the engine holds beyond it (0.64 of a 72 GB card, where v1.269.0 wrote 0.66), and `BACKGROUND_AT_ONCE` is written as 4 for a Local engine at the maintainer's word ("Yes, start at 4").
 - **2026-12-13, v1.269.0 (ADR 0031).** To "The Shared engine file and the Local engine profile" and the `.env` table: the Local engine's model is the full one, `Qwen/Qwen3.8-27B-FP8`, pinned at a revision, and its share is sized to the card instead of a fixed 20 GB: 48 GB at least beside transcription (a 72 GB card), or a second card of 48 GB to itself at 0.92. The install asks one question, whether the office runs the app on its own (`local`, `shared` or `none`), lists every card, and shows the sum before the answer. Five `.env` keys carry what Compose and the Panel need. Left to the build by the ADR and decided here: the share is rounded down to two places; the place proposed is the one with the most working room; a card somebody else is using is never offered to the model alone; the fast lane's 8 GB is kept on a card of 80 GB or more whether or not the lane is on.
@@ -619,7 +620,7 @@ The file lists, with its licence, everything the two built images and the compos
 | faster-whisper | MIT | |
 | CTranslate2 | MIT | |
 | pyannote.audio (code) | MIT | |
-| pyannote/speaker-diarization-community-1 (weights) | CC-BY-4.0 | behind a Hugging Face gate that each office accepts itself; attribution required; never redistributed with the app |
+| pyannote/speaker-diarization-community-1 (weights) | CC-BY-4.0 | not fetched or used from v1.273.0 (ADR 0033); until then behind a Hugging Face gate that each office accepted itself; attribution required; never redistributed with the app |
 | OpenAI Whisper (code and model weights) | MIT | the Hugging Face mirror `openai/whisper-large-v3` is tagged Apache-2.0 and is not gated |
 | PyTorch | BSD-3-Clause | |
 | every other component pinned on the WhisperX stack | as pinned | the WhisperX pinned-stack research file is the list |
@@ -682,7 +683,7 @@ Ignored and never committed: `.env`, `secrets/`, `tls/`, `ca/`, `whisperx-servic
 Notes on the tree:
 
 - The Django project lives under `app/` with its Dockerfile so the root stays readable for an installer.
-- The WhisperX service lives under `whisperx-service/` with its own `compose.yaml`, `Dockerfile`, `models.yaml`, `.env.example`, and a `README.md` written for a non-programmer: accept the diarization model's licence on Hugging Face, create the read token, run `pull`, generate the tokens file. The service's API is documented under `/v1/`, with its version reported in every result; `docs/whisperx-api.md` is the WhisperX service API document.
+- The WhisperX service lives under `whisperx-service/` with its own `compose.yaml`, `Dockerfile`, `models.yaml`, `.env.example`, and a `README.md` written for a non-programmer: run `pull`, generate the tokens file (and, until v1.273.0, accept the diarization model's licence on Hugging Face and create the read token; ADR 0033). The service's API is documented under `/v1/`, with its version reported in every result; `docs/whisperx-api.md` is the WhisperX service API document.
 - `compose.yaml` is the app stack and `include`s the service's file. `compose.shared-engine.yaml` adds the external engine network to `llm-worker` and nothing else. Profile `llm` ships the Local engine for an office without a Shared engine. `compose.drill.yaml` is Phase 2.
 - The app's `.env.example` carries every key with a comment; it and `whisperx-service/.env.example` are the only environment files tracked.
 - The spec pack (`docs/spec/`), the decision records, and the research findings ship, scrubbed of anything office-specific, so that another office's IT and the Claude helping them can see why things are as they are.
@@ -742,7 +743,7 @@ A bash script at the repository root. Its subcommands:
    6. directory sign-in on or off, and if on the eight directory facts (the `LDAP_*` keys), with the bind password typed hidden;
    7. the AI assistant's engine: a Shared engine's network name, or the Local engine and its GPU;
    8. the GPU for the WhisperX service, picked from the list `nvidia-smi -L` prints;
-   9. the Hugging Face token, typed hidden (not asked from v1.272.0; ADR 0032);
+   9. the Hugging Face token, typed hidden (not asked from v1.272.0, ADR 0032; no token exists from v1.273.0, ADR 0033);
    10. (Phase 2) the Backup target. The script uses the backup key it finds at `secrets/backup_ssh_key` and generates one only when there is none; it prints the public half for the backup store only in that case;
    11. (Phase 2) the mail facts, after the Backup target: the relay's host and port; whether the relay needs a password, and if so the user and the password typed hidden into `secrets/smtp_password`; the sender address; and the Operator address. A blank host means no mail, and the install says what that loses.
 2. It then generates the secrets, writes the systemd units, and prints the next step.
@@ -759,7 +760,7 @@ It runs the smoke checks and prints a plain report; the install guide's chapter 
 3. CDI sees the chosen GPU by its UUID;
 4. the directory checks: the bind works, the groups can be read, members resolve, and nested membership resolves (the same list the panel's "Test directory connection" runs; see the admin settings catalogue);
 5. `huggingface.co` answers;
-6. the Hugging Face token works, tested by fetching and never by reading the token's permissions back (a permission read-back through `/api/whoami-v2` can report a working token's fine-grained permissions as empty while a gated file returns HTTP 200, so it proves nothing). The check makes a HEAD request on `pyannote/speaker-diarization-community-1/resolve/main/config.yaml` with the token, handing the token to curl on stdin so it never appears in the process list, and reports plainly: HTTP 200 is good; 401 means the token is wrong, missing, or revoked; 403, or 401 with the header `x-error-code: GatedRepo` while the account itself reads back fine, means that account has not accepted the model's conditions;
+6. (no longer a check: there is no token from v1.273.0, ADR 0033; as specified) the Hugging Face token works, tested by fetching and never by reading the token's permissions back (a permission read-back through `/api/whoami-v2` can report a working token's fine-grained permissions as empty while a gated file returns HTTP 200, so it proves nothing). The check makes a HEAD request on `pyannote/speaker-diarization-community-1/resolve/main/config.yaml` with the token, handing the token to curl on stdin so it never appears in the process list, and reports plainly: HTTP 200 is good; 401 means the token is wrong, missing, or revoked; 403, or 401 with the header `x-error-code: GatedRepo` while the account itself reads back fine, means that account has not accepted the model's conditions;
 7. the disk has room;
 8. Docker and Compose are recent enough;
 9. the `transcribe` user exists and is not in the docker group (offline);
@@ -881,7 +882,7 @@ certreq -submit -attrib "CertificateTemplate:WebServer" -config "<CA config stri
 
 #### Before you start: the Hugging Face account and token
 
-**Not part of the install from v1.272.0 (ADR 0032): the model behind the gate is pyannote's, which the app no longer asks for, so the install asks for no token and the guide says so in a short section, "No Hugging Face account is needed". The five points below are the record of what was specified.**
+**Not part of the install from v1.272.0 (ADR 0032), and from v1.273.0 the service has no pyannote, no gated model and no token at all (ADR 0033): the model behind the gate was pyannote's, so the install asks for no token and the guide says so in a short section, "No Hugging Face account is needed". The five points below are the record of what was specified.**
 
 1. The Hugging Face account must be a user account, since acceptance of the model's conditions is granted to individual users and never to an organisation. An office is better served by a shared account that outlives one person.
 2. The gate's form asks Company/university and a Use case whose options are all commercial; Other is the honest answer.
@@ -1017,6 +1018,7 @@ GitHub distribution and install story (ticket 23, with the facts it gathered fro
 
 ### Amendments applied
 
+- **2026-12-14, v1.273.0 (ADR 0033), at the maintainer's word** (the plan of 2026-12-14; "Yes, build it, be sure to update any related documents"). The service's README and the install guide no longer tell an office to make a Hugging Face account, accept a model's conditions or create a token; the guide's "No Hugging Face account is needed" says there is nothing to prepare and how an office that gave a token in the past removes what is left. The licences table marks pyannote's weights as no longer fetched. The check that the token works is no longer a check. `./transcribe` makes no token file.
 - **2026-12-14, v1.272.0 (ADR 0032), at the maintainer's word** ("Yes, build it", with the Status page's drawing `docs/spec/mockups/phase-1-status-page-one-speaker-tool.html`). The install no longer asks for a HuggingFace token: the question leaves `./transcribe install`, `--reconfigure` and `add transcription`; the install guide's "Before you start" loses the Hugging Face account, and says in its place that none is needed.
 - Correction after the round (from the GitHub distribution research file) to Images rule 5: container images on ghcr.io are free even while private, so publishing may start at any tag before `v1.0.0`; the build path stays the fallback.
 - Correction after the round (from the GitHub distribution research file) to Access rule 2: a rule on `main` cannot be set on a private Free-plan repository, so the ruleset is set at the public flip.
@@ -4071,7 +4073,7 @@ The read-only `.env` facts, for checking; never a secret's value:
 - The engine network and the Local engine profile.
 - Media threads per job (`MEDIA_THREADS_PER_JOB`) and media jobs at once (`MEDIA_CONCURRENT_JOBS`).
 - The eight directory keys: `LDAP_ENABLED`, `LDAP_SERVER_URI`, `LDAP_CA_FILE`, `LDAP_BIND_USER`, `LDAP_BIND_PASSWORD_FILE`, `LDAP_SEARCH_BASE`, `LDAP_SIGNIN_GROUP`, `LDAP_ADMIN_GROUP`.
-- The five secret files, each shown as set or missing: the Django key, the database password, the WhisperX Consumer token, the engine token, the HuggingFace token.
+- The five secret files, each shown as set or missing: the Django key, the database password, the WhisperX Consumer token, the engine token, the HuggingFace token (the last was the service's and never the app's to show; from v1.273.0 it does not exist, ADR 0033).
 - "How this office gets releases": the repository address (`TNMD-FDO/gideon-transcribe` on GitHub) and the sentence that the app never checks for updates.
 
 The service's own settings (batch size, VAD thresholds, limits, timeouts, alignment languages, the model cache path) live in the service's environment file and are IT settings, never panel settings; see the WhisperX service API document.
@@ -4365,7 +4367,7 @@ Two files, both written by `./transcribe install` and shown read-only on the Ins
 | Key | Meaning | Default or placeholder | Where defined |
 |---|---|---|---|
 | `WHISPERX_GPU_UUID` | the service's GPU, by UUID, through CDI | `<GPU UUID>`, no default | Architecture and deployment |
-| `HF_TOKEN_FILE` | the HuggingFace token file for the model pull | `secrets/hf_token` | the WhisperX service API document |
+| `HF_TOKEN_FILE` | until v1.273.0 the HuggingFace token file for the model pull; read by nothing since (ADR 0033) | none | the WhisperX service API document |
 | `WHISPERX_ALIGN_LANGUAGES` | the alignment languages fetched at install | `en,es` | the WhisperX service API document |
 | the limits, timeouts, VAD thresholds, and batch size (`WHISPERX_MAX_UPLOAD_GB`, `WHISPERX_MAX_AUDIO_HOURS`, `WHISPERX_JOB_TIMEOUT_BASE_MINUTES`, `WHISPERX_JOB_TIMEOUT_PER_AUDIO_HOUR_MINUTES`, `WHISPERX_RESULT_HOURS`, `WHISPERX_JOB_HISTORY_DAYS`, `WHISPERX_VAD_ONSET`, `WHISPERX_VAD_OFFSET`, `WHISPERX_BATCH_SIZE`) | the service's operating settings | as the service document fixes them | the WhisperX service API document |
 
@@ -4378,7 +4380,7 @@ Two files, both written by `./transcribe install` and shown read-only on the Ins
 | `secrets/ldap_bind_password` | the Bind account's password | the install, asked on the terminal |
 | `secrets/whisperx_consumer_token` | the app's Consumer token, with its line in the service's tokens file | the install, random |
 | `secrets/llm_api_token` | the engine's bearer token | copied from the Shared engine's operator; for the Local engine see the Architecture and deployment chapter's Left to the build |
-| `whisperx-service/secrets/hf_token` | the HuggingFace token | the install, asked on the terminal |
+| `whisperx-service/secrets/hf_token` | until v1.273.0 the HuggingFace token; not made or read since (ADR 0033) | nobody |
 | `whisperx-service/secrets/tokens` | one named Consumer token per line | the install writes the app's line |
 
 Files that are not secrets but never committed: `tls/cert.pem`, `tls/key.pem`, `ca/office-root.pem`, and `backup/config-pre-<tag>.tar`.

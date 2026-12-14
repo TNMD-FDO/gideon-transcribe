@@ -126,7 +126,8 @@ except through the product (chapter 3).
 | `GET /healthz` | Liveness, unauthenticated. |
 
 The options: the language or auto, the recogniser (whisper or qwen3-asr),
-the diarizer (nemotron or pyannote) and the speaker count hint, the
+the diarizer (nemotron; pyannote and the speaker count hint were taken out
+of the WhisperX service in its 0.9.0, the app's v1.273.0, ADR 0033), the
 Vocabulary (a list of terms, under the same 200-term rule), whether to
 translate to English, whether to read the clock, the two-sides flag, a
 `client_reference`, and a `callback` address the service posts the state to

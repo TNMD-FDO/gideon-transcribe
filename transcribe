@@ -1480,7 +1480,6 @@ configure_transcription() {
       green "That card has ${gb} GB, enough for the service and the diarizer at batch size $batch."
     fi
   fi
-  keep_the_hugging_face_file
   set_env WHISPERX_URL "http://whisperx:8000"
   profile_add transcription
   green "Transcription is on; the service starts with the stack."
@@ -2639,19 +2638,6 @@ secret_present() {
 secret_exists() {
   local path="$1"
   if [ -r "$(dirname "$path")" ]; then [ -e "$path" ]; else sudo test -e "$path"; fi
-}
-
-keep_the_hugging_face_file() {
-  # No token is asked for from v1.272.0 (ADR 0032). The model behind Hugging
-  # Face's gate is pyannote's, and the app tells voices apart with Nemotron,
-  # which needs none. The file still has to exist, empty, because a Compose
-  # secret whose file is missing stops the whole stack. A token an office
-  # stored before is left exactly as it is, and nothing is said either way.
-  if secret_exists "$SERVICE_SECRETS/hf_token"; then
-    return 0
-  fi
-  write_secret "$SERVICE_SECRETS/hf_token" ""
-  own_the_secrets
 }
 
 service_env_value() {
@@ -4882,8 +4868,6 @@ finish_the_upgrade() {
   write_the_cpu_limit
   make_the_data_folders
   ensure_the_token_file
-  # An office that gave no Hugging Face token never had the file made.
-  keep_the_hugging_face_file
 
   echo
   if [ "$build" = "yes" ]; then

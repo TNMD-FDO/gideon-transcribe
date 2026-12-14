@@ -82,8 +82,8 @@
           ? loaded.model + " (" + String(loaded.revision).slice(0, 12) + ")"
           : "none"],
         // The one diarizer the app asks for (ADR 0032; v1.272.0, the drawing
-        // phase-1-status-page-one-speaker-tool.html). The service still
-        // reports pyannote; nothing asks for it, so the page does not say.
+        // phase-1-status-page-one-speaker-tool.html). An older service
+        // (before 0.9.0, ADR 0033) also reports pyannote; the page does not say.
         ["Diarizer", service.diarizers
           ? "Nemotron, " + (service.diarizers.nemotron ? "up" : "not answering")
           : "not reported by this service version"],

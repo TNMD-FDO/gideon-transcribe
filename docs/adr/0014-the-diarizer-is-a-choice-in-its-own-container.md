@@ -3,6 +3,8 @@
 Date: 2026-09-24
 Status: accepted
 
+**Noted 2026-12-14.** The choice this record made was retired in two steps: the app asks for Nemotron alone from v1.270.0 (ADR 0032), and pyannote, its gated model and its token were taken out of the service in v1.273.0, service 0.9.0 (ADR 0033). The diarizer's own container, which is the lasting part of this decision, stands.
+
 ## The question
 
 The WhisperX service tells voices apart with `pyannote/speaker-diarization-community-1`, inside a stack pinned on purpose (torch 2.8.0 with CUDA 12.8, pyannote.audio 4.0.7, whisperx 3.8.6; `docs/research/whisperx-pinned-stack.md`). On 2026-09-23 NVIDIA released Nemotron 3 Diarization: open weights under OpenMDW 1.1, not gated, up to eight voices, end to end. Probed on the office's server the next day (`docs/research/nemotron-3-diarization.md`), it was right by ear where the page was wrong on eleven of thirteen disputed stretches of the one recording the office had corrected, and the maintainer chose to make it the diarizer while keeping pyannote reachable.

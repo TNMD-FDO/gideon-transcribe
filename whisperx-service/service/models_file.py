@@ -28,13 +28,11 @@ class Models:
     def __init__(
         self,
         models: list[Model],
-        diarization: Model,
         diarizer: Model | None = None,
         voices: Model | None = None,
         recogniser: dict[str, Model] | None = None,
     ) -> None:
         self.models = models
-        self.diarization = diarization
         # Nemotron 3 Diarization, served by the diarizer container (Phase 5
         # chapter 4); None for a models file from before it.
         self.diarizer = diarizer
@@ -59,12 +57,6 @@ class Models:
             )
             for name, model in raw["asr"].items()
         ]
-        diarization = Model(
-            name="diarization",
-            repository=raw["diarization"]["repository"],
-            revision=raw["diarization"].get("revision"),
-            licence=raw["diarization"].get("licence", ""),
-        )
         diarizer = None
         if raw.get("diarizer"):
             diarizer = Model(
@@ -91,7 +83,7 @@ class Models:
             )
             for name, model in (raw.get("recogniser") or {}).items()
         }
-        return cls(models, diarization, diarizer, voices, recogniser)
+        return cls(models, diarizer, voices, recogniser)
 
     @property
     def names(self) -> tuple[str, ...]:

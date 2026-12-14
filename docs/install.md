@@ -191,9 +191,25 @@ The app's certificate comes from your office CA, on the Web Server template, for
 
 ### No Hugging Face account is needed
 
-Until v1.272.0 the install asked for a Hugging Face token, which opened the gate on pyannote, a second model for telling voices apart. The app no longer uses pyannote for anything (v1.270.0, ADR 0032): voices are told apart by Nemotron 3 Diarization, whose weights are open and need no account. So the install no longer asks, and there is nothing to prepare.
+There is no Hugging Face account to make, no model's terms to accept and no token to create. Every model the app fetches is open.
 
-An office that gave a token before keeps it where it is, in `whisperx-service/secrets/hf_token`; nothing reads it but the model fetch, which goes on fetching pyannote with it until the transcription service itself is tidied. An office with no token will see one line during the model fetch saying that the gated model was skipped. That line is expected and nothing is missing.
+It was not always so, and an older copy of this guide or of somebody's notes may still say otherwise. Until v1.272.0 the install asked for a Hugging Face token, which opened the gate on pyannote, a second model for telling voices apart, whose conditions an account had to accept first. The app stopped using pyannote in v1.270.0 (ADR 0032), and v1.273.0 took it out of the transcription service altogether (ADR 0033): voices are told apart by Nemotron 3 Diarization, whose weights are open.
+
+**If your office gave a token in the past**, three things are still on the server and nothing reads them: the token's file, one line in the service's settings, and pyannote's model (about 33 MB). An upgrade leaves them alone, so that going back a version finds everything it needs. When you are content with v1.273.0 or later, remove them from the Install home, one line at a time:
+
+```bash
+sudo rm -f whisperx-service/secrets/hf_token
+```
+
+```bash
+sudo sed -i '/^HF_TOKEN_FILE=/d' whisperx-service/.env
+```
+
+```bash
+sudo rm -rf "$(sudo sed -n 's/^WHISPERX_MODELS_DIR=//p' whisperx-service/.env)/hf/hub/models--pyannote--speaker-diarization-community-1"
+```
+
+Then sign in to Hugging Face as the account the token belonged to and delete the token there (Settings, Access Tokens). If the account was made only for this, it can be closed.
 
 ## 3. Install
 
@@ -349,7 +365,7 @@ It first checks what the server has, as one list: the system and its cores and m
 - the address people will type, the port, the server's LAN address to listen on, which networks may connect, the App data folder and the time zone. Right after the address it says whether that name is in DNS yet as this server sees it, since a name looked up before it exists can go on failing for an hour. A data folder on the same drive as the operating system is pointed out in amber with the reason, and the install asks whether to use it anyway, with no as the default;
 - the certificate: the office's own already in `tls/` (`own`), or a self-signed one made now (`self-signed`);
 - whether directory sign-in is on, and if so the directory's address, the bind account and its password, the base DN, and the two groups; no means Local admins only;
-- the card: with a driver it lists the cards, numbered, with their memory, and asks whether to use one for transcription now; with one card, Enter takes it, and with several you give its number in the list (the service keeps the card's UUID, never its number, because numbers move between reboots); then the Hugging Face token (Enter for none). Without a driver, or with no for now, transcription is not installed and it says the one command that adds it later;
+- the card: with a driver it lists the cards, numbered, with their memory, and asks whether to use one for transcription now; with one card, Enter takes it, and with several you give its number in the list (the service keeps the card's UUID, never its number, because numbers move between reboots). Without a driver, or with no for now, transcription is not installed and it says the one command that adds it later;
 - the AI assistant's engine, asked in every install as one plain question, whether the office runs Gideon Transcribe on its own: `local` (this server runs the assistant's model itself; offered when a card here can hold it, with the sum for that card shown first), `shared` (an engine your office already runs, which needs no card here: the Docker network it listens on, its address, its model name and its token), or `none`. One engine or the other, never both;
 - with a card: whether to turn on the fast lane, after it says whether the card has the 8 GB to spare;
 - the backup target and the mail relay, each with Enter for none.
@@ -388,7 +404,7 @@ docker compose build
 docker compose run --rm whisperx selftest
 ```
 
-**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, which write the words of every upload from v1.270.0). One line of the fetch says a gated model was skipped (pyannote, which the app no longer uses); that is expected:
+**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, which write the words of every upload from v1.270.0). Every model is open, so the fetch needs no account and no token:
 
 ```bash
 docker compose run --rm whisperx pull
@@ -624,7 +640,7 @@ The last line is either `Everything checked passed.` or a count of what did not.
 | `Recording needs the transcription piece` (in the app) | Record and Record now cannot wait for a card the way an upload can. | The same. |
 | `transcription is not installed (no card yet)` from `check` | A note, not a failure: the office chose to install without a card. | Nothing, until the card arrives. |
 | `There is already a .env here.` | `install` was run before. | It will not overwrite anything. `./transcribe install --reconfigure` changes the office facts; `./transcribe directory` changes only the directory. |
-| `skipped: no HuggingFace token, so the licence gate cannot open` (during the model fetch) | The fetch passed over pyannote, a model the app no longer uses. The install stopped asking for the token in v1.272.0. | Nothing to do: Nemotron, the diarizer the app uses, needs no token. |
+| `skipped: no HuggingFace token, so the licence gate cannot open` (during the model fetch, before v1.273.0 only) | The fetch passed over pyannote, a model the app no longer uses. From v1.273.0 the line is gone, with the model. | Nothing to do. Upgrade to v1.273.0 or later to stop seeing it. |
 | `user: <uid>:<gid>` or `/replace/with/the/app-data-folder` in a `docker compose` error | An install from a tag before v1.82.1 left the service's environment file half written. | `./transcribe upgrade` to v1.82.1 or later completes `whisperx-service/.env`; or fill in `WHISPERX_UID`, `WHISPERX_GID`, `WHISPERX_MODELS_DIR` and `WHISPERX_STATE_DIR` by hand. |
 | `There is no Docker network called '...' on this server.` | The engine's network was mistyped, or the engine's own stack is not running. | `docker network ls` lists them; start the engine's stack first, then `./transcribe engine`. |
 | `The AI assistant refused the connection. Ask IT.` (in the app) | The engine wants a different token from the one in `secrets/llm_api_token`, or the file is empty. | `./transcribe engine`, paste the engine's token, then `docker compose up -d`. |
@@ -831,7 +847,7 @@ All in the install home and all ignored by git, so none of them is ever committe
 | File | What it is |
 |---|---|
 | `whisperx-service/.env` | The transcription service's own settings, written by `./transcribe install`: the card's UUID (`WHISPERX_GPU_UUID`), the account's numbers (`WHISPERX_UID`, `WHISPERX_GID`) and its two folders under the App data folder (`WHISPERX_MODELS_DIR`, `WHISPERX_STATE_DIR`), which the service refuses to start without. |
-| `whisperx-service/secrets/` | The service's tokens file, and `hf_token`: empty, or the Hugging Face token an office gave before v1.272.0, which the app no longer needs. |
+| `whisperx-service/secrets/` | The service's tokens file. An install from before v1.273.0 may also hold `hf_token` here, which nothing reads now; "No Hugging Face account is needed" above says how to remove it. |
 | `secrets/` | The app's secret files named above. |
 | `tls/cert.pem`, `tls/key.pem` | The certificate and its key, the key mode 0600. |
 | `tls/self-signed-root.pem`, `tls/self-signed-root.key` | The self-signed root and its key, only when the install made one; the root is what the workstations trust. |

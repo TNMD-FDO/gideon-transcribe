@@ -9,7 +9,7 @@ looks wrong.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from service import errors
@@ -153,32 +153,20 @@ WHISPER = "whisper"
 QWEN3_ASR = "qwen3-asr"
 RECOGNISERS = (WHISPER, QWEN3_ASR)
 
-# Which model tells voices apart (Phase 5 chapter 4): Nemotron 3 Diarization in
-# the service's own diarizer container, or the pyannote pipeline as before.
+# Which model tells voices apart: Nemotron 3 Diarization in the service's own
+# diarizer container (Phase 5 chapter 4). Until service 0.9.0 the pyannote
+# pipeline was a second choice; it was taken out with its gated model and
+# its token (the app's ADR 0033). The field stays, with one value, and the
+# old value is refused by name so a Consumer that sends it is told why.
 NEMOTRON = "nemotron"
 PYANNOTE = "pyannote"
-DIARIZERS = (NEMOTRON, PYANNOTE)
+DIARIZERS = (NEMOTRON,)
 
 # The diarize-only task (service 0.4.0): who spoke when over the whole file
 # and no words, for a Consumer that transcribed the file in pieces and needs
 # one set of speakers across them. It implies diarize; the diarizer rules
 # are the same as for a transcription with speakers.
 DIARIZE = "diarize"
-
-
-@dataclass(frozen=True)
-class Speakers:
-    """The speaker-count hint, in one of its three shapes."""
-
-    exactly: int | None = None
-    between: tuple[int, int] | None = None
-
-    def as_json(self) -> dict[str, Any] | None:
-        if self.exactly is not None:
-            return {"exactly": self.exactly}
-        if self.between is not None:
-            return {"between": list(self.between)}
-        return None
 
 
 @dataclass(frozen=True)
@@ -190,14 +178,13 @@ class Submission:
     language: str | None = None
     model: str = "large-v3"
     diarize: bool = False
-    speakers: Speakers = field(default_factory=Speakers)
     vocabulary: tuple[str, ...] = ()
     context: str = ""
     return_speaker_embeddings: bool = False
     client_reference: str | None = None
     # 0 to 100; higher runs first, equal priorities in arrival order.
     priority: int = 0
-    # nemotron or pyannote; meaningful only with diarize (service 0.3.0).
+    # nemotron, the only one from service 0.9.0; meaningful with diarize.
     diarizer: str = NEMOTRON
     # The words fitted over the whole file (service 0.7.0), for a Consumer
     # re-reading a short window; refused over FIT_WHOLE_MAX_SECONDS at submit.
@@ -213,7 +200,9 @@ class Submission:
             "language": self.language,
             "model": self.model,
             "diarize": self.diarize,
-            "speakers": self.speakers.as_json(),
+            # Refused whenever given (service 0.9.0); echoed as nothing, so
+            # the stored request keeps the shape every result has had.
+            "speakers": None,
             "vocabulary": list(self.vocabulary),
             "context": self.context,
             "return_speaker_embeddings": self.return_speaker_embeddings,
@@ -230,50 +219,6 @@ def _boolean(body: dict[str, Any], name: str, default: bool) -> bool:
     if not isinstance(value, bool):
         raise errors.invalid(f"{name} must be true or false")
     return value
-
-
-def _speakers(body: dict[str, Any], diarize: bool) -> Speakers:
-    raw = body.get("speakers")
-    if raw in (None, {}, ""):
-        return Speakers()
-
-    # A hint without diarization is refused rather than ignored. A Consumer
-    # that sends one has a bug, and dropping it quietly would hide that bug
-    # until somebody wondered why the result had no speakers in it.
-    if not diarize:
-        raise errors.invalid(
-            "speakers was given without diarize. A speaker-count hint only "
-            "means something when speakers are being separated"
-        )
-
-    if not isinstance(raw, dict) or set(raw) not in ({"exactly"}, {"between"}):
-        raise errors.invalid(
-            'speakers must be {"exactly": N} or {"between": [N, M]}, or left out'
-        )
-
-    if "exactly" in raw:
-        count = raw["exactly"]
-        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-            raise errors.invalid(
-                "speakers.exactly must be a whole number of one or more"
-            )
-        return Speakers(exactly=count)
-
-    pair = raw["between"]
-    if (
-        not isinstance(pair, list)
-        or len(pair) != 2
-        or any(not isinstance(one, int) or isinstance(one, bool) for one in pair)
-    ):
-        raise errors.invalid("speakers.between must be two whole numbers")
-    least, most = pair
-    if least < 1:
-        raise errors.invalid("speakers.between must start at one or more")
-    if least > most:
-        raise errors.invalid(
-            f"speakers.between has {least} as its least and {most} as its most"
-        )
-    return Speakers(between=(least, most))
 
 
 def _vocabulary(body: dict[str, Any]) -> tuple[str, ...]:
@@ -341,13 +286,24 @@ def read(body: Any, models: tuple[str, ...]) -> Submission:
             "no speakers to describe unless they are being separated"
         )
     diarizer = body.get("diarizer") or NEMOTRON
+    if diarizer == PYANNOTE:
+        raise errors.invalid(
+            "diarizer pyannote was taken out of the service in 0.9.0. The "
+            "diarizer is nemotron; leave the field out or send nemotron"
+        )
     if diarizer not in DIARIZERS:
-        raise errors.invalid(f"diarizer must be one of: {', '.join(DIARIZERS)}")
+        raise errors.invalid(f"diarizer must be: {', '.join(DIARIZERS)}")
     # Nemotron takes no speaker count and returns no vectors: a Consumer that
-    # asks for either with it has a bug, and is told so rather than humoured.
-    if diarize and diarizer == NEMOTRON and body.get("speakers") not in (None, {}, ""):
+    # asks for either has a bug, and is told so rather than humoured. A hint
+    # without diarize is the older refusal, which says the nearer fault.
+    if body.get("speakers") not in (None, {}, ""):
+        if not diarize:
+            raise errors.invalid(
+                "speakers was given without diarize. A speaker-count hint only "
+                "means something when speakers are being separated"
+            )
         raise errors.hint_not_supported()
-    if diarize and diarizer == NEMOTRON and embeddings:
+    if embeddings:
         raise errors.embeddings_not_supported()
 
     fit_whole = _boolean(body, "fit_words_over_whole", False)
@@ -391,7 +347,6 @@ def read(body: Any, models: tuple[str, ...]) -> Submission:
         language=language,
         model=model,
         diarize=diarize,
-        speakers=_speakers(body, diarize),
         vocabulary=_vocabulary(body),
         context=_context(body),
         return_speaker_embeddings=embeddings,

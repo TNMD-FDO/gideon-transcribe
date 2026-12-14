@@ -1752,40 +1752,21 @@ def test_the_install_and_the_command_share_one_plan():
     assert "local_engine_holds_gb" in lane
 
 
-@needs_bash
-def test_no_hugging_face_token_is_asked_for_and_its_file_is_kept(tmp_path):
-    """v1.272.0 (ADR 0032): the token opened pyannote's gate alone, and the
-    app no longer uses pyannote. The file must still exist, because a Compose
-    secret whose file is missing stops the whole stack."""
+def test_no_hugging_face_token_is_asked_for_or_kept():
+    """v1.272.0 stopped asking (ADR 0032); v1.273.0 took pyannote out of the
+    service (ADR 0033), so no token file is made or mounted either. A token
+    an office stored before is left where it is and read by nothing."""
     source = text()
     assert "ask_the_hugging_face_token" not in source
+    assert "keep_the_hugging_face_file" not in source
+    assert "hf_token" not in source
     assert "The Hugging Face token" not in source
-    # Asked for nowhere: made empty where transcription is set up, and at
-    # every upgrade for an office that gave no token before.
-    setup = source[source.index("configure_transcription() {") :]
-    setup = setup[: setup.index("\n}\n")]
-    assert "keep_the_hugging_face_file" in setup
-    upgrade = source[source.index("  migrate_the_card_memory\n") :]
-    assert "keep_the_hugging_face_file" in upgrade[:400]
-
-    # The folder is there by then: the install makes it with the first secrets.
-    (tmp_path / "secrets").mkdir()
-    folder = (tmp_path / "secrets").as_posix()
-    probe = (
-        _sourced(
-            ["secret_exists", "write_secret", "keep_the_hugging_face_file"],
-            f'SERVICE_SECRETS="{folder}"\nown_the_secrets() {{ :; }}',
-        )
-        + "\nkeep_the_hugging_face_file"
-        + '\nprintf "made:%s|" "$(wc -c < "$SERVICE_SECRETS/hf_token" | tr -d " ")"'
-        + '\nprintf "%s" "kept-by-the-office" > "$SERVICE_SECRETS/hf_token"'
-        + "\nkeep_the_hugging_face_file"
-        + '\nprintf "then:%s|" "$(cat "$SERVICE_SECRETS/hf_token")"'
-        + "\n"
-    )
-    done = subprocess.run([BASH, "-c", probe], capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
-    # Empty when there was none; a stored one is left exactly as it was; and
-    # nothing is said either way.
-    assert done.stdout == "made:0|then:kept-by-the-office|"
-    assert done.stderr == ""
+    service = SCRIPT.parent / "whisperx-service"
+    compose = (service / "compose.yaml").read_text(encoding="utf-8")
+    assert "hf_token" not in compose and "HF_TOKEN_FILE" not in compose
+    example = (service / ".env.example").read_text(encoding="utf-8")
+    assert "\nHF_TOKEN_FILE=" not in example
+    # And the model list has nothing behind a gate for a token to open.
+    models = (service / "models.yaml").read_text(encoding="utf-8")
+    assert "gated: true" not in models
+    assert "\ndiarization:" not in models

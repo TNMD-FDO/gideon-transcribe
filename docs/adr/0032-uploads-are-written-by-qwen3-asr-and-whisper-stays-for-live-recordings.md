@@ -112,6 +112,10 @@ its own piece of work with its own drawing or plan:
 
 - The WhisperX service still carries Whisper's upload path and pyannote;
   the app no longer asks for either. Whisper itself stays for good.
+  Corrected 2026-12-14: "Whisper's upload path" was loose. Whisper in the
+  service is one path and a recording made in the app uses all of it, so
+  nothing of Whisper's comes out. pyannote was taken out in v1.273.0,
+  service 0.9.0 (ADR 0033).
 - The Upload page still shows the speaker-count hint, greyed, with its
   reason. Taking it off the page is a page change and is drawn first.
   Taken off the page in v1.271.0, from the drawing
@@ -120,10 +124,11 @@ its own piece of work with its own drawing or plan:
   install still asks for the Hugging Face token pyannote's model needs.
   Both mended in v1.272.0: the Status page names Nemotron alone, and the
   install asks for no token (the file is made empty so the stack starts).
-  The service's own model fetch still fetches pyannote where a token is
-  stored; that goes with the service's own tidy, the first item above.
+  The service's own model fetch fetched pyannote where a token was
+  stored, until v1.273.0 took the model out of the list (ADR 0033).
 - `docs/whisperx-api.md`, the service's contract, is unchanged: the fields
-  are still there for another Consumer.
+  are still there for another Consumer. Changed in v1.273.0: the fields
+  stay known and are refused, at `/v1/`, by the exception ADR 0033 records.
 
 ## Sources
 

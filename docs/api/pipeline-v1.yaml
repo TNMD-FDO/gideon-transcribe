@@ -269,9 +269,9 @@ components:
           description: Tell the voices apart into Speakers.
         diarizer:
           type: string
-          enum: [nemotron, pyannote]
+          enum: [nemotron]
           default: nemotron
-          description: Which model tells voices apart (ADR 0014).
+          description: Which model tells voices apart (ADR 0014). One value since the WhisperX service's 0.9.0 took pyannote out (ADR 0033).
         speakers:
           oneOf:
             - type: "null"
@@ -285,7 +285,7 @@ components:
                   items: { type: integer, minimum: 1 }
                   minItems: 2
                   maxItems: 2
-          description: A speaker-count hint; refused without `diarize`.
+          description: A speaker-count hint; refused without `diarize`, and refused by the WhisperX service whenever given from its 0.9.0 (ADR 0033).
         two_sides:
           type: boolean
           default: false

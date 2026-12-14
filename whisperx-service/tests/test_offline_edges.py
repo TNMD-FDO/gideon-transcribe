@@ -101,7 +101,6 @@ def test_the_runner_hands_each_fetched_model_s_folder_to_the_process(
             ),
             Model("large-v3-turbo", "mobiuslabsgmbh/x", "0a363e9", "MIT"),
         ],
-        Model("diarization", "pyannote/x", "3533c8c", "CC-BY-4.0"),
     )
     runner = Runner.__new__(Runner)
     runner.models = models

@@ -26,8 +26,9 @@ TOO_LONG = "too_long"
 # flag on an otherwise finished job.
 MODEL_UNAVAILABLE = "model_unavailable"
 # Phase 5 chapter 4: the Nemotron diarizer takes no speaker count and returns
-# no vectors; a Consumer that asks for either with it has a bug. And the
-# diarizer container must answer before a job that needs it is accepted.
+# no vectors; a Consumer that asks for either has a bug (from service 0.9.0
+# there is no other diarizer to send them to). And the diarizer container
+# must answer before a job that needs it is accepted.
 HINT_NOT_SUPPORTED = "hint_not_supported"
 EMBEDDINGS_NOT_SUPPORTED = "embeddings_not_supported"
 DIARIZER_UNAVAILABLE = "diarizer_unavailable"
@@ -122,8 +123,9 @@ def too_large(message: str) -> ServiceError:
 def hint_not_supported() -> ServiceError:
     return ServiceError(
         400,
-        "speakers was given with diarizer nemotron. Nemotron decides the count "
-        "itself; send the hint only with diarizer pyannote",
+        "speakers was given, and the diarizer, Nemotron, decides the count "
+        "itself. The hint was pyannote's, which was taken out in service "
+        "0.9.0; leave speakers out",
         HINT_NOT_SUPPORTED,
     )
 
@@ -131,8 +133,9 @@ def hint_not_supported() -> ServiceError:
 def embeddings_not_supported() -> ServiceError:
     return ServiceError(
         400,
-        "return_speaker_embeddings was asked for with diarizer nemotron, which "
-        "returns none; ask for them only with diarizer pyannote",
+        "return_speaker_embeddings was asked for, and the diarizer, Nemotron, "
+        "returns none. They were pyannote's, which was taken out in service "
+        "0.9.0; leave the field out or send false",
         EMBEDDINGS_NOT_SUPPORTED,
     )
 

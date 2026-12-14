@@ -17,11 +17,10 @@ can transcribe beside another on the same card.
 
 - A server with an NVIDIA card, the NVIDIA container toolkit with CDI turned
   on, and Docker with the Compose plugin.
-- Only if you want the pyannote diarizer as well as the default Nemotron one:
-  a HuggingFace account that has accepted the conditions of pyannote's
-  diarization model, and a token belonging to that account. Both are needed
-  together, and neither is enough on its own. See "The HuggingFace gate" in
-  `docs/whisperx-api.md`. Nemotron 3 Diarization is open and needs no token.
+- No HuggingFace account and no token. Every model the service fetches is
+  open. (Until service 0.9.0 a second diarizer, pyannote, could be fetched
+  with a token from an account that had accepted its model's conditions. It
+  was taken out; see "No HuggingFace token" in `docs/whisperx-api.md`.)
 - Somewhere for the models (about 12 GB: the Whisper models, the diarizer's
   and, from service 0.8.0, the Qwen3-ASR recogniser's two) and somewhere for
   the service's own state.
@@ -39,24 +38,25 @@ in angle brackets. Every key has a comment above it saying what it does. The
 ones with no sensible default are the card's UUID (`nvidia-smi -L` lists them),
 the account the container runs as (`id transcribe`), and the two folders.
 
-**2. The two secret files.** They are read by the service, which runs as the
-office's own account, so they belong to that account:
+**2. The secret file.** One file, `secrets/tokens`, holds a token for each
+application that will use the service. It is read by the service, which runs
+as the office's own account, so it belongs to that account. Make the folder
+and the file first, so the service can start:
 
 ```bash
 mkdir -p secrets && chmod 700 secrets
-read -rsp 'HuggingFace token: ' t && echo && printf '%s' "$t" | sudo tee secrets/hf_token >/dev/null && unset t
-sudo chown transcribe:transcribe secrets/hf_token && sudo chmod 400 secrets/hf_token
+sudo touch secrets/tokens && sudo chown transcribe:transcribe secrets/tokens && sudo chmod 400 secrets/tokens
 ```
 
-Then a token for each application that will use the service:
+Then a token for each application:
 
 ```bash
 docker compose run --rm whisperx make-token transcribe
 ```
 
-It prints a line. Put that line in `secrets/tokens`, and give the file the same
-owner and mode as the one above. The service picks up a change to that file on
-its own, so adding an application later restarts nothing.
+It prints a line. Put that line in `secrets/tokens`. The service picks up a
+change to that file on its own, so adding an application later restarts
+nothing.
 
 **3. Build the image.**
 
@@ -90,17 +90,16 @@ docker compose run --rm whisperx pull
 ```
 
 This is the only time the service reaches the network on purpose. It fetches
-the two transcription models, the Nemotron diarizer's weights, the voices model's one file (TitaNet-large, ADR 0021), pyannote's
-diarization model when a token is stored (without one it says that model was
-skipped and goes on), and the alignment models for the languages in
+the two transcription models, the Nemotron diarizer's weights, the voices model's one file (TitaNet-large, ADR 0021),
+the Qwen3-ASR recogniser's two models, and the alignment models for the languages in
 `WHISPERX_ALIGN_LANGUAGES`, checks each against the revision it is pinned to
 in `models.yaml`, and finishes by loading the default model on the card once
 so that the driver's compiled kernels are cached and the first person to use
 the service does not wait for them.
 
-If it fails at pyannote's model, the cause is almost always one of two things:
-the token is wrong, or the account that token belongs to has not accepted the
-model's conditions on its HuggingFace page.
+Every model is open, so no account or token is needed. If a model cannot be
+fetched, the cause is almost always that the server cannot reach
+`huggingface.co` or its download hosts under `*.hf.co`.
 
 **6. Start it.**
 

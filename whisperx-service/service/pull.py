@@ -5,9 +5,10 @@ the models changed, and again after a restore. It is the only time the service
 reaches the network on purpose: afterwards it runs offline, and a job can use
 only what is in the model folder.
 
-It needs two things together, and neither alone is enough: the HuggingFace
-token, and the acceptance of the diarization model's licence by the account
-that token belongs to.
+Every model in the list is open: none sits behind a licence gate, so the
+fetch needs no HuggingFace account and no token. Until service 0.9.0 the
+list held pyannote's gated diarization model, which needed both; it was
+taken out with the pyannote diarizer (the app's ADR 0033).
 """
 
 from __future__ import annotations
@@ -39,17 +40,6 @@ def _say(message: str = "") -> None:
     print(message, flush=True)
 
 
-def _read_token() -> str | None:
-    path = os.environ.get("HF_TOKEN_FILE")
-    if not path:
-        return None
-    try:
-        token = Path(path).read_text(encoding="utf-8").strip()
-    except OSError:
-        return None
-    return token or None
-
-
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -74,7 +64,7 @@ def _checkpoint_files() -> dict[Path, int]:
     return {path: path.stat().st_size for path in sorted(folder.iterdir())}
 
 
-def _pull_asr(models: dict[str, Any], token: str | None) -> list[str]:
+def _pull_asr(models: dict[str, Any]) -> list[str]:
     from huggingface_hub import snapshot_download
 
     problems: list[str] = []
@@ -87,7 +77,6 @@ def _pull_asr(models: dict[str, Any], token: str | None) -> list[str]:
                 repository,
                 revision=pinned,
                 allow_patterns=ASR_FILES,
-                token=token,
             )
         except Exception as exc:  # noqa: BLE001 - the message is the report
             _say(f"  {name}: COULD NOT BE FETCHED")
@@ -104,44 +93,6 @@ def _pull_asr(models: dict[str, Any], token: str | None) -> list[str]:
         else:
             _say(f"  {name}: revision {got}  <- write this into models.yaml")
     return problems
-
-
-def _pull_diarization(model: dict[str, Any], token: str | None) -> list[str]:
-    from huggingface_hub import snapshot_download
-
-    _say("The diarization model")
-    repository = model["repository"]
-    pinned = model.get("revision")
-
-    if not token:
-        # Phase 5 chapter 4: pyannote is one of two diarizers, and the token
-        # is needed for it alone. Without one the gated model is skipped and
-        # said so; the Consumer offers only the diarizers whose weights are
-        # present, and the Nemotron diarizer needs no token.
-        _say(
-            "  skipped: no HuggingFace token, so the licence gate cannot open. "
-            "The pyannote diarizer stays unavailable until a token is given and "
-            "the pull is run again; the Nemotron diarizer needs none"
-        )
-        return []
-
-    try:
-        path = snapshot_download(repository, revision=pinned, token=token)
-    except Exception as exc:  # noqa: BLE001 - the message is the report
-        _say("  COULD NOT BE FETCHED")
-        _say(f"    {exc}")
-        return [
-            "the diarization model could not be fetched. Either the token is "
-            "wrong, or the account it belongs to has not accepted this model's "
-            "conditions on its HuggingFace page. Both are needed"
-        ]
-
-    got = _revision_of(path)
-    if pinned and got != pinned:
-        _say(f"  revision {got}, but models.yaml pins {pinned}")
-        return ["the diarization model is not at the revision it is pinned to"]
-    _say(f"  at its pinned revision {got}")
-    return []
 
 
 def _pull_alignment(pins: dict[str, Any], languages: list[str]) -> list[str]:
@@ -331,7 +282,6 @@ def pull() -> int:
     import yaml
 
     models = yaml.safe_load(MODELS_FILE.read_text(encoding="utf-8"))
-    token = _read_token()
     languages = [
         code.strip()
         for code in os.environ.get("WHISPERX_ALIGN_LANGUAGES", "en,es").split(",")
@@ -342,9 +292,7 @@ def pull() -> int:
     _say(f"Fetching into {folder}")
     _say()
 
-    problems = _pull_asr(models["asr"], token)
-    _say()
-    problems += _pull_diarization(models["diarization"], token)
+    problems = _pull_asr(models["asr"])
     _say()
     problems += _pull_diarizer(models.get("diarizer"))
     _say()

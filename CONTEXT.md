@@ -28,7 +28,7 @@ One distinct sound source of a Recording, transcribed on its own: a channel of a
 _Avoid_: channel, track (those are the technical facts a Side is made from)
 
 **Speaker-count hint**:
-The user's guidance to Diarization, until v1.271.0: let the app decide, exactly a number, or between a minimum and a maximum. It was pyannote's alone; the app tells voices apart with Nemotron, which counts them itself (ADR 0032), so no page offers a hint now. A Recording given one in the past keeps it, and its Details tab says so.
+The user's guidance to Diarization, until v1.271.0: let the app decide, exactly a number, or between a minimum and a maximum. It was pyannote's alone; the app tells voices apart with Nemotron, which counts them itself (ADR 0032), so no page offers a hint now, and from v1.273.0 the transcription service refuses one (ADR 0033). A Recording given one in the past keeps it, and its Details tab says so.
 
 **Provenance**:
 The record kept for every Recording of where it came from and how it was processed: the original name, hash, uploader, technical facts, and every setting and model used. Shown in the Details panel and on every export.
@@ -64,7 +64,7 @@ The phone system's own voice print, kept for the office (v1.159.0; Phase 5 chapt
 _Avoid_: system print, robot voice, the machine
 
 **Diarizer**:
-The model that tells a Recording's voices apart: Nemotron 3 Diarization, always (from v1.270.0, ADR 0032; up to eight voices, no token). Until then it was a Panel choice between Nemotron (the default from v1.80.0) and pyannote community-1, which split the Recordings from before v1.80.0. The Transcription defaults page says which it is, in a box that is not a setting; a Recording's Details tab says which split it. Phase 5 chapter 4.
+The model that tells a Recording's voices apart: Nemotron 3 Diarization, always (from v1.270.0, ADR 0032; up to eight voices, no token). Until then it was a Panel choice between Nemotron (the default from v1.80.0) and pyannote community-1, which split the Recordings from before v1.80.0; pyannote was taken out of the transcription service in v1.273.0 (ADR 0033), with its gated model and the Hugging Face token it needed. The Transcription defaults page says which it is, in a box that is not a setting; a Recording's Details tab says which split it. Phase 5 chapter 4.
 _Avoid_: engine (the AI assistant's word), model alone, "speaker separation model"
 
 **Diarization**:
@@ -223,7 +223,7 @@ Five minutes of a Live recording, transcribed while the next five record (Phase 
 _Avoid_: chunk, segment (taken), partial transcript
 
 **Speakers pass**:
-One diarize-only run over the whole of a Live recording at Stop, on the Fast lane, after its Stretches' Transcript is on the page: who spoke when across all of it, from which every line takes the Speaker of the turn covering most of it, numbered in the order people first spoke. Needed under the Nemotron diarizer, whose Stretches carry no voice prints to match their Speakers by; under pyannote the Stretches are matched by voice at merge and no pass runs. A line a person has renamed keeps its name. Its Job's kind is "speakers". From v1.94.0.
+One diarize-only run over the whole of a Live recording at Stop, on the Fast lane, after its Stretches' Transcript is on the page: who spoke when across all of it, from which every line takes the Speaker of the turn covering most of it, numbered in the order people first spoke. Needed under the Nemotron diarizer, whose Stretches carry no voice prints to match their Speakers by; under pyannote, until it was taken out in v1.273.0, the Stretches were matched by voice at merge and no pass ran. A line a person has renamed keeps its name. Its Job's kind is "speakers". From v1.94.0.
 _Avoid_: re-diarization, second pass (say the speakers pass), speaker matching (the page says "matched over the whole recording")
 
 **Interpreter**:

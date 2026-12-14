@@ -130,12 +130,6 @@ def made(tmp_path):
                     True,
                 )
             ],
-            Model(
-                "diarization",
-                "pyannote/speaker-diarization-community-1",
-                "3533c8c",
-                "CC-BY-4.0",
-            ),
         ),
         Runner(),
         probe_audio=lambda path: Audio(

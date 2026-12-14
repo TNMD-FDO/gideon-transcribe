@@ -17,6 +17,63 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.273.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+**Read this first if your office wrote a program of its own that uses the
+transcription service.** The service no longer has pyannote, the older tool
+for telling voices apart. A job that asks for it (`diarizer=pyannote`), or
+sends a speaker count (`speakers`) or asks for voice vectors
+(`return_speaker_embeddings`), is refused at once with a message that says
+what to send instead. The app itself stopped sending all three in v1.270.0,
+so for an office that uses only the app nothing that worked yesterday stops
+working. The service's contract says a change like this should have a new
+address (`/v2/`); it was made at `/v1/` on purpose, and ADR 0033 says why.
+The service's own version is now 0.9.0.
+
+- **No Hugging Face account, no terms to accept, no token.** Every model
+  the app fetches is open. The install guide, the README and the
+  transcription service's own guide no longer tell a new office to make an
+  account, accept pyannote's conditions or create a token. If your notes
+  from an older install say to, cross that step out.
+- **The model fetch says nothing about a skipped model.** The line
+  "skipped: no HuggingFace token" is gone, with the model it was about.
+- **The transcription image is rebuilt at this upgrade**, because the
+  service's own code is in it. The pinned packages are untouched, so only
+  its last layers change. Both copies of the service restart, so upgrade
+  when nothing is being transcribed.
+- **The Status page** is as it was in v1.272.0: "Diarizer: Nemotron, up".
+
+If your office gave a token in the past, three things are left on the
+server and nothing reads them. The upgrade does not remove them, so that
+going back to v1.272.0 finds pyannote working. When you are content, remove
+them from the Install home, one line at a time:
+
+```
+sudo rm -f whisperx-service/secrets/hf_token
+sudo sed -i '/^HF_TOKEN_FILE=/d' whisperx-service/.env
+sudo rm -rf "$(sudo sed -n 's/^WHISPERX_MODELS_DIR=//p' whisperx-service/.env)/hf/hub/models--pyannote--speaker-diarization-community-1"
+```
+
+Then delete the token at Hugging Face (Settings, Access Tokens), signed in
+as the account it belonged to.
+
+What is given up for good, short of going back a version: a speaker count
+given by the person uploading, and more than eight voices in one
+recording. Neither has been offered since v1.270.0.
+
+Transcripts made with pyannote in the past keep their record of it, on
+Details, in exports and in the accuracy notice.
+
+Not proven before your server: the service's tests and the app's run
+without a graphics card. After the upgrade, upload one recording with
+speakers and make one recording in the app with speakers, and check each
+has its speakers.
+
 ## v1.272.0, 2026-12-14
 
 ```

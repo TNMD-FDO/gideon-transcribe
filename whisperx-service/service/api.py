@@ -164,20 +164,12 @@ def create_app(
                 "Run the pull command"
             )
         # A job that asks for speakers must find its diarizer here and not
-        # after an hour of transcription: pyannote's model in the folder, or
-        # the diarizer container up with Nemotron loaded (Phase 5 chapter 4).
-        if submission.diarize and submission.diarizer == "pyannote":
-            if not models.is_cached(models.diarization):
-                raise errors.model_unavailable(
-                    "the pyannote diarization model is not in the model folder. "
-                    "Run the pull command with the HuggingFace token and the "
-                    "accepted licence, or choose the Nemotron diarizer"
-                )
-        elif submission.diarize and not diarizer_up():
+        # after an hour of transcription: the diarizer container up with
+        # Nemotron loaded (Phase 5 chapter 4; the only diarizer from 0.9.0).
+        if submission.diarize and not diarizer_up():
             raise errors.diarizer_unavailable(
                 "the diarizer container is not answering, so Nemotron cannot "
-                "separate the speakers. Check `docker compose ps diarizer`, or "
-                "choose the pyannote diarizer"
+                "separate the speakers. Check `docker compose ps diarizer`"
             )
         # A job under Qwen3-ASR must find its recogniser container here too
         # (ADR 0025); the Fast lane has none and refuses every such job.
@@ -185,7 +177,7 @@ def create_app(
             raise errors.recogniser_unavailable(
                 "the recogniser container is not answering, so Qwen3-ASR cannot "
                 "write the words. Check `docker compose ps recogniser`, or "
-                "choose the whisper recogniser"
+                "send the job with the whisper recogniser"
             )
 
         waiting = store.duplicate_of(consumer.name, submission.client_reference)
@@ -405,11 +397,11 @@ def create_app(
                 "api": API_VERSION,
                 "pins": pins.versions(),
             },
-            # Which diarizers a job may ask for right now (Phase 5 chapter 4),
-            # and whether the voices answer (ADR 0021).
+            # Whether the diarizer answers right now (Phase 5 chapter 4), and
+            # whether the voices do (ADR 0021). Until 0.9.0 this also carried
+            # `pyannote`, whether its gated model was in the folder.
             "diarizers": {
                 "nemotron": diarizer_up(),
-                "pyannote": models.is_cached(models.diarization),
                 "voices": voices_up(),
             },
             # Which recognisers a job may ask for right now (ADR 0025).

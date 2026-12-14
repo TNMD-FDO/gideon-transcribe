@@ -20,7 +20,7 @@ is ffmpeg, whose package versions each Release must record here (see note 1).
 | faster-whisper | MIT | |
 | CTranslate2 | MIT | |
 | pyannote.audio (code) | MIT | |
-| pyannote/speaker-diarization-community-1 (weights) | CC-BY-4.0 | behind a Hugging Face gate that each office accepts itself; attribution required; never redistributed with the app; one of the two diarizers from v1.80.0, fetched only when a token is given |
+| pyannote/speaker-diarization-community-1 (weights) | CC-BY-4.0 | not fetched or used from v1.273.0 (ADR 0033). Until then: behind a Hugging Face gate that each office accepted itself; one of two diarizers from v1.80.0, fetched only when a token was given. Kept in this list because Transcripts made with it before are still held and name it; never redistributed with the app |
 | NVIDIA NeMo (`nemo-toolkit[asr]`, code) | Apache-2.0 | the diarizer image's toolkit, from a pinned source archive of the NeMo Speech repository checked by hash at build; `docs/research/diarizer-pinned-stack.md` is the list of what it brings |
 | nvidia/Nemotron-3-Diarization (weights) | OpenMDW-1.1 | the default diarizer from v1.80.0; open weights, not gated, commercial use allowed; fetched by the model pull into the model folder, never shipped in an image |
 | nvidia/speakerverification_en_titanet_large (weights) | CC-BY-4.0 | TitaNet-large, the voices in the diarizer container (ADR 0021, v1.139.0); attribution required and given here; not gated; fetched by the model pull into the model folder, never shipped in an image; `docs/research/speaker-verification.md` is the measurement that chose it |
@@ -117,9 +117,10 @@ image is proprietary in that respect and is listed as such.
 
 ## 3. Models
 
-No model weights ship with the app. The WhisperX service downloads them on
-first use: the Whisper model from its public repository, and the diarization
-model from behind a Hugging Face gate that each installing office accepts
-itself with its own account and token. The pyannote diarization model is
-CC-BY-4.0 and requires attribution; the default diarizer since v1.80.0,
-Nemotron, is under OpenMDW-1.1 and needs no gate (see above).
+No model weights ship with the app. The WhisperX service downloads them at
+install, each from its public repository; none is behind a gate, and no
+account or token is needed. The diarizer, Nemotron, is under OpenMDW-1.1
+(see above). Until v1.273.0 an office could also fetch the pyannote
+diarization model (CC-BY-4.0, attribution required) from behind a Hugging
+Face gate with its own account and token; the app no longer fetches or
+uses it (ADR 0033).

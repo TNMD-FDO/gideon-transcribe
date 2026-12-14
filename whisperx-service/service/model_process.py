@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import os
 import threading
 import time
 import traceback
@@ -49,7 +48,6 @@ class Engine:
         self.model_name: str | None = None
         self.pipeline = None
         self.aligners: dict[str, Any] = {}
-        self.diarizer = None
 
     # Loading -----------------------------------------------------------------
 
@@ -65,7 +63,7 @@ class Engine:
             return self.pipeline
 
         # By the folder its pinned revision was fetched into when there is one
-        # (service 0.5.0), as the diarization model always was: a lookup by name
+        # (service 0.5.0): a lookup by name
         # reads the hub's note of where a branch points, which a fetch of one
         # revision never writes, and would reach for the network to find out.
         source = self.settings.get("model_folders", {}).get(model_name, model_name)
@@ -85,8 +83,7 @@ class Engine:
         """Let go of the Whisper model and its aligners (ADR 0025): a job
         under Qwen3-ASR loads no Whisper model, and holding the last one
         across it would put both recognisers' memory on the card at once.
-        The next Whisper job pays one reload. The pyannote pipeline stays:
-        both paths may need it."""
+        The next Whisper job pays one reload."""
         if self.pipeline is None and not self.aligners:
             return
         self.pipeline = None
@@ -131,19 +128,6 @@ class Engine:
             self.aligners[language] = None
         return self.aligners[language]
 
-    def diarization(self):
-        if self.diarizer is not None:
-            return self.diarizer
-
-        from whisperx.diarize import DiarizationPipeline
-
-        self.diarizer = DiarizationPipeline(
-            model_name=self.settings["diarization_model"],
-            token=_token(),
-            device="cuda",
-        )
-        return self.diarizer
-
     # Detection ---------------------------------------------------------------
 
     def detect(self, audio, duration: float) -> list[Window]:
@@ -166,16 +150,6 @@ class Engine:
             language, probability, _ = model.detect_language(audio=sample)
             windows.append(Window(round(offset, 3), language, float(probability)))
         return windows
-
-
-def _token() -> str | None:
-    path = os.environ.get("HF_TOKEN_FILE")
-    if not path:
-        return None
-    try:
-        return Path(path).read_text(encoding="utf-8").strip() or None
-    except OSError:
-        return None
 
 
 def _vram() -> tuple[float, float]:
@@ -438,42 +412,26 @@ def _diarize(
 
     stage("diarizing")
     at = time.monotonic()
-    hint = request.get("speakers") or {}
-    counts: dict[str, Any] = {}
-    if "exactly" in hint:
-        counts["num_speakers"] = hint["exactly"]
-    elif "between" in hint:
-        counts["min_speakers"], counts["max_speakers"] = hint["between"]
+    # Phase 5 chapter 4: the diarizer container reads the prepared WAV and
+    # answers with the spans; the words are given their Speakers here. From
+    # service 0.9.0 this is the only way: the pyannote pipeline, its speaker
+    # count and its vectors were taken out (the app's ADR 0033).
+    from service import diarizer_client
 
-    wanted = bool(request.get("return_speaker_embeddings"))
-    embeddings = None
-    diarizer_used: dict[str, Any] = {"name": "pyannote"}
-    if request.get("diarizer", "nemotron") == "nemotron":
-        # Phase 5 chapter 4: the diarizer container reads the prepared
-        # WAV and answers with the spans; the words are given their
-        # Speakers here, by the same step pyannote's spans go through.
-        from service import diarizer_client
+    answer = diarizer_client.diarize(
+        Path(job["audio_path"]), timeout=_diarizer_timeout(job)
+    )
+    diarized = _spans_frame(answer.get("spans") or [])
+    diarizer_used = {
+        "name": "nemotron",
+        "model": (answer.get("model") or {}).get("name", ""),
+        "revision": (answer.get("model") or {}).get("revision", "")
+        or engine.settings.get("diarizer_revision")
+        or "",
+        "nemo": (answer.get("model") or {}).get("nemo", ""),
+    }
 
-        answer = diarizer_client.diarize(
-            Path(job["audio_path"]), timeout=_diarizer_timeout(job)
-        )
-        diarized = _spans_frame(answer.get("spans") or [])
-        diarizer_used = {
-            "name": "nemotron",
-            "model": (answer.get("model") or {}).get("name", ""),
-            "revision": (answer.get("model") or {}).get("revision", "")
-            or engine.settings.get("diarizer_revision")
-            or "",
-            "nemo": (answer.get("model") or {}).get("nemo", ""),
-        }
-    else:
-        # The pipeline takes the audio whisperx already loaded, so the
-        # file is read once for the whole job.
-        diarized = engine.diarization()(audio, return_embeddings=wanted, **counts)
-        if wanted:
-            diarized, embeddings = diarized
-
-    transcribed = whisperx.assign_word_speakers(diarized, transcribed, embeddings)
+    transcribed = whisperx.assign_word_speakers(diarized, transcribed, None)
     seconds = round(time.monotonic() - at, 3)
 
     labels = sorted(
@@ -484,16 +442,6 @@ def _diarize(
         }
     )
     speakers: dict[str, Any] = {"labels": labels}
-    if wanted and embeddings:
-        # One vector per speaker, keyed by the label. The dimension is
-        # measured rather than assumed: the model's own configuration sits
-        # behind a licence gate and does not state it.
-        speakers["embeddings"] = {
-            label: [float(value) for value in vector]
-            for label, vector in embeddings.items()
-        }
-        first = next(iter(speakers["embeddings"].values()), [])
-        speakers["embedding_dimension"] = len(first)
     return transcribed, speakers, diarizer_used, seconds
 
 
@@ -623,16 +571,8 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
         "speakers_filled": speakers_filled,
         "compute_type": "bfloat16",
         "diarize": bool(request.get("diarize")),
-        "diarizer": (
-            request.get("diarizer", "nemotron") if request.get("diarize") else None
-        ),
-        "diarizer_version": (
-            used.get("revision")
-            if used.get("name") == "nemotron"
-            else (
-                engine.settings["model_revisions"].get("diarization") if used else None
-            )
-        ),
+        "diarizer": used.get("name") if used else None,
+        "diarizer_version": used.get("revision") if used else None,
         "diarizer_nemo": used.get("nemo") or None,
         "speakers": request.get("speakers"),
         "vocabulary_terms_given": len(request.get("vocabulary") or []),
@@ -683,43 +623,29 @@ def _run_diarize_only(engine: Engine, job: dict[str, Any], outbox, stage) -> Non
     has one set of words and one set of speaker labels per piece; this pass
     gives it one set of speakers across the whole file, in a minute, without
     transcribing the words again. Nemotron answers from the diarizer
-    container as for a transcription with speakers; pyannote runs its own
-    pipeline. The result has the result's shape with no segments and, under
-    `speakers`, the `turns`.
+    container as for a transcription with speakers. The result has the
+    result's shape with no segments and, under `speakers`, the `turns`.
     """
-    import whisperx
-
     job_id = job["job_id"]
     request = job["request"]
     started = time.monotonic()
     stage("diarizing")
     at = time.monotonic()
     peak_used, _ = _vram()
-    diarizer_used: dict[str, Any] = {"name": "pyannote"}
-    if request.get("diarizer", "nemotron") == "nemotron":
-        from service import diarizer_client
+    from service import diarizer_client
 
-        answer = diarizer_client.diarize(
-            Path(job["audio_path"]), timeout=_diarizer_timeout(job)
-        )
-        spans = _spans_frame(answer.get("spans") or [])
-        diarizer_used = {
-            "name": "nemotron",
-            "model": (answer.get("model") or {}).get("name", ""),
-            "revision": (answer.get("model") or {}).get("revision", "")
-            or engine.settings.get("diarizer_revision")
-            or "",
-            "nemo": (answer.get("model") or {}).get("nemo", ""),
-        }
-    else:
-        hint = request.get("speakers") or {}
-        counts: dict[str, Any] = {}
-        if "exactly" in hint:
-            counts["num_speakers"] = hint["exactly"]
-        elif "between" in hint:
-            counts["min_speakers"], counts["max_speakers"] = hint["between"]
-        audio = whisperx.load_audio(job["audio_path"])
-        spans = engine.diarization()(audio, **counts)
+    answer = diarizer_client.diarize(
+        Path(job["audio_path"]), timeout=_diarizer_timeout(job)
+    )
+    spans = _spans_frame(answer.get("spans") or [])
+    diarizer_used = {
+        "name": "nemotron",
+        "model": (answer.get("model") or {}).get("name", ""),
+        "revision": (answer.get("model") or {}).get("revision", "")
+        or engine.settings.get("diarizer_revision")
+        or "",
+        "nemo": (answer.get("model") or {}).get("nemo", ""),
+    }
     peak_used = max(peak_used, _vram()[0])
     turns = sorted(
         (
@@ -925,16 +851,8 @@ def _settings_used(
         # Which model wrote the words (ADR 0025): this path is Whisper's.
         "recogniser": "whisper",
         # Which model told the voices apart (Phase 5 chapter 4), and its pin.
-        "diarizer": (
-            request.get("diarizer", "nemotron") if request.get("diarize") else None
-        ),
-        "diarizer_version": (
-            used.get("revision")
-            if used.get("name") == "nemotron"
-            else (
-                engine.settings["model_revisions"].get("diarization") if used else None
-            )
-        ),
+        "diarizer": used.get("name") if used else None,
+        "diarizer_version": used.get("revision") if used else None,
         "diarizer_nemo": used.get("nemo") or None,
         "speakers": request.get("speakers"),
         "vocabulary_terms_given": len(request.get("vocabulary") or []),

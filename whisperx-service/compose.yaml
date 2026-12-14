@@ -73,7 +73,7 @@ services:
                 - "nvidia.com/gpu=${WHISPERX_GPU_UUID:-unset}"
 
     volumes:
-      # The model folder: the ASR, diarization, and alignment models, and the
+      # The model folder: the ASR, diarizer, recogniser and alignment models, and the
       # driver's compiled kernels. Re-pullable, so it is never backed up.
       - "${WHISPERX_MODELS_DIR:?set WHISPERX_MODELS_DIR in .env}:/models"
       # The state folder: the job database, audio in flight, and results
@@ -82,13 +82,13 @@ services:
       - "${WHISPERX_STATE_DIR:?set WHISPERX_STATE_DIR in .env}:/srv/state"
 
     secrets:
-      - hf_token
       - tokens
 
     environment:
-      # The two secrets, at the paths Compose mounts them inside the container.
-      # The .env keys of the same name name the files on the server.
-      HF_TOKEN_FILE: /run/secrets/hf_token
+      # The one secret, at the path Compose mounts it inside the container.
+      # The .env key of the same name names the file on the server. Until
+      # service 0.9.0 there was a second, the HuggingFace token, which only
+      # pyannote's gated model needed (the app's ADR 0033).
       WHISPERX_TOKENS_FILE: /run/secrets/tokens
       # Limits, timeouts, retention, and the engine's own settings. Every one
       # of them is echoed in every result, so a Consumer's Provenance can name
@@ -326,10 +326,8 @@ services:
       - "${WHISPERX_MODELS_DIR:?set WHISPERX_MODELS_DIR in .env}:/models"
       - "${WHISPERX_FAST_STATE_DIR:-/var/tmp/whisperx-fast-unset}:/srv/state"
     secrets:
-      - hf_token
       - tokens
     environment:
-      HF_TOKEN_FILE: /run/secrets/hf_token
       WHISPERX_TOKENS_FILE: /run/secrets/tokens
       WHISPERX_MAX_UPLOAD_GB: "${WHISPERX_MAX_UPLOAD_GB:-2}"
       WHISPERX_MAX_AUDIO_HOURS: "${WHISPERX_MAX_AUDIO_HOURS:-8}"
@@ -368,8 +366,6 @@ services:
       driver: journald
 
 secrets:
-  hf_token:
-    file: "${HF_TOKEN_FILE:-./secrets/hf_token}"
   tokens:
     file: "${WHISPERX_TOKENS_FILE:-./secrets/tokens}"
 

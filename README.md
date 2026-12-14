@@ -116,8 +116,8 @@ CDI):
    group, an optional admin group, a read-only service account, and the CA
    root as PEM; or Local admins only for now. On the server: a hostname, and
    a certificate from the office's own CA, or a self-signed one the install
-   makes. Nothing on Hugging Face: the diarizer the app uses needs no
-   account, and the install asks for no token.
+   makes. Nothing on Hugging Face: no account, no terms to accept and no
+   token. Every model the app fetches is open.
 2. **Prepare the server.** One `sudo` session creates the `transcribe` system
    user (no login, not in the docker group), the app's data folder on the
    data drive, and an empty install home.
