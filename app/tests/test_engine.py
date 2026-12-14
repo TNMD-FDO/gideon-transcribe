@@ -290,6 +290,16 @@ def test_the_local_engine_is_off_by_default_and_pinned():
     assert "llm_api_token" in vllm["secrets"]
 
 
+def test_the_local_engine_schedules_by_priority():
+    """v1.268.6 (ADR 0031): every request the app sends carries a priority,
+    and the engine documents that a priority other than 0 is an error unless
+    it schedules by priority. So the Local engine is started that way."""
+    command = compose_services()["vllm"]["command"]
+    at = command.index("--scheduling-policy")
+    assert command[at + 1] == "priority"
+    assert engine.PRIORITY != 0
+
+
 def test_the_database_is_reached_by_a_name_no_other_project_uses():
     """llm-worker sits on two networks, and the other one may have a postgres.
 
@@ -315,3 +325,29 @@ def test_the_script_has_the_engine_step():
     assert "cmd_engine()" in text
     assert 'engine) shift && cmd_engine "$@" ;;' in text
     assert "compose.yaml:compose.shared-engine.yaml" in text
+
+
+def test_show_setting_prints_the_value_and_writes_no_audit_row(db):
+    """v1.268.6: `./transcribe engine local off` reads where the assistant
+    points before deciding what to leave alone. Reading moves nothing, so
+    no row is written."""
+    from io import StringIO
+
+    from core.audit import Row
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    settings_store.set_to("engine_address", "http://office-engine:8000/v1")
+    before = Row.objects.count()
+    out = StringIO()
+    call_command("show_setting", "engine_address", stdout=out)
+    assert out.getvalue().strip() == "value=http://office-engine:8000/v1"
+
+    settings_store.set_to("engine_address", "")
+    out = StringIO()
+    call_command("show_setting", "engine_address", stdout=out)
+    assert out.getvalue().strip() == "value="
+    assert Row.objects.count() == before
+
+    with pytest.raises(CommandError):
+        call_command("show_setting", "no_such_setting", stdout=StringIO())

@@ -1,6 +1,8 @@
 # 31. An office on its own runs the full model as its Local engine, one engine at a time
 
-Date: 2026-12-13. Status: proposed; nothing is built. The drawing is
+Date: 2026-12-13. Status: accepted by the maintainer on 2026-12-13, to be
+built in pieces; built so far, in v1.268.6: the mended stop command and
+priority scheduling at the Local engine. The drawing is
 `docs/spec/mockups/phase-1-local-engine.html`. Every figure in gigabytes
 below is arithmetic from the model's published size and is replaced by the
 test's readings before this record is accepted.
@@ -38,12 +40,16 @@ Four things made this a decision rather than a change of one default:
    given the Docker socket). A switch on a page that only repoints the app
    would leave the model loaded, which is the fault in point 2.
 
-Read from the engine's source and not yet tried: the app sends `priority` 1
-with every request (since the release that made it a rule for the Shared
-engine), and the engine refuses a request that names a priority unless it
-was started with priority scheduling. The Local engine is started without
-it, so as built today it would refuse every call. No office runs the Local
-engine yet, which is why nobody has met this.
+Read and not yet tried: the app sends `priority` 1 with every request
+(since v1.38.0, as a client of a Shared engine is asked to), and the Local
+engine was started without priority scheduling. The engine's own
+description of the field says a priority other than 0 "will raise an error
+if the served model does not use priority scheduling". Its code at the
+pinned version, as far as it was read on 2026-12-13, passes the number
+through and its first-come queue ignores it, so whether a call would have
+been refused is not known. No office runs the Local engine yet. Starting
+it with priority scheduling (v1.268.6) keeps to what the engine documents
+either way, and is what the two lines of work below need.
 
 ## Decision
 
@@ -81,7 +87,9 @@ engine yet, which is why nobody has met this.
   on disk (31 GB) and how to delete them. `./transcribe engine local off`
   is mended: when the Panel points at another engine it stops the model and
   leaves the assistant as it is; when it does not, it turns the assistant
-  off as today. Either way it says which it did.
+  off as today. Either way it says which it did. Built in v1.268.6, with a
+  third case: when the app does not answer, the Panel is left alone and
+  the command says it could not be read.
 - **The Panel says it simply and runs nothing.** The AI assistant settings
   page and the Status page each carry one line: which engine this office
   uses, on which card, and the one server command that changes it. While
@@ -91,7 +99,7 @@ engine yet, which is why nobody has met this.
   Status page shows an amber line with what it holds and
   `./transcribe engine local off`.
 - **Concurrent use is policed by the app, not left to the engine.** The
-  engine is started with priority scheduling, which mends the fault above.
+  engine is started with priority scheduling (built in v1.268.6).
   The app sends work in two lines: somebody waiting at a page (chat, a
   summary asked for now, Test connection) and background work (the night's
   summaries, translation, comparisons, vision). Somebody waiting always

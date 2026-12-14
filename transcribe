@@ -2500,6 +2500,10 @@ WORDS
     if local_engine_is_on; then
       echo "  The Local engine is on; stopping it, since the app will use the shared one."
       stop_the_local_engine
+      green "  The Local engine is stopped."
+      say_the_card_is_free "$(env_value LLM_LOCAL_GPU_UUID)"
+      echo "  Its model stays on disk for the day the office comes back to it"
+      echo "  ('./transcribe engine local on'); delete data/models/vllm to free the disk."
     fi
     green "The app will join '$network' to reach the engine."
     # The panel's two provider settings, so nobody has to type them twice.
@@ -2575,6 +2579,57 @@ panel_set() {
   # own line are dropped.
   compose exec -T app python manage.py set_setting --skip-checks "$1" "$2" </dev/null 2>&1 \
     | grep -v "procrastinate\|^$" || true
+}
+
+panel_get() {
+  # One admin setting as the panel holds it, read and never changed
+  # (v1.268.6). Fails when the app does not answer, so the caller can say so
+  # rather than take an empty answer for an empty setting.
+  local said
+  said="$(compose exec -T app python manage.py show_setting --skip-checks "$1" </dev/null 2>/dev/null)" || return 1
+  # The app's line among whatever else the container printed. Read with a
+  # loop, not a pipe into a reader that may leave early (pipefail).
+  local line
+  while IFS= read -r line; do
+    line="${line%$'\r'}"
+    case "$line" in
+      value=*)
+        printf '%s\n' "${line#value=}"
+        return 0
+        ;;
+    esac
+  done <<LINES
+$said
+LINES
+  return 1
+}
+
+where_the_panel_points() {
+  # "here" when the AI assistant points at the Local engine or at nothing,
+  # "elsewhere <address>" when it points at another engine, and "unknown"
+  # when the app does not answer (v1.268.6, ADR 0031).
+  local address
+  if ! address="$(panel_get engine_address)"; then
+    echo "unknown"
+    return 0
+  fi
+  case "$address" in
+    "" | http://vllm | http://vllm/* | http://vllm:*) echo "here" ;;
+    *) echo "elsewhere $address" ;;
+  esac
+}
+
+say_the_card_is_free() {
+  # After the Local engine stops: what its card has free now, when the server
+  # can say. Silent when it cannot, so a stop never fails on the telling.
+  local gpu="$1" gb="" index=""
+  [ -n "$gpu" ] || return 0
+  gb="$(card_free_gb "$gpu" || true)"
+  index="$(nvidia-smi --query-gpu=index --format=csv,noheader -i "$gpu" 2>/dev/null | head -1 | tr -dc '0-9' || true)"
+  if [ -n "$gb" ]; then
+    echo "  Card ${index:-$gpu} has ${gb} GB free now."
+  fi
+  return 0
 }
 
 local_engine_is_on() {
@@ -2667,19 +2722,44 @@ WORDS
 }
 
 cmd_engine_local_off() {
-  # Off means the app uses no engine: the container goes, and the panel stops
-  # pointing at it, so nobody sees a greyed button for an engine that is not
-  # there and the Status page reads "off; no engine is configured". A shared
-  # engine is named afterwards with './transcribe engine', which sets the
-  # panel again.
+  # Off stops the model and frees its card. What happens to the panel depends
+  # on where the AI assistant points (v1.268.6, ADR 0031):
+  #  - at another engine: the panel is left alone. The office moved on and
+  #    left the model running; stopping what nobody uses must not turn off
+  #    what everybody uses.
+  #  - at the Local engine, or at nothing: the app is left using no engine.
+  #    The panel stops pointing at it, so nobody sees a greyed button for an
+  #    engine that is not there and the Status page reads "off; no engine is
+  #    configured". A shared engine is named afterwards with
+  #    './transcribe engine', which sets the panel again.
+  #  - the app does not answer: the panel is left alone, and the command says
+  #    so, because it could not be read.
+  local points gpu
+  points="$(where_the_panel_points)"
+  gpu="$(env_value LLM_LOCAL_GPU_UUID)"
   stop_the_local_engine
-  panel_set engine_address ""
-  panel_set engine_model ""
-  panel_set assistant_available off
-  green "The Local engine is off and its card is free. The weights stay in the app"
-  echo "  data folder for the next 'on'; delete data/models/vllm to free the disk."
-  echo "  The AI assistant is off and points at no engine. To use one again:"
-  echo "  './transcribe engine' for a shared one, or 'engine local on'."
+  green "The Local engine is stopped."
+  say_the_card_is_free "$gpu"
+  echo "  Its model stays in the app data folder for the next 'on'; delete"
+  echo "  data/models/vllm to free the disk."
+  case "$points" in
+    elsewhere*)
+      echo "  The Panel points at another engine (${points#elsewhere }), so the AI"
+      echo "  assistant was left as it is. Only the unused model was stopped."
+      ;;
+    unknown)
+      amber "  The app did not answer, so the Panel could not be read and was left as it is."
+      echo "  If the AI assistant still points at the Local engine, run this again"
+      echo "  once './transcribe check' says the app is up."
+      ;;
+    *)
+      panel_set engine_address ""
+      panel_set engine_model ""
+      panel_set assistant_available off
+      echo "  The AI assistant is off and points at no engine. To use one again:"
+      echo "  './transcribe engine' for a shared one, or 'engine local on'."
+      ;;
+  esac
 }
 
 stop_the_local_engine() {

@@ -17,6 +17,53 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.268.6, 2026-12-13
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Two mends to the Local engine, the model an office can run on its own server
+for the AI assistant. They are the first piece of ADR 0031, which gives an
+office with no other engine the full model. An office on a Shared engine
+sees no change.
+
+- **Stopping the Local engine no longer turns the assistant off when the
+  office has moved to another engine.** A model that is loaded holds its
+  share of the card for as long as it runs, whether or not anyone asks it
+  anything. An office that pointed the Panel at another engine and left its
+  own model running had one command to free the card,
+  `./transcribe engine local off`, and that command also cleared the Panel
+  and turned the AI assistant off, whatever the Panel pointed at. It now
+  looks first. If the Panel points at another engine, it stops the model
+  and leaves the Panel and the assistant as they are. If the Panel points
+  at the Local engine or at nothing, it leaves the app using no engine, as
+  before. If the app does not answer, it stops the model, leaves the Panel
+  alone and says the Panel could not be read. It says which it did, and
+  what the card has free afterwards. `./transcribe engine`, which moves an
+  office to a Shared engine and stops the Local one in the same step, says
+  the same.
+- **Clearing the Engine address works again.** Since v1.130.0 the rule that
+  an engine must be in the building had also refused an empty address, so
+  the stop command's clearing of the Engine address had not taken: the
+  model name was cleared and the assistant turned off, and the address
+  stayed. An empty Engine address is allowed and means no engine.
+- **The Local engine schedules by priority.** Every request the app sends
+  has carried `priority` 1 since v1.38.0. vLLM's description of that field
+  says a priority other than 0 is an error on an engine that does not
+  schedule by priority, and the Local engine was not started that way. It
+  is now. Whether a call would in fact have been refused is not known: the
+  engine's code, as far as it was read, passes the number through, and no
+  office has run the Local engine since v1.38.0. With every request
+  carrying the same number, the order is arrival order, as before.
+- **A command that reads one setting.** `manage.py show_setting` prints a
+  Panel setting and changes nothing, so it writes no audit row; the stop
+  command uses it to see where the assistant points.
+- The install guide, the admin guide, the specification (Phase 1 chapters 1
+  and 10, where two sentences still said the app sends no priority) and the
+  settings catalogue are brought in line.
+
 ## v1.268.5, 2026-12-13
 
 ```

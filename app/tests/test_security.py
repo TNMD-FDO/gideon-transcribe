@@ -166,6 +166,9 @@ def test_the_engine_address_setting_holds_the_rule():
     assert settings_store.check("engine_address", " http://vllm:8000/v1 ") == (
         "http://vllm:8000/v1"
     )
+    # No address is no engine (v1.268.6): the rule is about where an address
+    # points, and an empty one points nowhere.
+    assert settings_store.check("engine_address", "  ") == ""
 
 
 # Spreadsheets ----------------------------------------------------------------

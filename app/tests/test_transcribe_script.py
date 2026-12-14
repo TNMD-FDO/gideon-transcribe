@@ -1279,3 +1279,122 @@ def test_the_street_map_is_never_fetched_unasked_and_its_tool_is_pinned():
     assert fetch.index('!= "PMTiles" ]') < fetch.index(
         'sudo mv -f "$fetching" "$target"'
     )
+
+
+def _local_off(panel: str) -> subprocess.CompletedProcess:
+    """`engine local off` with the server's side stood in for: what the
+    panel answers is `panel`, and every change it would make is echoed."""
+    probe = (
+        _sourced(
+            ["where_the_panel_points", "say_the_card_is_free", "cmd_engine_local_off"],
+            _SAYS
+            + f"panel_get() {{ {panel}; }}\n"
+            + 'panel_set() { echo "SET $1=[$2]"; }\n'
+            + 'stop_the_local_engine() { echo "STOPPED"; }\n'
+            + 'env_value() { echo "GPU-made-up"; }\n'
+            + 'card_free_gb() { echo "57"; }\n'
+            + 'nvidia-smi() { echo "1"; }\n',
+        )
+        + "\ncmd_engine_local_off\necho went-on\n"
+    )
+    return subprocess.run([BASH, "-c", probe], capture_output=True, text=True)
+
+
+@needs_bash
+def test_local_off_leaves_the_assistant_alone_when_it_points_elsewhere():
+    """v1.268.6 (ADR 0031): an office that moved to another engine and left
+    its own model running stops the model, and nothing else. Before this the
+    command cleared the panel and turned the assistant off whatever it
+    pointed at."""
+    done = _local_off('echo "http://office-engine:8000/v1"')
+    assert done.returncode == 0, done.stderr
+    out = done.stdout
+    assert "STOPPED" in out
+    assert "SET " not in out
+    assert "The Panel points at another engine (http://office-engine:8000/v1)" in out
+    assert "assistant was left as it is" in out
+    assert "Card 1 has 57 GB free now." in out
+    assert out.rstrip().endswith("went-on")
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    "address", ["", "http://vllm:8000/v1", "http://vllm/v1", "http://vllm"]
+)
+def test_local_off_leaves_no_engine_when_the_panel_points_at_the_local_one(address):
+    done = _local_off(f'echo "{address}"')
+    assert done.returncode == 0, done.stderr
+    out = done.stdout
+    assert "STOPPED" in out
+    assert "SET engine_address=[]" in out
+    assert "SET engine_model=[]" in out
+    assert "SET assistant_available=[off]" in out
+    assert "The AI assistant is off and points at no engine" in out
+    assert "left as it is" not in out
+
+
+@needs_bash
+def test_local_off_changes_nothing_in_a_panel_it_could_not_read():
+    """The app not answering is not the same as an empty setting: the model
+    is stopped, the panel is left alone, and the command says so."""
+    done = _local_off("return 1")
+    assert done.returncode == 0, done.stderr
+    out = done.stdout
+    assert "STOPPED" in out
+    assert "SET " not in out
+    assert "the Panel could not be read and was left as it is" in out
+    assert out.rstrip().endswith("went-on")
+
+
+@needs_bash
+def test_an_engine_whose_name_only_starts_like_the_local_one_is_elsewhere():
+    done = _local_off('echo "http://vllm-office:8000/v1"')
+    assert done.returncode == 0, done.stderr
+    assert "SET " not in done.stdout
+    assert "another engine (http://vllm-office:8000/v1)" in done.stdout
+
+
+@needs_bash
+def test_the_panel_reader_tells_an_empty_setting_from_no_answer():
+    """The reader finds the app's one line among the container's chatter,
+    and fails when there is none, so "the app did not answer" is never
+    taken for "the address is empty"."""
+    probe = (
+        _sourced(["panel_get", "where_the_panel_points"])
+        + """
+compose() { printf 'chatter\\nvalue=http://office-engine:8000/v1\\r\\nmore\\n'; }
+printf '%s|' "$(panel_get engine_address)" "$(where_the_panel_points)"
+compose() { printf 'chatter\\nvalue=\\n'; }
+printf '%s|' "$(panel_get engine_address)" "$(where_the_panel_points)"
+compose() { printf 'chatter only\\n'; }
+panel_get engine_address || printf 'no-line|'
+printf '%s|' "$(where_the_panel_points)"
+compose() { return 1; }
+panel_get engine_address || printf 'no-answer|'
+printf '%s|' "$(where_the_panel_points)"
+"""
+    )
+    done = subprocess.run([BASH, "-c", probe], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("|")[:-1] == [
+        "http://office-engine:8000/v1",
+        "elsewhere http://office-engine:8000/v1",
+        "",
+        "here",
+        "no-line",
+        "unknown",
+        "no-answer",
+        "unknown",
+    ]
+
+
+def test_the_panel_is_read_through_a_command_that_writes_nothing():
+    source = text()
+    reader = re.search(r"^panel_get\(\) \{\n.*?^\}\n", source, re.M | re.S).group(0)
+    assert 'show_setting --skip-checks "$1"' in reader
+    assert "set_setting" not in reader
+    # The shared-engine step says what stopping the Local engine freed.
+    shared = source[
+        source.index("cmd_engine() {") : source.index("cmd_engine_local_on() {")
+    ]
+    assert shared.index("stop_the_local_engine") < shared.index("say_the_card_is_free")

@@ -506,6 +506,15 @@ services:
       # fit in its share of the card, and the engine refuses to start.
       - "--max-num-seqs"
       - "8"
+      # The app sends a priority with every request (1, as a client of a
+      # shared engine is asked to). vLLM's own description of that field says
+      # a priority other than 0 "will raise an error if the served model does
+      # not use priority scheduling", so the engine is started to schedule by
+      # priority (v1.268.6, ADR 0031). Among requests that are waiting, the
+      # lower number goes first and arrival settles a tie, so while every
+      # request carries the same number the order is arrival order, as before.
+      - "--scheduling-policy"
+      - "priority"
     environment:
       VLLM_USE_DEEP_GEMM: "0"
       VLLM_NO_USAGE_STATS: "1"

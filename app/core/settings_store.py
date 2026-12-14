@@ -3552,6 +3552,11 @@ def check(key: str, value):
 
         return units.check_setting(text)
     if key == "engine_address":
+        if not text.strip():
+            # No address is no engine, which is what `./transcribe engine
+            # local off` leaves behind. The rule below refused it from
+            # v1.130.0 to v1.268.5, so the command's clearing never took.
+            return ""
         why = outside_the_building(text.strip())
         if why:
             raise ValueError(f"{known.name}: {why}")
