@@ -1373,54 +1373,117 @@ def test_mail(request: HttpRequest) -> HttpResponse:
 @admins_only
 def installation(request: HttpRequest) -> HttpResponse:
     """The read-only environment facts, for checking; never a secret's value."""
+
     # The names here are the specification's own. Four of them were not:
     # this page asked for APP_PORT, ALLOWED_CLIENTS, ENGINE_NETWORK and
     # HF_TOKEN_FILE, and no such keys exist, so the one page an Admin opens to
     # check an installation answered "not set" to half of it however carefully
     # the office had filled in .env.
-    facts = [
-        ("Address", os.environ.get("APP_HOSTNAME", "not set")),
-        ("Port", os.environ.get("HTTPS_PORT", "not set")),
-        ("Bind address", os.environ.get("BIND_ADDRESS", "not set")),
-        (
-            "Allowed client networks",
-            os.environ.get("ALLOWED_CLIENT_CIDRS", "not set"),
-        ),
-        ("Time zone", os.environ.get("TZ", "not set")),
-        ("App data folder", str(django_settings.DATA_DIR)),
-        # The page word for the WhisperX service (v1.274.0; the glossary).
-        ("Transcription service", os.environ.get("WHISPERX_URL", "not set")),
-        ("Engine network", os.environ.get("LLM_NETWORK", "not set")),
-        (
-            "Compose profiles",
-            os.environ.get("COMPOSE_PROFILES") or "none",
-        ),
-        ("Media threads per job", os.environ.get("MEDIA_THREADS_PER_JOB", "not set")),
-        ("Media jobs at once", os.environ.get("MEDIA_CONCURRENT_JOBS", "not set")),
-    ]
+    def said(key: str, unset: str = "not set") -> str:
+        return os.environ.get(key) or unset
 
-    # The service's own facts, which are in the service's .env and not this
-    # app's, so they are asked of the service rather than guessed at from an
-    # environment this container cannot see. The HuggingFace token is the
-    # service's too, and this app has never had it.
-    facts += [
-        ("Transcription service's card", _the_services_gpu()),
-    ]
     # Where this server sits on the ladder (v1.92.0): from the card's memory
     # the install recorded, never asked of the card here.
     fit = pieces.fitment(pieces.card_memory_gb(), engine_on_lan=pieces._engine_on_lan())
-    facts += [("Card memory", f"{fit['gb']} GB" if fit["gb"] else "no card recorded")]
     # The Backup's read-only rows: the target as account and host, the
-    # schedule, the keep rule, and whether its two secrets are set.
-    facts += backups.installation_rows()
-    # The mail keys, read-only; the password is a secret shown set or missing.
-    facts += [
-        ("Mail relay", mail.host() or "not set (no mail)"),
-        ("Mail relay port", os.environ.get("SMTP_PORT", "25")),
-        ("Mail TLS", mail.starttls_mode()),
-        ("Mail sign-in name", mail.user() or "none"),
-        ("Mail sender", mail.mail_from() or "not set"),
-        ("Operator address (mail)", mail.operator_email() or "not set"),
+    # schedule, the keep rule, and what the last run's record says.
+    backup = dict(backups.installation_rows())
+
+    # Small cards by subject (v1.281.0; the drawing
+    # phase-1-panel-long-pages.html), where one list of 25 rows had stood.
+    # Each row is its name on the page, its value, and what it is called in
+    # the environment file: the page says to change that file and had not
+    # said which line. A row with no line of its own says where its value
+    # comes from instead. "Compose profiles" and "Engine network" were
+    # Compose's words; the glossary keeps "profile" off every page.
+    cards = [
+        (
+            "Address and network",
+            [
+                ("Address", said("APP_HOSTNAME"), "APP_HOSTNAME"),
+                ("Port", said("HTTPS_PORT"), "HTTPS_PORT"),
+                ("Bind address", said("BIND_ADDRESS"), "BIND_ADDRESS"),
+                (
+                    "Allowed client networks",
+                    said("ALLOWED_CLIENT_CIDRS"),
+                    "ALLOWED_CLIENT_CIDRS",
+                ),
+                ("Network the engine is on", said("LLM_NETWORK"), "LLM_NETWORK"),
+                ("Time zone", said("TZ"), "TZ"),
+            ],
+        ),
+        (
+            "Storage",
+            [
+                ("App data folder", str(django_settings.DATA_DIR), "APP_DATA_DIR"),
+                (
+                    "Free disk space",
+                    uploads.as_gb(uploads.free_disk_bytes()),
+                    "measured now",
+                ),
+            ],
+        ),
+        (
+            "Transcription",
+            [
+                # The service's own facts are in the service's environment
+                # file and not this app's, so its card is asked of the
+                # service rather than guessed at from here.
+                ("Service address", said("WHISPERX_URL"), "WHISPERX_URL"),
+                ("Graphics card", _the_services_gpu(), "asked of the service"),
+                (
+                    "Card memory",
+                    f"{fit['gb']} GB" if fit["gb"] else "no card recorded",
+                    "CARD_MEMORY_GB",
+                ),
+                (
+                    "Optional parts switched on",
+                    said("COMPOSE_PROFILES", "none"),
+                    "COMPOSE_PROFILES",
+                ),
+                (
+                    "Media threads per job",
+                    said("MEDIA_THREADS_PER_JOB"),
+                    "MEDIA_THREADS_PER_JOB",
+                ),
+                (
+                    "Media jobs at once",
+                    said("MEDIA_CONCURRENT_JOBS"),
+                    "MEDIA_CONCURRENT_JOBS",
+                ),
+            ],
+        ),
+        (
+            "Backup",
+            [
+                ("Target", backup["Backup target"], "BACKUP_TARGET"),
+                ("Schedule", backup["Backup schedule"], "BACKUP_TIME, DRILL_TIME"),
+                (
+                    "Keep rule",
+                    backup["Backup keep rule"],
+                    "BACKUP_KEEP_DAYS, BACKUP_LOCAL_DUMPS",
+                ),
+                (
+                    "Last run",
+                    backup["Backup last run"],
+                    "written by the nightly backup",
+                ),
+            ],
+        ),
+        (
+            # The mail keys, read-only; the password is a secret shown set or
+            # missing. The Operator address is one address, for a failed
+            # backup and for mail alike: it had stood on the page twice.
+            "Mail",
+            [
+                ("Relay", mail.host() or "not set (no mail)", "SMTP_HOST"),
+                ("Relay port", said("SMTP_PORT", "25"), "SMTP_PORT"),
+                ("TLS", mail.starttls_mode(), "SMTP_STARTTLS"),
+                ("Sign-in name", mail.user() or "none", "SMTP_USER"),
+                ("Sender", mail.mail_from() or "not set", "MAIL_FROM"),
+                ("Operator address", backup["Operator address"], "OPERATOR_EMAIL"),
+            ],
+        ),
     ]
 
     secrets = [
@@ -1439,13 +1502,28 @@ def installation(request: HttpRequest) -> HttpResponse:
         "panel/installation.html",
         {
             **furniture(request, "panel-installation"),
-            "facts": facts,
+            "cards": [
+                {
+                    "heading": heading,
+                    "rows": [
+                        {
+                            "name": name,
+                            "value": value,
+                            # A line of the file is all capitals; anything
+                            # else is words about where the value comes from.
+                            "keys": named.split(", ") if named.isupper() else [],
+                            "from_where": "" if named.isupper() else named,
+                        }
+                        for name, value, named in rows
+                    ],
+                }
+                for heading, rows in cards
+            ],
             "fit": fit,
             "secrets": [
                 (name, "set" if _has_something(path) else "missing")
                 for name, path in secrets
             ],
-            "free_disk": uploads.as_gb(uploads.free_disk_bytes()),
         },
     )
 
@@ -1607,6 +1685,13 @@ def audit_log(request: HttpRequest) -> HttpResponse:
             "page_number": page,
             "pages": pages,
             "asked": asked,
+            # How many of the five filters under "More filters" are in use:
+            # the fold stands open while any is, and says how many (v1.281.0).
+            "more_in_use": sum(
+                1
+                for key in ("affected", "event", "outcome", "object", "client")
+                if asked[key]
+            ),
             "carried": query.urlencode(),
             # Each with the name the page shows (v1.275.0): "AI assistant",
             # where the list had offered "llm". The value sent is unchanged.

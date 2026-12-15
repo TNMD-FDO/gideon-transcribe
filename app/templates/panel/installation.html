@@ -6,17 +6,31 @@
   <p class="lead">
     What this server was installed with, for checking. None of it can be
     changed here: change the environment file on the server and restart.
+    Each card says what its values are called in that file.
   </p>
 
+  {% comment %}
+    v1.281.0 (the drawing phase-1-panel-long-pages.html): small cards by
+    subject, as on the Status page, where one card "This server" had held
+    about 25 rows. Each card has a fold that gives the line of the
+    environment file behind each row. "What the card opens" stands after
+    Transcription, whose card it is about.
+  {% endcomment %}
   <div class="grid2">
+    {% for card in cards %}
     <div class="card">
-      <h2>This server</h2>
+      <div class="card-head"><h2>{{ card.heading }}</h2></div>
       <dl class="kv">
-        {% for name, value in facts %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}
-        <dt>Free disk space</dt><dd>{{ free_disk }}</dd>
+        {% for row in card.rows %}<dt>{{ row.name }}</dt><dd>{{ row.value }}</dd>{% endfor %}
       </dl>
+      <details class="more-facts">
+        <summary>Their names in the environment file</summary>
+        <dl class="kv">
+          {% for row in card.rows %}<dt>{{ row.name }}</dt><dd>{% for key in row.keys %}{% if not forloop.first %}, {% endif %}<code>{{ key }}</code>{% endfor %}{% if row.from_where %}<span class="muted">{{ row.from_where }}</span>{% endif %}</dd>{% endfor %}
+        </dl>
+      </details>
     </div>
-
+    {% if card.heading == "Transcription" %}
     <div class="card">
       <h2>What the card opens</h2>
       <p class="muted small">
@@ -35,6 +49,8 @@
       <p>{{ fit.words }}</p>
       <p class="muted small">{{ fit.next }}</p>
     </div>
+    {% endif %}
+    {% endfor %}
 
     <div class="card">
       <h2>Secrets</h2>

@@ -2008,7 +2008,7 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
      from 1280, where it sits above the table, and slid over the rows. */
   .pane-filters { position: static; }
   .panes.settings { grid-template-columns: minmax(0, 1fr) 260px; }
-  .panes.templates { grid-template-columns: minmax(0, 1fr) 320px; }
+  .panes.templates { grid-template-columns: minmax(0, 1fr) 280px; }
 
   /* The guides: the contents as a rail beside the text, which keeps its
      reading width; the section being read is marked. */
@@ -4066,6 +4066,57 @@ nav.rail { view-transition-name: rail; }
 @media (min-width: 1500px) {
   .panes.audit { grid-template-columns: 250px minmax(0, 1fr); }
   .panes.audit .pane-filters { position: sticky; top: 12px; }
+}
+/* The Audit log's filters as one line and a fold (v1.281.0; the drawing
+   phase-1-panel-long-pages.html): the dates, the actor, the category and the
+   buttons on the line, the other five under "More filters". Nine boxes one
+   under another had put the first row of the log 927 pixels down at 1366. */
+.audit-filters { display: block; }
+.audit-filters .filters-top, .audit-filters .filters-more { display: grid; gap: 6px 8px; align-items: end; }
+.audit-filters .filters-top { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+.audit-filters .filters-more { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.audit-filters .more-filters { margin-top: 8px; }
+.audit-filters .more-filters > summary { color: var(--muted); }
+@media (max-width: 899px) {
+  .audit-filters .filters-top, .audit-filters .filters-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1500px) {
+  /* The pane on the left: the nine one under another, the buttons last, and
+     the fold's own line hidden once the page's script has opened it. */
+  .audit-filters { display: flex; flex-direction: column; gap: 6px; }
+  .audit-filters .filters-top { display: contents; }
+  .audit-filters .filters-top > .row { order: 2; margin-top: 4px; }
+  .audit-filters .more-filters { order: 1; margin-top: 0; }
+  .audit-filters .filters-more { grid-template-columns: minmax(0, 1fr); }
+  .audit-filters .more-filters.stands-open > summary { display: none; }
+}
+/* A row of the log that opens to its details (v1.281.0): a triangle beside
+   the event, and the whole row takes the press. A row with no details keeps
+   its event in line with the others. */
+.audit-count { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+tr.can-open { cursor: pointer; }
+tr.can-open:hover > td { background: var(--surface-2); }
+.row-open { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; }
+.row-open::before { content: ""; flex: none; align-self: center; width: 0; height: 0; border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.row-open[aria-expanded="true"]::before { transform: rotate(90deg); }
+.row-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
+.row-none { padding-left: 11px; }
+/* The Templates page (v1.281.0): each template folded to its line, the form
+   inside, and "Add template" as a button that opens its form. */
+.tpl-list { border-top: 1px solid var(--line); margin-bottom: 8px; }
+.tpl-fold > summary { align-items: center; }
+.tpl-fold > summary b { white-space: nowrap; }
+.tpl-fold .tpl-says { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-fold .tpl-body { padding: 0 0 14px 15px; }
+.tpl-add { margin: 0 0 12px; }
+.tpl-add > summary { display: inline-flex; list-style: none; }
+.tpl-add > summary::-webkit-details-marker { display: none; }
+.tpl-add[open] > summary { margin-bottom: 8px; }
+.tpl-add-go { margin: 12px 0 0; }
+@media (min-width: 1280px) {
+  /* Its "On this page" list holds 28 lines and more: it scrolls by itself
+     on a laptop rather than run off the foot of the window. */
+  .panes.templates .jumplist { max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; }
 }
 
 /* The motion release (v1.176.0): what arrives after the paint keeps its place.

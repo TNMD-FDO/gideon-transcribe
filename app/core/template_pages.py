@@ -7,6 +7,10 @@ and Default; exactly one Default exists among the Enabled; the built-in
 Standard summary is editable and resettable but never deleted. All of it
 applies at once, outside the tray, and each act writes an audit row naming
 the template and its new version or flag, never the text.
+
+From v1.281.0 each template is folded to one line on the page, with an
+"edited" mark when its wording is no longer the shipped one, and a save comes
+back to the page with that template open and in view.
 """
 
 from __future__ import annotations
@@ -56,34 +60,70 @@ def _types_from(request) -> list[str]:
     return kept[:40]
 
 
+STARTERS = ("chat_starters", "case_chat_starters")
+
+
+def _same_words(one: str, other: str) -> bool:
+    """Whether two wordings are the same to a reader: a browser sends a box's
+    line ends its own way and a save trims the ends, and neither is an edit."""
+    return one.replace("\r\n", "\n").strip() == other.replace("\r\n", "\n").strip()
+
+
+def _back_to(anchor: str = "") -> HttpResponse:
+    """Back to the page, at the template just acted on: the page's script
+    opens the fold the address names (v1.281.0)."""
+    return redirect(reverse(PAGE) + (f"#{anchor}" if anchor else ""))
+
+
 @admins_only
 def templates(request: HttpRequest) -> HttpResponse:
     SummaryTemplate.shipped()
+    # Each template with where it sits on the page and whether its wording is
+    # still the shipped one (v1.281.0): the line it folds to and the "On this
+    # page" list both say "edited" when it is not.
+    prompt_rows = []
+    for key in PromptTemplate.DEFAULTS:
+        row = PromptTemplate.named(key)
+        prompt_rows.append(
+            {
+                "row": row,
+                "anchor": f"tpl-{key}",
+                "edited": not _same_words(row.text, row.default_text),
+            }
+        )
+    starter_rows = [
+        {
+            "known": settings_store.definition(key),
+            "anchor": f"tpl-{key}",
+            "edited": not settings_store.is_at_default(key),
+            "text": settings_store.get(key) or "",
+        }
+        for key in STARTERS
+    ]
+    summary_rows = [
+        {
+            "row": one,
+            "types": _types_offered(one),
+            "anchor": f"tpl-{one.pk}",
+            "edited": one.built_in
+            and bool(one.shipped_text)
+            and not _same_words(one.text, one.shipped_text),
+        }
+        for one in SummaryTemplate.objects.all()
+    ]
     return render(
         request,
         "panel/templates.html",
         {
             **furniture(request, PAGE),
             "here": PAGE,
-            "prompt_templates": [
-                PromptTemplate.named(key) for key in PromptTemplate.DEFAULTS
-            ],
-            "summary_templates": [
-                {"row": one, "types": _types_offered(one)}
-                for one in SummaryTemplate.objects.all()
-            ],
+            "prompt_templates": prompt_rows,
+            "summary_templates": summary_rows,
             "types_for_new": _types_offered(),
             "folder_management": cases.folder_management_on(),
             "standard_text": prompts.STANDARD_SUMMARY,
             # The starter questions, two lists, edited here like the templates.
-            "starters": [
-                settings_store.definition(key)
-                for key in ("chat_starters", "case_chat_starters")
-            ],
-            "starter_text": {
-                key: settings_store.get(key) or ""
-                for key in ("chat_starters", "case_chat_starters")
-            },
+            "starters": starter_rows,
         },
     )
 
@@ -92,8 +132,8 @@ def templates(request: HttpRequest) -> HttpResponse:
 @require_POST
 def starter_questions(request: HttpRequest, key: str) -> HttpResponse:
     """One list of starter questions saved, at once, with the ordinary Setting row."""
-    if key not in ("chat_starters", "case_chat_starters"):
-        return redirect(reverse(PAGE))
+    if key not in STARTERS:
+        return _back_to()
     known = settings_store.definition(key)
     was = settings_store.shown(key)
     text = "\n".join(
@@ -114,14 +154,14 @@ def starter_questions(request: HttpRequest, key: str) -> HttpResponse:
         now=settings_store.shown(key),
         note="from the Templates page",
     )
-    return redirect(reverse(PAGE))
+    return _back_to(f"tpl-{key}")
 
 
 @admins_only
 @require_POST
 def prompt_template(request: HttpRequest, key: str) -> HttpResponse:
     if key not in PromptTemplate.DEFAULTS:
-        return redirect(reverse(PAGE))
+        return _back_to()
     row = PromptTemplate.named(key)
     if request.POST.get("action") == "reset":
         row.reset()
@@ -143,7 +183,7 @@ def prompt_template(request: HttpRequest, key: str) -> HttpResponse:
                 object_label=row.name,
                 version=row.version,
             )
-    return redirect(reverse(PAGE))
+    return _back_to(f"tpl-{key}")
 
 
 @admins_only
@@ -166,7 +206,8 @@ def add_summary_template(request: HttpRequest) -> HttpResponse:
             version=1,
             types=row.recording_types,
         )
-    return redirect(reverse(PAGE))
+        return _back_to(f"tpl-{row.pk}")
+    return _back_to("tpl-add")
 
 
 @admins_only
@@ -186,6 +227,7 @@ def summary_template(request: HttpRequest, template_id) -> HttpResponse:
         )
         if was_default:
             SummaryTemplate.the_default()
+        return _back_to("part-summary")
     elif action == "default":
         row.make_default()
         _row(
@@ -251,4 +293,4 @@ def summary_template(request: HttpRequest, template_id) -> HttpResponse:
                 version=row.version,
                 types=row.recording_types,
             )
-    return redirect(reverse(PAGE))
+    return _back_to(f"tpl-{row.pk}")

@@ -153,11 +153,10 @@ def test_the_same_name_on_the_other_pages(admin, client, monkeypatch):
     monkeypatch.setattr(whisperx, "status", lambda lane="", timeout=None: {})
     signed_in(client, admin)
     page = client.get(reverse("panel-installation")).content.decode()
-    for name in (
-        "Transcription service",
-        "Transcription service&#x27;s card",
-        "Transcription service token",
-    ):
+    # From v1.281.0 the service's rows stand in a card headed Transcription,
+    # where "Transcription service" on each row would say the heading again.
+    assert "<h2>Transcription</h2>" in page
+    for name in ("Service address", "Graphics card", "Transcription service token"):
         assert f"<dt>{name}</dt>" in page, name
     assert "WhisperX" not in page
     assert "The transcription service refuses anything over eight hours" in (

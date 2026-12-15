@@ -17,6 +17,43 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.281.0, 2026-12-15
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Panel's three long pages. Nothing these pages do changes, and no
+setting is added, removed or renamed; how they are laid out does. Drawn
+first as `docs/spec/mockups/phase-1-panel-long-pages.html`.
+
+- **Audit log.** On a laptop the filters are one line (the two dates, the
+  actor, the category) with the other five under "More filters", which
+  says how many are in use and stays open while any is. Nine boxes one
+  under another had put the first row of the log below the foot of the
+  screen. On a wide monitor all nine stay in the pane on the left.
+- **Audit log.** A row opens to its details when pressed, where every
+  row's details had always stood open and doubled the page. "Open every
+  row's details" opens them all and stays chosen while you turn the
+  pages.
+- **Templates.** Each of the templates is one line until pressed, with
+  its box, Save and Reset inside. An "On this page" list stands on the
+  right. A template whose wording is no longer the shipped one is marked
+  "edited". "Add template" is a button that opens its form. After a
+  Save the page comes back with that template open.
+- **Installation.** Five small cards by subject (Address and network,
+  Storage, Transcription, Backup, Mail) in place of one list of 25 rows.
+  Four rows are named in plain words: "Compose profiles" is "Optional
+  parts switched on", "Engine network" is "Network the engine is on",
+  and the service's two rows are "Service address" and "Graphics card".
+  The Operator address is shown once, under Mail.
+- **Installation.** Each card has a fold, "Their names in the
+  environment file", which gives the name of the line behind each
+  value. A line of that file set to nothing now reads "not set".
+- The shared record takes GIDEON's copy at rules version 2026-12-15.3
+  (GIDEON's own nightly timer; nothing of this app's moves).
+
 ## v1.280.0, 2026-12-15
 
 ```
