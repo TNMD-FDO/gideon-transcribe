@@ -1968,7 +1968,7 @@ Phase 1 ships `./transcribe backup-db` and nothing else from this chapter: the p
 1. **Preflight**, by the app (`docker compose run --rm app backup-preflight`): free space on the App data folder above the "Minimum free disk space" floor; `BACKUP_TARGET` set; the two backup secrets present.
 2. **The dump**: `pg_dump --format=custom` through `docker compose exec postgres`, into `backup/nightly-<YYYY-MM-DD>.dump`, mode 0600, owned by the app's system user. It is the same dump `backup-db` writes before an upgrade as `backup/pre-<tag>.dump`.
 3. **The manifest**, `backup/manifest.json`, written by the app command `write-manifest`, so the counts and hashes the drill checks come from the same code that checks them.
-4. **The Snapshot**: restic (BSD licence), from its official image pinned by digest, run as the Compose service `backup` with `<App data folder>/backup/` (the newest dump and the manifest), `<App data folder>/cases/`, and the configuration files mounted into it, into the repository named by `BACKUP_TARGET` over SFTP. Deduplicated, so an unchanged Recording costs nothing after its first night; encrypted by restic with the repository password, so the store holds only ciphertext.
+4. **The Snapshot**: restic (BSD licence), from its official image pinned by digest, run as the Compose service `backup` with `<App data folder>/backup/` (the newest dump and the manifest), `<App data folder>/cases/`, and the configuration files mounted into it, into the repository named by `BACKUP_TARGET` over SFTP. Deduplicated, so an unchanged Recording costs nothing after its first night; encrypted by restic with the repository password, so the store holds only ciphertext. From v1.278.0 the job opens the repository first and keeps what the store says (see "Opening the store" below).
 5. **The keep rule**: `restic forget --keep-daily $BACKUP_KEEP_DAYS` every night. `restic prune` and `restic check --read-data-subset=10%` run on the weekly slot instead, so the nightly job stays short.
 6. **Local dumps**: the last `BACKUP_LOCAL_DUMPS` (7) nightly dumps stay in `backup/`, older ones are removed; a pre-upgrade dump and its `config-pre-<tag>.tar` stay until the next successful upgrade plus 7 days. From v1.268.0 this is a step of its own (`prune_local_dumps`), run on every way out of a backup, when backups are off and when a step failed as well, and at the end of `./transcribe upgrade`.
 7. **Report to the app**: the app command `record-backup <result>` writes the audit row ("Backup ran", or "Backup failed" with a reason class) and the Status page's Backup line, and sends the Operator mail when the run failed.
@@ -2005,7 +2005,8 @@ Timers live on the host because they fire when the stack is down or half-upgrade
 | Backup failed | `disk_full` | preflight: free space on the App data folder under the floor |
 | Backup failed | `dump_failed` | the dump did not complete |
 | Backup failed | `manifest_failed` | the manifest was not written |
-| Backup failed | `target_unreachable` | the Backup target could not be reached |
+| Backup failed | `target_unreachable` | the Backup target could not be reached: it did not answer, its name was not found, a backup secret is missing on the server, or it would not open for a cause nobody listed |
+| Backup failed | `target_refused` | from v1.278.0: the Backup target answered and said no (the account, its key, the store's host key, the repository password, or the folder) |
 | Backup failed | `snapshot_failed` | restic did not complete the Snapshot; a full folder on the store ends here |
 | Backup failed | `prune_failed` | the keep rule, or the weekly prune, failed |
 | Backup failed | `check_failed` | the weekly check failed |
@@ -2013,6 +2014,23 @@ Timers live on the host because they fire when the stack is down or half-upgrade
 | Job Failed | `restored` | a Case-bound Job that was Queued or Running at the Snapshot, failed by the after-restore step |
 
 The "Backup failed" row also names the step.
+
+#### Opening the store
+
+From v1.278.0 the nightly job, the weekly step and the Restore drill each open the repository once before they use it (`restic cat config`), and what the store says is kept. The tool's own lines go to the server's journal, where `journalctl -u transcribe-backup.service` shows them; the repository's configuration itself is never printed. `./transcribe` works one cause out from those lines, from a fixed list, and hands it to the record command; the app says it in fixed words. The words name nothing of the office's, so the Status page, the audit row and the Operator mail never carry the store's name, its address or the account.
+
+| Cause | The app's words | Reason class |
+|---|---|---|
+| `account_expired` | the store says the backup account has expired | `target_refused` |
+| `key_refused` | the store refused the backup account's key | `target_refused` |
+| `host_key_changed` | the store's host key differs from the one recorded at install | `target_refused` |
+| `wrong_password` | the repository password does not open the repository | `target_refused` |
+| `no_repository` | the store has no repository in the backup folder | `target_refused` |
+| `name_not_found` | the store's name could not be found | `target_unreachable` |
+| `no_answer` | the store did not answer | `target_unreachable` |
+| `unknown` | the store could not be opened; its words are in the server's log | `target_unreachable` |
+
+A cause is recorded only for a failure at this step, and a word that is not on the list is dropped by the app. The weekly step records its failure at the step `prune`, with `target_refused` or `target_unreachable` in place of `prune_failed`; the drill records it at the step "opening the store".
 
 ### The Backup target
 
@@ -2022,7 +2040,7 @@ The store needs one account for this app alone, with rights on one shared folder
 
 - **An ordinary account, never an administrator.** restic speaks SFTP, and a Synology-class store gives SFTP to ordinary accounts: each sees only the shared folders it has rights to, as folders at the root of its own view, and never gets a shell. An administrator account would see the folder under a volume path, and a path of that form in `BACKUP_TARGET` betrays the mistake. Group: the store's ordinary users group only.
 - **SFTP allowed, every other application denied** (the store's web interface, its file manager, and the rest), so the password opens nothing even if it ever leaked. No admin rights; no other shares; no per-user quota; no speed limit.
-- **Key-only sign-in.** The key is the only credential in play. A Synology-class store accepts passwords at the service level and has no switch for that, so the account gets a long random password (32 characters or more) that nobody ever uses, locked against change and never expiring, saved in the office's password manager as the account's record. A suggested description for the account: "Gideon Transcribe nightly backup, restic over SFTP, key only".
+- **Key-only sign-in.** The key is the only credential in play. A Synology-class store accepts passwords at the service level and has no switch for that, so the account gets a long random password (32 characters or more) that nobody ever uses, locked against change and never expiring, saved in the office's password manager as the account's record. The account itself never expires either (v1.278.0): a store lets an administrator give an account an expiry date, and on that date the store refuses the key with "Your account has expired" and every backup after it fails. A suggested description for the account: "Gideon Transcribe nightly backup, restic over SFTP, key only".
 - **An explicit No access on every other shared folder.** A shared folder readable by the account's group is otherwise visible at the account's root; an explicit No access on the account beats a group permission.
 - **The account's home service on**, since the key lives in the account's home.
 - **On the store itself**: the SFTP service on, on port 22 (the app assumes 22, and `BACKUP_TARGET` carries no port); FTP and FTPS off.
@@ -2113,7 +2131,7 @@ A Recording half-added to a Case at the Snapshot comes back as Failed with `rest
 
 `./transcribe restore-drill`, monthly on the first Sunday at `DRILL_TIME` and once at install:
 
-1. Refuses when free space on the data drive is under the Snapshot's size plus the "Minimum free disk space" floor, with `drill_failed` and the reason.
+1. Refuses when free space on the data drive is under the Snapshot's size plus the "Minimum free disk space" floor, with `drill_failed` and the reason. From v1.278.0 it opens the store before that, and a store that will not open fails the drill at the step "opening the store" with its cause (see "Opening the store" under the nightly job).
 2. Pulls the newest Snapshot into `<drill folder>`, a folder of its own beside the App data folder, owned by the app's system user; the server preparation creates it.
 3. Brings up a sibling Compose project `transcribe-drill` from the same compose file with the drill override `compose.drill.yaml`: Postgres and the app container only, ports on loopback, no Caddy, no GPU, no WhisperX service, no workers, `LDAP_ENABLED=0`, `SMTP_HOST` empty, the restored configuration in a temporary folder and never the Install home. It never starts a Login session and never sends mail.
 4. Loads the dump, runs migrations, then checks: a row count per table against the manifest; a hash walk of every file under the drill's `cases/` against the manifest; every Recording row in a Case has its files; the Integrity check reports unbroken.
@@ -2175,7 +2193,7 @@ The check also sends one test message to the Operator address and reports the re
 
 #### Status page
 
-A Backup line: the last Snapshot (time, result, size, Snapshots held, next run) and the last drill (time, result). Red when the last successful Snapshot is older than 26 hours, when the last Snapshot or the last drill failed, or when `BACKUP_TARGET` is empty (the line says backups are off); amber when a drill is more than 3 days overdue. The Snapshot size shows the repository's trend.
+A Backup line: the last Snapshot (time, result, size, Snapshots held, next run) and the last drill (time, result). Red when the last successful Snapshot is older than 26 hours, when the last Snapshot or the last drill failed, or when `BACKUP_TARGET` is empty (the line says backups are off); amber when a drill is more than 3 days overdue. From v1.278.0 a failure at opening the store says its cause in the app's words, on the line, on the drill's line and in the page's top line: "failed Tue 02:00: the store says the backup account has expired (target_refused, at snapshot)". And "no successful Snapshot since" gives the day and the hour for six days, then the date ("since Wed 2 Dec"), because the day's name alone was read as last week's. The Snapshot size shows the repository's trend.
 
 #### Installation page
 
@@ -2185,9 +2203,9 @@ Read-only rows: the target (account and host, never the key), the schedule, the 
 
 Four Operator mails, to `OPERATOR_EMAIL`, plain text, no content:
 
-1. a Snapshot failed;
+1. a Snapshot failed, with the step, the reason class and, from v1.278.0, a line "What stopped it:" with the cause in the app's fixed words when the store would not open;
 2. no successful Snapshot in 26 hours, once a day until one succeeds;
-3. a drill failed, or is 3 days overdue;
+3. a drill failed (with the same "What stopped it:" line when the store would not open), or is 3 days overdue;
 4. a restore completed.
 
 The `worker`'s hourly check does the two overdue tests; the three record commands (`record-backup`, `record-drill`, and the after-restore step's "Restore completed") send the rest. Every one goes through the app's mailer like every other message: a `worker` task, three tries over thirty minutes, an "Email sent" or "Email failed" audit row, and the Status page's Email line; fixed wording, no template. See the Email notifications chapter for the mailer, the wording, and the `OPERATOR_EMAIL` rules. The drill project never sends mail, because its override leaves `SMTP_HOST` empty. Empty `OPERATOR_EMAIL` means no Operator mail; the Status page still shows everything.
@@ -2199,8 +2217,8 @@ All four are System rows, metadata only.
 | Row | When it is written | What it carries |
 |---|---|---|
 | Backup ran | by `record-backup`, at the end of a successful nightly job | duration, dump size, Snapshot size, Snapshots held |
-| Backup failed | by `record-backup`, when the nightly job stopped at a failure, and when the weekly prune or check failed | reason class, step |
-| Restore drill ran | by `record-drill`, at the end of every drill, pass or fail, in the live app's audit log | result, duration; on failure `drill_failed` and the step |
+| Backup failed | by `record-backup`, when the nightly job stopped at a failure, and when the weekly prune or check failed | reason class, step; from v1.278.0 the cause too, when the store would not open |
+| Restore drill ran | by `record-drill`, at the end of every drill, pass or fail, in the live app's audit log | result, duration; on failure `drill_failed` and the step, and from v1.278.0 the cause when the store would not open |
 | Restore completed | by the after-restore step | the Snapshot's id and time, the outage span, counts, the Integrity result |
 
 The Integrity check the restore runs writes its own row as always (see the Audit log and logging chapter); the drill's Integrity check runs inside the throwaway project, and only its result reaches the live app, in the "Restore drill ran" row. Each Operator mail writes its "Email sent" or "Email failed" row (see the Email notifications chapter).
@@ -2308,7 +2326,7 @@ Backup and restore; Create the backup account and folder on the NAS.
   - **`./transcribe snapshots`** prints restic's own table of the nightly Snapshots (id, time, host, tags, paths).
   - **The check's item 4** fails, as the planning script did, when anything but the folder and `home` is visible at the account's root.
   - **The Restore drill's project** is `transcribe-drill` from `compose.yaml` with `compose.drill.yaml`: Postgres and the app alone on the `transcribe-drill` network, every other service behind a profile the drill never asks for, directory sign-in off, no mail, and the restored data under the drill folder. Its Postgres keeps the `transcribe-postgres` alias the app connects by, and its Postgres folder is root's at 0755 (Postgres runs as its own user and must be able to enter it). After the dump loads, the drill runs `ensure_roles` before `migrate`, as the web container does at every start: a dump carries the database and never the cluster's roles. Management commands in the throwaway project go through the image's entrypoint by name (`run --rm app migrate`), never as `python manage.py`. A manifest that is missing or names no tables fails the check: a drill that restored nothing must not pass. The drill folder is emptied by root (`find -mindepth 1 -exec rm -rf`), never by a shell glob under sudo, and emptied before the drill as well as after it.
-
+- **2026-12-15, v1.278.0, at the maintainer's word: a backup the store refuses says why.** On one office's server the backup account on the store expired. The store answered every night and said so, and the nightly job, which threw the answer away at its check that the repository opens, recorded `target_unreachable` for thirteen nights; the weekly step failed as `prune_failed` and the drill at its restore, with no word of why. Changed: the three jobs open the store first and keep its answer ("Opening the store" under the nightly job); a cause from a fixed list goes to the app; a new reason class, `target_refused`, for a store that answered and said no, beside `target_unreachable`, which keeps the store that did not answer, the missing secret and the causes nobody listed; the Status page's lines, the Operator mail and the audit rows say the cause in fixed words that name nothing of the office's; "no successful Snapshot since" gives the date once it is more than six days old; and the account on the store is said never to expire, where only its password was. Decided in the build: the cause of the last failed backup and of the last failed drill are two columns on the Backup status row (migration 0127), empty for every failure elsewhere; a password the store says has expired is read as `account_expired`, since the cure is in the same place; the store's raw words are kept in the journal alone.
 
 ## 10. Admin panel additions in Phase 2
 
@@ -2538,7 +2556,7 @@ Never written: a row for a Rename of a Clip; a row while Folder management is Of
 | Job failed | `restored`: a Case-bound Job that was Queued or Running at the Snapshot, failed by the after-restore step with Retry | Backup and restore; Queue and Jobs (Phase 1) |
 | Case Chat | `llm_case_too_large`: the question would read more hours of talk than the Limits setting allows; `llm_too_long` gains a second use, one Transcript that cannot fit a Reading even alone | Case Chat |
 | Email failed | `smtp_unreachable`; `smtp_refused`; `smtp_auth_failed` | Email notifications |
-| Backup failed | `disk_full`; `dump_failed`; `manifest_failed`; `target_unreachable`; `snapshot_failed`; `prune_failed`; `check_failed` | Backup and restore |
+| Backup failed | `disk_full`; `dump_failed`; `manifest_failed`; `target_unreachable`; `target_refused` (v1.278.0); `snapshot_failed`; `prune_failed`; `check_failed` | Backup and restore |
 | Restore drill ran | `drill_failed`, with the failing step | Backup and restore |
 
 ## Appendix D. Sources

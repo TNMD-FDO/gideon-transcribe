@@ -32,6 +32,29 @@ log = logging.getLogger("transcribe.backups")
 SNAPSHOT_OVERDUE = timedelta(hours=26)
 DRILL_OVERDUE_DAYS = 3
 
+# What stopped the store being opened (v1.278.0). `./transcribe` works one of
+# these out from what ssh and restic said, and the app says it in these words
+# on the Status page, on the Installation page and in the Operator mail. The
+# words are fixed and name nothing of the office's: the tool's own lines,
+# which name the store, stay in the server's journal.
+CAUSES = {
+    "account_expired": "the store says the backup account has expired",
+    "key_refused": "the store refused the backup account's key",
+    "host_key_changed": (
+        "the store's host key differs from the one recorded at install"
+    ),
+    "wrong_password": "the repository password does not open the repository",
+    "no_repository": "the store has no repository in the backup folder",
+    "name_not_found": "the store's name could not be found",
+    "no_answer": "the store did not answer",
+    "unknown": "the store could not be opened; its words are in the server's log",
+}
+
+
+def cause_words(cause: str) -> str:
+    """The plain words for a cause; nothing for one this Release never heard of."""
+    return CAUSES.get(cause, "")
+
 
 class BackupStatus(models.Model):
     """One row: the last Snapshot and the last drill, for the Status page."""
@@ -40,12 +63,16 @@ class BackupStatus(models.Model):
     last_snapshot_ok = models.BooleanField(default=False)
     last_snapshot_reason = models.CharField(max_length=40, blank=True, default="")
     last_snapshot_step = models.CharField(max_length=40, blank=True, default="")
+    # What stopped the store being opened, one of CAUSES (v1.278.0,
+    # migration 0127); empty for every other failure.
+    last_snapshot_cause = models.CharField(max_length=40, blank=True, default="")
     last_good_snapshot_at = models.DateTimeField(null=True, blank=True)
     snapshot_size_bytes = models.BigIntegerField(default=0)
     snapshots_held = models.IntegerField(default=0)
     last_drill_at = models.DateTimeField(null=True, blank=True)
     last_drill_ok = models.BooleanField(default=False)
     last_drill_step = models.CharField(max_length=80, blank=True, default="")
+    last_drill_cause = models.CharField(max_length=40, blank=True, default="")
     overdue_said_on = models.DateField(null=True, blank=True)
     # When the app first looked (v1.132.0, migration 0079): a timer that never
     # fires is overdue a day after this, where "no snapshot yet" had stayed
@@ -268,18 +295,25 @@ def record_backup(
     ok: bool,
     step: str = "",
     reason: str = "",
+    cause: str = "",
     duration: float = 0.0,
     dump_size: int = 0,
     snapshot_size: int = 0,
     held: int = 0,
 ) -> BackupStatus:
-    """The end of a nightly job: the Status line and the System audit row."""
+    """The end of a nightly job: the Status line and the System audit row.
+
+    `cause` is what stopped the store being opened, one of CAUSES, when that
+    is where the job stopped (v1.278.0); a word that is not on the list is
+    dropped, so nothing but the fixed words is ever shown or mailed."""
     status = BackupStatus.the_one()
     now = timezone.now()
+    cause = cause if (not ok and cause in CAUSES) else ""
     status.last_snapshot_at = now
     status.last_snapshot_ok = ok
     status.last_snapshot_reason = "" if ok else (reason or "snapshot_failed")
     status.last_snapshot_step = "" if ok else step
+    status.last_snapshot_cause = cause
     if ok:
         status.last_good_snapshot_at = now
         status.snapshot_size_bytes = snapshot_size
@@ -304,16 +338,18 @@ def record_backup(
             outcome=audit.Outcome.FAILURE,
             reason_class=status.last_snapshot_reason,
             step=step,
+            **({"cause": cause} if cause else {}),
         )
         from core import mail
 
-        mail.backup_failed(step, status.last_snapshot_reason)
+        mail.backup_failed(step, status.last_snapshot_reason, cause_words(cause))
     _write_last_run(
         {
             "at": now.isoformat(),
             "ok": ok,
             "step": step,
             "reason": status.last_snapshot_reason,
+            "cause": cause,
             "duration_seconds": round(duration, 1),
             "dump_bytes": dump_size,
             "snapshot_bytes": snapshot_size,
@@ -323,11 +359,15 @@ def record_backup(
     return status
 
 
-def record_drill(*, ok: bool, step: str = "", duration: float = 0.0) -> BackupStatus:
+def record_drill(
+    *, ok: bool, step: str = "", cause: str = "", duration: float = 0.0
+) -> BackupStatus:
     status = BackupStatus.the_one()
+    cause = cause if (not ok and cause in CAUSES) else ""
     status.last_drill_at = timezone.now()
     status.last_drill_ok = ok
     status.last_drill_step = "" if ok else step
+    status.last_drill_cause = cause
     status.save()
     audit.write(
         audit.Category.SYSTEM,
@@ -337,11 +377,12 @@ def record_drill(*, ok: bool, step: str = "", duration: float = 0.0) -> BackupSt
         reason_class="" if ok else "drill_failed",
         step=step,
         duration_seconds=round(duration, 1),
+        **({"cause": cause} if cause else {}),
     )
     if not ok:
         from core import mail
 
-        mail.drill_failed(step)
+        mail.drill_failed(step, cause_words(cause))
     return status
 
 
@@ -399,12 +440,18 @@ def status_for_the_panel() -> dict:
             short = ["none has ever run, though a day has passed"]
             colour = "red"
     elif not status.last_snapshot_ok:
+        # Why, in plain words, when the store would not open (v1.278.0).
+        why = cause_words(status.last_snapshot_cause)
         says = (
-            f"failed {local(status.last_snapshot_at):%a %H:%M} "
+            f"failed {local(status.last_snapshot_at):%a %H:%M}"
+            f"{': ' + why if why else ''} "
             f"({status.last_snapshot_reason}{_at(status.last_snapshot_step)}); "
             f"next run {next_run()}"
         )
-        short = [f"the last one failed, {local(status.last_snapshot_at):%a %H:%M}"]
+        short = [
+            f"the last one failed, {local(status.last_snapshot_at):%a %H:%M}"
+            f"{': ' + why if why else ''}"
+        ]
         colour = "red"
     else:
         short = []
@@ -418,14 +465,18 @@ def status_for_the_panel() -> dict:
         and now - status.last_good_snapshot_at > SNAPSHOT_OVERDUE
     ):
         colour = "red"
-        since = local(status.last_good_snapshot_at)
-        says += f"; no successful Snapshot since {since:%a %H:%M}"
-        short = [f"none has succeeded since {since:%a %H:%M}"]
+        since = _since(local(status.last_good_snapshot_at), local(now))
+        says += f"; no successful Snapshot since {since}"
+        short = [f"none has succeeded since {since}"]
+        if not status.last_snapshot_ok and cause_words(status.last_snapshot_cause):
+            short.append(cause_words(status.last_snapshot_cause))
     if status.last_drill_at is None:
         drill = "no drill yet"
     elif not status.last_drill_ok:
         step = status.last_drill_step or "an unnamed step"
         drill = f"failed {local(status.last_drill_at):%d %b} at {step}"
+        if cause_words(status.last_drill_cause):
+            drill += f": {cause_words(status.last_drill_cause)}"
         short.append("the Restore drill failed")
         colour = "red"
     else:
@@ -511,6 +562,15 @@ def _at(step: str) -> str:
     return f", at {step}" if step else ""
 
 
+def _since(when, now) -> str:
+    """A day and an hour while the day's name still says which day it was;
+    the date once it does not (v1.278.0). "Since Wed 02:01" was read as last
+    Wednesday on a page thirteen days after the last good Snapshot."""
+    if now - when > timedelta(days=6):
+        return f"{when:%a} {when.day} {when:%b}"
+    return f"{when:%a %H:%M}"
+
+
 def _gb(size: int) -> str:
     return f"{size / (1024**3):.1f} GB"
 
@@ -545,7 +605,8 @@ def _last_run_words() -> str:
         return f"ok at {when}"
     reason = record.get("reason") or "unknown"
     step = record.get("step") or "unnamed step"
-    return f"failed at {when}: {reason} ({step})"
+    why = cause_words(record.get("cause") or "")
+    return f"failed at {when}: {reason} ({step})" + (f"; {why}" if why else "")
 
 
 # The after-restore step ---------------------------------------------------------------

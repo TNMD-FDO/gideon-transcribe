@@ -1348,14 +1348,15 @@ def note_batch_progress(recording) -> None:
 # The Backup chapter's four Operator messages --------------------------------------
 
 
-def backup_failed(step: str, reason: str) -> bool:
+def backup_failed(step: str, reason: str, why: str = "") -> bool:
+    """`why` is one of the fixed sentences of backups.CAUSES, when the store
+    would not open (v1.278.0); it names nothing of the office's."""
     return send_to_operator(
         OPERATOR,
         "Gideon Transcribe: last night's backup failed",
         (
             f'The backup did not complete. It stopped at the step "{step}" '
-            f"({reason}).\n"
-            "\n"
+            f"({reason}).\n" + (f"What stopped it: {why}.\n" if why else "") + "\n"
             "Nothing was lost: the app is running as before, and the last "
             "good Snapshot is still in the store. Run ./transcribe backup on "
             "the server to try again and see what it says, and check the "
@@ -1383,13 +1384,14 @@ def backup_overdue(last_good) -> bool:
     )
 
 
-def drill_failed(step: str) -> bool:
+def drill_failed(step: str, why: str = "") -> bool:
     return send_to_operator(
         OPERATOR,
         "Gideon Transcribe: the restore drill failed",
         (
             f'The monthly restore drill stopped at the step "{step}".\n'
-            "\n"
+            + (f"What stopped it: {why}.\n" if why else "")
+            + "\n"
             "The backups may still be sound; the drill is what proves it. Run "
             "./transcribe restore-drill on the server to see what it says.\n"
         ),

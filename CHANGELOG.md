@@ -17,6 +17,46 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.278.0, 2026-12-15
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A backup the store refuses says why. On one office's server the backup
+account on the store had expired; the store said so every night, and for
+thirteen nights the app said only "target_unreachable".
+
+- **The reason is kept.** The nightly backup, the weekly step and the
+  Restore drill each open the store first. What the store says goes into the
+  server's log, where `sudo journalctl -u transcribe-backup.service` shows
+  it. Until now it was thrown away.
+- **The page says why, in plain words.** The Backup card reads, for example,
+  "failed Tue 02:00: the store says the backup account has expired". There
+  are eight such sentences: the account expired, the key refused, the
+  store's host key changed, the repository password wrong, no repository in
+  the folder, the store's name not found, the store not answering, and one
+  for anything else, which points at the server's log.
+- **The Operator mail says it too**, in a line "What stopped it:". The words
+  are fixed and never carry the store's name, its address or the account.
+- **A new reason, `target_refused`**, for a store that answered and said no.
+  `target_unreachable` is kept for a store that did not answer.
+- **The Restore drill** fails at a step of its own, "opening the store",
+  with the same sentence, where it had failed at its restore with no word
+  of why.
+- **"No successful Snapshot since"** gives the date once it is more than six
+  days old ("since Wed 2 Dec"). The day's name alone read as last week's.
+- **The Admin guide** lists each sentence with what to do about it, and its
+  store set-up step now says the backup account itself must never expire.
+
+The database gains two short columns on the Backup status row (migration
+0127), for the cause of the last failed backup and of the last failed
+drill. Nothing is filled in for the past: a failure recorded before this
+Release shows its cause from the next run on.
+
+This does not mend a refused backup. That is done on the store.
+
 ## v1.277.0, 2026-12-14
 
 ```

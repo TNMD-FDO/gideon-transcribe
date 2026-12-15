@@ -3860,10 +3860,62 @@ app_command() {
   compose exec -T app python manage.py "$@" </dev/null
 }
 
+# Opening the store (v1.278.0). The nightly job, the weekly step and the drill
+# each open the repository once before they use it, and what the store says
+# is kept: its own lines go to the journal, and one cause from a fixed list
+# goes to the app, which says it in plain words on the Status page and in the
+# Operator mail. Until then the answer was thrown away and every failure here
+# was "target_unreachable", so thirteen nights of "Your account has expired"
+# from a store that answered at once read as a store that did not answer.
+#
+# The cause is worked out from the words ssh and restic are known to use.
+# Words nobody listed are "unknown": the journal still has them.
+store_cause() {
+  # The tool's words on stdin; one cause on stdout.
+  local said
+  said="$(cat)"
+  case "$said" in
+    *"account has expired"*|*"password has expired"*) echo account_expired ;;
+    *"HOST IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*) echo host_key_changed ;;
+    *"Permission denied"*|*"Too many authentication failures"*) echo key_refused ;;
+    *"wrong password or no key found"*) echo wrong_password ;;
+    *"Is there a repository at the following location"*|*"unable to open config file"*) echo no_repository ;;
+    *"Could not resolve hostname"*|*"Name or service not known"*|*"Temporary failure in name resolution"*) echo name_not_found ;;
+    *"timed out"*|*"No route to host"*|*"Connection refused"*|*"Network is unreachable"*) echo no_answer ;;
+    *) echo unknown ;;
+  esac
+}
+
+# The reason class a cause belongs to: "target_refused" only when the store is
+# known to have answered and said no; everything else, the causes nobody
+# listed among them, stays "target_unreachable".
+store_reason() {
+  case "${1:-}" in
+    account_expired|host_key_changed|key_refused|wrong_password|no_repository) echo target_refused ;;
+    *) echo target_unreachable ;;
+  esac
+}
+
+# Open the repository and say nothing when it opens. When it does not: the
+# tool's own lines on stderr, for the journal, and the cause in STORE_CAUSE.
+# The repository's configuration itself is never printed.
+STORE_CAUSE=""
+open_the_store() {
+  local said
+  STORE_CAUSE=""
+  if said="$(restic_ro cat config 2>&1 >/dev/null)"; then
+    return 0
+  fi
+  echo "The store was asked for the repository and this is what came back:" >&2
+  printf '%s\n' "$said" | { grep -v -E 'Container .* (Creating|Created|Starting|Started)$' || true; } | sed 's/^/  /' >&2
+  STORE_CAUSE="$(printf '%s\n' "$said" | store_cause)"
+  return 1
+}
+
 record_backup_failure() {
-  # step, reason
-  red "Backup failed at $1 ($2)."
-  app_command record_backup failed --step "$1" --reason "$2" 2>/dev/null | grep -v procrastinate || true
+  # step, reason, and the cause when the store gave one
+  red "Backup failed at $1 ($2${3:+, $3})."
+  app_command record_backup failed --step "$1" --reason "$2" --cause "${3:-}" 2>/dev/null | grep -v procrastinate || true
   # The old dumps go even on a night the backup fails (v1.268.0).
   prune_local_dumps
   exit 1
@@ -3946,8 +3998,8 @@ cmd_backup() {
   # 4. The Snapshot: the newest dump, the manifest, cases/, and the configuration.
   step=snapshot
   stage_config
-  if ! restic_ro cat config >/dev/null 2>&1; then
-    record_backup_failure "$step" "target_unreachable"
+  if ! open_the_store; then
+    record_backup_failure "$step" "$(store_reason "$STORE_CAUSE")" "$STORE_CAUSE"
   fi
   if ! restic_ro backup --host transcribe --tag nightly \
       "/backup/backup/$dump" /backup/backup/manifest.json /backup/cases /backup/config; then
@@ -3979,6 +4031,11 @@ cmd_backup() {
 cmd_backup_weekly() {
   need_env
   backup_on || { amber "BACKUP_TARGET is empty, so backups are off."; exit 0; }
+  # A store that will not open is said as that, with its cause, and not as a
+  # prune that failed (v1.278.0).
+  if ! open_the_store; then
+    record_backup_failure "prune" "$(store_reason "$STORE_CAUSE")" "$STORE_CAUSE"
+  fi
   echo "Pruning the repository..."
   if ! restic_ro prune --quiet; then record_backup_failure "prune" "prune_failed"; fi
   echo "Checking a tenth of the data..."
@@ -4127,8 +4184,9 @@ cmd_restore_drill() {
   [ -n "$drill" ] || drill="${data%/}-drill"
 
   drill_failed() {
-    red "Restore drill failed at $1."
-    app_command record_drill failed --step "$1" --duration "$(( $(date +%s) - started ))" 2>/dev/null | grep -v procrastinate || true
+    # step, and the cause when the store gave one
+    red "Restore drill failed at $1${2:+ ($2)}."
+    app_command record_drill failed --step "$1" --cause "${2:-}" --duration "$(( $(date +%s) - started ))" 2>/dev/null | grep -v procrastinate || true
     drill_teardown
     exit 1
   }
@@ -4144,6 +4202,14 @@ cmd_restore_drill() {
     DRILL_DIR="$drill" docker compose -p transcribe-drill -f "$HERE/compose.yaml" -f "$HERE/compose.drill.yaml" down -v --remove-orphans >/dev/null 2>&1 || true
     empty_the_drill_folder
   }
+
+  # The store first (v1.278.0): a drill that cannot open it says so, with the
+  # cause, before a folder is made. It had failed two steps on, at the
+  # restore, with no word of why.
+  step="opening the store"
+  if ! open_the_store; then
+    drill_failed "$step" "$STORE_CAUSE"
+  fi
 
   # 1. Room: the Snapshot's size plus the floor. The folder starts empty, so
   # an earlier drill that was interrupted leaves nothing for this one to find.

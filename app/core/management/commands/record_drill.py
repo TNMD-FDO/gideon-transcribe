@@ -19,12 +19,15 @@ class Command(BaseCommand):
     def add_arguments(self, parser) -> None:
         parser.add_argument("result", choices=["ok", "failed"])
         parser.add_argument("--step", default="")
+        # What stopped the store being opened, one of backups.CAUSES (v1.278.0).
+        parser.add_argument("--cause", default="")
         parser.add_argument("--duration", type=float, default=0.0)
 
     def handle(self, *args, **options) -> None:
         backups.record_drill(
             ok=options["result"] == "ok",
             step=options["step"],
+            cause=options["cause"],
             duration=options["duration"],
         )
         self.stdout.write("recorded: " + options["result"])

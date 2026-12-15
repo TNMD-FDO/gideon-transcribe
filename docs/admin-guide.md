@@ -396,7 +396,7 @@ A backup is for the server dying. Nothing is ever picked out of it for a person:
 
 On a Synology-class store, in this order:
 
-1. **The account.** An ordinary account, never an administrator: an administrator sees the folder under a volume path, and a path like `/volume1/...` in the target betrays the mistake. Give it SFTP and deny it every other application, so its password opens nothing. It signs in with a key only; since the store cannot turn passwords off, give it a long random password nobody uses, locked and never expiring, saved in the password manager as the account's record. Turn its home service on, since the key lives in its home. Description: "Gideon Transcribe nightly backup, restic over SFTP, key only".
+1. **The account.** An ordinary account, never an administrator: an administrator sees the folder under a volume path, and a path like `/volume1/...` in the target betrays the mistake. Give it SFTP and deny it every other application, so its password opens nothing. It signs in with a key only; since the store cannot turn passwords off, give it a long random password nobody uses, locked and never expiring, saved in the password manager as the account's record. See that the account itself never expires either: a store lets an administrator set an expiry date on an account, and from that date the store turns the key away and every backup fails. Turn its home service on, since the key lives in its home. Description: "Gideon Transcribe nightly backup, restic over SFTP, key only".
 2. **The folder.** A shared folder of the app's own, on a volume with room for thirty nights (the first is the size of the cases folder; later ones only what changed). Recycle bin off, or it hoards every pruned file for good. Encryption off, since the copy is already encrypted, and an encrypted share that is not mounted after a store reboot fails silently. Data integrity on, compression off. A quota, so a runaway fills the folder and fails the backup rather than the volume. Permissions: the account Read/Write, everyone else No access, and an explicit No access on every other shared folder, or the account sees them at its root.
 3. **The service.** SFTP on, on port 22. FTP and FTPS off.
 4. **The key.** Run `./transcribe install` (or `./transcribe install-backup`) on the server; when it finds no key it makes one and prints the public half. Place it from the store's shell as root, because a file uploaded through the store's file manager belongs to the administrator who uploaded it, and sshd reads the file as the account:
@@ -437,7 +437,22 @@ Both should pass before the app has anything to lose. The store may also keep it
 
 They are host timers, so they fire when the stack is down. `systemctl list-timers 'transcribe-*'` shows them. Changing the times means editing `.env` and running `./transcribe install-timers`. `./transcribe snapshots` lists what the store holds.
 
-**When a backup fails**, the Status line turns red and names the step and the reason: `disk_full` (the server's data folder is under its floor), `dump_failed`, `manifest_failed`, `target_unreachable` (the store, the key or the host key), `snapshot_failed` (a full folder on the store ends here; raise its quota), `prune_failed` or `check_failed` (the weekly slot). The audit log holds a **Backup failed** row with the same words, and a **Backup overdue** row once a day while there has been no successful copy for 26 hours. The Operator address in `OPERATOR_EMAIL` is told as well, by Operator mail (the Email section below).
+**When a backup fails**, the Status line turns red and names the step and the reason: `disk_full` (the server's data folder is under its floor), `dump_failed`, `manifest_failed`, `target_unreachable` (the store did not answer, or a backup secret is missing on the server), `target_refused` (the store answered and said no), `snapshot_failed` (a full folder on the store ends here; raise its quota), `prune_failed` or `check_failed` (the weekly slot). The audit log holds a **Backup failed** row with the same words, and a **Backup overdue** row once a day while there has been no successful copy for 26 hours. The Operator address in `OPERATOR_EMAIL` is told as well, by Operator mail (the Email section below).
+
+**When the store will not open**, the line, the Operator mail and the audit row also say why, in one of these sentences. The same holds for the weekly step and for the Restore drill, whose line then reads "failed 06 Dec at opening the store" with the sentence after it.
+
+| The page says | What to do |
+|---|---|
+| the store says the backup account has expired | On the store, open the backup account and remove its expiry date (or, if it is the password that expired, set the password never to expire). |
+| the store refused the backup account's key | On the store, check that the account still exists, that SFTP is still allowed for it, and that its `authorized_keys` file is still in its home and owned by the account ("Placing the public key" above). An update of the store can undo these. |
+| the store's host key differs from the one recorded at install | If the store was rebuilt or replaced on purpose, empty `secrets/backup_known_hosts` and run `./transcribe install-backup`. If it was not, stop and find out what is answering at the store's address before anything is sent to it. |
+| the repository password does not open the repository | Put the password from the password manager back into `secrets/backup_password`. |
+| the store has no repository in the backup folder | The folder was emptied, renamed or moved, or `BACKUP_TARGET` names another one. Put the folder back; `./transcribe install-backup` starts a new repository only when you mean to. |
+| the store's name could not be found | The name in `BACKUP_TARGET` does not resolve from the server: the office's name service, or a typing slip. |
+| the store did not answer | The store is off, restarting, or cut off from the server; on the store, see that the SFTP service is on, on port 22. |
+| the store could not be opened; its words are in the server's log | Read them with `sudo journalctl -u transcribe-backup.service --since today`, or run `./transcribe snapshots`, which prints what the store says. |
+
+After any of these, `./transcribe backup` on the server makes a backup at once, and the line goes back to plain when it succeeds.
 
 ### Restoring: the runbook
 

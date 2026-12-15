@@ -2,6 +2,7 @@
 
     record_backup ok --duration 41 --dump-bytes N --snapshot-bytes N --held 30
     record_backup failed --step snapshot --reason snapshot_failed
+    record_backup failed --step snapshot --reason target_refused --cause account_expired
 
 Run inside the app container by ./transcribe backup.
 """
@@ -20,6 +21,8 @@ class Command(BaseCommand):
         parser.add_argument("result", choices=["ok", "failed"])
         parser.add_argument("--step", default="")
         parser.add_argument("--reason", default="")
+        # What stopped the store being opened, one of backups.CAUSES (v1.278.0).
+        parser.add_argument("--cause", default="")
         parser.add_argument("--duration", type=float, default=0.0)
         parser.add_argument("--dump-bytes", type=int, default=0)
         parser.add_argument("--snapshot-bytes", type=int, default=0)
@@ -30,6 +33,7 @@ class Command(BaseCommand):
             ok=options["result"] == "ok",
             step=options["step"],
             reason=options["reason"],
+            cause=options["cause"],
             duration=options["duration"],
             dump_size=options["dump_bytes"],
             snapshot_size=options["snapshot_bytes"],
