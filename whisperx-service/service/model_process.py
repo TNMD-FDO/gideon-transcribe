@@ -522,6 +522,11 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
     timings["transcribe"] = round(time.monotonic() - at, 3)
     peak_used = max(peak_used, _vram()[0])
 
+    # Doubtful words (service 0.10.0): the catch counts the job's Repeats
+    # and acts only on a job that is badly hit, before any word is spanned,
+    # since a word with no length is what it reads Unclear audio from.
+    words, doubt = recognising.catch(words)
+
     # The aligner ran inside each piece; the lines are built here.
     words, unlengthed = recognising.span_unlengthed(words)
     languages = {index: row["language"] for index, row in enumerate(rows)}
@@ -569,6 +574,7 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
         "pieces": len(pieces),
         "words_unlengthed": unlengthed,
         "speakers_filled": speakers_filled,
+        **doubt,
         "compute_type": "bfloat16",
         "diarize": bool(request.get("diarize")),
         "diarizer": used.get("name") if used else None,
@@ -761,6 +767,9 @@ def _segments(transcribed: dict[str, Any]) -> list[dict[str, Any]]:
         if segment.get("language"):
             # Each piece's own language under Qwen3-ASR (ADR 0025).
             one["language"] = segment["language"]
+        if segment.get("doubt"):
+            # The catch's marks on a marked line (service 0.10.0).
+            one["doubt"] = segment["doubt"]
         words = segment.get("words")
         if words:
             one["words"] = [

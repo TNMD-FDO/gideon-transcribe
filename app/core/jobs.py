@@ -391,6 +391,13 @@ class Segment(models.Model):
     # with this line's clock; else the bound in seconds, where the sound is
     # ("to", "hole") and the block it belongs to, as clock_check writes it.
     clock = models.JSONField(null=True, blank=True)
+    # Doubtful words (Phase 1 chapter 7, v1.279.0): None on almost every
+    # line; else the mark the service's catch left on a Recording whose
+    # audio the recogniser could not follow, as core.doubt reads it:
+    # "repeated" (how many times the line's words were written, of which
+    # one is kept), "unclear" (the line's piece is Unclear audio) and
+    # "piece" (which piece of audio the line came from).
+    doubt = models.JSONField(null=True, blank=True)
 
     # A person's own line under this one (Phase 8 chapter 2): the words, who
     # last wrote them, when they last changed. Never the assistant's, never

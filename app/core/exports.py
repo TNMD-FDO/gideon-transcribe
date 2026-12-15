@@ -29,7 +29,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 
-from core import settings_store
+from core import doubt, settings_store
 from core.jobs import Transcript
 from core.recordings import Recording
 
@@ -577,6 +577,10 @@ def plain_text(
     waiting = moment_notes_of(recording, with_notes)
     if with_notes and (waiting or any(segment.note for segment in segments)):
         notice += " " + NOTES_LEGEND_TEXT
+    # Doubtful words (v1.279.0): on a Recording the catch acted on, what it
+    # did and what the marks on the lines mean; nothing on any other.
+    for legend in doubt.export_legends(transcript, segments):
+        notice += " " + legend
     head.append(notice)
     head.append("")
 
@@ -597,7 +601,13 @@ def plain_text(
             name = "corrected"
         start = f"[{clock(segment.start)}]"
         said = translation.reading(segment)
-        lines.append(f"{start} {name}: {said}" if name else f"{start} {said}")
+        # "(audio not clear)" before the name and "(repeated N times, shown
+        # once)" after the words, on a marked line only (v1.279.0).
+        unclear, repeated = doubt.export_marks(segment)
+        said = f"{said}{repeated}"
+        lines.append(
+            f"{start} {unclear}{name}: {said}" if name else f"{start} {unclear}{said}"
+        )
         if with_spoken and segment.english:
             lines.append("    (as spoken) " + segment.text.replace("\n", " "))
         if with_notes and segment.note:
@@ -771,6 +781,10 @@ def word(
     if shared:
         both = document.add_paragraph(shared)
         both.runs[0].italic = True
+    # Doubtful words (v1.279.0), on a Recording the catch acted on.
+    for told in doubt.export_legends(transcript, segments):
+        legend = document.add_paragraph(told)
+        legend.runs[0].italic = True
     if with_notes:
         counted = document.add_paragraph(f"With the office's notes: {noted}.")
         counted.runs[0].italic = True
@@ -806,7 +820,10 @@ def word(
         mark = "*" if segment.corrected else " "
         name = f"{segment.speaker.upper()}: " if segment.speaker else ""
         said = translation.reading(segment)
-        run = line.add_run(f"[{clock(segment.start)}]{mark} {name}{said}")
+        unclear, repeated = doubt.export_marks(segment)
+        run = line.add_run(
+            f"[{clock(segment.start)}]{mark} {unclear}{name}{said}{repeated}"
+        )
         run.font.name = "Consolas"
         run.font.size = Pt(10)
         if with_spoken and segment.english:
@@ -964,6 +981,7 @@ def _provenance(recording, transcript, segments, corrections, exported_by):
         ("Model revision", used.get("model_revision", "")),
         ("Recogniser", recogniser_words(used) if used else ""),
         ("Pieces", pieces_words(used)),
+        ("Doubtful words", doubt.details(transcript)),
         (
             "Task",
             f"{used.get('task_run', '')} ({used.get('task_reason', '')})"

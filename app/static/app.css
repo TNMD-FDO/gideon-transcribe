@@ -3896,6 +3896,12 @@ body.gideon-open .preview-card.window { right: calc(var(--gideon, 420px) + 28px)
 .seg.unsure { box-shadow: inset 3px 0 0 0 transparent; border-left-style: dotted !important; }
 .seg.unsure .t { color: var(--warn); }
 .clock-pill { margin: 0 6px 2px 0; }
+/* Doubtful words (v1.279.0): a stretch of Unclear audio takes the clock verdict's look, a dotted rule and the times in the warning colour; its mark and a Repeat's sit with the line's other pills. */
+.seg.unclear { box-shadow: inset 3px 0 0 0 transparent; border-left-style: dotted !important; }
+.seg.unclear .t { color: var(--warn); }
+.doubt-pill { margin: 0 6px 2px 0; }
+/* The notice over a badly hit Recording: the transcript's own width, under the accuracy notice. */
+.read .doubt-notice { max-width: calc(var(--reading, 1040px) - 20px); width: calc(100% - 20px); margin: 8px auto 6px; }
 .sg-ctx-line.unsure { border-left: 3px dotted var(--warn); margin-left: -3px; }
 .sg-about { color: var(--warn); }
 .sg-strip { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; font-size: var(--t-label); color: var(--muted); }

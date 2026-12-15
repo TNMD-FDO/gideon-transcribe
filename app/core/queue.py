@@ -641,7 +641,7 @@ def _store(job: Job, results: dict) -> Transcript:
     The notes on the old Transcript's lines are remembered first and carried
     to the new lines at their moments (Phase 8 chapter 2).
     """
-    from core import notes
+    from core import doubt, notes
 
     kept = notes.remember(job.recording)
     Transcript.objects.filter(recording=job.recording).delete()
@@ -720,6 +720,9 @@ def _store(job: Job, results: dict) -> Transcript:
                     # The line's own language under Qwen3-ASR (ADR 0025,
                     # v1.162.0); the Whisper path gives none.
                     language=(segment.get("language") or "")[:8],
+                    # The catch's mark on a Run that was badly hit
+                    # (Doubtful words, v1.279.0); None on every other line.
+                    doubt=doubt.of_result(segment),
                 )
             )
 

@@ -10,8 +10,9 @@ the recognising and the word timing.
 from __future__ import annotations
 
 import io
+import re
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 SAMPLE_RATE = 16000
@@ -85,14 +86,53 @@ LANGUAGE_CODES = {
 }
 
 
+# Doubtful words (service 0.10.0; Phase 1 chapter 7, "Doubtful words"). Over
+# music or steady noise the recogniser writes a run of words again and again
+# with nothing between, and writes words the aligner then finds no place for
+# in the sound. The catch below looks at the whole job first and acts only
+# where it is badly hit; every other job leaves here exactly as before.
+#
+# A Repeat: the same run of words written back to back, a run of one word
+# six times or more, of two words four times or more, of three to twelve
+# words three times or more.
+REPEAT_LEAST = {1: 6, 2: 4}
+REPEAT_LEAST_LONGER = 3
+REPEAT_LONGEST_RUN = 12
+# Badly hit: over this share of the job's words are a Repeat's second and
+# later writings. A fixed figure and not a setting: over the 102 Transcripts
+# the office's server held on 2026-12-15 the shares ran 56, 53 and 35% for
+# three car cameras with music playing, then 15, 10 and 10%, then 3% and
+# under for the other 96 (docs/research/doubtful-words.md). It changes in a
+# Release, with that table made again first.
+BADLY_HIT_SHARE = 0.25
+# And at least this many words are such writings. A share alone would catch
+# a clip of a few seconds in which somebody really does say one thing six
+# times over, a shouted order on a body camera for one: there the repeats
+# are real, and few. The smallest of the three recordings the line was drawn
+# on had 684.
+BADLY_HIT_LEAST_WORDS = 100
+# Unclear audio: a piece of at least this many words where at least this
+# share got no length from the aligner. Nothing of it is left out.
+UNCLEAR_LEAST_WORDS = 10
+UNCLEAR_SHARE = 0.5
+
+
 @dataclass(frozen=True)
 class Word:
-    """One word as the aligner timed it, in the whole file's seconds."""
+    """One word as the aligner timed it, in the whole file's seconds.
+
+    The last three are the catch's marks and stay at rest on every job it
+    does not act on: `repeat` numbers the Repeat this word is the one kept
+    writing of (-1 for none), `repeated` is how many times that run was
+    written, `unclear` says the word's piece is Unclear audio."""
 
     text: str
     start: float
     end: float
     piece: int
+    repeat: int = -1
+    repeated: int = 0
+    unclear: bool = False
 
 
 # The pieces -------------------------------------------------------------------
@@ -213,8 +253,118 @@ def span_unlengthed(
             end = word.start
         if end <= start:
             end = start + 0.05
-        out.append(Word(word.text, round(start, 3), round(end, 3), word.piece))
+        out.append(replace(word, start=round(start, 3), end=round(end, 3)))
     return out, count
+
+
+# Doubtful words ---------------------------------------------------------------
+
+
+def token(text: str) -> str:
+    """A word as the catch compares it: lower case, letters, digits and
+    apostrophes only, so "Thank" and "thank," are one word."""
+    return re.sub(r"[^\w']+", "", text.lower())
+
+
+def repeats(tokens: list[str]) -> list[tuple[int, int, int]]:
+    """The Repeats in one piece's words, in order and never overlapping:
+    where each begins, how many words its run has, how many times the run
+    is written. At a place where runs of several lengths repeat, the one
+    covering the most words is taken."""
+    found: list[tuple[int, int, int]] = []
+    at = 0
+    count = len(tokens)
+    while at < count:
+        best: tuple[int, int, int] | None = None
+        for length in range(1, REPEAT_LONGEST_RUN + 1):
+            if at + 2 * length > count:
+                break
+            run = tokens[at : at + length]
+            times = 1
+            while tokens[at + times * length : at + (times + 1) * length] == run:
+                times += 1
+            if times >= REPEAT_LEAST.get(length, REPEAT_LEAST_LONGER) and (
+                best is None or times * length > best[1] * best[2]
+            ):
+                best = (at, length, times)
+        if best is None:
+            at += 1
+            continue
+        found.append(best)
+        at = best[0] + best[1] * best[2]
+    return found
+
+
+def catch(words: list[Word]) -> tuple[list[Word], dict[str, Any]]:
+    """The Doubtful words catch, over the words as the aligner gave them
+    (before any is spanned). It counts first: the share of the job's words
+    that are a Repeat's second and later writings. At or under
+    BADLY_HIT_SHARE, or with fewer than BADLY_HIT_LEAST_WORDS such
+    writings, nothing is touched and the words come back as they were.
+    Otherwise each Repeat is kept once, its one writing marked with
+    how many there were, and every word left in a piece that is Unclear
+    audio is marked so. Returns the words and the counts `settings_used`
+    carries."""
+    pieces: dict[int, list[int]] = {}
+    for index, word in enumerate(words):
+        pieces.setdefault(word.piece, []).append(index)
+
+    # Per piece: the places of its real words (a mark of punctuation alone
+    # is no word), the Repeats among them, and whether it is Unclear audio.
+    read: list[tuple[list[int], list[int], list[tuple[int, int, int]], bool]] = []
+    total = 0
+    written_again = 0
+    for places in pieces.values():
+        spoken = [place for place in places if token(words[place].text)]
+        found = repeats([token(words[place].text) for place in spoken])
+        unlengthed = sum(
+            1 for place in spoken if words[place].end <= words[place].start
+        )
+        unclear = (
+            len(spoken) >= UNCLEAR_LEAST_WORDS
+            and unlengthed / len(spoken) >= UNCLEAR_SHARE
+        )
+        read.append((places, spoken, found, unclear))
+        total += len(spoken)
+        written_again += sum(length * (times - 1) for _, length, times in found)
+
+    share = written_again / total if total else 0.0
+    counts: dict[str, Any] = {
+        "repeat_share": round(share, 4),
+        "repeats_caught": (
+            share > BADLY_HIT_SHARE and written_again >= BADLY_HIT_LEAST_WORDS
+        ),
+        "repeats_shown_once": 0,
+        "words_left_out": 0,
+        "pieces_unclear": 0,
+    }
+    if not counts["repeats_caught"]:
+        return words, counts
+
+    marks: dict[int, dict[str, Any]] = {}
+    left_out: set[int] = set()
+    number = 0
+    for places, spoken, found, unclear in read:
+        for at, length, times in found:
+            first = spoken[at]
+            kept_to = spoken[at + length - 1]
+            last = spoken[at + length * times - 1]
+            for place in range(first, kept_to + 1):
+                marks.setdefault(place, {}).update(repeat=number, repeated=times)
+            left_out.update(range(kept_to + 1, last + 1))
+            number += 1
+        if unclear:
+            counts["pieces_unclear"] += 1
+            for place in places:
+                marks.setdefault(place, {})["unclear"] = True
+    counts["repeats_shown_once"] = number
+    counts["words_left_out"] = len(left_out)
+    kept = [
+        replace(word, **marks[index]) if index in marks else word
+        for index, word in enumerate(words)
+        if index not in left_out
+    ]
+    return kept, counts
 
 
 # The lines --------------------------------------------------------------------
@@ -243,8 +393,19 @@ def lines_of(
     for word in words:
         if current:
             last = current[-1]
-            if (
-                word.start - last.end >= pause
+            # Doubtful words (service 0.10.0): a Repeat's one writing is a
+            # line of its own, never cut inside, and a line never runs from
+            # Unclear audio into clear or from one Unclear piece into the
+            # next. On a job the catch left alone none of this is ever so.
+            in_a_repeat = word.repeat >= 0 and word.repeat == last.repeat
+            marked_apart = (
+                word.repeat != last.repeat
+                or word.unclear != last.unclear
+                or (word.unclear and word.piece != last.piece)
+            )
+            if not in_a_repeat and (
+                marked_apart
+                or word.start - last.end >= pause
                 or last.text[-1:] in SENTENCE_ENDS
                 or languages.get(word.piece, "") != languages.get(last.piece, "")
                 or word.end - current[0].start > longest_seconds
@@ -257,7 +418,7 @@ def lines_of(
 
 
 def _segment(words: list[Word], language: str) -> dict[str, Any]:
-    return {
+    segment: dict[str, Any] = {
         "start": words[0].start,
         "end": words[-1].end,
         "text": " ".join(word.text for word in words),
@@ -266,6 +427,17 @@ def _segment(words: list[Word], language: str) -> dict[str, Any]:
             {"word": word.text, "start": word.start, "end": word.end} for word in words
         ],
     }
+    # The catch's marks, on a marked line only: how many times its words
+    # were written, whether its piece is Unclear audio, and which piece.
+    doubt: dict[str, Any] = {}
+    if words[0].repeat >= 0:
+        doubt["repeated"] = words[0].repeated
+    if words[0].unclear:
+        doubt["unclear"] = True
+    if doubt:
+        doubt["piece"] = words[0].piece
+        segment["doubt"] = doubt
+    return segment
 
 
 def split_at_speakers(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -298,6 +470,8 @@ def split_at_speakers(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
             if speaker:
                 piece["speaker"] = speaker
+            if segment.get("doubt"):
+                piece["doubt"] = segment["doubt"]
             out.append(piece)
     return out
 

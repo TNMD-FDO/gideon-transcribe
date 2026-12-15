@@ -17,6 +17,60 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.279.0, 2026-12-15
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A recording the recogniser could not follow says so, and stops repeating
+itself. On one office's car cameras, with music playing in the car, over
+half the words of the transcript were one phrase or another written again
+and again.
+
+**Only a recording that is badly hit is touched.** The service counts
+first. Where over a quarter of a recording's words are back-to-back
+repeats, and at least a hundred words are, it acts. (The hundred is for a
+short clip where somebody really does say one thing over and over.) On
+every other recording nothing changes at all: no word
+left out, no mark, no new line on any page or export. On the office's 102
+transcripts by Qwen3-ASR the count picks out the three car cameras (56, 53
+and 35% repeats) and nothing else; the next highest is 15%.
+
+On a badly hit recording:
+
+- **A repeat is shown once.** The line says "repeated 9 times, shown once",
+  and the other eight are left out of the transcript.
+- **A stretch the recogniser was unsure of is marked**, "audio not clear,
+  words uncertain", with a dotted rule down its lines. Nothing is removed.
+  A stretch is about 45 seconds where at least half the words could not be
+  placed in the sound.
+- **A notice over the transcript** says what was done: "The audio was not
+  clear for much of this recording, and the recogniser repeated itself. 37
+  repeats are shown once and 53 stretches are marked. Listen before relying
+  on a marked line."
+- **Details** has one new row, Doubtful words, with the counts.
+- **The text and Word exports** carry the notice and the same marks.
+  Captions carry the words and no marks.
+- **Summary, Chat and Search** no longer read the repeats, because they are
+  no longer in the transcript.
+
+What this does not do: it does not recover what people said under the
+music. It makes the transcript honest and short.
+
+**A transcript already made does not change.** Open the recording and press
+Process again to have it written under the new rule.
+
+Recordings made in the app are not touched; Whisper writes those.
+
+The quarter and the hundred are fixed figures, not settings. The counts behind it are in
+`docs/research/doubtful-words.md`.
+
+The transcription service is 0.10.0. Its image is rebuilt by the upgrade;
+no package and no model changes. The database gains one column on a line
+of a transcript (migration 0128), empty on every line there is today.
+
 ## v1.278.0, 2026-12-15
 
 ```

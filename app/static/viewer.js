@@ -374,6 +374,32 @@
         }
       }
 
+      // Doubtful words (v1.279.0), only on a Recording whose audio the
+      // recogniser could not follow. Unclear audio: a dotted rule down the
+      // piece and the words on its first line. A Repeat: the line says how
+      // many times its words were written. The reason first, then what it
+      // means for the reader; the rest in the hover.
+      if (segment.doubt && segment.doubt.unclear) {
+        row.classList.add("unclear");
+        if (!segment.clock) {
+          when.title = "Play from here; the audio was not clear and these words are uncertain";
+        }
+        if (segment.doubt.head) {
+          var unclearPill = document.createElement("span");
+          unclearPill.className = "pill small warn doubt-pill";
+          unclearPill.title = "The audio here was not clear enough for the recogniser to be sure of these words. This happens over music or noise. Listen before relying on them.";
+          unclearPill.textContent = "audio not clear, words uncertain";
+          tags.appendChild(unclearPill);
+        }
+      }
+      if (segment.doubt && segment.doubt.repeated >= 2) {
+        var repeatPill = document.createElement("span");
+        repeatPill.className = "pill small warn doubt-pill";
+        repeatPill.title = "The recogniser wrote these words " + segment.doubt.repeated + " times in a row. That is usually the recogniser stuck on music or noise, not somebody speaking. They are shown once here.";
+        repeatPill.textContent = "repeated " + segment.doubt.repeated + " times, shown once";
+        tags.appendChild(repeatPill);
+      }
+
       // A line whose English is still to be written (ADR 0026) reads as
       // the words as spoken meanwhile, and says so on the English side.
       if (textMode === "english" && segment.awaits && translationState && translationState.by_engine) {

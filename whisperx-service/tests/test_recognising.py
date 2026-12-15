@@ -241,3 +241,202 @@ def test_a_line_with_no_speaker_takes_its_nearest_neighbours():
 def test_a_file_with_no_speaker_anywhere_is_left_alone():
     segments = [{"start": 0.0, "end": 1.0, "text": "a", "words": []}]
     assert recognising.fill_speakers(segments) == (segments, 0)
+
+
+# Doubtful words (service 0.10.0) ----------------------------------------------
+
+
+def said(text: str, piece: int = 0, at: float = 0.0, lengthed: bool = True):
+    """Words half a second apart from `at`, each 0.4 s long, or with no
+    length at all, as the aligner leaves a word it could not place."""
+    return [
+        Word(one, at + i * 0.5, at + i * 0.5 + (0.4 if lengthed else 0.0), piece)
+        for i, one in enumerate(text.split())
+    ]
+
+
+def test_a_word_is_compared_without_its_case_or_its_marks():
+    assert recognising.token("Thank,") == recognising.token("thank") == "thank"
+    assert recognising.token("don't.") == "don't"
+    assert recognising.token("...") == ""
+
+
+def test_a_repeat_needs_six_of_one_word_four_of_two_three_of_more():
+    assert recognising.repeats(["no"] * 5) == []
+    assert recognising.repeats(["no"] * 6) == [(0, 1, 6)]
+    assert recognising.repeats(["thank", "you"] * 3) == []
+    assert recognising.repeats(["thank", "you"] * 4) == [(0, 2, 4)]
+    assert recognising.repeats(["after", "the", "break"] * 2) == []
+    assert recognising.repeats(["hello"] + ["after", "the", "break"] * 3) == [(1, 3, 3)]
+
+
+def test_a_run_longer_than_twelve_words_is_not_looked_for():
+    run = [f"w{i}" for i in range(13)]
+    assert recognising.repeats(run * 3) == []
+    run = [f"w{i}" for i in range(12)]
+    assert recognising.repeats(run * 3) == [(0, 12, 3)]
+
+
+def test_two_repeats_in_one_piece_are_both_found_and_never_overlap():
+    tokens = ["no"] * 6 + ["well"] + ["thank", "you"] * 4
+    assert recognising.repeats(tokens) == [(0, 1, 6), (7, 2, 4)]
+
+
+def test_a_job_under_the_line_comes_back_exactly_as_it_went_in():
+    # Ten words of a hundred are a Repeat's later writings: 10%, the share
+    # of an ordinary jail call. Nothing is touched, not even the Repeat.
+    words = said("no " * 11 + " ".join(f"w{i}" for i in range(89)))
+    out, counts = recognising.catch(words)
+    assert out is words
+    assert counts == {
+        "repeat_share": 0.1,
+        "repeats_caught": False,
+        "repeats_shown_once": 0,
+        "words_left_out": 0,
+        "pieces_unclear": 0,
+    }
+    assert all("doubt" not in one for one in recognising.lines_of(out, {0: "en"}))
+
+
+def test_exactly_a_quarter_is_not_over_the_line():
+    words = said("no " * 6 + " ".join(f"w{i}" for i in range(14)))
+    out, counts = recognising.catch(words)
+    assert counts["repeat_share"] == 0.25 and counts["repeats_caught"] is False
+    assert out is words
+
+
+def test_unclear_audio_alone_never_makes_a_job_badly_hit():
+    # Every word unplaced and not one Repeat: an ordinary rough recording.
+    words = said(" ".join(f"w{i}" for i in range(30)), lengthed=False)
+    out, counts = recognising.catch(words)
+    assert out is words and counts["repeats_caught"] is False
+    assert counts["pieces_unclear"] == 0
+
+
+def test_a_few_real_repeats_in_a_short_clip_are_left_alone():
+    # Somebody shouting one order eight times is most of a short clip, and
+    # every word of it was said: under a hundred words of repeats, nothing
+    # is touched, whatever the share.
+    words = said("Stop right there. " * 8 + "Okay okay.")
+    out, counts = recognising.catch(words)
+    assert counts["repeat_share"] == round(21 / 26, 4)
+    assert counts["repeats_caught"] is False and out is words
+
+
+def test_a_hundred_words_of_repeats_is_where_it_begins():
+    under = said("la " * 100 + "one two three")
+    assert recognising.catch(under)[1]["repeats_caught"] is False
+    at = said("la " * 101 + "one two three")
+    assert recognising.catch(at)[1]["repeats_caught"] is True
+
+
+# A long run of one sound, as music leaves it: enough to put a job over the
+# line whatever else is in it.
+STUCK = "la " * 120
+
+
+def test_a_badly_hit_job_keeps_each_repeat_once_and_says_how_many():
+    words = (
+        said("Good evening.", piece=0)
+        + said("Coming up after the break. " * 9, piece=0, at=2.0)
+        + said("no no no no no no no", piece=1, at=50.0)
+        + said("Back to you.", piece=1, at=60.0)
+        + said(STUCK, piece=2, at=100.0)
+    )
+    out, counts = recognising.catch(words)
+    kept = "Good evening. Coming up after the break. no Back to you. la"
+    assert " ".join(one.text for one in out) == kept
+    assert counts == {
+        "repeat_share": round((40 + 6 + 119) / 177, 4),
+        "repeats_caught": True,
+        "repeats_shown_once": 3,
+        "words_left_out": 165,
+        "pieces_unclear": 0,
+    }
+    # The one writing kept is the first, at its own times.
+    assert out[2].start == 2.0 and out[2].repeated == 9 and out[2].repeat == 0
+    assert out[7].repeated == 7 and out[7].repeat == 1
+    assert out[0].repeat == -1 and out[8].repeat == -1
+
+
+def test_a_repeat_shown_once_is_a_line_of_its_own():
+    words = (
+        said("Good evening and", piece=0)
+        + said("Coming up. After the break " * 9, piece=0, at=1.5)
+        + said("so stay there", piece=0, at=30.0)
+        + said(STUCK, piece=1, at=100.0)
+    )
+    out, _ = recognising.catch(words)
+    lines = recognising.lines_of(out, {0: "en", 1: "en"})
+    assert [one["text"] for one in lines] == [
+        "Good evening and",
+        # Not cut at its own sentence end, and apart from its neighbours
+        # with no pause either side.
+        "Coming up. After the break",
+        "so stay there",
+        "la",
+    ]
+    assert lines[1]["doubt"] == {"repeated": 9, "piece": 0}
+    assert "doubt" not in lines[0] and "doubt" not in lines[2]
+
+
+def test_a_piece_half_unplaced_is_unclear_audio_and_loses_nothing():
+    words = (
+        # Piece 0: the Repeats that make the job badly hit, every word timed.
+        said(STUCK, piece=0)
+        # Piece 1: ten words, five with no length. Unclear audio.
+        + said("one two three four five", piece=1, at=65.0)
+        + said("six seven eight nine ten", piece=1, at=68.0, lengthed=False)
+        # Piece 2: also unclear, and no pause before it.
+        + said("a b c d e f g h i j", piece=2, at=70.5, lengthed=False)
+        # Piece 3: nine words, too few to judge, though none has a length.
+        + said("k l m n o p q r s", piece=3, at=110.0, lengthed=False)
+        # Piece 4: ten words, four with no length. Clear.
+        + said("t u v w x y", piece=4, at=155.0)
+        + said("z1 z2 z3 z4", piece=4, at=158.0, lengthed=False)
+    )
+    out, counts = recognising.catch(words)
+    assert counts["repeats_caught"] is True
+    assert counts["pieces_unclear"] == 2
+    assert counts["words_left_out"] == 119
+    assert [one.unclear for one in out if one.piece == 1] == [True] * 10
+    assert [one.unclear for one in out if one.piece == 2] == [True] * 10
+    assert not any(one.unclear for one in out if one.piece in (0, 3, 4))
+
+    spanned, _ = recognising.span_unlengthed(out)
+    assert [one.unclear for one in spanned] == [one.unclear for one in out]
+    lines = recognising.lines_of(spanned, {})
+    marked = [one for one in lines if one.get("doubt", {}).get("unclear")]
+    # No line runs from one Unclear piece into the next, so each piece has
+    # a first line of its own to carry the mark.
+    assert {one["doubt"]["piece"] for one in marked} == {1, 2}
+    assert " ".join(one["text"] for one in marked) == (
+        "one two three four five six seven eight nine ten a b c d e f g h i j"
+    )
+    assert lines[0]["doubt"] == {"repeated": 120, "piece": 0}
+
+
+def test_a_repeat_inside_unclear_audio_carries_both_marks():
+    words = said("stay tuned " * 60, lengthed=False)
+    out, counts = recognising.catch(words)
+    assert counts["repeats_shown_once"] == 1 and counts["pieces_unclear"] == 1
+    lines = recognising.lines_of(recognising.span_unlengthed(out)[0], {})
+    assert len(lines) == 1
+    assert lines[0]["text"] == "stay tuned"
+    assert lines[0]["doubt"] == {"repeated": 60, "unclear": True, "piece": 0}
+
+
+def test_a_marked_line_split_at_a_speaker_keeps_its_mark_on_both_parts():
+    segment = {
+        "start": 0.0,
+        "end": 2.0,
+        "text": "one two",
+        "language": "en",
+        "doubt": {"unclear": True, "piece": 3},
+        "words": [
+            {"word": "one", "start": 0.0, "end": 0.5, "speaker": "speaker_0"},
+            {"word": "two", "start": 1.0, "end": 2.0, "speaker": "speaker_1"},
+        ],
+    }
+    out = recognising.split_at_speakers([segment])
+    assert [one["doubt"] for one in out] == [{"unclear": True, "piece": 3}] * 2

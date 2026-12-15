@@ -172,7 +172,7 @@ def test_the_whole_recording_pass_gives_the_turns_and_no_words(whole_pass):
     assert used["diarizer_nemo"] == "abc123"
     assert used["return_speaker_embeddings"] is False
     assert "embeddings" not in result["speakers"]
-    assert result["service"]["version"] == "0.9.0"
+    assert result["service"]["version"] == "0.10.0"
     assert message["type"] == "result" and message["job_id"] == "j1"
     assert message["path"].endswith("j1.json")
 

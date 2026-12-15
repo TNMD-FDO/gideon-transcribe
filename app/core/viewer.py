@@ -28,6 +28,7 @@ from core import (
     cases,
     clock_check,
     documents,
+    doubt,
     engine,
     home,
     notes,
@@ -429,6 +430,9 @@ def _page_context(request: HttpRequest, recording: Recording) -> dict:
         "transcript_notice": (
             exports.notice_for(transcript) if transcript is not None else ""
         ),
+        # Over a Recording whose audio the recogniser could not follow, and
+        # only there (Doubtful words, v1.279.0): what was done about it.
+        "doubt_notice": doubt.notice(transcript),
         # The speakers pass over a Live recording still to land (v1.94.0).
         "speakers_pass_running": _speakers_pass_running(recording),
         "speakers": speakers,
@@ -509,6 +513,15 @@ def segments(request: HttpRequest, recording_id) -> JsonResponse:
     # The lines whose timing is a guess (v1.141.0): a phrase the recogniser
     # repeated, or words spread far thinner than the recording's pace.
     guessed = speakers_page.guesses(transcript)
+    # The second copy of what both Sides heard is kept in the database and
+    # left out of the reading, so the announcement at the head of a call is
+    # read once rather than twice.
+    shown = list(
+        transcript.segments.filter(same_as_other_side=False).select_related("note_by")
+    )
+    # Doubtful words (v1.279.0): the marks of a badly hit Recording's lines;
+    # empty for every other.
+    doubted = doubt.marks(shown)
 
     return JsonResponse(
         {
@@ -549,6 +562,9 @@ def segments(request: HttpRequest, recording_id) -> JsonResponse:
                     # The clock verdict (ADR 0022, v1.151.0): None when the
                     # audio agrees with the line's clock.
                     "clock": clock_check.verdict_json(segment),
+                    # A Repeat shown once, or a line of Unclear audio
+                    # (Doubtful words, v1.279.0); on almost every line, None.
+                    "doubt": doubted.get(segment.pk),
                     # The word timings, unless ?words=0 asked for the lines
                     # alone (v1.134.0): the Speakers page draws no words,
                     # and they were most of the answer.
@@ -556,12 +572,7 @@ def segments(request: HttpRequest, recording_id) -> JsonResponse:
                     # The note on the line (Phase 8 chapter 2).
                     **notes.line_json(segment),
                 }
-                # The second copy of what both Sides heard is kept in the
-                # database and left out of the reading, so the announcement at
-                # the head of a call is read once rather than twice.
-                for segment in transcript.segments.filter(
-                    same_as_other_side=False
-                ).select_related("note_by")
+                for segment in shown
             ],
         }
     )
@@ -981,6 +992,8 @@ def split_line(
             ),
             words=second,
             corrected=True,
+            # Both halves of a marked line stay marked (v1.279.0).
+            doubt=segment.doubt,
         )
         segment.end = first_end
         segment.text = text_of(first) or segment.text
@@ -2009,6 +2022,9 @@ def details(request: HttpRequest, recording_id) -> JsonResponse:
             ),
             ("Processed", f"{timezone.localtime(transcript.created):%d %B %Y %H:%M}"),
             ("Segments", str(transcript.segments.count())),
+            # Only on a Recording the catch acted on (v1.279.0); a row with
+            # nothing to say is not shown.
+            ("Doubtful words", doubt.details(transcript)),
         ]
 
     # The Moments described so far, as a count; their words are content and
