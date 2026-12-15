@@ -17,6 +17,56 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.280.0, 2026-12-15
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Finding your way round the Panel. Nothing the Panel does changes, and no
+setting is added, removed or renamed; where things stand on its pages does.
+Drawn first as `docs/spec/mockups/phase-1-panel-finding-your-way.html`.
+
+On every Panel page:
+
+- **The Panel's menu stays in view** while the page scrolls. On a laptop
+  the menu is longer than the screen, so it scrolls by itself and opens
+  with the page you are on in view. On a wide monitor all of it shows.
+- **One width for every page.** A page grows to 1,700 pixels and stops.
+  Status, Queue, Reports, Installation and Maintenance had stopped at
+  1,100, and the rest ran the whole of a wide monitor. Status now shows
+  four cards across on a wide monitor, not three.
+
+On the long settings pages:
+
+- **Headings.** AI assistant, Limits, Documents, Case settings and Email
+  show their settings under headings, and the list beside the page, "On
+  this page", follows the same headings.
+- **AI assistant** has three parts: What is switched on; The engine, where
+  the engine's five rows now stand together (two had been at the top of
+  the page and three at the very bottom); and Rarely changed, a fold that
+  holds the eighteen answer caps, time limits and reading sizes. On a
+  laptop the page is about half as long.
+- **A fold never hides a change.** Its line says how many settings it
+  holds and whether any is changed, and it opens by itself while one of
+  them is waiting in the tray.
+
+On the Email page:
+
+- **Each message is one line with its name.** Press it to see its subject
+  and body. A message whose wording has been changed is marked.
+- **Mail not set up is said once**, at the top, with the command that sets
+  it up, `./transcribe add mail`. The same sentence had stood under 21
+  rows. Everything on the page is then closed and folded, and every value
+  is kept.
+
+One fault mended with it: with mail not set up, two switches on the Email
+page stayed open though they could send nothing (Preservation copy mail,
+and Attach the Preservation copy). They close with the rest.
+
+No model and no package changes, and the database does not change.
+
 ## v1.279.0, 2026-12-15
 
 ```

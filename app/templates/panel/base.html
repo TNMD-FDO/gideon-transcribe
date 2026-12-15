@@ -19,6 +19,13 @@
       <a href="{% url 'help' %}">User guide</a>
       <a href="{% url 'home' %}">Back to the app</a>
     </nav>
+    {% comment %}The menu stays in view while the page scrolls (v1.280.0). On a laptop it is longer than the window and scrolls by itself, so it opens with the current page's link in view.{% endcomment %}
+    <script>
+      (function () {
+        var menu = document.querySelector(".panel-shell > .rail"), here = menu && menu.querySelector("a.on");
+        if (here && menu.scrollHeight > menu.clientHeight) { menu.scrollTop = Math.max(0, here.offsetTop - menu.clientHeight / 2); }
+      })();
+    </script>
 
     <section class="panel-page{% block page_class %}{% endblock %}">
       {% if tray %}

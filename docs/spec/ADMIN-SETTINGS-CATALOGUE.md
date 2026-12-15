@@ -29,6 +29,8 @@ Every setting the panel exposes, in every phase, grouped as the panel's pages gr
 
 The idle timeout is on the Sign-in and directory page; the Limits page carries a cross-reference to it, because it is also the Workspace's lifetime.
 
+On the page (v1.280.0) the rows stand under three headings: Recordings and files (Largest file, Longest Recording, Longest Clip, Longest live recording, Files per Batch), Case chat (the three Case chat rows), and Space (Default Workspace quota per user, Temporary quota length, Minimum free disk space).
+
 ## Transcription defaults
 
 What every Upload page starts with, and one setting for recordings made in the app.
@@ -47,6 +49,8 @@ From v1.270.0 (ADR 0032) the page opens with a box, "How recordings are transcri
 ## AI assistant
 
 The rows from Vision to Digest part cap, and every row marked (Vision page), sit on the **Vision** page of the Settings group since v1.54.0; the rest are the AI assistant page's. The catalogue keeps them in one table because they share the master switch.
+
+On the page (v1.280.0, the drawing `docs/spec/mockups/phase-1-panel-finding-your-way.html`) the AI assistant page's rows stand under three headings, in the page's order and not this table's. **What is switched on:** AI assistant, Chat, Chat across cases, Summary, Summaries tonight starts ticked, Speaker suggestions, Speaker suggestion method, Let the model think before answering. **The engine:** the Engine line, Token, Engine address, Model name, Model display name. **Rarely changed**, a fold that is shut until pressed: Answer caps (the Chat, Summary, Speaker suggestions and Case chat answer caps, and Thinking allowance), Time limits (Chat, Summary, Translation, Speaker suggestions, and the Case chat question time limit), and Readings and history (Chat history, Engine window, Reading size, Readings at once, Background work at once). The fold says how many settings it holds and whether any is changed from default, and opens by itself while one of them waits in the tray.
 
 | Setting | Type | Default | Phase | What it does | When changed |
 |---|---|---|---|---|---|
@@ -218,7 +222,7 @@ The Appearance page of the rail, added in v1.16.0 at the maintainer's ask. It al
 
 ## Cases (Phase 2)
 
-The Cases page of the rail (named "Case settings" there and in its heading from v1.275.0, so that it is not taken for the app's own Cases), absent from the Phase 1 build. Sharing, Retention period, Warning before deletion, Recycle bin, and Speaker roles are greyed while Folder management is Off.
+The Cases page of the rail (named "Case settings" there and in its heading from v1.275.0, so that it is not taken for the app's own Cases), absent from the Phase 1 build. Sharing, Retention period, Warning before deletion, Recycle bin, and Speaker roles are greyed while Folder management is Off. On the page (v1.280.0) the rows stand under two headings: Working in cases (Folder management, Sharing, Recording types, Speaker roles) and Keeping and deleting (the rest).
 
 | Setting | Type | Default | Phase | What it does | When changed |
 |---|---|---|---|---|---|
@@ -237,6 +241,8 @@ The Cases page of the rail (named "Case settings" there and in its heading from 
 
 The Email page of the Settings group, absent from the Phase 1 build. Built in v1.21.0: keys `email_notifications`, `batch_finished_emails`, and the four templates as `digest_subject`/`digest_body`, `shared_subject`/`shared_body`, `handed_subject`/`handed_body`, `batch_subject`/`batch_body`; every row greyed while mail is not configured (`SMTP_HOST` or `MAIL_FROM` empty), the values kept; Reset to default puts the default in the field for the tray.
 
+From v1.280.0 (the drawing `docs/spec/mockups/phase-1-panel-finding-your-way.html`) the page says once that mail is not configured, in a notice with the command `./transcribe add mail`, in place of a sentence under every row. Every row on the page is closed while it is not, the Preservation copy's two switches included (they had stayed open), and the page's two parts fold shut under the notice. With mail configured the rows stand under **What is sent** (the switches and the size limits) and **Message wording**, where each template's Subject and Body fold to the message's name, marked when its wording is changed.
+
 | Setting | Type | Default | Phase | What it does | When changed |
 |---|---|---|---|---|---|
 | Email notifications | On or Off | On | 2 | The master switch for mail to people. Greyed "SMTP not configured" while `SMTP_HOST` is empty. | At once. Off stops every mail to people; Operator mail is unaffected. |
@@ -246,7 +252,7 @@ The Email page of the Settings group, absent from the Phase 1 build. Built in v1
 
 ## Documents (Phase 8 chapter 4)
 
-The Documents page of the Settings group, built in v1.71.0 (part 1). Every row but the switch is greyed while Documents is Off.
+The Documents page of the Settings group, built in v1.71.0 (part 1). Every row but the switch is greyed while Documents is Off. On the page (v1.280.0) the rows stand under two headings: Documents (Documents to Reading ceiling) and Comparison (Compare with the report to Most stills in Comparison to Word).
 
 | Setting | Type | Default | Phase | What it does | When changed |
 |---|---|---|---|---|---|
@@ -300,6 +306,7 @@ Admin settings catalogue and panel (its Answer; the facts it carries from the LD
 
 ## Amendments applied
 
+- **2026-12-15, v1.280.0, at the maintainer's word** (the Admin Panel review of 2026-12-14, findings 11 and 13; the drawing `docs/spec/mockups/phase-1-panel-finding-your-way.html`; "Yes, build it"). No row is added, removed or renamed and no default changes. The AI assistant, Limits, Case settings, Documents and Email pages show their rows under headings, as each section above says; the AI assistant page folds eighteen of them under Rarely changed. Every row of the Email page is closed while mail is not configured, which the section had said since v1.21.0 and two rows had not done.
 - **2026-12-14, v1.273.0 (ADR 0033), at the maintainer's word** (the plan of 2026-12-14; "Yes, build it, be sure to update any related documents"). No setting changes. pyannote, the other value of the retired setting Diarizer, is taken out of the transcription service itself, with its gated model and the Hugging Face token; nothing in this catalogue reads any of them.
 - 2026-10-26, v1.159.0: no new row; Call system's switch covers the phone system's voice too (Phase 5 chapter 2, "The phone system's voice"): Off deletes the phone systems' prints and leaves the transcripts as they are.
 - 2026-10-26, v1.158.0: Roles kept for the unit retired (ADR 0024): the Role no longer gates Keep for the unit; Keep voices for the unit's wording says "in any role".

@@ -130,14 +130,21 @@ def test_the_panel_pages_spread_out_and_the_guides_have_their_rail():
     assert 'class="panes audit"' in page("panel/audit.html")
     assert 'class="panes users"' in page("panel/users.html")
     settings = page("panel/settings.html")
-    assert (
-        'id="row-{{ row.key }}"' in settings and 'href="#row-{{ row.key }}"' in settings
-    )
+    # v1.280.0: a setting's row is its own file, because it now stands in the
+    # open, in a fold, or under a message's name.
+    assert 'id="row-{{ row.key }}"' in page("panel/setting-row.html")
+    assert 'href="#row-{{ row.key }}"' in settings
     for name in ("guide.html", "panel/guide.html"):
         assert 'class="guide-body"' in page(name), name
         assert "guide.js" in page(name), name
     css = script("app.css")
-    assert ".panel-page.workbench { max-width: none; }" in css
+    # v1.280.0: one width for every Panel page. These had run the whole of a
+    # wide monitor while the rest stopped at 1100.
+    assert ".panel-page.workbench { max-width: none; }" not in css
+    assert (
+        ".panel-page { padding: 20px 28px 120px; min-width: 0; max-width: 1700px; }"
+        in css
+    )
     assert ".guide.workbench {" in css
     assert "IntersectionObserver" in script("guide.js")
 

@@ -22,6 +22,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from core import audit, settings_store
@@ -311,6 +312,98 @@ def _greyed_because(known) -> str:
     return settings_store.greyed_because(known)
 
 
+def _count_says(rows: list[dict], at_rest: str) -> str:
+    """What a fold says of the settings inside it, so that a shut fold never
+    hides that something in it is changed or waiting."""
+    changed = sum(1 for row in rows if row["changed"])
+    waiting = sum(1 for row in rows if row["waiting"])
+    says = f"{changed} changed" if changed else at_rest
+    return says + (f", {waiting} waiting in the tray" if waiting else "")
+
+
+def _blocks(page: str, rows: list[dict], mail_off: bool) -> list[dict]:
+    """A settings page's rows under its headings and folds (v1.280.0).
+
+    A block is a heading with what stands under it. Most blocks stand open
+    with their rows. The AI assistant page's settings that an office rarely
+    touches are one block, folded shut, with a small heading over each part.
+    The Email page's subjects and bodies fold in pairs to the message they
+    word, and while the server has no mail relay both its blocks fold shut
+    under the notice. A fold opens by itself when a setting inside it is
+    waiting in the tray, so nothing waits out of sight.
+    """
+    by_key = {row["key"]: row for row in rows}
+    blocks: list[dict] = []
+    for heading, fold, known in settings_store.page_parts(page):
+        mine = [by_key[one.key] for one in known]
+        part = {
+            "heading": heading if fold else "",
+            "anchor": "part-" + slugify(heading),
+            "rows": mine,
+            "messages": [],
+            "changed": any(row["changed"] for row in mine),
+            "waiting": any(row["waiting"] for row in mine),
+            # The Engine and Token rows, which are read and never set here,
+            # stand with the engine's own settings.
+            "engine": any(row["key"] == "engine_address" for row in mine),
+        }
+        if fold and blocks and blocks[-1]["heading"] == fold:
+            blocks[-1]["parts"].append(part)
+            continue
+        block = {
+            "heading": fold or heading,
+            "fold": bool(fold) or (page == settings_store.EMAIL and mail_off),
+            # Beside a fold's heading; `brief` is the same without the count,
+            # for the list beside the page.
+            "says": "",
+            "brief": "",
+            "lead": settings_store.RARELY_CHANGED_SAYS if fold else "",
+            "parts": [part],
+        }
+        block["anchor"] = ("fold-" if block["fold"] else "part-") + slugify(
+            block["heading"]
+        )
+        if page == settings_store.EMAIL and heading == settings_store.MESSAGE_WORDING:
+            # Subject then body, as the layout lists them.
+            for subject, body in zip(mine[::2], mine[1::2], strict=True):
+                pair = [subject, body]
+                part["messages"].append(
+                    {
+                        "name": subject["name"].rsplit(":", 1)[0],
+                        "anchor": "msg-" + subject["key"].removesuffix("_subject"),
+                        "changed": any(row["changed"] for row in pair),
+                        "waiting": any(row["waiting"] for row in pair),
+                        "rows": pair,
+                    }
+                )
+            part["rows"] = []
+        blocks.append(block)
+
+    for block in blocks:
+        inside = [
+            row
+            for part in block["parts"]
+            for row in part["rows"]
+            + [row for message in part["messages"] for row in message["rows"]]
+        ]
+        block["open"] = any(row["waiting"] for row in inside)
+        messages = [m for part in block["parts"] for m in part["messages"]]
+        if messages:
+            changed = sum(1 for message in messages if message["changed"])
+            waiting = sum(1 for message in messages if message["waiting"])
+            block["says"] = (
+                f"{len(messages)} messages, "
+                + (f"{changed} changed" if changed else "all in the default wording")
+                + (f", {waiting} waiting in the tray" if waiting else "")
+            )
+        elif block["fold"] and page == settings_store.EMAIL:
+            block["says"] = f"{len(inside)} settings"
+        elif block["fold"]:
+            block["brief"] = _count_says(inside, "all at default")
+            block["says"] = f"{len(inside)} settings, {block['brief']}"
+    return blocks
+
+
 @admins_only
 def settings_page(request: HttpRequest, page: str) -> HttpResponse:
     """One settings page: name and help on the left, the control on the right."""
@@ -318,9 +411,17 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
         return redirect(reverse("panel-settings", args=[settings_store.FEATURES]))
 
     tray = tray_of(request)
+    # The Email page while the server has no mail relay: every row is closed,
+    # and the page says why once, in a notice, not under each row (v1.280.0).
+    mail_off = False
+    if page == settings_store.EMAIL:
+        from core import mail
+
+        mail_off = not mail.configured()
     rows = []
     for known in settings_store.page_settings(page):
         waiting = known.key in tray
+        because = _greyed_because(known)
         rows.append(
             {
                 "key": known.key,
@@ -347,8 +448,10 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
                 # Greyed under a toggle that is off, or while mail is not
                 # configured: the value is kept and shown, the control is
                 # closed, and the row says why.
-                "greyed": bool(_greyed_because(known)),
-                "greyed_because": _greyed_because(known),
+                "greyed": bool(because),
+                "greyed_because": (
+                    "" if because == settings_store.MAIL_NOT_SET_UP else because
+                ),
                 # Every number and a Notification's template offer Reset to
                 # default, which puts the default in the field for the tray to
                 # carry; the page offers one for all of them at once.
@@ -403,6 +506,10 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
             **furniture(request, page),
             "title": dict(settings_store.PAGES)[page],
             "rows": rows,
+            # The same rows under the page's headings and folds, which is
+            # what the page and its jump list are drawn from.
+            "blocks": _blocks(page, rows, mail_off),
+            "mail_off": mail_off,
             "token": token,
             # Which engine this office uses and the server command that
             # changes it (ADR 0031): the page says, and runs nothing.

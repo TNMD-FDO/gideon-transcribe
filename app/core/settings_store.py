@@ -3374,6 +3374,210 @@ def page_settings(page: str) -> list[Definition]:
     return [one for one in DEFINITIONS.values() if one.page == page]
 
 
+# How the long settings pages are laid out (Phase 1 chapter 14, v1.280.0; the
+# drawing docs/spec/mockups/phase-1-panel-finding-your-way.html). A page named
+# here shows its settings under these headings, in this order; a page not
+# named keeps the order of the list above and each setting's own `group`.
+# Each entry is (heading, fold, keys): `fold` names the one line the part is
+# folded shut under, with its settings an office rarely touches, or is empty
+# for a part that stands open. Every setting of a page named here appears
+# once; a test holds that.
+RARELY_CHANGED = "Rarely changed"
+RARELY_CHANGED_SAYS = (
+    "How long an answer may be, how long the engine is given, and how much "
+    "it reads at once. The defaults suit most offices."
+)
+MESSAGE_WORDING = "Message wording"
+
+LAYOUTS = {
+    ASSISTANT: (
+        (
+            "What is switched on",
+            "",
+            (
+                "assistant_available",
+                "chat_available",
+                "chat_across_cases",
+                "summary_available",
+                "summaries_tonight_tick_default",
+                "suggestions_available",
+                "suggestion_method",
+                "assistant_thinks",
+            ),
+        ),
+        (
+            # The Engine and Token rows, which are not settings, open this part.
+            "The engine",
+            "",
+            ("engine_address", "engine_model", "engine_display_name"),
+        ),
+        (
+            "Answer caps",
+            RARELY_CHANGED,
+            (
+                "chat_answer_tokens",
+                "summary_short_tokens",
+                "summary_standard_tokens",
+                "summary_detailed_tokens",
+                "suggestions_answer_tokens",
+                "thinking_allowance_tokens",
+                "case_chat_part_tokens",
+                "case_chat_combined_tokens",
+            ),
+        ),
+        (
+            "Time limits",
+            RARELY_CHANGED,
+            (
+                "chat_time_seconds",
+                "summary_time_seconds",
+                "translation_time_seconds",
+                "suggestions_time_seconds",
+                "case_chat_question_minutes",
+            ),
+        ),
+        (
+            "Readings and history",
+            RARELY_CHANGED,
+            (
+                "chat_history_tokens",
+                "engine_window_tokens",
+                "reading_tokens",
+                "readings_at_once",
+                "background_at_once",
+            ),
+        ),
+    ),
+    LIMITS: (
+        (
+            "Recordings and files",
+            "",
+            (
+                "largest_file_gb",
+                "longest_recording_minutes",
+                "longest_clip_minutes",
+                "live_longest_minutes",
+                "files_per_batch",
+            ),
+        ),
+        (
+            "Case chat",
+            "",
+            ("case_chat_hours", "case_chat_picks_most", "case_chat_readings_after"),
+        ),
+        (
+            "Space",
+            "",
+            ("default_quota_gb", "temporary_quota_days", "minimum_free_disk_gb"),
+        ),
+    ),
+    CASES: (
+        (
+            "Working in cases",
+            "",
+            ("folder_management", "sharing", "recording_types", "speaker_roles"),
+        ),
+        (
+            "Keeping and deleting",
+            "",
+            (
+                "retention_days",
+                "recorded_here_days",
+                "warning_days",
+                "recycle_bin_days",
+                "preservation_at_deletion",
+                "preservation_copy_days",
+            ),
+        ),
+    ),
+    DOCUMENTS: (
+        (
+            "Documents",
+            "",
+            (
+                "documents",
+                "documents_pages_most",
+                "documents_per_case",
+                "documents_ocr",
+                "documents_reading_most",
+            ),
+        ),
+        (
+            "Comparison",
+            "",
+            (
+                "documents_compare",
+                "documents_compare_answer_tokens",
+                "documents_compare_left_out_most",
+                "documents_compare_time_seconds",
+                "documents_compare_stills",
+                "documents_compare_stills_most",
+            ),
+        ),
+    ),
+    EMAIL: (
+        (
+            "What is sent",
+            "",
+            (
+                "email_notifications",
+                "batch_finished_emails",
+                "dictation_by_email",
+                "attachment_most_mb",
+                "preservation_mail",
+                "preservation_attach",
+                "preservation_attach_most_mb",
+            ),
+        ),
+        (
+            # Each message's subject and body fold to the message's name.
+            MESSAGE_WORDING,
+            "",
+            (
+                "dictation_subject",
+                "dictation_body",
+                "digest_subject",
+                "digest_body",
+                "preservation_subject",
+                "preservation_body",
+                "shared_subject",
+                "shared_body",
+                "handed_subject",
+                "handed_body",
+                "batch_subject",
+                "batch_body",
+                "vision_done_subject",
+                "vision_done_body",
+                "vision_request_subject",
+                "vision_request_body",
+                "vision_allowed_subject",
+                "vision_allowed_body",
+            ),
+        ),
+    ),
+}
+
+
+def page_parts(page: str) -> list[tuple[str, str, list[Definition]]]:
+    """A settings page's parts in order: (heading, fold, settings).
+
+    From LAYOUTS when the page is laid out there. Otherwise the page's
+    settings in the order of the list, a new part at each change of `group`,
+    which is how the Vision, Incidents and Speakers pages are headed.
+    """
+    if page in LAYOUTS:
+        return [
+            (heading, fold, [DEFINITIONS[key] for key in keys])
+            for heading, fold, keys in LAYOUTS[page]
+        ]
+    parts: list[tuple[str, str, list[Definition]]] = []
+    for one in page_settings(page):
+        if not parts or parts[-1][0] != one.group:
+            parts.append((one.group, "", []))
+        parts[-1][2].append(one)
+    return parts
+
+
 class Setting(models.Model):
     """One stored value. Anything not stored is at its default.
 
@@ -3589,6 +3793,14 @@ def check(key: str, value):
     return text
 
 
+# Why a setting that sends mail is closed while the server has no relay. The
+# Email page says it once, in a notice, in place of this under every row.
+MAIL_NOT_SET_UP = (
+    "Greyed while mail is not configured (SMTP_HOST and MAIL_FROM in .env); "
+    "the value is kept."
+)
+
+
 def greyed_because(known: Definition) -> str:
     """Why a setting's control is closed on the panel, or "" when it is open.
 
@@ -3619,14 +3831,13 @@ def greyed_because(known: Definition) -> str:
                 f"Greyed unless {definition(other).name} is {wanted}; "
                 "the value is kept."
             )
-    if known.needs_mail:
+    # Every setting on the Email page, marked or not (v1.280.0): two switches
+    # of the Preservation copy's mail had stayed open with no mail to send.
+    if known.needs_mail or known.page == EMAIL:
         from core import mail
 
         if not mail.configured():
-            return (
-                "Greyed while mail is not configured (SMTP_HOST and MAIL_FROM "
-                "in .env); the value is kept."
-            )
+            return MAIL_NOT_SET_UP
     return ""
 
 

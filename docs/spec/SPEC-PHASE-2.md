@@ -1872,6 +1872,7 @@ Email notifications over SMTP (the only ticket read), which carries as quoted fa
 
 ### Amendments applied
 
+- 2026-12-15, v1.280.0, to The Email page (the drawing `docs/spec/mockups/phase-1-panel-finding-your-way.html`, at the maintainer's word): while mail is not configured the page says so once, in a notice with the command that sets it up, every row on it is closed, and its two parts fold shut; with mail configured the rows stand under What is sent and Message wording, each message's Subject and Body folded to its name. Phase 1 chapter 14, Shape, has the rule.
 - Within Email notifications over SMTP, the Answer over its round 1 drafts: the digest carries warnings only (no "Deleted last night" section, no wipe mail); no Admin-typed address on the Users page and no `MAIL_ALLOWED_DOMAINS` key; the reason class `smtp_auth_failed` replaces `no_address` (a missing address creates no task and no row); seven keys, not eight.
 - From Email notifications over SMTP to LDAP sign-in, roles, and the local admin: `mail` is the Email address, refreshed at sign-in and by the Directory check; the Users page labels ("Directory address", "Email"); the Local admin Email field.
 - From Email notifications over SMTP to Audit log: the Email category's three rows and the Accounts row "Email address updated".

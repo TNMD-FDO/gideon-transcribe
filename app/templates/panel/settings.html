@@ -62,49 +62,6 @@
     </div>
   {% endif %}
 
-  {% if engine_story %}
-    <div class="arow" id="row-engine">
-      <div class="lbl">
-        <b>Engine</b>
-        <div class="help">
-          Which engine the assistant talks to. It is chosen on the server,
-          because this page cannot start or stop a model.
-        </div>
-      </div>
-      <div>
-        <span class="pill{% if engine_story.tone == "amber" %} warn{% else %} ok{% endif %}">{{ engine_story.short.name }}</span>
-        <span class="muted small">{{ engine_story.short.says }}</span>
-        {% if engine_story.short.room %}<div class="engine-says">{{ engine_story.short.room }}</div>{% endif %}
-        <div class="engine-says">
-          {{ engine_story.lead }} <code>{{ engine_story.command }}</code>{% if engine_story.after %} {{ engine_story.after }}{% endif %}
-        </div>
-      </div>
-    </div>
-  {% endif %}
-
-  {% if token %}
-    <div class="arow">
-      <div class="lbl">
-        <b>Token</b>
-        <div class="help">
-          The engine's bearer token. It lives in a file on the server, named by
-          <code>LLM_API_TOKEN_FILE</code> in .env, and is never shown or edited here.
-          <code>./transcribe engine</code> writes it; a change reaches the workers at
-          the next <code>docker compose up -d</code>.
-        </div>
-      </div>
-      <div>
-        {% if token.set %}
-          <span class="pill ok">set</span>
-        {% else %}
-          <span class="pill danger">missing</span>
-        {% endif %}
-        <span class="muted small">{{ token.file }}</span>
-        <div class="effect">Test connection is on the Status page.</div>
-      </div>
-    </div>
-  {% endif %}
-
   {% comment %}
     From 1280 pixels the settings on this page are listed in a pane beside
     the form, each a jump to its row, marked when changed from default or
@@ -127,59 +84,90 @@
   <form method="post" action="{% url 'panel-edit' here %}" id="settings-form">
     {% csrf_token %}
 
-    {% for row in rows %}
-      {% ifchanged row.group %}{% if row.group %}<h2 class="settings-group">{{ row.group }}</h2>{% endif %}{% endifchanged %}
-      <div class="arow{% if row.waiting %} dirty{% endif %}{% if row.greyed %} greyed{% endif %}" id="row-{{ row.key }}">
-        <div class="lbl">
-          <label for="{{ row.key }}"><b>{{ row.name }}</b></label>
-          <div class="help">{{ row.help }}</div>
-        </div>
-        <div>
-          {% if row.kind == "toggle" %}
-            <label class="switch">
-              <input type="checkbox" id="{{ row.key }}" name="{{ row.key }}"
-                     {% if row.value %}checked{% endif %}{% if row.greyed %} disabled{% endif %}>
-              <span class="knob"></span>
-              <span class="state"><span class="on-word">On</span><span class="off-word">Off</span></span>
-            </label>
-          {% elif row.kind == "choice" %}
-            <select id="{{ row.key }}" name="{{ row.key }}"{% if row.greyed %} disabled{% endif %}>
-              {% for choice in row.choices %}
-                <option value="{{ choice }}"{% if choice == row.value %} selected{% endif %}>{{ choice }}</option>
-              {% endfor %}
-            </select>
-          {% elif row.kind == "number" %}
-            <span class="row">
-              <input type="number" id="{{ row.key }}" name="{{ row.key }}"
-                     value="{{ row.value }}" min="{{ row.least }}" max="{{ row.most }}"{% if row.greyed %} disabled{% endif %} data-default="{{ row.raw_default }}">
-              <span class="muted small">{{ row.unit }}</span>
-              {% if not row.greyed %}
-                <button type="button" class="ghost small reset-to-default" data-for="{{ row.key }}"{% if not row.changed and not row.waiting %} hidden{% endif %}>Reset to default</button>
-              {% endif %}
-            </span>
-          {% else %}
-            <textarea id="{{ row.key }}" name="{{ row.key }}" rows="{{ row.lines }}"{% if row.greyed %} disabled{% endif %}{% if row.resettable %} data-default="{{ row.raw_default }}"{% endif %}>{{ row.value }}</textarea>
-            {% if row.resettable and not row.greyed %}
-              <button type="button" class="ghost small reset-to-default" data-for="{{ row.key }}">Reset to default</button>
-            {% endif %}
+    {% if mail_off %}
+      {% comment %}v1.280.0: said once here. The same amber sentence had stood under 21 rows, and the page ran to eight screens on a laptop for an office that had not set mail up.{% endcomment %}
+      <div class="notice warn">
+        <b>Mail is not set up on this server</b>, so nothing on this page can
+        be changed yet. To set it up, run on the server:
+        <code>./transcribe add mail</code> Every value here is kept for then.
+      </div>
+    {% endif %}
+
+    {% comment %}
+      The page's headings and folds (v1.280.0, the drawing
+      phase-1-panel-finding-your-way.html). A block is a heading with its
+      rows; a block that folds is shut until pressed and says beside its
+      heading whether anything inside is changed or waiting, and it opens by
+      itself when something inside is waiting in the tray.
+    {% endcomment %}
+    {% for block in blocks %}
+      {% if block.fold %}
+        <details class="fold-head panel-fold" id="{{ block.anchor }}"{% if block.open %} open{% endif %}>
+          <summary><b>{{ block.heading }}</b> <span class="muted small">{{ block.says }}</span></summary>
+          {% if block.lead %}<p class="muted small m0">{{ block.lead }}</p>{% endif %}
+      {% elif block.heading %}
+        <h2 class="settings-group" id="{{ block.anchor }}">{{ block.heading }}</h2>
+        {% if block.says %}<p class="muted small m0">{{ block.says }}. Press one to see its subject and body.</p>{% endif %}
+      {% endif %}
+      {% for part in block.parts %}
+        {% if part.heading %}<h3 class="settings-sub" id="{{ part.anchor }}">{{ part.heading }}</h3>{% endif %}
+        {% if part.engine %}
+          {% if engine_story %}
+            <div class="arow" id="row-engine">
+              <div class="lbl">
+                <b>Engine</b>
+                <div class="help">
+                  Which engine the assistant talks to. It is chosen on the server,
+                  because this page cannot start or stop a model.
+                </div>
+              </div>
+              <div>
+                <span class="pill{% if engine_story.tone == "amber" %} warn{% else %} ok{% endif %}">{{ engine_story.short.name }}</span>
+                <span class="muted small">{{ engine_story.short.says }}</span>
+                {% if engine_story.short.room %}<div class="engine-says">{{ engine_story.short.room }}</div>{% endif %}
+                <div class="engine-says">
+                  {{ engine_story.lead }} <code>{{ engine_story.command }}</code>{% if engine_story.after %} {{ engine_story.after }}{% endif %}
+                </div>
+              </div>
+            </div>
           {% endif %}
 
-          <div>
-            {% if row.greyed %}
-              <span class="changedmark">{{ row.greyed_because }}</span>
-              &middot;
-            {% endif %}
-            <span class="defmark">Default: {{ row.default }}</span>
-            {% if row.changed %}
-              <span class="changedmark">&middot; changed from default</span>
-            {% endif %}
-            {% if row.waiting %}
-              <span class="changedmark">&middot; waiting in the tray</span>
-            {% endif %}
-          </div>
-          <div class="effect">{{ row.when_changed }}</div>
-        </div>
-      </div>
+          {% if token %}
+            <div class="arow" id="row-token">
+              <div class="lbl">
+                <b>Token</b>
+                <div class="help">
+                  The engine's bearer token. It lives in a file on the server, named by
+                  <code>LLM_API_TOKEN_FILE</code> in .env, and is never shown or edited here.
+                  <code>./transcribe engine</code> writes it; a change reaches the workers at
+                  the next <code>docker compose up -d</code>.
+                </div>
+              </div>
+              <div>
+                {% if token.set %}
+                  <span class="pill ok">set</span>
+                {% else %}
+                  <span class="pill danger">missing</span>
+                {% endif %}
+                <span class="muted small">{{ token.file }}</span>
+                <div class="effect">Test connection is on the Status page.</div>
+              </div>
+            </div>
+          {% endif %}
+        {% endif %}
+        {% for row in part.rows %}
+          {% include "panel/setting-row.html" %}
+        {% endfor %}
+        {% for message in part.messages %}
+          <details class="msg-fold" id="{{ message.anchor }}"{% if message.waiting %} open{% endif %}>
+            <summary><b>{{ message.name }}</b> {% if message.waiting %}<span class="pill warn">waiting</span>{% elif message.changed %}<span class="pill">changed</span>{% else %}<span class="muted small">default wording</span>{% endif %}</summary>
+            {% for row in message.rows %}
+              {% include "panel/setting-row.html" %}
+            {% endfor %}
+          </details>
+        {% endfor %}
+      {% endfor %}
+      {% if block.fold %}</details>{% endif %}
     {% endfor %}
 
     <div class="dialog row" style="gap: 12px; align-items: center">
@@ -205,6 +193,25 @@
       }
       fields.forEach(function (f) { f.addEventListener("input", settle); f.addEventListener("change", settle); });
       document.addEventListener("click", function (ev) { if (ev.target.closest(".reset-to-default, #reset-page")) { window.setTimeout(settle, 0); } });
+    })();
+  </script>
+  <script>
+    (function () {
+      // A fold on the way opens first (v1.280.0): a jump from the list beside
+      // the page, a link that lands on a row, and a value the browser refuses
+      // when the form is sent, which it could not show inside a shut fold.
+      function open(at) { for (var up = at; up; up = up.parentElement) { if (up.tagName === "DETAILS") { up.open = true; } } }
+      function land() {
+        var at = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+        if (at) { open(at); at.scrollIntoView(); }
+      }
+      document.addEventListener("click", function (ev) {
+        var link = ev.target.closest(".jumplist a[href^='#']");
+        if (link) { open(document.getElementById(link.getAttribute("href").slice(1))); }
+      });
+      document.getElementById("settings-form").addEventListener("invalid", function (ev) { open(ev.target); }, true);
+      window.addEventListener("hashchange", land);
+      land();
     })();
   </script>
   <script>
@@ -338,11 +345,28 @@
     </div>
     <aside class="pane-detail jumplist">
       <h2>On this page</h2>
-      <ul>
-        {% for row in rows %}
-          <li><a href="#row-{{ row.key }}">{{ row.name }}</a>{% if row.waiting %} <span class="pill warn">waiting</span>{% elif row.changed %} <span class="pill">changed</span>{% endif %}{% if row.greyed %} <span class="muted small">greyed</span>{% endif %}</li>
-        {% endfor %}
-      </ul>
+      {% comment %}The same headings as the page (v1.280.0). A part under a small heading is one line here, with how many settings it holds; a message is one line, not its subject and its body.{% endcomment %}
+      {% for block in blocks %}
+        {% if block.heading %}<p class="jump-grp">{{ block.heading }}{% if block.brief %} <span class="muted">({{ block.brief }})</span>{% endif %}</p>{% endif %}
+        <ul>
+          {% for part in block.parts %}
+            {% if part.heading %}
+              <li><a href="#{{ part.anchor }}">{{ part.heading }}</a> <span class="muted small">{{ part.rows|length }}</span>{% if part.waiting %} <span class="pill warn">waiting</span>{% elif part.changed %} <span class="pill">changed</span>{% endif %}</li>
+            {% else %}
+              {% if part.engine %}
+                <li><a href="#row-engine">Engine</a></li>
+                <li><a href="#row-token">Token</a></li>
+              {% endif %}
+              {% for row in part.rows %}
+                <li><a href="#row-{{ row.key }}">{{ row.name }}</a>{% if row.waiting %} <span class="pill warn">waiting</span>{% elif row.changed %} <span class="pill">changed</span>{% endif %}{% if row.greyed and not mail_off %} <span class="muted small">greyed</span>{% endif %}</li>
+              {% endfor %}
+              {% for message in part.messages %}
+                <li><a href="#{{ message.anchor }}">{{ message.name }}</a>{% if message.waiting %} <span class="pill warn">waiting</span>{% elif message.changed %} <span class="pill">changed</span>{% endif %}</li>
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        </ul>
+      {% endfor %}
     </aside>
   </div>
 {% endblock %}

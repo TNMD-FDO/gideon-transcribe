@@ -1996,8 +1996,9 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 
   /* The Panel's pages that spread out: the audit log's filters as a pane on
      the left, the users page's create form and the settings' jump list as
-     panes on the right, and the panel page no longer capped at 1100. */
-  .panel-page.workbench { max-width: none; }
+     panes on the right. From v1.280.0 they stop at the one width every Panel
+     page has (.panel-page, below); until then these ran the whole window
+     and the rest stopped at 1100. */
   /* The Audit log's filters sit above its table until 1500 wide (v1.175.0): the
      Panel's own rail and the filters pane left the eight-column table 603 px
      at 1366, and it scrolled inside its box. */
@@ -2047,7 +2048,18 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 .rail a.on { background: var(--accent); color: var(--accent-ink); }
 .rail a .cnt { float: right; font-size: 0.8em; opacity: 0.85; }
 
-.panel-page { padding: 20px 28px 120px; min-width: 0; max-width: 1100px; }
+/* One width for every Panel page (v1.280.0, the drawing
+   phase-1-panel-finding-your-way.html): it grows to 1700 and stops. Some had
+   stopped at 1100 and the rest ran the whole of a wide monitor, so the same
+   Panel changed shape from page to page. In pixels, as .page.workbench is. */
+.panel-page { padding: 20px 28px 120px; min-width: 0; max-width: 1700px; }
+/* The Panel's menu stays in view while the page scrolls (v1.280.0, the same
+   drawing). It is as tall as the window; on a laptop the menu is longer than
+   that, so it scrolls by itself, and the page opens it with the current
+   page's link in view. Under 900 wide it is a row of chips and is left be. */
+@media (min-width: 900px) {
+  .panel-shell > .rail { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; scrollbar-width: thin; }
+}
 /* The Status page's Transcription service card (v1.274.0): its technical rows, folded. */
 /* A heading that folds what is under it (v1.275.0): the fixed rules at the
    foot of every settings page, and the Audit log's list of what is never
@@ -2941,6 +2953,21 @@ button.corrections-pill:disabled { cursor: default; opacity: 0.8; }
 /* The Vision page groups its settings under headings (Phase 4 chapter 5). */
 .settings-group { margin: 22px 0 6px; font-size: 1em; }
 .settings-group:first-child { margin-top: 0; }
+/* Finding your way on a long settings page (v1.280.0, the drawing
+   phase-1-panel-finding-your-way.html): a small heading over each part of a
+   fold, a fold of settings an office rarely touches, a message's subject and
+   body folded to its name, and the same headings in the list beside the page. */
+.settings-sub { font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 0; }
+.panel-fold { margin: 22px 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 0; }
+.panel-fold[open] { border-bottom: 0; }
+.msg-fold { border-bottom: 1px solid var(--line); }
+.msg-fold > summary { cursor: pointer; padding: 10px 0; display: flex; gap: 10px; align-items: baseline; }
+.msg-fold > summary::before { content: ""; width: 0; height: 0; border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; align-self: center; }
+.msg-fold[open] > summary::before { transform: rotate(90deg); }
+.msg-fold > summary::-webkit-details-marker { display: none; }
+.msg-fold .arow:last-child { border-bottom: 0; }
+.jump-grp { font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 10px 0 2px; }
+.jumplist h2 + .jump-grp { margin-top: 0; }
 
 /* Incidents (Phase 6 chapter 1): the case page's strip, and the Incident page
    in the Speakers page's shape: the Wall, the transport, the parked tiles,
