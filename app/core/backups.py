@@ -368,11 +368,14 @@ def next_run() -> str:
 
 
 def status_for_the_panel() -> dict:
-    """The Backup line: red, amber or plain, with its words."""
+    """The Backup line: red, amber or plain, with its words. `short` is the
+    few words the Status page's top line says after "Backup:" when the
+    colour is not plain (v1.277.0)."""
     if not is_on():
         return {
             "colour": "red",
-            "says": "off: BACKUP_TARGET is empty, so nothing is backed up",
+            "says": "off: no Backup target is named, so nothing is backed up",
+            "short": "off, so nothing is backed up",
             "drill": "",
         }
     status = BackupStatus.the_one()
@@ -381,6 +384,7 @@ def status_for_the_panel() -> dict:
     colour = "plain"
     if status.last_snapshot_at is None:
         says = f"no Snapshot yet; the first runs {next_run()}"
+        short = [f"none has run yet; the first runs {next_run()}"]
         colour = "amber"
         if (
             status.watched_since is not None
@@ -392,6 +396,7 @@ def status_for_the_panel() -> dict:
                 "no Snapshot has ever run, though a day has passed; the timer "
                 "on the server is not firing. Tell IT."
             )
+            short = ["none has ever run, though a day has passed"]
             colour = "red"
     elif not status.last_snapshot_ok:
         says = (
@@ -399,8 +404,10 @@ def status_for_the_panel() -> dict:
             f"({status.last_snapshot_reason}{_at(status.last_snapshot_step)}); "
             f"next run {next_run()}"
         )
+        short = [f"the last one failed, {local(status.last_snapshot_at):%a %H:%M}"]
         colour = "red"
     else:
+        short = []
         says = (
             f"last Snapshot {local(status.last_snapshot_at):%a %H:%M}, "
             f"{_gb(status.snapshot_size_bytes)} in the repository, "
@@ -413,19 +420,27 @@ def status_for_the_panel() -> dict:
         colour = "red"
         since = local(status.last_good_snapshot_at)
         says += f"; no successful Snapshot since {since:%a %H:%M}"
+        short = [f"none has succeeded since {since:%a %H:%M}"]
     if status.last_drill_at is None:
         drill = "no drill yet"
     elif not status.last_drill_ok:
         step = status.last_drill_step or "an unnamed step"
         drill = f"failed {local(status.last_drill_at):%d %b} at {step}"
+        short.append("the Restore drill failed")
         colour = "red"
     else:
         drill = f"passed {local(status.last_drill_at):%d %b}"
         if now - status.last_drill_at > timedelta(days=31 + DRILL_OVERDUE_DAYS):
             drill += ", overdue"
+            short.append("the Restore drill is overdue")
             if colour == "plain":
                 colour = "amber"
-    return {"colour": colour, "says": says, "drill": drill}
+    return {
+        "colour": colour,
+        "says": says,
+        "short": "; ".join(short),
+        "drill": drill,
+    }
 
 
 def watch() -> list[str]:

@@ -3,8 +3,9 @@
 A Piece is one optional part of an installation an office adds when it has
 what the part needs: Transcription (a card), the Fast lane, an Engine (Local
 or Shared), the Directory, Mail, the Backup. This module says which are on,
-off, not installed or not answering, for the Status page's Pieces card and
-for the pages that must cope with a piece being absent. It never runs
+off, not installed or not answering, for the mark on each card of the Status
+page (until v1.277.0 a Pieces card of its own) and for the pages that must
+cope with a piece being absent. It never runs
 anything: the app is not given the Docker socket (ADR 0009), so each row
 carries the one command IT runs on the server to add the piece.
 
@@ -116,7 +117,7 @@ def batch_size_for(gb: int) -> int:
 def fitment(gb: int | None, *, engine_on_lan: bool = False) -> dict:
     """Where this server sits on the ladder (v1.92.0): what its card gives,
     the pieces that fit beside transcription, and what the next size up
-    would open. In words for the Installation page and the Pieces card, and
+    would open. In words for the Installation page and the Status page, and
     as segments for the page's bar, each a share of the card."""
     segments: list[dict] = []
     if gb is None:
@@ -250,12 +251,15 @@ def command(piece: str) -> str:
     return f"./transcribe add {piece}"
 
 
-def _row(piece: str, state: str, says: str) -> dict:
+def _row(piece: str, state: str, says: str, cost: str = "") -> dict:
     return {
         "name": piece,
         "title": TITLES[piece],
         "state": state,
         "says": says,
+        # What being without the piece costs, in a sentence its card on the
+        # Status page prints while it is off or not installed (v1.277.0).
+        "cost": cost,
         # What IT runs on the server; the page never runs it.
         "command": command(piece),
     }
@@ -273,6 +277,8 @@ def listed() -> list[dict]:
                 "transcription",
                 NOT_INSTALLED,
                 "no card yet; recordings uploaded wait for it",
+                "This server has no graphics card for it yet, so recordings "
+                "uploaded wait.",
             )
         )
     elif whisperx.is_alive():
@@ -290,7 +296,15 @@ def listed() -> list[dict]:
     # What the card has room for, on the rows that are off (v1.92.0).
     fit = fitment(card_memory_gb(), engine_on_lan=_engine_on_lan())
     if not transcription_installed():
-        rows.append(_row("fast-lane", NOT_INSTALLED, "needs transcription first"))
+        rows.append(
+            _row(
+                "fast-lane",
+                NOT_INSTALLED,
+                "needs transcription first",
+                "It needs the Transcription service first, which this server "
+                "does not have yet.",
+            )
+        )
     elif not whisperx.fast_lane_configured():
         rows.append(
             _row(
@@ -301,6 +315,14 @@ def listed() -> list[dict]:
                     "; the card has room for it"
                     if fit["fast_lane_room"]
                     else f"; it needs {FAST_LANE_GB} GB more on the card"
+                    if fit["gb"]
+                    else ""
+                ),
+                "Recordings made in the app wait their turn behind uploads."
+                + (
+                    " The card has room for it."
+                    if fit["fast_lane_room"]
+                    else f" It needs {FAST_LANE_GB} GB more on the card."
                     if fit["gb"]
                     else ""
                 ),
@@ -331,6 +353,12 @@ def listed() -> list[dict]:
                     f"card of {ENGINE_GB} GB, and an engine the office runs on "
                     "the LAN needs no card"
                 ),
+                "The card has room for the Local engine."
+                if fit["engine_room"]
+                else "The Local engine needs a card of "
+                f"{TRANSCRIPTION_GB + DIARIZER_GB + ENGINE_GB} GB or a second card "
+                f"of {ENGINE_GB} GB; an engine the office already runs on the LAN "
+                "needs no card.",
             )
         )
     else:
@@ -344,17 +372,38 @@ def listed() -> list[dict]:
     if django_settings.LDAP_ENABLED:
         rows.append(_row("directory", ON, "sign-in is against the directory"))
     else:
-        rows.append(_row("directory", OFF, "local admins only"))
+        rows.append(
+            _row(
+                "directory",
+                OFF,
+                "local admins only",
+                "Local admins only: nobody signs in through a directory.",
+            )
+        )
 
     if mail.configured():
         rows.append(_row("mail", ON, "a relay and a sender are named"))
     else:
-        rows.append(_row("mail", OFF, "no relay, so nothing is sent"))
+        rows.append(
+            _row(
+                "mail",
+                OFF,
+                "no relay, so nothing is sent",
+                "No mail relay is named, so no message is sent.",
+            )
+        )
 
     if backups.is_on():
         rows.append(_row("backup", ON, "a backup target is named"))
     else:
-        rows.append(_row("backup", OFF, "no target, so nothing is backed up"))
+        rows.append(
+            _row(
+                "backup",
+                OFF,
+                "no target, so nothing is backed up",
+                "No Backup target is named, so nothing is backed up.",
+            )
+        )
 
     return rows
 

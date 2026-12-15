@@ -17,6 +17,49 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.277.0, 2026-12-14
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Status page says at the top whether all is well, and each card carries
+its own mark. From the same review of the Admin Panel. Nothing the page
+reads has changed; how it tells you has.
+
+- **One line at the top.** "All is well. Every part that is set up is
+  working." in green, or "3 things need attention" with each one named, for
+  example "Transcription service: Qwen3-ASR is not answering, so uploads
+  wait". Press a name to jump to its card. Until now you read eleven cards
+  to find out, and the first two could be all green while three others were
+  red.
+- **"Not set up:"** under it lists the optional parts this office has not
+  added. A part that is not added is never counted as needing attention.
+  The Backup is the one exception: off is red, as before.
+- **The Pieces card is gone.** Each optional part's card has a mark beside
+  its name instead: on, off, not installed, not answering, or needs
+  attention (it answers, and something in its card is red or amber).
+- **A part that is off says what that costs and gives one command**, for
+  example on the Fast lane: "Recordings made in the app wait their turn
+  behind uploads. The card has room for it. To add it, on the server:
+  `./transcribe add fast-lane`".
+- **One Fast lane command on the page.** The page gave two,
+  `./transcribe add fast-lane` and `./transcribe fast-lane on`. Both still
+  work on the server; the page names the first.
+- **One name for each thing.** "AI assistant" and "Email" throughout, where
+  the Pieces card said "Engine" and "Mail".
+- **"Users without an email address"**, where it read "People", and
+  pressing it opens the Users page showing them.
+- The Backup card, when off, reads "No Backup target is named, so nothing
+  is backed up", where it named a variable in the server's settings file.
+- **Three groups, the working parts first:** Doing the work, Set up for
+  this office, For reference. Versions and the Audit log check share one
+  place, so the last row is not half empty.
+- The page is about as long as before. The gain is that the top line
+  usually saves reading the cards at all.
+- The Admin guide's Status section is rewritten to match.
+
 ## v1.276.0, 2026-12-14
 
 ```

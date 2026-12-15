@@ -1015,7 +1015,7 @@ What the AI assistant does with nobody waiting at a page for the next answer: th
 _Avoid_: batch jobs, low-priority work, offline work
 
 **Piece**:
-One optional part of an installation an office adds when it has what the part needs: Transcription (a card), the Fast lane, an Engine (Local or Shared), the Directory, Mail, the Backup. Each is on, off, or not installed on the Status page's Pieces card, and added on the server with `./transcribe add <piece>`; the page runs nothing. An install without a card has every piece but Transcription: cases, incidents, notes, clips and documents work, and a recording uploaded waits for the card. From v1.83.0 (ADR 0015).
+One optional part of an installation an office adds when it has what the part needs: Transcription (a card), the Fast lane, an Engine (Local or Shared), the Directory, Mail, the Backup. Each is on, off, not installed or not answering, shown as the mark on its own card of the Status page (from v1.277.0; until then on a Pieces card of its own), where the Engine's card is headed AI assistant and Mail's is headed Email. Each is added on the server with `./transcribe add <piece>`; the page runs nothing. An install without a card has every piece but Transcription: cases, incidents, notes, clips and documents work, and a recording uploaded waits for the card. From v1.83.0 (ADR 0015).
 _Avoid_: module, component, add-on, profile (Compose's word for how a piece is switched on, never a page word), stage (the viewer's column)
 
 **Self-signed certificate**:

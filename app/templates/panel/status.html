@@ -16,26 +16,20 @@
     <p class="notice warn" id="reports-line"><a href="{% url 'panel-reports' %}">{{ reports_new }} report{{ reports_new|pluralize }} not yet seen</a>: what people sent with Report a problem.</p>
   {% endif %}
 
+  {% comment %}
+    v1.277.0, the drawing phase-1-status-page-one-line-and-marks.html: one
+    line at the top says whether all is well, or names each thing that needs
+    attention with a jump to its card. The Pieces card is gone: each
+    optional part's card carries its own mark (on, off, not installed, not
+    answering, needs attention) and, while the part is off, what that costs
+    and the one command that adds it. The cards stand in three groups, the
+    working parts first.
+  {% endcomment %}
+  <div id="status-top" class="status-top"><p class="muted small">Reading...</p></div>
+
+  <p class="status-group">Doing the work</p>
   <div class="grid2">
-    <div class="card">
-      <h2>Pieces</h2>
-      <p class="muted small">
-        The optional parts of this installation. Each is added on the server
-        with one command; nothing is run from this page.
-      </p>
-      <div id="pieces"><span class="muted small">Reading...</span></div>
-    </div>
-
-    <div class="card">
-      <h2>Services</h2>
-      <p class="muted small">
-        The programs the app is made of. Each is asked directly whether it
-        answers.
-      </p>
-      <div id="services"><span class="muted small">Reading...</span></div>
-    </div>
-
-    <div class="card">
+    <div class="card" id="st-service">
       {% comment %}
         Named for what the program does (v1.274.0, the drawing
         phase-1-status-page-transcription-service.html): since ADR 0032
@@ -44,44 +38,39 @@
         and which tells the voices apart, each with whether it answers; the
         technical rows fold under More.
       {% endcomment %}
-      <h2>Transcription service</h2>
+      <div class="card-head"><h2>Transcription service</h2><span id="mark-service" class="pill" hidden></span></div>
       <p class="muted small m0 mb8">
         Receives every upload, keeps the line of waiting work, and hands the
         sound to the models that write the words and tell the voices apart.
       </p>
-      <dl id="service" class="kv kv-long"><dt class="muted">Reading...</dt></dl>
-      <details class="more-facts" id="service-more-fold" hidden>
-        <summary>More about the service</summary>
-        <dl id="service-more" class="kv kv-long"></dl>
-      </details>
+      <p id="off-service" class="small" hidden></p>
+      <div id="live-service">
+        <dl id="service" class="kv kv-long"><dt class="muted">Reading...</dt></dl>
+        <details class="more-facts" id="service-more-fold" hidden>
+          <summary>More about the service</summary>
+          <dl id="service-more" class="kv kv-long"></dl>
+        </details>
+      </div>
     </div>
 
-    <div class="card">
-      <h2>Fast lane</h2>
+    <div class="card" id="st-fast">
+      <div class="card-head"><h2>Fast lane</h2><span id="mark-fast" class="pill" hidden></span></div>
       <p class="muted small m0 mb8">
         A second copy of the service for what must not wait behind a long
-        job: a recording made in the app, and later the Interpreter. Turned
-        on at install or with <code>./transcribe fast-lane on</code>. It
+        job: a recording made in the app, and later the Interpreter. It
         writes the words with Whisper.
       </p>
-      <dl id="fast-lane" class="kv"><dt class="muted">Reading...</dt></dl>
+      <p id="off-fast" class="small" hidden></p>
+      <div id="live-fast">
+        <dl id="fast-lane" class="kv"><dt class="muted">Reading...</dt></dl>
+      </div>
     </div>
 
-    <div class="card">
-      <h2>Backup</h2>
-      <p id="backup" class="muted small">Reading...</p>
-      <p id="backup-drill" class="muted small"></p>
-    </div>
-
-    <div class="card">
-      <h2>Email</h2>
-      <p id="email" class="muted small">Reading...</p>
-      <p id="email-without" class="muted small"></p>
-    </div>
-
-    <div class="card">
-      <h2>AI assistant</h2>
-      <p id="assistant" class="muted small">Reading...</p>
+    <div class="card" id="st-assistant">
+      <div class="card-head"><h2>AI assistant</h2><span id="mark-assistant" class="pill" hidden></span></div>
+      <div id="live-assistant">
+        <p id="assistant" class="muted small">Reading...</p>
+      </div>
       {% comment %}
         Which engine this office uses, what its own model holds of which
         card, and the one server command that changes it (ADR 0031). Amber
@@ -91,6 +80,7 @@
         <div id="engine-lines"></div>
         <p class="small"><span id="engine-lead"></span> <code id="engine-command"></code> <span id="engine-after"></span></p>
       </div>
+      <p id="off-assistant" class="small" hidden></p>
       <p id="assistant-window" class="muted small"></p>
       <p id="assistant-test" class="muted small"></p>
       <button type="button" id="test-engine">Test connection</button>
@@ -101,7 +91,7 @@
       </p>
     </div>
 
-    <div class="card">
+    <div class="card" id="st-storage">
       <h2>Storage and workspaces</h2>
       <p id="storage" class="muted small">Reading...</p>
       <p id="workspaces" class="muted small"></p>
@@ -109,10 +99,16 @@
       <p id="media" class="muted small"></p>
       <p id="maps" class="muted small"></p>
     </div>
+  </div>
 
-    <div class="card">
-      <h2>Directory</h2>
-      <p id="directory" class="muted small">Reading...</p>
+  <p class="status-group">Set up for this office</p>
+  <div class="grid2">
+    <div class="card" id="st-directory">
+      <div class="card-head"><h2>Directory</h2><span id="mark-directory" class="pill" hidden></span></div>
+      <p id="off-directory" class="small" hidden></p>
+      <div id="live-directory">
+        <p id="directory" class="muted small">Reading...</p>
+      </div>
       <div class="dialog">
         <button type="button" id="test-directory">Test directory connection</button>
         <button type="button" id="check-directory">Check directory now</button>
@@ -120,21 +116,61 @@
       <div id="directory-said"></div>
     </div>
 
-    <div class="card">
-      <h2>Audit log</h2>
-      <p class="muted small">
-        Every row is hashed onto the one before it. The check walks the whole
-        chain and writes its own result as a row.
-      </p>
-      <div class="dialog">
-        <button type="button" id="integrity">Integrity check</button>
+    <div class="card" id="st-email">
+      <div class="card-head"><h2>Email</h2><span id="mark-email" class="pill" hidden></span></div>
+      <p id="off-email" class="small" hidden></p>
+      <div id="live-email">
+        <p id="email" class="muted small">Reading...</p>
       </div>
-      <p id="integrity-said" class="muted small"></p>
+      {% comment %}
+        "Users", the Panel's word for staff, and a way to them: the Users
+        page with its "No email address" filter pressed.
+      {% endcomment %}
+      <p class="small"><a id="email-without" href="{% url 'panel-users' %}?show=no-email"></a></p>
     </div>
 
-    <div class="card">
-      <h2>Versions</h2>
-      <dl id="versions" class="kv"><dt class="muted">Reading...</dt></dl>
+    <div class="card" id="st-backup">
+      <div class="card-head"><h2>Backup</h2><span id="mark-backup" class="pill" hidden></span></div>
+      <p id="off-backup" class="small" hidden></p>
+      <div id="live-backup">
+        <p id="backup" class="muted small">Reading...</p>
+        <p id="backup-drill" class="muted small"></p>
+      </div>
+    </div>
+  </div>
+
+  <p class="status-group">For reference</p>
+  <div class="grid2">
+    <div class="card" id="st-services">
+      <h2>Services</h2>
+      <p class="muted small">
+        The programs the app is made of. Each is asked directly whether it
+        answers.
+      </p>
+      <div id="services"><span class="muted small">Reading...</span></div>
+    </div>
+
+    {% comment %}
+      Two short cards share one place in the grid, so the last row is not
+      half empty.
+    {% endcomment %}
+    <div class="card-stack">
+      <div class="card">
+        <h2>Versions</h2>
+        <dl id="versions" class="kv"><dt class="muted">Reading...</dt></dl>
+      </div>
+
+      <div class="card">
+        <h2>Audit log</h2>
+        <p class="muted small">
+          Every row is hashed onto the one before it. The check walks the whole
+          chain and writes its own result as a row.
+        </p>
+        <div class="dialog">
+          <button type="button" id="integrity">Integrity check</button>
+        </div>
+        <p id="integrity-said" class="muted small"></p>
+      </div>
     </div>
   </div>
 

@@ -372,13 +372,17 @@ def status_for_the_panel() -> dict:
     status = EngineStatus.the_one()
     local = timezone.localtime
     if not configured():
+        # An address with no token is a part half set up, and the Status
+        # page's card says so in a line of its own (v1.277.0).
+        no_token = bool(address()) and not token_is_set()
         return {
             "state": "off",
             "says": (
                 "off; no engine token yet"
-                if address() and not token_is_set()
+                if no_token
                 else "off; no engine is configured"
             ),
+            "no_token": no_token,
             "test": status.last_test,
         }
     if status.checked_at is None:

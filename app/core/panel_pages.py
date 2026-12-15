@@ -183,61 +183,65 @@ def status_lines(request: HttpRequest) -> JsonResponse:
     free = uploads.free_disk_bytes()
     floor = settings_store.minimum_free_disk_bytes()
 
-    from core import engine
+    from core import engine, status_summary
 
-    return JsonResponse(
-        {
-            # The Pieces of this installation (v1.83.0): each on, off, not
-            # installed or not answering, with the command IT runs to add it.
-            "pieces": pieces.listed(),
-            "services": _services(),
-            "service": _whisperx(),
-            # The fast lane, when the office turned it on at install.
-            "fast_lane": _fast_lane(),
-            # The Transcription service card (v1.274.0): the Whisper model a
-            # recording made in the app is written by, which is the Panel's
-            # setting and not the service's to say, and the plain words for
-            # the service's stages, as the Queue page reads them.
-            "live_model": settings_store.get("model"),
-            "steps": {
-                stage: words[:1].lower() + words[1:] for stage, words in STEPS.items()
-            },
-            # The AI assistant's line: what llm-worker's last check found,
-            # and the last Test connection. Read from the status row; this
-            # container is not on the engine's network and never asks it.
-            "assistant": {
-                **engine.status_for_the_panel(),
-                # One sitting (Phase 8 chapter 9): the readings refused.
-                "refused_words": _refused_words(),
-            },
-            # Which engine this office uses, what its own model holds of
-            # which card, and the server command that changes it (ADR 0031).
-            # The office's own engine is on this stack's network, so its
-            # counters are asked directly, as tusd's are.
-            "engine": _engine_story(),
-            # The Backup line: the last Snapshot and the last drill, from the
-            # row the nightly job's record commands write.
-            "backup": backups.status_for_the_panel(),
-            # The Email line: not configured, or last sent and last failure,
-            # with the count of people who get no mail.
-            "email": mail.status_for_the_panel(),
-            "storage": {
-                # With its thousands marked (v1.275.0): "13,721 GB".
-                "free": f"{free / 1024**3:,.0f} GB",
-                "colour": "red"
-                if free < floor
-                else ("amber" if free < floor * 2 else "plain"),
-                "floor": uploads.as_gb(floor),
-            },
-            "workspaces": _workspaces(),
-            "media": _media(),
-            # The street map (Phase 12 chapter 1): in place or not, with its
-            # size and date, from the file alone.
-            "maps": _maps(),
-            "directory": _directory(),
-            "versions": _versions(),
-        }
-    )
+    told = {
+        # The Pieces of this installation (v1.83.0): each on, off, not
+        # installed or not answering, with the command IT runs to add it.
+        # No card lists them since v1.277.0; each is the mark on its own
+        # card, which the summary below works out.
+        "pieces": pieces.listed(),
+        "services": _services(),
+        "service": _whisperx(),
+        # The fast lane, when the office turned it on at install.
+        "fast_lane": _fast_lane(),
+        # The Transcription service card (v1.274.0): the Whisper model a
+        # recording made in the app is written by, which is the Panel's
+        # setting and not the service's to say, and the plain words for
+        # the service's stages, as the Queue page reads them.
+        "live_model": settings_store.get("model"),
+        "steps": {
+            stage: words[:1].lower() + words[1:] for stage, words in STEPS.items()
+        },
+        # The AI assistant's line: what llm-worker's last check found,
+        # and the last Test connection. Read from the status row; this
+        # container is not on the engine's network and never asks it.
+        "assistant": {
+            **engine.status_for_the_panel(),
+            # One sitting (Phase 8 chapter 9): the readings refused.
+            "refused_words": _refused_words(),
+        },
+        # Which engine this office uses, what its own model holds of
+        # which card, and the server command that changes it (ADR 0031).
+        # The office's own engine is on this stack's network, so its
+        # counters are asked directly, as tusd's are.
+        "engine": _engine_story(),
+        # The Backup line: the last Snapshot and the last drill, from the
+        # row the nightly job's record commands write.
+        "backup": backups.status_for_the_panel(),
+        # The Email line: not configured, or last sent and last failure,
+        # with the count of people who get no mail.
+        "email": mail.status_for_the_panel(),
+        "storage": {
+            # With its thousands marked (v1.275.0): "13,721 GB".
+            "free": f"{free / 1024**3:,.0f} GB",
+            "colour": "red"
+            if free < floor
+            else ("amber" if free < floor * 2 else "plain"),
+            "floor": uploads.as_gb(floor),
+        },
+        "workspaces": _workspaces(),
+        "media": _media(),
+        # The street map (Phase 12 chapter 1): in place or not, with its
+        # size and date, from the file alone.
+        "maps": _maps(),
+        "directory": _directory(),
+        "versions": _versions(),
+    }
+    # The top line and the marks (v1.277.0), from the lines above and
+    # nothing else, so they cannot disagree with the cards.
+    told["summary"] = status_summary.of(told)
+    return JsonResponse(told)
 
 
 def _engine_story() -> dict:

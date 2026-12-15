@@ -68,19 +68,61 @@
       gpu.vram_used_gb + " GB used, " + gpu.vram_free_gb + " GB free";
   }
 
-  function draw(state) {
-    // The Pieces card (v1.83.0): each piece with its state and, when it is
-    // off or not installed, the one command IT runs on the server.
-    var pieces = document.getElementById("pieces");
-    if (pieces && state.pieces) {
-      pieces.innerHTML = "<dl class='kv'>" + state.pieces.map(function (one) {
-        var tone = one.state === "on" ? "ok" : (one.state === "not answering" ? "danger" : "");
-        var mark = "<span class='pill" + (tone ? " " + tone : "") + "'>" + escape(one.state) + "</span>";
-        var how = one.state === "on" ? "" : " <code>" + escape(one.command) + "</code>";
-        return "<dt>" + escape(one.title) + "</dt><dd>" + mark +
-          " <span class='muted small'>" + escape(one.says) + "</span>" + how + "</dd>";
-      }).join("") + "</dl>";
+  // The top line and the marks (v1.277.0, the drawing
+  // phase-1-status-page-one-line-and-marks.html). The server works them out
+  // from the same lines the cards are drawn from; this only prints them.
+  // The top line is written again only when its words change, so a jump
+  // being pressed is never pulled from under the pointer.
+  var MARKED = ["service", "fast", "assistant", "directory", "email", "backup"];
+  var topDrawn = "";
+  function jump(one) {
+    return "<a href='#st-" + escape(one.card) + "'>" + escape(one.title) + "</a>";
+  }
+  function summarise(summary) {
+    var html;
+    if (!summary.faults.length) {
+      html = "<p class='notice ok'>" + mark("ok", summary.heading) + " " + escape(summary.says) + "</p>";
+    } else {
+      html = "<div class='notice " + (summary.tone === "danger" ? "danger" : "warn") + "'><b>" +
+        escape(summary.heading) + "</b><ul class='status-list'>" +
+        summary.faults.map(function (one) {
+          return "<li>" + jump(one) + ": " + escape(one.says) + (/[.!?]$/.test(one.says) ? "" : ".") + "</li>";
+        }).join("") + "</ul></div>";
     }
+    if (summary.not_set_up.length) {
+      html += "<p class='muted small m0'>Not set up: " + summary.not_set_up.map(jump).join(", ") + ".</p>";
+    }
+    if (html !== topDrawn) {
+      document.getElementById("status-top").innerHTML = html;
+      topDrawn = html;
+    }
+    MARKED.forEach(function (card) {
+      // The mark beside the card's name: on, off, not installed, not
+      // answering, or needs attention.
+      var at = document.getElementById("mark-" + card);
+      var one = summary.marks[card];
+      if (at && one) {
+        at.className = "pill" + (one.tone ? " " + one.tone : "");
+        at.textContent = one.word;
+        at.hidden = false;
+      }
+      // A part that is off: what that costs and the one command IT runs on
+      // the server to add it, in place of readings there are none of.
+      var off = summary.off[card];
+      var live = document.getElementById("live-" + card);
+      var line = document.getElementById("off-" + card);
+      if (live) { live.hidden = !!off; }
+      if (!line) { return; }
+      if (!off || !off.says) { line.hidden = true; return; }
+      line.className = off.tone === "danger" ? "notice danger" : "small";
+      line.innerHTML = escape(off.says) +
+        (off.command ? " To add it, on the server: <code>" + escape(off.command) + "</code>" : "");
+      line.hidden = false;
+    });
+  }
+
+  function draw(state) {
+    if (state.summary) { summarise(state.summary); }
 
     var services = document.getElementById("services");
     if (!state.services.length) {
@@ -116,7 +158,7 @@
     var lane = state.fast_lane || {};
     var steps = state.steps || {};
     if (!service.up && service.installed === false) {
-      facts("service", [["Installed", "no: this server has no card yet; ./transcribe add transcription"]]);
+      // Not installed: the card's own line above says so, with the command.
       if (more) { more.hidden = true; }
     } else if (!service.up) {
       facts("service", [["Reachable", "no: " + (service.says || "")]]);
@@ -188,7 +230,8 @@
 
     // The Fast lane's rows in the same words as the card beside it (v1.274.0).
     if (!lane.configured) {
-      facts("fast-lane", [["Fast lane", "off (turn it on with ./transcribe fast-lane on)"]]);
+      // Off: the card's own line says what that costs, with the one command.
+      facts("fast-lane", []);
     } else if (!lane.up) {
       facts("fast-lane", [["Reachable", "no: " + (lane.says || "")]]);
     } else {
@@ -253,8 +296,9 @@
     var directory = document.getElementById("directory");
     if (directory) {
       var told = state.directory;
+      // Off: the card's own line says so, and these words are not shown.
       directory.textContent = !told.on
-        ? "The directory is switched off: local admins only."
+        ? ""
         : (told.reachable
             ? "Reachable. Last check: " + told.last_check
             : "Unreachable: " + told.says);
@@ -331,8 +375,10 @@
     if (email && state.email) {
       email.textContent = sentence(state.email.says);
       email.className = state.email.colour === "red" ? "notice danger" : "notice";
+      // "Users", as every Panel page calls staff (v1.276.0), and the line
+      // opens the Users page showing them.
       document.getElementById("email-without").textContent =
-        "People without an email address: " + state.email.without_email;
+        "Users without an email address: " + state.email.without_email;
     }
 
     facts("versions", [
