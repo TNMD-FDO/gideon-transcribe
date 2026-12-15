@@ -33,7 +33,9 @@ TRAY = "settings_tray"
 TRAY_NOTE = "settings_tray_note"
 
 # The rail, in three groups. Only pages that exist are listed: a page that is
-# not built is absent rather than greyed, as Phase 2's rows are.
+# not built is absent rather than greyed, as Phase 2's rows are. From v1.282.0
+# the Settings group is drawn from SETTINGS_FOLDS below, not from its list
+# here, which stays as the one list of every page under it.
 RAIL = [
     (
         "Overview",
@@ -62,6 +64,55 @@ RAIL = [
         ],
     ),
 ]
+
+
+# The Settings group's pages in four folds by subject (v1.282.0, the drawing
+# docs/spec/mockups/phase-1-panel-menu-groups.html; finding 9, second part, of
+# the Admin Panel review of 2026-12-14). Fifteen links in the order they were
+# built had become a list nobody could scan. A fold is a name and its pages;
+# the page draws every fold open when the whole menu fits in the window and,
+# when it does not, folds the ones the Admin is not in.
+SETTINGS_FOLDS = [
+    (
+        "Transcription",
+        [settings_store.TRANSCRIPTION, settings_store.SPEAKERS, settings_store.NOTICES],
+    ),
+    (
+        "AI assistant",
+        [settings_store.ASSISTANT, settings_store.VISION, "panel-templates"],
+    ),
+    (
+        "Cases",
+        [settings_store.CASES, settings_store.INCIDENTS, settings_store.DOCUMENTS],
+    ),
+    (
+        "Office",
+        [
+            settings_store.FEATURES,
+            settings_store.LIMITS,
+            settings_store.SIGN_IN,
+            settings_store.EMAIL,
+            settings_store.APPEARANCE,
+            settings_store.AUDIT,
+        ],
+    ),
+]
+
+
+def settings_folds() -> list[tuple[str, list[tuple[str, str]]]]:
+    """The Settings group as folds of (name, key) pages.
+
+    A settings page that no fold names is put in the last one, so that a
+    page added later is never missing from the menu; a test says none is.
+    """
+    names = {key: name for name, key in dict(RAIL)["Settings"]}
+    folds = [
+        (heading, [(names[key], key) for key in keys if key in names])
+        for heading, keys in SETTINGS_FOLDS
+    ]
+    placed = {key for _, pages in folds for _, key in pages}
+    folds[-1][1].extend((name, key) for key, name in names.items() if key not in placed)
+    return folds
 
 
 def admins_only(view):
@@ -166,35 +217,49 @@ def tray_rows(tray: dict) -> list[dict]:
 def furniture(request, page: str = "") -> dict:
     """What every panel page is drawn with."""
     tray = tray_of(request)
+    settings_pages = dict(settings_store.PAGES)
+
+    def link(name: str, key: str) -> dict:
+        return {
+            "name": name,
+            "url": (
+                reverse("panel-settings", args=[key])
+                if key in settings_pages
+                else reverse(key)
+            ),
+            "here": key == page,
+            "waiting": waiting_on(key, tray) if key in settings_pages else 0,
+            # The requests waiting for an Admin, beside Vision; the New
+            # reports, beside Reports (Phase 8 chapter 3).
+            "alerts": (
+                _requests_waiting()
+                if key == settings_store.VISION
+                else (_new_reports() if key == "panel-reports" else 0)
+            ),
+        }
+
+    def fold(heading: str, pages: list[tuple[str, str]]) -> dict:
+        links = [link(name, key) for name, key in pages]
+        return {
+            "name": heading,
+            "pages": links,
+            "here": any(one["here"] for one in links),
+            # A folded group carries the numbers of the pages inside it.
+            "waiting": sum(one["waiting"] for one in links),
+            "alerts": sum(one["alerts"] for one in links),
+        }
+
     return {
         "rail": [
-            (
-                group,
-                [
-                    {
-                        "name": name,
-                        "url": (
-                            reverse("panel-settings", args=[key])
-                            if key in dict(settings_store.PAGES)
-                            else reverse(key)
-                        ),
-                        "here": key == page,
-                        "waiting": (
-                            waiting_on(key, tray)
-                            if key in dict(settings_store.PAGES)
-                            else 0
-                        ),
-                        # The requests waiting for an Admin, beside Vision;
-                        # the New reports, beside Reports (Phase 8 chapter 3).
-                        "alerts": (
-                            _requests_waiting()
-                            if key == settings_store.VISION
-                            else (_new_reports() if key == "panel-reports" else 0)
-                        ),
-                    }
-                    for name, key in pages
-                ],
-            )
+            {
+                "group": group,
+                "pages": [] if group == "Settings" else [link(n, k) for n, k in pages],
+                "folds": (
+                    [fold(heading, inside) for heading, inside in settings_folds()]
+                    if group == "Settings"
+                    else []
+                ),
+            }
             for group, pages in RAIL
         ],
         "tray": tray_rows(tray),

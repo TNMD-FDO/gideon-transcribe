@@ -2047,6 +2047,29 @@ mark.found { background: var(--warn-soft); color: inherit; border-radius: 2px; p
 .rail a:hover { background: var(--surface-2); }
 .rail a.on { background: var(--accent); color: var(--accent-ink); }
 .rail a .cnt { float: right; font-size: 0.8em; opacity: 0.85; }
+/* The count of requests or reports waiting for an Admin reads as waiting
+   (v1.282.0); a page with both numbers keeps them apart. */
+.rail a .cnt.warn, .rail-fold-name .cnt.warn { color: var(--warn); font-weight: 600; opacity: 1; }
+.rail a.on .cnt.warn { color: inherit; }
+.rail a .cnt + .cnt { margin-right: 8px; }
+/* The Settings pages in groups by subject (v1.282.0, the drawing
+   phase-1-panel-menu-groups.html). A group is its name, which is pressed to
+   fold or open it, and its pages set in under it. The page folds the groups
+   the Admin is not in when the whole menu does not fit in the window; a
+   folded group shows the numbers of the pages inside it. */
+.rail-fold { display: flex; flex-direction: column; gap: 2px; }
+.rail-fold-name { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+.rail-fold-name::before { content: ""; flex: none; width: 0; height: 0; border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.rail-fold-name[aria-expanded="true"]::before { transform: rotate(90deg); }
+.rail-fold-name:hover { background: var(--surface-2); }
+.rail-fold-name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rail-fold-name .cnt { font-size: 0.8em; opacity: 0.85; }
+.rail-fold-name .cnt:first-of-type { margin-left: auto; }
+.rail-fold:not(.shut) > .rail-fold-name .cnt { display: none; }
+.rail-fold.has-here.shut > .rail-fold-name { color: var(--accent); }
+.rail-fold-pages { display: flex; flex-direction: column; gap: 2px; }
+.rail-fold-pages > a { padding-left: 27px; }
+.rail-fold.shut > .rail-fold-pages { display: none; }
 
 /* One width for every Panel page (v1.280.0, the drawing
    phase-1-panel-finding-your-way.html): it grows to 1700 and stops. Some had
@@ -3691,6 +3714,9 @@ body.gideon-window .gideon-grip { display: none; }
     gap: 4px; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line);
   }
   .panel-shell .rail .grp { display: none; }
+  /* The row of chips has no groups: every page is a chip, folded or not. */
+  .panel-shell .rail .rail-fold, .panel-shell .rail .rail-fold-pages, .panel-shell .rail .rail-fold.shut > .rail-fold-pages { display: contents; }
+  .panel-shell .rail .rail-fold-name { display: none; }
   .panel-shell .rail a {
     flex: none; white-space: nowrap; padding: 5px 12px; font-size: var(--t-small);
     border: 1px solid var(--line); border-radius: 999px; background: var(--surface);

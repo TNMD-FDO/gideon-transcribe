@@ -4,14 +4,23 @@
 {% block content %}
   <div class="panel-shell">
     <nav class="rail">
-      {% for group, pages in rail %}
-        <div class="grp">{{ group }}</div>
-        {% for one in pages %}
-          <a href="{{ one.url }}"{% if one.here %} class="on"{% endif %}>
-            {{ one.name }}
-            {% if one.waiting %}<span class="cnt">{{ one.waiting }}</span>{% endif %}
-            {% if one.alerts %}<span class="cnt warn" title="{% if one.name == 'Reports' %}Reports not yet seen{% else %}Requests waiting for an Admin{% endif %}">{{ one.alerts }}</span>{% endif %}
-          </a>
+      {% for part in rail %}
+        <div class="grp">{{ part.group }}</div>
+        {% for one in part.pages %}{% include "panel/_rail_link.html" %}{% endfor %}
+        {% comment %}
+          The Settings pages in groups by subject (v1.282.0, the drawing
+          phase-1-panel-menu-groups.html). Each is drawn open; the script
+          below folds the ones the Admin is not in when the whole menu does
+          not fit in the window. A folded group carries the numbers of the
+          pages inside it.
+        {% endcomment %}
+        {% for fold in part.folds %}
+          <div class="rail-fold{% if fold.here %} has-here{% endif %}">
+            <button type="button" class="rail-fold-name" aria-expanded="true">{{ fold.name }}{% if fold.alerts %}<span class="cnt warn" title="Requests waiting for an Admin">{{ fold.alerts }}</span>{% endif %}{% if fold.waiting %}<span class="cnt" title="Changes waiting in the tray">{{ fold.waiting }}</span>{% endif %}</button>
+            <div class="rail-fold-pages">
+              {% for one in fold.pages %}{% include "panel/_rail_link.html" %}{% endfor %}
+            </div>
+          </div>
         {% endfor %}
       {% endfor %}
       <div class="grp">Help</div>
@@ -19,11 +28,47 @@
       <a href="{% url 'help' %}">User guide</a>
       <a href="{% url 'home' %}">Back to the app</a>
     </nav>
-    {% comment %}The menu stays in view while the page scrolls (v1.280.0). On a laptop it is longer than the window and scrolls by itself, so it opens with the current page's link in view.{% endcomment %}
+    {% comment %}
+      The menu stays in view while the page scrolls (v1.280.0). When the
+      whole of it fits in the window every group of settings pages is open;
+      when it does not, as on a laptop, the groups the Admin is not in fold
+      to their names (v1.282.0). Where it is still longer than the window it
+      scrolls by itself, and opens with the current page's link in view.
+      Under 900 pixels it is a row of chips and nothing folds. Without
+      scripts every group stays open.
+    {% endcomment %}
     <script>
       (function () {
-        var menu = document.querySelector(".panel-shell > .rail"), here = menu && menu.querySelector("a.on");
-        if (here && menu.scrollHeight > menu.clientHeight) { menu.scrollTop = Math.max(0, here.offsetTop - menu.clientHeight / 2); }
+        var menu = document.querySelector(".panel-shell > .rail");
+        if (!menu) { return; }
+        var folds = menu.querySelectorAll(".rail-fold");
+        function set(fold, open) {
+          fold.classList.toggle("shut", !open);
+          fold.firstElementChild.setAttribute("aria-expanded", open ? "true" : "false");
+        }
+        function every(open) { Array.prototype.forEach.call(folds, function (fold) { set(fold, open(fold)); }); }
+        // How much of the menu the window shows with the page at its top.
+        function room() { return window.innerHeight - (menu.parentNode.getBoundingClientRect().top + window.scrollY); }
+        function fit() {
+          every(function () { return true; });
+          if (window.innerWidth < 900) { return; }
+          // The menu's length is to the foot of its last link, with its own
+          // padding; its scroll height is never less than the window's.
+          var last = menu.lastElementChild;
+          if (last.offsetTop + last.offsetHeight + 12 > room()) {
+            every(function (fold) { return fold.classList.contains("has-here"); });
+          }
+        }
+        menu.addEventListener("click", function (event) {
+          var name = event.target.closest(".rail-fold-name");
+          if (name) { set(name.parentNode, name.parentNode.classList.contains("shut")); }
+        });
+        window.addEventListener("resize", fit);
+        fit();
+        var here = menu.querySelector("a.on");
+        if (here && window.innerWidth >= 900 && here.offsetTop + here.offsetHeight > room()) {
+          menu.scrollTop = Math.max(0, here.offsetTop - room() / 2);
+        }
       })();
     </script>
 

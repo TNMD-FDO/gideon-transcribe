@@ -17,6 +17,36 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.282.0, 2026-12-15
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Panel's menu in groups. No page is renamed, moved or removed, and no
+setting is added, removed or renamed. Drawn first as
+`docs/spec/mockups/phase-1-panel-menu-groups.html`.
+
+- **The settings pages stand in four groups** under Settings, where they
+  were one list of fifteen in the order they were built: Transcription
+  (Transcription defaults, Speakers, Notices), AI assistant (AI assistant,
+  Vision, Templates), Cases (Case settings, Incidents, Documents) and
+  Office (Features, Limits, Sign-in and directory, Email, Appearance,
+  Audit settings).
+- **When the whole menu fits in the window, every group is open.** That
+  is so on a tall monitor.
+- **When it does not, the groups you are not in fold to their names.**
+  That is so on a laptop. Press a name to open it. On a laptop ten links
+  used to be below the foot of the screen; now it is one to five, the
+  Help links first.
+- **A folded group shows a number** when a change inside it is waiting in
+  the tray or a request is waiting for an Admin.
+- The count of requests or reports waiting for an Admin is drawn in the
+  app's colour for waiting, so it stands apart from a count of changes.
+- The menu no longer jumps to the page you are on when that link was
+  already in view.
+
 ## v1.281.0, 2026-12-15
 
 ```

@@ -276,6 +276,7 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "taken on 2026-12-15 at this release, at 2026-12-15.2" in ours
     assert "at v1.281.0 (one release since the v1.280.0 entry" in ours
     assert "taken on 2026-12-15 at this release, at 2026-12-15.3" in ours
+    assert "at v1.282.0 (one release since the v1.281.0 entry" in ours
     assert "taken on 2026-12-13 at this release, at 2026-12-13.1" in ours
     assert "at v1.268.2 (one release since the v1.268.1 entry" in ours
     assert "at v1.268.1 (one release since the v1.268.0 entry" in ours
