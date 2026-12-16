@@ -383,12 +383,12 @@ Decided by one rule the page's expectation and the task both use:
 ### Pass one: the overviews
 
 - **The input**: the People line with the spellings (chapter 2); one short line per recording (its number, title, type, date, length) and its Overview, cut at a sentence end to a per-recording budget so that every recording fits one Reading (about 100 tokens each at 812 recordings; only under 60 tokens is pass one itself split into two selection Readings and the picks merged by rank); the chat's earlier questions, not their answers; the question.
-- **The answer**, under a schema: the recordings that bear on the question in order of relevance, each with one line of why, at most the setting "most recordings the overviews may point to"; or none, with a note. Written without thinking and with the facts sheet's sampling (ADR 0016), as a selection is data, not prose.
+- **The answer**, under a schema: the recordings that bear on the question in order of relevance, each with one line of why, at most the setting "Case chat: recordings read in full in a bigger case" (until v1.289.0 "most recordings the overviews may point to"); or none, with a note. Written without thinking and with the facts sheet's sampling (ADR 0016), as a selection is data, not prose.
 - **The template** "Case chat: which recordings", on the Templates page with Reset to default, carries chapter 2's sentence about misheard names.
 
 ### Pass two: the recordings pointed to, whole
 
-- The picks in relevance order are taken until their whole transcripts fill the allowed Readings (the setting "Readings after the overviews", default one), then put back in upload order and read exactly as today's Readings are: the same header lines, the notes blocks, the incident blocks, the combining call when there is more than one Reading, the same citation rules and checks.
+- The picks in relevance order are taken until their whole transcripts fill the allowed Readings (the setting "Case chat: Readings in a bigger case", until v1.289.0 "Readings after the overviews", default one), then put back in upload order and read exactly as today's Readings are: the same header lines, the notes blocks, the incident blocks, the combining call when there is more than one Reading, the same citation rules and checks.
 - **The answer's first line** says what was read: "Read the overviews of 812 calls, then 11 calls whole", or "read 20 of the 31 it pointed to; narrow the question for the rest", and "17 recordings have no summary yet and were not read" with the offer. The turn keeps the picks, their reasons, the counts and the recordings read, so the page and the export can say it again.
 - **A whole-case question is two large calls**, about 100,000 tokens in each, three to four minutes expected against the fifteen-minute question limit: lighter than today's worst legal question of twenty Readings, and new load where there was a refusal. One line in the box ledger's log at the Release says the load's shape changed.
 
@@ -423,9 +423,9 @@ The **case chat turn** row gains the route, the counts of overviews read, record
 
 ### Settings
 
-- **Case chat: hours of talk read whole per question** (Limits): the row renamed, same key, 6 to 600 hours, default 120.
-- **Case chat: most recordings the overviews may point to** (Limits): 5 to 60, default 30.
-- **Case chat: Readings after the overviews** (Limits): 1 to 4, default 1.
+- **Case chat: whole case read up to** (Limits; "Case chat: hours of talk read whole per question" until v1.289.0): the row renamed, same key, 6 to 600 hours, default 120.
+- **Case chat: recordings read in full in a bigger case** (Limits; "Case chat: most recordings the overviews may point to" until v1.289.0): 5 to 60, default 30.
+- **Case chat: Readings in a bigger case** (Limits; "Case chat: Readings after the overviews" until v1.289.0): 1 to 4, default 1.
 - **Case chat: which recordings** (Templates): the selection template, version 1, Reset to default.
 
 ### Before it ships
@@ -471,9 +471,9 @@ No wording ships untried, the repository's rule. From `llm-worker` on the office
 |---|---|---|---|---|
 | Summaries tonight starts ticked | AI assistant | On or Off | Off | 5 |
 | Summaries at once overnight | Vision | 1 or 2 | 1 | 5 |
-| Case chat: hours of talk read whole per question | Limits | hours, 6 to 600 (renamed; same key) | 120 | 6 |
-| Case chat: most recordings the overviews may point to | Limits | 5 to 60 | 30 | 6 |
-| Case chat: Readings after the overviews | Limits | 1 to 4 | 1 | 6 |
+| Case chat: whole case read up to (until v1.289.0: hours of talk read whole per question) | Limits | hours, 6 to 600 (renamed; same key) | 120 | 6 |
+| Case chat: recordings read in full in a bigger case (until v1.289.0: most recordings the overviews may point to) | Limits | 5 to 60 | 30 | 6 |
+| Case chat: Readings in a bigger case (until v1.289.0: Readings after the overviews) | Limits | 1 to 4 | 1 | 6 |
 | Case chat: which recordings | Templates | prompt template, Reset to default | shipped wording | 6 |
 
 ## Sources
@@ -485,6 +485,8 @@ No wording ships untried, the repository's rule. From `llm-worker` on the office
 - `docs/adr/0017-every-recording-gets-its-summary-overnight.md`, `docs/adr/0018-over-the-ceiling-the-case-chat-reads-the-overviews-first.md`.
 
 ## Amendments applied
+
+- **2026-12-16, v1.289.0, at the maintainer's word** (Phase 1 chapter 14's amendment of the same day). Chapter 6's three Limits settings carry plainer names on the same keys, ranges and defaults: **Case chat: whole case read up to**, **Case chat: recordings read in full in a bigger case** and **Case chat: Readings in a bigger case**. Where "What changes from earlier phases" tells the Phase 9 renaming, it stands as written. Nothing the two passes do changes.
 
 - **2026-10-27, v1.163.0 (One reading; the drawing `docs/spec/mockups/phase-9-one-reading.html`).** Chapter 6 gains "One reading: how full a case is": the strip on the case page in three states, the pill over the ceiling, the drawer's head and grounding lines with the figure, and what a question read under its answer; each Transcript keeps its share of a Reading (migration 0093). Nothing in the chapter's rule changes.
 

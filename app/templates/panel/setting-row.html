@@ -47,6 +47,7 @@
         <span class="changedmark">&middot; waiting in the tray</span>
       {% endif %}
     </div>
-    <div class="effect">{{ row.when_changed }}</div>
+    {% comment %}Only when a change does more than take hold from the next time (v1.289.0).{% endcomment %}
+    {% if row.when_changed %}<div class="effect">{{ row.when_changed }}</div>{% endif %}
   </div>
 </div>

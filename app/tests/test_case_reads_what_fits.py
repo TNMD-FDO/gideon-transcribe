@@ -95,9 +95,8 @@ def a_turn(a_case, owner, question="Who mentioned the storage unit?", scope=None
 
 def test_the_settings_and_the_template_exist():
     known = settings_store.DEFINITIONS
-    assert known["case_chat_hours"].name == (
-        "Case chat: hours of talk read whole per question"
-    )
+    # Named "hours of talk read whole per question" until v1.289.0; the same key.
+    assert known["case_chat_hours"].name == "Case chat: whole case read up to"
     picks = known["case_chat_picks_most"]
     assert (picks.default, picks.least, picks.most) == (30, 5, 60)
     after = known["case_chat_readings_after"]

@@ -17,6 +17,44 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.289.0, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Limits page says what each setting does, in plain words. Only Admins
+see this page, and no limit changes.
+
+- **The help under each setting is rewritten.** Each of the eleven now says
+  what the setting does for the people using the app and what happens at
+  the limit, with an example where a figure alone does not tell. Files per
+  Batch read "The only size rule for a Batch. Setting it to 1 makes every
+  Batch a single file, so there is no separate bulk-upload switch." and
+  now reads "The most files a person can upload together. Set it to 1 to
+  have people upload one at a time." Longest Clip now adds "At 30, a
+  45-minute stretch has to be saved as two Clips."
+- **No chapter numbers on the page.** "(Phase 9 chapter 6)" stood in the
+  help three times and is gone.
+- **"When changed" only where it tells you something.** Ten of the eleven
+  lines said "The next upload." or the like, and are no longer printed; what
+  two of them said beyond that is now in the help. One stays, under
+  Temporary quota length: "Raises already made keep their dates." "Default"
+  stays under every setting.
+- **Three settings have plainer names.** "Case chat: hours of talk read
+  whole per question" is **Case chat: whole case read up to**; "Case chat:
+  most recordings the overviews may point to" is **Case chat: recordings
+  read in full in a bigger case**; "Case chat: Readings after the
+  overviews" is **Case chat: Readings in a bigger case**. They are the same
+  settings with the same figures, and whatever your office set stays set.
+  The tray and new audit rows print the new names; rows already in the
+  audit log keep the name a setting had when it was changed.
+- **The other settings pages are untouched** and keep every line. They are
+  reworded the same way in later releases, a page or two at a time.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-limits.html`
+  (finding 14 of the Admin Panel review of 2026-12-14).
+
 ## v1.288.0, 2026-12-16
 
 ```

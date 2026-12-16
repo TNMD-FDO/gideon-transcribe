@@ -159,7 +159,7 @@ def test_the_same_name_on_the_other_pages(admin, client, monkeypatch):
     for name in ("Service address", "Graphics card", "Transcription service token"):
         assert f"<dt>{name}</dt>" in page, name
     assert "WhisperX" not in page
-    assert "The transcription service refuses anything over eight hours" in (
+    assert "Eight hours is the most the transcription service takes" in (
         settings_store.definition("longest_recording_minutes").what_it_does
     )
     assert any(

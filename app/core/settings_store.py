@@ -211,7 +211,10 @@ class Definition:
     kind: str
     default: object
     what_it_does: str
-    when_changed: str
+    # What a change does beyond "from the next time". Empty when that is all
+    # there is to say, and the page then prints no "When changed" line
+    # (v1.289.0, the Limits page first; the other pages as each is reworded).
+    when_changed: str = ""
     least: int | None = None
     most: int | None = None
     unit: str = ""
@@ -555,8 +558,9 @@ def _rows() -> list[Definition]:
             most=480,
             unit="minutes",
             needs="live_recording",
-            what_it_does="The Record page stops a recording at this length.",
-            when_changed="The next recording.",
+            what_it_does=(
+                "A recording made on the Record page stops by itself at this length."
+            ),
         ),
         Definition(
             key="sharing",
@@ -1240,11 +1244,10 @@ def _rows() -> list[Definition]:
             most=100,
             unit="GB",
             what_it_does=(
-                "The biggest single upload accepted; larger is refused. A "
-                "six-hour body-worn camera export is about 13 GB, so an "
-                "office with those raises it."
+                "The biggest file a person can upload. A six-hour body-worn "
+                "camera export is about 13 GB, so raise this if your office "
+                "gets those."
             ),
-            when_changed="The next upload.",
         ),
         Definition(
             key="longest_recording_minutes",
@@ -1256,11 +1259,10 @@ def _rows() -> list[Definition]:
             most=8 * 60,
             unit="minutes",
             what_it_does=(
-                "Longer Recordings are refused when the file is inspected. "
-                "The transcription service refuses anything over eight hours "
-                "whatever this says."
+                "The longest Recording the app takes, by playing time; a "
+                "longer one is refused after it uploads. Eight hours is the "
+                "most the transcription service takes."
             ),
-            when_changed="The next upload.",
         ),
         Definition(
             key="longest_clip_minutes",
@@ -1271,56 +1273,54 @@ def _rows() -> list[Definition]:
             least=1,
             most=8 * 60,
             unit="minutes",
-            what_it_does="How long a Clip a person may save.",
-            when_changed="The next Clip saved.",
+            what_it_does=(
+                "The longest Clip a person can save. At 30, a 45-minute "
+                "stretch has to be saved as two Clips."
+            ),
         ),
         Definition(
             key="case_chat_hours",
             page=LIMITS,
-            name="Case chat: hours of talk read whole per question",
+            name="Case chat: whole case read up to",
             kind=NUMBER,
             default=120,
             least=6,
             most=600,
             unit="hours",
             what_it_does=(
-                "The most talk one Case Chat question reads whole, as the summed "
-                "length of the recordings it would read. Over it (Phase 9 "
-                "chapter 6) the question reads every recording's overview first "
-                "and then the recordings they point to, whole; it refuses only "
-                "when no recording has a summary."
+                "Up to this many hours of talk in a case, a Case Chat question "
+                "reads every Transcript in full. In a bigger case it reads each "
+                "recording's Summary first, then in full only the recordings "
+                "those point to, so a bigger case needs Summaries."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="case_chat_picks_most",
             page=LIMITS,
-            name="Case chat: most recordings the overviews may point to",
+            name="Case chat: recordings read in full in a bigger case",
             kind=NUMBER,
             default=30,
             least=5,
             most=60,
             what_it_does=(
-                "Over the ceiling above, the most recordings the overview pass "
-                "may name as bearing on a question (Phase 9 chapter 6). Generous "
-                "by default, since nothing it leaves out is read."
+                "In a bigger case, the most recordings one question reads in "
+                "full. What is left out is not read for that question, so keep "
+                "it generous."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="case_chat_readings_after",
             page=LIMITS,
-            name="Case chat: Readings after the overviews",
+            name="Case chat: Readings in a bigger case",
             kind=NUMBER,
             default=1,
             least=1,
             most=4,
             what_it_does=(
-                "How many Readings the recordings pointed to may fill, read "
-                "whole, after the overviews (Phase 9 chapter 6); past it the "
-                "answer says how many of those pointed to it read."
+                "How much of those recordings one question reads; one Reading "
+                "is about six hours of talk. When they do not all fit, the "
+                "answer says how many it read."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="files_per_batch",
@@ -1332,11 +1332,9 @@ def _rows() -> list[Definition]:
             most=200,
             unit="files",
             what_it_does=(
-                "The only size rule for a Batch. Setting it to 1 makes every "
-                "Batch a single file, so there is no separate bulk-upload "
-                "switch."
+                "The most files a person can upload together. Set it to 1 to "
+                "have people upload one at a time."
             ),
-            when_changed="The next Batch.",
         ),
         Definition(
             key="default_quota_gb",
@@ -1348,10 +1346,11 @@ def _rows() -> list[Definition]:
             most=5000,
             unit="GB",
             what_it_does=(
-                "Everything on disk for a person's recordings counts towards "
-                "it. A per-person override on the Users page wins."
+                "The space each person's recordings may take; an upload that "
+                "would go over it is refused. One person's own figure, on the "
+                "Users page, wins. Lowering this removes nothing already "
+                "stored."
             ),
-            when_changed="The next upload. Nothing already stored is touched.",
         ),
         Definition(
             key="temporary_quota_days",
@@ -1363,13 +1362,13 @@ def _rows() -> list[Definition]:
             most=365,
             unit="days",
             what_it_does=(
-                "How long a quota raised for a while runs, as the Users page's "
-                "form offers it; the Admin may type another figure per raise. "
-                "When the days run out the person's space comes back down only "
-                "as far as what they have stored, and reaches the usual quota "
-                "as cases go under the Retention policy or they delete."
+                "How many days a temporary raise of one person's space lasts, "
+                "unless you type another figure when you raise it. When it "
+                "ends nothing of theirs is removed: their space shrinks to "
+                "what they have stored, then to the usual quota as they delete "
+                "or cases are removed under the Retention policy."
             ),
-            when_changed="The next raise. Raises already made keep their dates.",
+            when_changed="Raises already made keep their dates.",
         ),
         Definition(
             key="minimum_free_disk_gb",
@@ -1381,12 +1380,9 @@ def _rows() -> list[Definition]:
             most=10000,
             unit="GB",
             what_it_does=(
-                "Uploads are refused below it. Nothing already stored is "
-                "discarded to make room."
-            ),
-            when_changed=(
-                "At once. The Status page turns amber under twice this figure "
-                "and red under it."
+                "With less free disk space than this, every upload is refused. "
+                "Nothing already stored is removed to make room. The Status "
+                "page warns in amber under twice this figure, in red under it."
             ),
         ),
         # Transcription defaults -----------------------------------------------
