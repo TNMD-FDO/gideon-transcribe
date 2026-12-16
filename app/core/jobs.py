@@ -404,6 +404,13 @@ class Segment(models.Model):
     # one is kept), "unclear" (the line's piece is Unclear audio) and
     # "piece" (which piece of audio the line came from).
     doubt = models.JSONField(null=True, blank=True)
+    # A Checked line (Phase 5 chapter 3, "Naming line by line", v1.284.0): a
+    # person has said, for this line itself, whose it is: a yes to it line by
+    # line, the line pressed to begin, a line given singly or among lines
+    # ticked. False for a line that took its name with its whole Speaker, and
+    # cleared when the line changes hands in any way that is not a person's
+    # answer for it. A count for people; nothing waits on it.
+    checked = models.BooleanField(default=False)
 
     # A person's own line under this one (Phase 8 chapter 2): the words, who
     # last wrote them, when they last changed. Never the assistant's, never

@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-15.3" in ledger
+    assert "**Rules version:** 2026-12-15.4" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -277,6 +277,9 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.281.0 (one release since the v1.280.0 entry" in ours
     assert "taken on 2026-12-15 at this release, at 2026-12-15.3" in ours
     assert "at v1.282.0 (one release since the v1.281.0 entry" in ours
+    assert "at v1.284.0 (one release since the v1.283.0 entry" in ours
+    assert "taken on 2026-12-15 at this release, at 2026-12-15.4" in ours
+    assert "at automation-audit ticket 09's land (GIDEON's development" in ledger
     assert "at v1.283.0 (one release since the v1.282.0 entry" in ours
     assert "at v0.4.48 (six landed tickets since v0.4.47" in ledger
     assert "taken on 2026-12-13 at this release, at 2026-12-13.1" in ours

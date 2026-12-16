@@ -245,7 +245,7 @@ def test_the_pages_open_the_one_list_and_the_tab_opens_the_transcript(
 
 def test_the_scripts_and_the_specification_carry_the_one_list():
     page = (HERE / "static" / "viewer.js").read_text(encoding="utf-8")
-    assert "function whoIs(name, index, chip)" in page
+    assert "function whoIs(name, index, chip, unpressed)" in page
     assert 'asked.get("name") === "next"' in page and "function nameNext" in page
     # The three ways in: the chip, the name on a line, the line's button.
     assert "whoIs(chip.dataset.name, null, chip)" in page
@@ -259,7 +259,6 @@ def test_the_scripts_and_the_specification_carry_the_one_list():
     for words in (
         "In this case, best voice match first",
         "In this case, no voice to compare yet",
-        "This line is not ",
         "Correct multiple lines",
         "Back to the whole speaker",
         "sounds very like",
@@ -269,6 +268,10 @@ def test_the_scripts_and_the_specification_carry_the_one_list():
         "Hear this speaker",
     ):
         assert words in picker, words
+    # The whole speaker's list has no foot since v1.284.0 (Phase 5 chapter 3,
+    # "Naming line by line"): a name no longer goes on every line.
+    assert "This line is not " not in picker
+    assert "Names every line of this speaker on this recording, and" not in picker
     css = (HERE / "static" / "app.css").read_text(encoding="utf-8")
     assert ".picker .alike.very" in css and "#speakers-undo-line.fresh" in css
     # In front of the page (v1.260.1): the list is not put into the

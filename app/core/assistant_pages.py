@@ -885,7 +885,10 @@ def accept_corrections(request: HttpRequest, recording_id) -> JsonResponse:
             state=SpeakerCorrection.PENDING, voice=SpeakerCorrection.VOICE_AGREES
         ).select_related("segment")
     ):
-        changed += speaker_check.accept(one, by=request.user, request=request)
+        # Many by one press: none of them is a Checked line (v1.284.0).
+        changed += speaker_check.accept(
+            one, by=request.user, request=request, alone=False
+        )
     return JsonResponse(
         {"ok": True, "changed": changed, "undo": last_change_line(transcript)}
     )
@@ -931,7 +934,9 @@ def decide_corrections(
     changed = 0
     for one in rows:
         if verdict == "accept":
-            changed += speaker_check.accept(one, by=request.user, request=request)
+            changed += speaker_check.accept(
+                one, by=request.user, request=request, alone=len(rows) == 1
+            )
         else:
             speaker_check.dismiss(one, by=request.user, request=request)
     return JsonResponse(

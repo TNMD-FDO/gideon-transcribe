@@ -846,9 +846,12 @@ def _store_under_the_lock(transcript, kept: dict) -> None:
             "segment_id", flat=True
         )
     )
+    # Nor is a Checked line (v1.284.0; Phase 5 chapter 3): a person has
+    # said whose that line is.
+    checked = set(transcript.segments.filter(checked=True).values_list("pk", flat=True))
     for one in kept.values():
         # A line somebody already dismissed a move for is not offered again.
-        if one["segment_id"] in dismissed:
+        if one["segment_id"] in dismissed or one["segment_id"] in checked:
             continue
         SpeakerCorrection.objects.create(
             transcript=transcript,
@@ -921,13 +924,75 @@ def dismiss_handover(handover, *, by, request=None) -> None:
 
 def score(transcript) -> dict:
     """The office's own measure: of the corrections a person has decided on
-    this Transcript, how many were accepted and how many dismissed."""
+    this Transcript, how many were accepted and how many dismissed; and,
+    counted apart since v1.284.0, how many were closed as answered by a
+    person naming line by line, which is no verdict on the check."""
     out = {"accepted": 0, "dismissed": 0}
     for state in transcript.corrections.exclude(
         state=SpeakerCorrection.PENDING
     ).values_list("state", flat=True):
         out[state] = out.get(state, 0) + 1
     return out
+
+
+def answer(transcript, segment_ids, speaker: str, *, by=None) -> dict:
+    """Naming line by line (v1.284.0; Phase 5 chapter 3): a person answered
+    yes or no for these lines of `speaker`, so the check's pending proposal
+    on each is closed as answered by a person, neither accepted nor
+    dismissed. A mixed line's split at the word is left: neither answer can
+    give half a line. A Hand-over on the label is closed the same way once
+    every line of the label from its time on has been answered: the yes and
+    no was the split. Returns what it closed, by id, for Undo to put back."""
+    from core.assistant import Handover
+
+    answered = {int(pk) for pk in segment_ids}
+    if not answered:
+        return {}
+    stamp = timezone.now()
+    out: dict = {}
+    closed = []
+    for one in transcript.corrections.filter(
+        state=SpeakerCorrection.PENDING, segment_id__in=answered, split_at__isnull=True
+    ):
+        one.state = SpeakerCorrection.ANSWERED
+        one.decided_by = by
+        one.decided_at = stamp
+        one.save(update_fields=["state", "decided_by", "decided_at"])
+        closed.append(str(one.pk))
+    if closed:
+        out["answered"] = closed
+    handed = []
+    for one in transcript.handovers.filter(state=Handover.PENDING, speaker=speaker):
+        after = set(
+            transcript.segments.filter(
+                speaker=speaker, start__gte=one.at, same_as_other_side=False
+            ).values_list("pk", flat=True)
+        )
+        if after and after <= answered:
+            one.state = Handover.ANSWERED
+            one.decided_by = by
+            one.decided_at = stamp
+            one.save(update_fields=["state", "decided_by", "decided_at"])
+            handed.append(one.pk)
+    if handed:
+        out["answered_handovers"] = handed
+    return out
+
+
+def unanswer(transcript, entry: dict) -> int:
+    """Undo of a naming line by line brings back what it closed."""
+    from core.assistant import Handover
+
+    count = 0
+    for pk in entry.get("answered") or []:
+        count += transcript.corrections.filter(
+            pk=pk, state=SpeakerCorrection.ANSWERED
+        ).update(state=SpeakerCorrection.PENDING, decided_by=None, decided_at=None)
+    for pk in entry.get("answered_handovers") or []:
+        count += transcript.handovers.filter(pk=pk, state=Handover.ANSWERED).update(
+            state=Handover.PENDING, decided_by=None, decided_at=None
+        )
+    return count
 
 
 def follow(transcript, was: str, now: str, by=None) -> dict:
@@ -1393,17 +1458,21 @@ def pending_count(transcript) -> int:
 # Deciding ---------------------------------------------------------------------------
 
 
-def accept(correction: SpeakerCorrection, *, by, request=None) -> int:
+def accept(correction: SpeakerCorrection, *, by, request=None, alone=True) -> int:
     """One correction applied: the line moves as it would by hand. A line
     whose Speaker changed since the check is left where it is and the
-    correction dismissed, never applied on a stale label."""
+    correction dismissed, never applied on a stale label. `alone` (v1.284.0):
+    the person accepted this one line by itself, so the line is a Checked
+    line; one of many accepted by a single press is not."""
     from core import viewer
 
     with transaction.atomic():
-        return _accept_under_the_lock(correction, by=by, request=request, viewer=viewer)
+        return _accept_under_the_lock(
+            correction, by=by, request=request, viewer=viewer, alone=alone
+        )
 
 
-def _accept_under_the_lock(correction, *, by, request, viewer) -> int:
+def _accept_under_the_lock(correction, *, by, request, viewer, alone=True) -> int:
     from core.jobs import Transcript
 
     Transcript.objects.select_for_update().get(pk=correction.transcript_id)
@@ -1435,6 +1504,7 @@ def _accept_under_the_lock(correction, *, by, request, viewer) -> int:
             request=request,
             event="Speaker correction accepted",
             how="check",
+            checked=alone,
         )
     correction.state = SpeakerCorrection.ACCEPTED
     correction.decided_by = by

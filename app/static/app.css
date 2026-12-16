@@ -2965,6 +2965,35 @@ body.picking #transcript li.seg.can-tick:hover::before { border-color: var(--acc
 body.picking #transcript li.seg.can-tick.in-run::before { border-color: var(--accent); background: var(--accent); }
 body.picking #transcript li.seg.can-tick.in-run::after { content: ""; position: absolute; left: 13px; top: 11px; width: 5px; height: 9px; box-sizing: border-box; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .picker.floats.pick { width: 430px; }
+/* Naming line by line (v1.284.0; Phase 5 chapter 3): a quiet notice at the
+   moment a person acts, and the box that plays a speaker's lines one by one.
+   The line's words keep one height, so the two answers stay in one place. */
+.gentle { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0 6px; color: var(--muted); font-size: var(--t-label); line-height: 1.45; }
+.gentle .i { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+.cast .gentle { margin: 6px 0 0; }
+.cast.folded .gentle { display: none; }
+#speakers-undo-line .gentle-words { display: block; margin: 2px 0; }
+#speakers-undo-line .gentle-words a { color: var(--accent); }
+.picker.floats.hear, .picker.floats.next { width: 450px; }
+.picker .hear-now { margin: 6px 0; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius); }
+.picker .hear-now .top { display: flex; gap: 8px; align-items: center; }
+.picker .hear-now .top .grow { flex: 1; min-width: 0; color: var(--muted); font-size: var(--t-label); }
+.picker .hear-now .top button { font-size: var(--t-label); min-height: 22px; padding: 0 6px; display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.picker .hear-now .said { margin: 6px 0 0; font-size: var(--t-body); line-height: 1.45; height: 4.35em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.picker .playbar { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.picker .playbar b { display: block; width: 0; height: 100%; background: var(--accent); }
+@keyframes hear-play { to { width: 100%; } }
+.picker .hear-answers { display: flex; gap: 8px; margin: 8px 0 6px; }
+.picker .hear-answers button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 8px; display: inline-flex; gap: 8px; align-items: center; justify-content: center; font-weight: 600; }
+.picker .hear-answers button .nm, .picker .pick-acts button .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker .pick-acts button { min-width: 0; max-width: 100%; }
+.picker .hear-progress { display: flex; gap: 10px; justify-content: space-between; min-height: 1.45em; color: var(--muted); font-size: var(--t-label); margin-bottom: 8px; }
+.picker .hear-progress a, .picker .hear-foot a { color: var(--accent); }
+.picker .hear-foot { padding-top: 6px; border-top: 1px dashed var(--line); font-size: var(--t-label); gap: 6px 16px; }
+.picker .hear-done { margin: 6px 0 8px; }
+body.picking #transcript li.seg.now-playing { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--radius); background: var(--surface-2); }
+body.picking #transcript li.seg.said-no .txt, body.picking #transcript li.seg.said-no .who { opacity: 0.55; }
+body.picking #transcript li.seg.can-tick.said-no::after { content: ""; position: absolute; left: 12px; top: 16px; width: 8px; height: 2px; background: var(--muted); }
 .picker .steps { display: flex; gap: 8px; align-items: center; margin: 2px 0 8px; font-size: var(--t-label); color: var(--muted); }
 .picker .steps .step { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .picker .steps .num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); font-weight: 600; font-size: var(--t-label); }

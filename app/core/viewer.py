@@ -123,6 +123,10 @@ def picker(request: HttpRequest, recording_id) -> JsonResponse:
     return JsonResponse(offer)
 
 
+# The most lines one naming line by line may carry (v1.284.0): a long
+# recording's Speaker can still be given whole by "The rest are all".
+BY_LINE_AT_ONCE = 20000
+
 # The most lines one Correct multiple lines may carry (v1.283.0).
 LINES_AT_ONCE = 2000
 
@@ -1247,7 +1251,6 @@ def speakers(request: HttpRequest, recording_id) -> JsonResponse:
 
 
 def _speakers_under_the_lock(request, recording, transcript, was, now, role, join=""):
-    from core import people
     from core.jobs import Transcript
 
     Transcript.objects.select_for_update().get(pk=transcript.pk)
@@ -1263,6 +1266,28 @@ def _speakers_under_the_lock(request, recording, transcript, was, now, role, joi
             },
             status=409,
         )
+    return JsonResponse(_rename(request, recording, transcript, was, now, role))
+
+
+def _rename(
+    request,
+    recording,
+    transcript,
+    was,
+    now,
+    role,
+    *,
+    event="",
+    details=None,
+    entry=None,
+) -> dict:
+    """Every line of `was` takes the name `now`: a rename, or a join where
+    `now` is already a Speaker here. Under the transcript's row lock, which
+    the caller holds. `event`, `details` and `entry` (v1.284.0) let Naming
+    line by line write its own audit row and add to the Undo entry."""
+    from core import people
+
+    merging = transcript.segments.filter(speaker=now).exists()
     moved = list(transcript.segments.filter(speaker=was).values_list("pk", flat=True))
     changed = transcript.segments.filter(pk__in=moved).update(speaker=now)
     # The Speaker check's corrections follow the change (v1.129.0): a merge
@@ -1282,6 +1307,7 @@ def _speakers_under_the_lock(request, recording, transcript, was, now, role, joi
             "merged": merging,
             "corrections": followed,
             "at": timezone.now().isoformat(),
+            **(entry or {}),
         }
     )
     transcript.speaker_changes = changes[-20:]
@@ -1318,7 +1344,7 @@ def _speakers_under_the_lock(request, recording, transcript, was, now, role, joi
 
     audit.write(
         audit.Category.EDITS,
-        "Speakers merged" if merging else "Speaker renamed",
+        event or ("Speakers merged" if merging else "Speaker renamed"),
         actor=request.user,
         request=request,
         affected_user=(
@@ -1330,15 +1356,14 @@ def _speakers_under_the_lock(request, recording, transcript, was, now, role, joi
         segments_changed=changed,
         corrections_settled=len(followed.get("accepted", []))
         + len(followed.get("moot", [])),
+        **(details or {}),
     )
-    return JsonResponse(
-        {
-            "changed": changed,
-            "merged": merging,
-            "settled": len(followed.get("accepted", [])),
-            "undo": last_change_line(transcript),
-        }
-    )
+    return {
+        "changed": changed,
+        "merged": merging,
+        "settled": len(followed.get("accepted", [])),
+        "undo": last_change_line(transcript),
+    }
 
 
 @login_required
@@ -1395,6 +1420,8 @@ def speakers_swap(request: HttpRequest, recording_id) -> JsonResponse:
             "start": start,
             "end": end,
             "at": timezone.now().isoformat(),
+            # The lines changed hands by no answer for each (v1.284.0).
+            **_mark_checked(transcript, cleared=were_a + were_b),
         }
     )
     transcript.speaker_changes = changes[-20:]
@@ -1492,6 +1519,8 @@ def split_speaker(
                 "split": True,
                 "at_seconds": at,
                 "at": timezone.now().isoformat(),
+                # The lines changed hands by no answer for each (v1.284.0).
+                **_mark_checked(transcript, cleared=moved),
             }
         )
         transcript.speaker_changes = changes[-20:]
@@ -1543,6 +1572,12 @@ def last_change_line(transcript) -> str:
         return (
             f"swapping {last['a']} and {last['b']} between "
             f"{_clock(last.get('start', 0))} and {_clock(last.get('end', 0))}"
+        )
+    if last.get("by_line"):
+        # Naming line by line (v1.284.0).
+        return (
+            f"giving {_count(len(last.get('segments') or []), 'line', 'lines')} "
+            f"of {last['by_line'].get('from', '')} to {last['to']}, line by line"
         )
     if last.get("lines"):
         return (
@@ -1616,7 +1651,22 @@ def last_change_told(transcript) -> dict:
                 f" {now} is a new speaker with no name yet: press the name "
                 "on a line to say who it is."
             )
-        return {"words": words, "tab_url": tab_url}
+        if last.get("by_line") and recording.case_id:
+            # Naming line by line (v1.284.0): in how many of the case's
+            # recordings the person is now heard, as after any naming.
+            person = people.find(recording.case, now)
+            if person is not None:
+                heard = (
+                    person.segments()
+                    .values("transcript__recording_id")
+                    .distinct()
+                    .count()
+                )
+                words += (
+                    f" {now} is heard on {_count(heard, 'recording', 'recordings')} "
+                    "in this case."
+                )
+        return {"words": words, "tab_url": tab_url, **_unheard_told(last, now)}
     if not was or not now:
         return {}
     if last.get("line"):
@@ -1662,7 +1712,54 @@ def last_change_told(transcript) -> dict:
         if left
         else " Every speaker here has a name."
     )
-    return {"words": words, "tab_url": tab_url}
+    return {"words": words, "tab_url": tab_url, **_unheard_told(last, now)}
+
+
+def _unheard_told(last: dict, now: str) -> dict:
+    """The notice after lines were taken unheard (v1.284.0; Phase 5 chapter
+    3, "The notices"): how many, and whose they now are, for the page to say
+    beside the way to put a wrong one right."""
+    unheard = int((last.get("by_line") or {}).get("unheard") or 0)
+    return {"unheard": unheard, "unheard_name": now} if unheard else {}
+
+
+# Checked lines (v1.284.0; Phase 5 chapter 3, "Naming line by line") -----------------
+
+
+def _mark_checked(transcript, checked=(), cleared=()) -> dict:
+    """The mark set on the lines a person answered for, and taken from the
+    lines that changed hands with no answer for each. Returns only what this
+    call changed, for the change's Undo entry to put back."""
+    yes = {int(pk) for pk in checked}
+    no = {int(pk) for pk in cleared} - yes
+    out: dict = {}
+    if yes:
+        newly = list(
+            transcript.segments.filter(pk__in=yes, checked=False).values_list(
+                "pk", flat=True
+            )
+        )
+        if newly:
+            transcript.segments.filter(pk__in=newly).update(checked=True)
+            out["checked_set"] = newly
+    if no:
+        gone = list(
+            transcript.segments.filter(pk__in=no, checked=True).values_list(
+                "pk", flat=True
+            )
+        )
+        if gone:
+            transcript.segments.filter(pk__in=gone).update(checked=False)
+            out["checked_cleared"] = gone
+    return out
+
+
+def _unmark_checked(transcript, entry: dict) -> None:
+    """Undo puts the marks back as they were before the change."""
+    if entry.get("checked_set"):
+        transcript.segments.filter(pk__in=entry["checked_set"]).update(checked=False)
+    if entry.get("checked_cleared"):
+        transcript.segments.filter(pk__in=entry["checked_cleared"]).update(checked=True)
 
 
 @login_required
@@ -1720,12 +1817,15 @@ def move_line(
     request=None,
     event: str = "Speaker changed on a line",
     role: str = "",
+    checked: bool = True,
     **details,
 ) -> int:
     """One line given to a Speaker: the change, remembered for Undo, the
     Person joined inside a Case, and the audit row. The number keys and an
     accepted Speaker correction (Phase 5 chapter 3) both come through here,
-    so a correction is a change like any other."""
+    so a correction is a change like any other. `checked` (v1.284.0): the
+    person answered for this line itself, so it is a Checked line; False for
+    one of many accepted by a single press, which loses the mark instead."""
     recording = transcript.recording
     was = segment.speaker
     if was == now:
@@ -1744,6 +1844,11 @@ def move_line(
             "merged": False,
             "line": True,
             "at": timezone.now().isoformat(),
+            **_mark_checked(
+                transcript,
+                checked=[segment.pk] if checked else [],
+                cleared=[] if checked else [segment.pk],
+            ),
         }
     )
     transcript.speaker_changes = changes[-20:]
@@ -1784,14 +1889,31 @@ def move_line(
 
 
 def move_lines(
-    transcript, segment_ids, now: str, *, by, request=None, fresh=False, role: str = ""
+    transcript,
+    segment_ids,
+    now: str,
+    *,
+    by,
+    request=None,
+    fresh=False,
+    role: str = "",
+    checked=None,
+    event: str = "Speaker changed on several lines",
+    details=None,
+    entry=None,
 ) -> dict:
     """Correct multiple lines (Phase 5 chapter 3, v1.283.0): the lines named
     go to one Speaker, whoever each is under now. `fresh` makes that Speaker
     the next free label, to be named afterwards. Lines already the Speaker's
     stay as they are. One change, remembered for Undo with the name each
     line had; one audit row, counts only. Returns {"changed", "to"}, or
-    {"missing": True} when a line named is no longer on the Transcript."""
+    {"missing": True} when a line named is no longer on the Transcript.
+
+    Since v1.284.0 the lines a person ticked are Checked lines. Naming line
+    by line comes through here too: `checked` names the lines the person
+    answered yes to (the rest were taken unheard and lose the mark), and
+    `event`, `details` and `entry` give it its own audit row and add to the
+    Undo entry."""
     from core import people, speaker_check, voice_relearn
     from core.jobs import Transcript
 
@@ -1830,6 +1952,12 @@ def move_lines(
                 ],
                 "merged": False,
                 "at": timezone.now().isoformat(),
+                **_mark_checked(
+                    transcript,
+                    checked=wanted if checked is None else checked,
+                    cleared=moved,
+                ),
+                **(entry or {}),
             }
         )
         transcript.speaker_changes = changes[-20:]
@@ -1839,7 +1967,7 @@ def move_lines(
         )
     audit.write(
         audit.Category.EDITS,
-        "Speaker changed on several lines",
+        event,
         actor=by,
         request=request,
         affected_user=(
@@ -1849,8 +1977,11 @@ def move_lines(
         object_id=recording.pk,
         object_label=recording.original_filename,
         segments_changed=len(moved),
-        speakers_left=len(moves),
-        new_speaker=bool(fresh),
+        **(
+            details
+            if details is not None
+            else {"speakers_left": len(moves), "new_speaker": bool(fresh)}
+        ),
     )
     # A hand move closes the proposals it made moot and re-scores the rest.
     speaker_check.rescore(transcript)
@@ -1910,6 +2041,165 @@ def lines_speaker(request: HttpRequest, recording_id) -> JsonResponse:
             {
                 "error": "One of those lines is not on this transcript any "
                 "more. Load the page again."
+            },
+            status=409,
+        )
+    return JsonResponse({**done, "undo": last_change_line(transcript)})
+
+
+def name_by_line(
+    request, recording, transcript, was, now, *, yes, no=(), unheard=(), role=""
+) -> dict:
+    """Naming line by line (Phase 5 chapter 3, v1.284.0): a person said who
+    the Speaker `was` is, then answered yes or no to its lines. The lines
+    answered yes take the name `now`, with the lines taken unheard by "The
+    rest are all"; the lines answered no, and any not reached, keep the label
+    they had. Where every line is given it is the rename, or the join when
+    `now` is already a Speaker here; otherwise the lines move as Correct
+    multiple lines moves them. The lines answered yes are Checked lines, and
+    the Speaker check's proposal on a line answered either way is closed as
+    answered by a person. One change, one Undo, one audit row with counts
+    only. Returns {"changed", "to"}, or {"missing": True} when the lines are
+    no longer all under that Speaker."""
+    from core import speaker_check
+    from core.jobs import Transcript
+
+    yes = {int(one) for one in yes}
+    no = {int(one) for one in no}
+    unheard = {int(one) for one in unheard}
+    with transaction.atomic():
+        Transcript.objects.select_for_update().get(pk=transcript.pk)
+        transcript.refresh_from_db()
+        mine = set(
+            transcript.segments.filter(
+                speaker=was, same_as_other_side=False
+            ).values_list("pk", flat=True)
+        )
+        named = yes | no | unheard
+        if not mine or named - mine or len(named) != len(yes) + len(no) + len(unheard):
+            return {"missing": True}
+        given = yes | unheard
+        if not given:
+            return {"changed": 0, "to": now}
+        left = len(mine - given)
+        joined = transcript.segments.filter(speaker=now).exists()
+        # Before anything moves, so a proposal the answers settle is closed
+        # as answered and not as one the move made moot.
+        closed = speaker_check.answer(transcript, yes | no, was, by=request.user)
+        details = {
+            "lines_given": len(given),
+            "lines_left": left,
+            "lines_unheard": len(unheard),
+            "joined": joined,
+            "proposals_closed": len(closed.get("answered", []))
+            + len(closed.get("answered_handovers", [])),
+        }
+        entry = {
+            "by_line": {
+                "from": was,
+                "yes": len(yes),
+                "no": len(no),
+                "unheard": len(unheard),
+                "left": left,
+            },
+            **closed,
+        }
+        if not left:
+            # Every line is theirs: the rename, or the join. A line that took
+            # the name unheard keeps whatever mark it had.
+            done = _rename(
+                request,
+                recording,
+                transcript,
+                was,
+                now,
+                role,
+                event="Speaker named line by line",
+                details=details,
+                entry={**entry, **_mark_checked(transcript, checked=yes)},
+            )
+        else:
+            done = move_lines(
+                transcript,
+                sorted(given),
+                now,
+                by=request.user,
+                request=request,
+                role=role,
+                checked=yes,
+                event="Speaker named line by line",
+                details=details,
+                entry=entry,
+            )
+            if done.get("missing"):
+                return done
+    return {"changed": done.get("changed", 0), "to": now, "left": left}
+
+
+@login_required
+@require_POST
+def speaker_by_line(request: HttpRequest, recording_id) -> JsonResponse:
+    """Naming line by line (v1.284.0): the one button at the end of the yes
+    and no. The row holds counts and never a name."""
+    recording = Recording.objects.filter(pk=recording_id).first()
+    if recording is None or not cases.standing(recording, request.user):
+        return JsonResponse({"error": "no such recording"}, status=404)
+    cases.used(recording, by=request.user)
+    transcript = getattr(recording, "transcript", None)
+    if transcript is None:
+        return JsonResponse({"error": "there is no transcript yet"}, status=404)
+    if being_replaced(recording):
+        return JsonResponse(
+            {
+                "error": "This transcript is being replaced, so its speakers "
+                "cannot be changed until the new one lands."
+            },
+            status=409,
+        )
+    try:
+        wanted = json.loads(request.body or b"{}")
+        yes = [int(one) for one in (wanted.get("yes") or [])]
+        no = [int(one) for one in (wanted.get("no") or [])]
+        unheard = [int(one) for one in (wanted.get("unheard") or [])]
+    except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
+        return JsonResponse({"error": "that could not be read"}, status=400)
+    was = str(wanted.get("from") or "").strip()
+    now = " ".join(str(wanted.get("to") or "").split())[:60]
+    if not was or not now or was == now:
+        return JsonResponse({"error": "both names are needed"}, status=400)
+    if not yes and not unheard:
+        return JsonResponse({"error": "say yes to a line first"}, status=400)
+    if len(yes) + len(no) + len(unheard) > BY_LINE_AT_ONCE:
+        return JsonResponse({"error": "that is too many lines at once"}, status=400)
+    from core import call_system, people
+
+    if call_system.is_system(was) or call_system.is_system(now):
+        return JsonResponse(
+            {
+                "error": "The call system is the phone system's recorded voice, "
+                "not a person: it cannot be named, and lines are not given to it."
+            },
+            status=409,
+        )
+    role = (wanted.get("role") or "").strip()
+    if role not in people.roles():
+        role = ""
+    done = name_by_line(
+        request,
+        recording,
+        transcript,
+        was,
+        now,
+        yes=yes,
+        no=no,
+        unheard=unheard,
+        role=role,
+    )
+    if done.get("missing"):
+        return JsonResponse(
+            {
+                "error": "Those lines are not all under that speaker any more. "
+                "Load the page again."
             },
             status=409,
         )
@@ -2010,6 +2300,13 @@ def speakers_undo(request: HttpRequest, recording_id) -> JsonResponse:
                 last.get("to", ""),
                 last.get("corrections"),
             )
+    # Checked lines and what a naming line by line closed (v1.284.0): the
+    # marks go back as they were, and the check's proposals wait again.
+    _unmark_checked(transcript, last)
+    if last.get("answered") or last.get("answered_handovers"):
+        from core import speaker_check
+
+        speaker_check.unanswer(transcript, last)
     transcript.speaker_changes = changes
     transcript.save(update_fields=["speaker_changes"])
     from core import voice_relearn

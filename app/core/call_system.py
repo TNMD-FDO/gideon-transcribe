@@ -211,7 +211,7 @@ def mark(transcript) -> int:
     opening = fill_opening(rows, system)
     marked += opening
     if marked:
-        transcript.segments.filter(pk__in=marked).update(speaker=NAME)
+        transcript.segments.filter(pk__in=marked).update(speaker=NAME, checked=False)
     provenance = dict(transcript.provenance or {})
     provenance["call_system"] = {
         "lines": len(marked),

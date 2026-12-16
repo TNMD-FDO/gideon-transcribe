@@ -414,7 +414,9 @@ def give_again(transcript, segment_id: int, *, by, request=None) -> None:
     if sid not in back:
         raise ValueError("That line was not given back.")
     was = back.pop(sid)
-    transcript.segments.filter(pk=segment_id).update(speaker=call_system.NAME)
+    transcript.segments.filter(pk=segment_id).update(
+        speaker=call_system.NAME, checked=False
+    )
     by_voice = dict(block.get("by_voice") or {})
     by_voice[sid] = was
     block["by_voice"], block["back"] = by_voice, back

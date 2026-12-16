@@ -1673,8 +1673,13 @@
     if (scoreLine) {
       var score = check.score || {};
       var decided = (score.accepted || 0) + (score.dismissed || 0);
-      scoreLine.hidden = !decided;
-      scoreLine.textContent = decided ? "Decided so far: " + (score.accepted || 0) + " yes, " + (score.dismissed || 0) + " no." : "";
+      // Answered by a person (v1.284.0): a proposal closed because somebody
+      // said yes or no for the line itself while naming line by line. Counted
+      // apart, so the yes and the no stay a measure of the check alone.
+      var answered = score.answered || 0;
+      scoreLine.hidden = !decided && !answered;
+      scoreLine.textContent = (decided ? "Decided so far: " + (score.accepted || 0) + " yes, " + (score.dismissed || 0) + " no." : "") +
+        (answered ? (decided ? " " : "") + answered + (answered === 1 ? " more was" : " more were") + " settled when a person answered for the line itself." : "");
     }
     return !!busy;
   }

@@ -662,6 +662,11 @@ class SpeakerCorrection(models.Model):
     quote the page shows, and never a name that is not already a Speaker."""
 
     PENDING, ACCEPTED, DISMISSED = "pending", "accepted", "dismissed"
+    # Answered by a person (v1.284.0; Phase 5 chapter 3, "Naming line by
+    # line"): a person said yes or no for the line itself, so the proposal is
+    # closed. Neither accepted nor dismissed, and counted apart, so the
+    # measure of the check stays honest.
+    ANSWERED = "answered"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     transcript = models.ForeignKey(
@@ -722,6 +727,9 @@ class Handover(models.Model):
     as a correction does."""
 
     PENDING, ACCEPTED, DISMISSED = "pending", "accepted", "dismissed"
+    # Every line from its time on was answered line by line (v1.284.0): the
+    # yes and no was the split.
+    ANSWERED = "answered"
 
     id = models.AutoField(primary_key=True)
     transcript = models.ForeignKey(

@@ -25,8 +25,10 @@
 //       compared with the speaker's first, most alike first, then the rest by
 //       name; outside a case the recording's other speakers; onPick names
 //       every line of the speaker),
-//     oneLine: function () {...} (with whole: a link at the foot, "Only this
-//       line is somebody else's?", calls it),
+//     notice: "..." (with whole, v1.284.0: one quiet sentence under the
+//       head, that the app sorted the lines by voice and can be wrong; the
+//       whole speaker's list has no foot since then, a name goes on the
+//       lines a person answers for, in the host's own box),
 //     back: function () {...} (on a line's own list: "Back to the whole speaker"),
 //     float: element (v1.260.1: the sheet floats in front of the page by
 //       this element, under it where there is room and over it where there
@@ -421,6 +423,11 @@
         " <span class='small muted quote'>" + whole.lines + (whole.lines === 1 ? " line" : " lines") + " on this recording</span>" +
         (own && own.samples && own.samples.length && options.play ? "<button type='button' class='hear-speaker' title='Play a sample of this speaker; press again for the next'>" + playIcon() + " Hear this speaker</button>" : "") +
         "<button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>");
+      // The notice (v1.284.0; Phase 5 chapter 3, "The notices"): said at the
+      // moment a person is about to name, in a quiet voice.
+      if (options.notice) {
+        parts.push("<p class='gentle'>" + (window.UI && window.UI.icon ? window.UI.icon("info") : "") + "<span>" + escape(options.notice) + "</span></p>");
+      }
       var everyone = whole.everyone || [];
       var inList = {};
       everyone.forEach(function (one) { inList[lower(one.name)] = true; });
@@ -557,10 +564,9 @@
     // The feet (v1.283.0): the other ways in, as links on a line of their own.
     var links = [];
     if (whole) {
-      if (options.oneLine) { links.push("<a href='#' data-scope='line'>This line is not " + escape(whole.speaker) + "</a>"); }
-      if (options.multi) { links.push("<a href='#' data-scope='multi'>Correct multiple lines</a>"); }
-      parts.push("<div class='manage small muted'>" + (data.in_case ? "Names every line of this speaker on this recording, and the case's Speakers tab at the same moment." : "Names every line of this speaker on this recording.") +
-        (links.length ? " <span class='links'>" + links.join("") + "</span>" : "") + "</div>");
+      // The whole speaker's list has no foot (v1.284.0): the sentence that
+      // a name went on every line is no longer true, and the two links are
+      // not needed where every line is answered for.
     } else if (options.backToLines) {
       parts.push("<div class='manage small muted'>" + escape(options.footWords || "") + " <span class='links'><a href='#' data-scope='lines'>Back to the lines</a></span></div>");
     } else if (options.back || options.multi) {

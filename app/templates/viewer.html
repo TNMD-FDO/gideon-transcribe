@@ -441,6 +441,13 @@
               {% endif %}
             </div>
             {% if speakers %}
+              {% comment %}
+                The notice beside the Speakers (v1.284.0; Phase 5 chapter 3,
+                "The notices"): what a speaker is, said once and quietly,
+                where a person is about to rely on one. Folded away with
+                the speakers.
+              {% endcomment %}
+              <p class="gentle" id="cast-careful">{% icon "info" %}<span>Speakers are the app's best guess. It can put two people under one speaker, or split one person in two. Listen before you rely on who said a line.</span></p>
               <div class="hint" id="cast-hint" hidden>
                 {% icon "info" %}
                 <span class="grow">Press a speaker here, or a name on a line, to say who they are: the case's people are listed, the voices most alike first. Drag one speaker onto another when two labels are the same person.</span>
@@ -460,6 +467,8 @@
               <p class="small muted{% if last_change_told %} told{% endif %}" id="speakers-undo-line"{% if not last_change %} hidden{% endif %}>
                 <button type="button" class="ghost tiny" id="speakers-undo">Undo</button>
                 <span id="speakers-undo-what" data-what="{{ last_change }}">{% if last_change_told %}{{ last_change_told.words }}{% if last_change_told.tab_url %} <a href="{{ last_change_told.tab_url }}">See the Speakers tab</a>{% endif %}{% else %}{{ last_change }}{% endif %}</span>
+                {% comment %}Lines taken unheard by "The rest are all" (v1.284.0): how many, and the way to put a wrong one right.{% endcomment %}
+                {% if last_change_told.unheard %}<span class="gentle-words">You did not hear {{ last_change_told.unheard }} of those lines. If some are not {{ last_change_told.unheard_name }}'s, press <a href="#" id="unheard-correct">Correct multiple lines</a>.</span>{% endif %}
               </p>
               {% comment %}
                 Listen again (v1.283.0; Phase 5 chapter 2): after lines are

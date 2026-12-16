@@ -59,6 +59,8 @@
     // Correct multiple lines (v1.283.0): the box closed and nothing of the
     // flow follows it, so the ticks go.
     if (correcting && !(event.detail && event.detail.handover)) { stopCorrecting(); }
+    // Naming line by line (v1.284.0): the box closed, so nothing is given.
+    if (walking && !(event.detail && event.detail.handover)) { stopWalking(); }
     if (holdRow) { holdRow.classList.remove("in-hand"); }
     // A list that floated moved nothing, so the transcript stays where it is.
     var floated = event.detail && event.detail.floated;
@@ -1292,6 +1294,13 @@
         pressedWhileCorrecting(parseInt(row.dataset.index, 10), event.shiftKey);
         return;
       }
+      // Naming line by line (v1.284.0): a press on one of the speaker's
+      // lines makes it the line in hand, and does nothing else.
+      if (walking) {
+        event.preventDefault();
+        pressedWhileWalking(parseInt(row.dataset.index, 10));
+        return;
+      }
       var kept = event.target.closest(".moment-note");
       if (kept) { pressedMoment(event, kept); return; }
       var index = parseInt(row.dataset.index, 10);
@@ -1314,7 +1323,7 @@
 
     column.addEventListener("dblclick", function (event) {
       var row = event.target.closest(".seg");
-      if (correcting || event.target.closest(".moment-note")) { return; }
+      if (correcting || walking || event.target.closest(".moment-note")) { return; }
       if (row) { edit(parseInt(row.dataset.index, 10)); }
     });
   }
@@ -2449,11 +2458,18 @@
   // The list floats in front of the page by what was pressed (v1.260.1):
   // a chip beside Speakers, or the speaker's name on the line. Nothing on
   // the page moves to make room for it.
-  // chip: opened from the Speakers strip, so no one line is in hand and the
-  // list carries no link for one.
-  function whoIs(name, index, chip) {
+  // chip: opened from the Speakers strip, so no one line is in hand.
+  // unpressed (v1.284.0): opened by Who next?, by the speaker's first line,
+  // which the person did not press and so has not answered for.
+  //
+  // Since v1.284.0 (Phase 5 chapter 3, "Naming line by line") a name goes on
+  // the lines a person answers for: a speaker of two lines or more is named
+  // line by line, whether the name is new or already on this recording. A
+  // speaker of one line is named as before, with the question before a join.
+  function whoIs(name, index, chip, unpressed) {
     if (!window.Picker || !name || systemNames[name]) { return; }
     var onLine = !chip && typeof index === "number";
+    var count = linesUnder(name);
     var segment = onLine ? segments[index] : null;
     var row = onLine && column ? column.querySelector('.seg[data-index="' + index + '"]') : null;
     var castBox = document.getElementById("cast");
@@ -2463,6 +2479,7 @@
       by = castBox.querySelector(".row");
     }
     stopCorrecting();
+    if (walking) { window.Picker.close(); }
     // The name is already a speaker here (v1.283.0): the question before
     // the two join, with the line in hand and both voices to hear.
     function ask(to, role, said) {
@@ -2491,14 +2508,392 @@
       whole: name,
       at: segment ? segment.start : undefined,
       play: function (start, end) { window.VIEWER.playRange(start, end); },
-      newGo: "Add and name this speaker",
-      oneLine: row ? function () { pickSpeakerFor(index, true); } : null,
-      multi: function () { correctLines(row ? [index] : []); },
+      notice: count > 1
+        ? "The app sorted these lines by voice, and it can be wrong. Say who this is, then you hear each line and say yes or no."
+        : "The app sorted this line by voice, and it can be wrong.",
+      newGo: count > 1 ? "Add, then hear the lines" : "Add and name this speaker",
+      newHint: count > 1 ? "Next you hear each line and say yes or no. Nothing changes, and nobody is added, until you give them a line." : "",
       onPick: function (to, role) {
         if (!to || to === name) { return; }
+        if (count > 1) {
+          // After the list has closed, so its closing does not take the box.
+          window.setTimeout(function () { walkLines(name, to, role, onLine && !unpressed ? index : null); }, 0);
+          return;
+        }
         return rename(name, to, role, function (said) { ask(to, role, said); });
       }
     });
+  }
+
+  // Naming line by line (v1.284.0; Phase 5 chapter 3, "Naming line by
+  // line"; the drawing phase-5-which-lines-and-notices.html). A person says
+  // who a speaker is, then the app plays each of that speaker's lines and
+  // they say yes or no. One button gives the name to the lines answered
+  // yes and to no other; nothing changes before it. The box sits where
+  // Correct multiple lines' box sits, and the two answers stay in one place.
+  var walking = null;   // { name, to, role, queue, pos, answers, unheard, stage, trail, sending }
+
+  // Where the box sits: beside the transcript, level with the first line
+  // in view under the Speakers strip, and under the picture where there is
+  // one beside the transcript. The same place whatever line is in hand and
+  // however far the transcript has scrolled, so the two answers never move.
+  var walkLevel = {
+    isConnected: true,
+    getBoundingClientRect: function () {
+      var lines = column.getBoundingClientRect();
+      var top = lines.top;
+      var castBox = document.getElementById("cast");
+      if (castBox) { top = Math.max(top, castBox.getBoundingClientRect().bottom); }
+      if (player && player.tagName === "VIDEO") {
+        var picture = player.getBoundingClientRect();
+        if (picture.height && picture.right <= lines.left + 1) { top = Math.max(top, picture.bottom + 8); }
+      }
+      return { top: Math.max(8, top) + 8 };
+    }
+  };
+
+  function walkRow() {
+    return walking && column ? column.querySelector('.seg[data-index="' + walking.queue[walking.pos] + '"]') : null;
+  }
+
+  function markWalk() {
+    if (!column) { return; }
+    var w = walking;
+    var done = !w || w.stage === "done";
+    Array.prototype.forEach.call(column.children, function (row) {
+      var index = parseInt(row.dataset.index, 10);
+      var mine = !!w && w.queue.indexOf(index) !== -1;
+      row.classList.toggle("can-tick", mine);
+      row.classList.toggle("in-run", mine && w.answers[index] === true);
+      row.classList.toggle("said-no", mine && w.answers[index] === false);
+      row.classList.toggle("now-playing", mine && !done && index === w.queue[w.pos]);
+    });
+    document.body.classList.toggle("picking", !!w);
+  }
+
+  function stopWalking() {
+    if (!walking) { return; }
+    walking = null;
+    window.VIEWER.pause();
+    markWalk();
+  }
+
+  function walkCounts() {
+    var w = walking;
+    var out = { yes: 0, no: 0, unheard: 0 };
+    w.queue.forEach(function (index) {
+      if (w.unheard[index]) { out.unheard += 1; }
+      else if (w.answers[index] === true) { out.yes += 1; }
+      else if (w.answers[index] === false) { out.no += 1; }
+    });
+    out.given = out.yes + out.unheard;
+    out.left = w.queue.length - out.given;
+    out.toHear = w.queue.length - out.given - out.no;
+    return out;
+  }
+
+  // The line in hand is played, and a bar runs for as long as it lasts.
+  function playWalk() {
+    var w = walking;
+    if (!w || w.stage !== "lines" || !player) { return; }
+    var segment = segments[w.queue[w.pos]];
+    var from = Math.max(0, segment.start - 0.2);
+    var bar = document.querySelector("#hear-body .playbar b");
+    if (bar) {
+      bar.style.animation = "none";
+      void bar.offsetWidth;
+      bar.style.animation = "hear-play " + Math.max(0.6, (segment.end + 0.2 - from) / (player.playbackRate || 1)).toFixed(2) + "s linear forwards";
+    }
+    window.VIEWER.playRange(from, segment.end + 0.2);
+    // The line being played gains its place line a moment after it starts,
+    // and the one before loses its own, so the line in hand is brought into
+    // view again once the page has settled.
+    var index = w.queue[w.pos];
+    [300, 900].forEach(function (wait) {
+      window.setTimeout(function () {
+        var row = walking === w && w.stage === "lines" && w.queue[w.pos] === index ? walkRow() : null;
+        if (row) { showLine(row); }
+      }, wait);
+    });
+  }
+
+  function showWalk(play) {
+    var body = document.getElementById("hear-body");
+    var w = walking;
+    if (!w || !body) { return; }
+    var to = escape(w.to);
+    var was = escape(w.name);
+    var counts = walkCounts();
+    markWalk();
+    var cancel = "<a href='#' data-pick-cancel>Cancel</a>";
+    if (w.stage === "done") {
+      body.innerHTML = "<div class='evidence hear-done'><span class='said'><span><b>" +
+        (counts.given ? (counts.given === 1 ? "1 line is " : counts.given + " lines are ") + to + "'s." : "You said yes to no line.") + "</b></span>" +
+        "<span class='under'>" + (!counts.given ? "Go back and say yes to a line, or Cancel. Nothing has changed."
+          : (counts.left ? say(counts.left, "line stays", "lines stay") + " " + was + ", to name next." : "That is every line of " + was + ".") +
+            (counts.unheard ? " " + counts.unheard + " of them you did not hear." : "")) + "</span></span></div>" +
+        "<div class='pick-acts'><button type='button' class='primary small' data-hear-give" + (counts.given ? "" : " disabled") + ">" +
+        "<span class='nm'>Give " + say(counts.given, "line", "lines") + " to " + to + "</span></button>" +
+        (w.trail.length ? "<a href='#' data-hear-back>Go back</a>" : "") + cancel + "</div>";
+      window.Picker.place();
+      return;
+    }
+    var index = w.queue[w.pos];
+    var segment = segments[index];
+    var said = w.answers[index];
+    body.innerHTML =
+      "<div class='how'><p><b>Is this " + to + "?</b> The app plays each of " + was + "'s lines in turn, and the transcript follows. Say yes or no to each.</p></div>" +
+      "<div class='hear-now'><div class='top'><span class='mono'>" + clock(segment.start) + "</span>" +
+      "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (said === undefined ? "" : " · you said " + (said ? "yes" : "no")) + "</span>" +
+      (player ? "<button type='button' class='ghost' data-hear-again title='Play this line again'>" + UI.icon("play") + " Hear again <kbd>Space</kbd></button>" : "") + "</div>" +
+      "<p class='said'>“" + escape(segment.text || "") + "”</p><div class='playbar'><b></b></div></div>" +
+      "<div class='hear-answers'>" +
+      "<button type='button' class='primary' data-hear='yes'><kbd>Y</kbd><span class='nm'>Yes, " + to + "</span></button>" +
+      "<button type='button' data-hear='no'><kbd>N</kbd><span class='nm'>No, someone else</span></button></div>" +
+      "<div class='hear-progress'><span>" + counts.yes + " yes · " + counts.no + " no · " + counts.toHear + " to hear</span>" +
+      (w.trail.length ? "<a href='#' data-hear-back>Back one line</a>" : "") + "</div>" +
+      "<div class='pick-acts hear-foot'><a href='#' data-hear-rest>The rest are all " + to + "'s</a>" +
+      "<a href='#' data-hear-stop>Stop here</a>" + cancel + "</div>";
+    var row = walkRow();
+    if (row) { showLine(row); }
+    window.Picker.place();
+    if (play) { playWalk(); }
+  }
+
+  // Each answer can be taken back, newest first.
+  function walkKeep() {
+    var w = walking;
+    w.trail.push(JSON.stringify({ pos: w.pos, answers: w.answers, unheard: w.unheard, stage: w.stage }));
+  }
+
+  function walkBack() {
+    var w = walking;
+    var was = w && w.trail.pop();
+    if (!was) { return; }
+    was = JSON.parse(was);
+    ["pos", "answers", "unheard", "stage"].forEach(function (part) { w[part] = was[part]; });
+    showWalk(true);
+  }
+
+  // The next line with no answer after this one, then any before it; with
+  // none left, the count and the one button.
+  function walkOn() {
+    var w = walking;
+    var next = -1;
+    for (var i = w.pos + 1; i < w.queue.length && next === -1; i += 1) { if (w.answers[w.queue[i]] === undefined) { next = i; } }
+    for (var j = 0; j < w.pos && next === -1; j += 1) { if (w.answers[w.queue[j]] === undefined) { next = j; } }
+    if (next === -1) { w.stage = "done"; window.VIEWER.pause(); } else { w.pos = next; }
+  }
+
+  function walkAnswer(yes) {
+    var w = walking;
+    if (!w || w.stage !== "lines") { return; }
+    walkKeep();
+    var index = w.queue[w.pos];
+    w.answers[index] = yes;
+    delete w.unheard[index];
+    walkOn();
+    showWalk(true);
+  }
+
+  // "The rest are all": every line not yet answered takes the name unheard,
+  // and the page says how many afterwards.
+  function walkRest() {
+    var w = walking;
+    if (!w || w.stage !== "lines") { return; }
+    walkKeep();
+    w.queue.forEach(function (index) {
+      if (w.answers[index] === undefined) { w.answers[index] = true; w.unheard[index] = true; }
+    });
+    w.stage = "done";
+    window.VIEWER.pause();
+    showWalk(false);
+  }
+
+  function walkStop() {
+    var w = walking;
+    if (!w || w.stage !== "lines") { return; }
+    walkKeep();
+    w.stage = "done";
+    window.VIEWER.pause();
+    showWalk(false);
+  }
+
+  // A press on a line of the transcript while the lines are being answered:
+  // one of the speaker's own lines becomes the line in hand, and is played.
+  function pressedWhileWalking(index) {
+    var w = walking;
+    var at = w ? w.queue.indexOf(index) : -1;
+    if (at === -1 || w.stage !== "lines" || at === w.pos) { return; }
+    walkKeep();
+    w.pos = at;
+    showWalk(true);
+  }
+
+  // The one button: the lines answered yes take the name, in one change.
+  function walkGive() {
+    var w = walking;
+    if (!w || w.sending) { return; }
+    var body = { from: w.name, to: w.to, role: w.role, yes: [], no: [], unheard: [] };
+    w.queue.forEach(function (index) {
+      var id = segments[index].id;
+      if (w.unheard[index]) { body.unheard.push(id); }
+      else if (w.answers[index] === true) { body.yes.push(id); }
+      else if (w.answers[index] === false) { body.no.push(id); }
+    });
+    var given = body.yes.length + body.unheard.length;
+    if (!given) { return; }
+    w.sending = true;
+    fetch("/recording/" + window.VIEWER.recording + "/speaker/by-line", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
+      body: JSON.stringify(body)
+    }).then(function (answer) { return answer.json(); }).then(function (said) {
+      if (said.error) { w.sending = false; UI.toast(said.error, { problem: true, icon: "warning" }); return; }
+      // The page comes back with what the change did above the transcript,
+      // and the box asks who is next.
+      try {
+        window.sessionStorage.setItem("speakers-next", JSON.stringify({
+          recording: String(window.VIEWER.recording), to: w.to, given: given, walked: said.left ? w.name : ""
+        }));
+      } catch (ignored) { /* the line above the transcript still says it */ }
+      window.Picker.forget(window.VIEWER.recording);
+      reloadTold();
+    }).catch(function () { w.sending = false; UI.toast("The app did not answer. Try again.", { problem: true, icon: "warning" }); });
+  }
+
+  function walkLines(name, to, role, pressed) {
+    if (!window.Picker || !window.Picker.sheet || !column) { return; }
+    var queue = [];
+    segments.forEach(function (segment, index) { if (segment.speaker === name) { queue.push(index); } });
+    if (!queue.length) { return; }
+    // The line that was pressed is theirs already: the person just said so.
+    var answers = {};
+    if (typeof pressed === "number" && queue.indexOf(pressed) !== -1) { answers[pressed] = true; }
+    var pos = 0;
+    while (pos < queue.length && answers[queue[pos]] !== undefined) { pos += 1; }
+    stopCorrecting();
+    walking = {
+      name: name, to: to, role: role || "", queue: queue, answers: answers, unheard: {}, trail: [], sending: false,
+      pos: Math.min(pos, queue.length - 1), stage: pos < queue.length ? "lines" : "done"
+    };
+    window.Picker.sheet({
+      className: "pick hear",
+      besideLines: { column: column, level: function () { return walkLevel; } },
+      html: "<div class='q'><b>Lines for " + escape(to) + "</b><button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div><div id='hear-body'></div>",
+      onClick: function (event) {
+        var answer = event.target.closest("[data-hear]");
+        if (answer) { walkAnswer(answer.dataset.hear === "yes"); return; }
+        if (event.target.closest("[data-hear-again]")) { playWalk(); return; }
+        if (event.target.closest("[data-hear-give]")) { walkGive(); return; }
+        var link = event.target.closest("a[href='#']");
+        if (!link) { return; }
+        event.preventDefault();
+        if (link.hasAttribute("data-hear-back")) { walkBack(); }
+        else if (link.hasAttribute("data-hear-rest")) { walkRest(); }
+        else if (link.hasAttribute("data-hear-stop")) { walkStop(); }
+        else if (link.hasAttribute("data-pick-cancel")) { window.Picker.close(); }
+      },
+      onKey: function (event) {
+        var w = walking;
+        if (!w) { return false; }
+        var key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        // A plain key belongs to the box while it is open, so a stray E or
+        // D does nothing on the page behind it; Tab, Esc and the browser's
+        // own combinations go on as ever.
+        if (event.ctrlKey || event.altKey || event.metaKey) { return false; }
+        var plain = key === "Enter" || key.length === 1 || /^Arrow/.test(key);
+        if (w.stage === "done") {
+          if (key === "Enter") { walkGive(); }
+          return plain;
+        }
+        if (key === "y") { walkAnswer(true); }
+        else if (key === "n") { walkAnswer(false); }
+        else if (key === " ") { playWalk(); }
+        // Enter answers nothing while lines are still being heard.
+        return plain;
+      }
+    });
+    showWalk(true);
+  }
+
+  // Who next? (v1.284.0): after one speaker, the speakers still with no
+  // name, the one just left first, each a press away from the same two steps.
+  function whoNext(at) {
+    if (!window.Picker || !window.Picker.sheet || !column) { return; }
+    var chips = Array.prototype.slice.call(document.querySelectorAll(".speakerchip[data-unnamed]"));
+    var left = chips.map(function (chip) {
+      var name = chip.dataset.name;
+      var lines = [];
+      segments.forEach(function (segment, index) { if (segment.speaker === name) { lines.push(index); } });
+      return { name: name, colour: chip.style.getPropertyValue("--speaker"), lines: lines };
+    }).filter(function (one) { return one.lines.length && !systemNames[one.name]; });
+    left.sort(function (a, b) { return (b.name === at.walked) - (a.name === at.walked); });
+    var heard = {};
+    var rows = left.map(function (one, n) {
+      var key = n < 9 ? String(n + 1) : "";
+      return "<div class='opt' data-next='" + n + "'" + (key ? " data-key='" + key + "'" : "") + "><kbd>" + key + "</kbd>" +
+        "<span class='dot' style='--speaker: " + escape(one.colour) + "'></span>" +
+        "<span class='nm' style='--speaker: " + escape(one.colour) + "'>" + escape(one.name) + "</span>" +
+        "<span class='facts'>" + say(one.lines.length, "line", "lines") + (one.name === at.walked ? " · the ones you said no to" : "") + "</span>" +
+        "<span class='hear'>" + (player ? "<button type='button' class='hear-else' title='Play a line of this speaker; press again for the next'>" + UI.icon("play") + "</button>" : "") + "</span></div>";
+    }).join("");
+    function open(n) {
+      var one = left[n];
+      if (!one) { return; }
+      var row = column.querySelector('.seg[data-index="' + one.lines[0] + '"]');
+      if (row) { showLine(row); }
+      // Opened by its first line, which is not counted as answered.
+      whoIs(one.name, one.lines[0], null, true);
+    }
+    window.Picker.sheet({
+      className: "pick next",
+      besideLines: { column: column, level: function () { return walkLevel; } },
+      html: "<div class='q'><b>" + (left.length ? "Who next?" : "Every speaker here has a name") + "</b><button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>" +
+        "<div class='evidence'><span class='said'>" + (at.given === 1 ? "1 line is" : at.given + " lines are") + " now " + escape(at.to) + "'s. Undo, above the transcript, takes it back.</span></div>" +
+        (left.length ? "<div class='grp'><div class='gh'>Still to name on this recording</div>" + rows + "</div>" : "") +
+        "<div class='manage small muted'>" + (left.length ? "Each goes the same way: say who it is, then yes or no to each line. " : "") +
+        "<span class='links'><a href='#' data-pick-cancel>" + (left.length ? "Done for now" : "Close") + "</a></span></div>",
+      onClick: function (event) {
+        if (event.target.closest("[data-pick-cancel]")) { event.preventDefault(); window.Picker.close(); return; }
+        var opt = event.target.closest(".opt[data-next]");
+        if (!opt) { return; }
+        var n = parseInt(opt.dataset.next, 10);
+        if (event.target.closest(".hear-else")) {
+          // One line of theirs, and the next at each press.
+          var one = left[n];
+          var segment = segments[one.lines[(heard[n] || 0) % one.lines.length]];
+          heard[n] = (heard[n] || 0) + 1;
+          window.VIEWER.playRange(Math.max(0, segment.start - 0.2), segment.end + 0.2);
+          return;
+        }
+        open(n);
+      },
+      onKey: function (event) {
+        if (/^[1-9]$/.test(event.key)) { if (left[parseInt(event.key, 10) - 1]) { open(parseInt(event.key, 10) - 1); } return true; }
+        return false;
+      }
+    });
+  }
+
+  // Back from the one button: the box asks who is next, once the
+  // transcript is on the page (openWhereAsked calls this).
+  function askWhoNext() {
+    var at = null;
+    try {
+      at = JSON.parse(window.sessionStorage.getItem("speakers-next") || "null");
+      window.sessionStorage.removeItem("speakers-next");
+    } catch (ignored) { at = null; }
+    if (at && at.recording === String(window.VIEWER.recording) && at.to) {
+      window.setTimeout(function () { whoNext(at); }, 0);
+    }
+  }
+
+  // The notice after lines were taken unheard: its link opens Correct
+  // multiple lines, where a wrong one is put right.
+  var unheardLink = document.getElementById("unheard-correct");
+  if (unheardLink) {
+    unheardLink.addEventListener("click", function (event) { event.preventDefault(); correctLines([]); });
   }
 
   // Correct multiple lines (v1.283.0; Phase 5 chapter 3; the drawing
@@ -3389,6 +3784,8 @@
     // From the case's Speakers tab (v1.260.0): the first speaker without a
     // name, with the list that asks who they are open under their line.
     if (asked.get("name") === "next") { window.setTimeout(nameNext, 0); }
+    // Back from naming a speaker line by line (v1.284.0): Who next?
+    askWhoNext();
 
     // Not named "at": that is the binary search over the segments, which is
     // exactly what finds the row to bring into view.

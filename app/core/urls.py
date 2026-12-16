@@ -174,6 +174,12 @@ urlpatterns = [
         viewer.voices_again,
         name="voices-again",
     ),
+    # Naming line by line (v1.284.0): the one button after the yes and no.
+    path(
+        "recording/<uuid:recording_id>/speaker/by-line",
+        viewer.speaker_by_line,
+        name="speaker-by-line",
+    ),
     # What the speaker picker offers (v1.142.0).
     path(
         "recording/<uuid:recording_id>/picker",

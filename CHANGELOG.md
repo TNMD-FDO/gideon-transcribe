@@ -17,6 +17,61 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.284.0, 2026-12-15
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Naming a speaker line by line. Staff were confused because naming one
+speaker put the name on every line the app had sorted under it, and the app
+sorts wrongly often enough for that to matter. How the app tells speakers
+apart is unchanged; what changes is where a name goes. Drawn first as
+`docs/spec/mockups/phase-5-which-lines-and-notices.html`. This is the first
+of three pieces; the Manage speakers page and the officers' names from the
+cameras' files follow. The database gains one column (migration 0130);
+nothing already stored changes.
+
+- **A name goes on the lines you answer for.** On a recording's page, say
+  who a speaker is and a small box, "Lines for" that person, opens beside
+  the transcript. The app plays each of the speaker's lines in turn, the
+  transcript follows, and you say Yes (Y) or No, someone else (N). Hear
+  again (Space) plays the line once more; Back one line takes an answer
+  back. The two answers stay in one place while the lines change.
+- **One button, and nothing before it.** "Give N lines to" the person
+  (Enter) gives the name to the lines answered yes and to no others. The
+  lines answered no keep the app's label, to be named next. One Undo takes
+  the whole naming back. Cancel or Esc changes nothing, and a person typed
+  in as new is only added once a line is given to them.
+- **Stop here and The rest are all.** Stop here leaves the lines not yet
+  heard under the app's label. The rest are all (the person's) gives them
+  every line not yet heard; the line above the transcript then says how
+  many were not heard and points at Correct multiple lines.
+- **Who next?** After a naming the box lists the speakers still without a
+  name, the one just left first with the lines answered no, each a press
+  from the same two steps.
+- **Three quiet notices** that speakers are the app's best guess: beside
+  the Speakers, in the list that asks who a speaker is, and after lines
+  were given unheard.
+- **The list that asks who a speaker is has no foot.** Its sentence that a
+  name went on every line is no longer true, and its two links are not
+  needed where every line is answered for. Correct multiple lines stays
+  above the transcript. A speaker with a single line is named as before,
+  with the question before a join.
+- **The Speaker check follows your answers.** A proposal waiting on a line
+  you answered, yes or no, is closed as settled by a person's own answer,
+  counted apart from accepted and dismissed on the Speakers page; Undo
+  brings it back. The check proposes nothing again for a line a person
+  said yes to.
+- **Checked lines are kept, not yet shown.** For each line the app now
+  keeps whether a person answered for that line itself: a yes line by
+  line, a line given singly, lines ticked in Correct multiple lines, one
+  accepted proposal. The count comes to the Manage speakers page in the
+  next piece. Nothing is filled in for the past.
+- One new audit row, counts only and never a name: "Speaker named line by
+  line".
+
 ## v1.283.0, 2026-12-15
 
 ```
