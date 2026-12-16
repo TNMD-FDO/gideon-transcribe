@@ -259,7 +259,8 @@ def test_the_scripts_and_the_specification_carry_the_one_list():
     for words in (
         "In this case, best voice match first",
         "In this case, no voice to compare yet",
-        "Only this line is somebody else's?",
+        "This line is not ",
+        "Correct multiple lines",
         "Back to the whole speaker",
         "sounds very like",
         "sounds a bit like",

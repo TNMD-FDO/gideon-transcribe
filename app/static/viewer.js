@@ -56,6 +56,9 @@
   });
   document.addEventListener("picker-close", function (event) {
     holding = false;
+    // Correct multiple lines (v1.283.0): the box closed and nothing of the
+    // flow follows it, so the ticks go.
+    if (correcting && !(event.detail && event.detail.handover)) { stopCorrecting(); }
     if (holdRow) { holdRow.classList.remove("in-hand"); }
     // A list that floated moved nothing, so the transcript stays where it is.
     var floated = event.detail && event.detail.floated;
@@ -494,6 +497,7 @@
     // A redraw builds every row again, so a start marked before it has to be
     // put back on the row it belongs to.
     if (clipStartsAt !== null) { showsStart(clipStartsAt); }
+    if (correcting) { markTicks(); }
     // The AI assistant puts its suggestion pills on the rows after they exist.
     document.dispatchEvent(new Event("transcript-drawn"));
   }
@@ -511,6 +515,7 @@
     if (!changed) { return; }
     tintRange();
     if (clipStartsAt !== null) { showsStart(clipStartsAt); }
+    if (correcting) { markTicks(); }
     document.dispatchEvent(new Event("transcript-drawn"));
   }
 
@@ -1280,6 +1285,13 @@
       var row = event.target.closest(".seg");
       if (!row) { return; }
       // A note kept at a moment is not the line it sits under (v1.99.0).
+      // Correct multiple lines (v1.283.0): while the lines are being ticked
+      // a press on a line ticks it and does nothing else.
+      if (correcting) {
+        event.preventDefault();
+        pressedWhileCorrecting(parseInt(row.dataset.index, 10), event.shiftKey);
+        return;
+      }
       var kept = event.target.closest(".moment-note");
       if (kept) { pressedMoment(event, kept); return; }
       var index = parseInt(row.dataset.index, 10);
@@ -1302,7 +1314,7 @@
 
     column.addEventListener("dblclick", function (event) {
       var row = event.target.closest(".seg");
-      if (event.target.closest(".moment-note")) { return; }
+      if (correcting || event.target.closest(".moment-note")) { return; }
       if (row) { edit(parseInt(row.dataset.index, 10)); }
     });
   }
@@ -1896,19 +1908,38 @@
     window.location.reload();
   }
 
-  function rename(from, to, role) {
+  // asked: what to do when the name is already a speaker on this recording
+  // (v1.283.0). Nothing joins unasked: the app answers that the two would
+  // join, and the question is put; joined true means the person has said so.
+  function rename(from, to, role, asked, joined) {
     return fetch("/recording/" + window.VIEWER.recording + "/speakers", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-CSRFToken": cookie("csrftoken")
       },
-      body: JSON.stringify({ from: from, to: to, role: role || "" })
+      body: JSON.stringify({ from: from, to: to, role: role || "", join: joined ? "yes" : "ask" })
     }).then(function (answer) {
       if (answer.ok) { reloadTold(); return; }
       return answer.json().then(function (said) {
+        if (said && said.joins && asked) { asked(said); return; }
         UI.toast((said && (said.error || said.why)) || "The name was not changed.", { problem: true, icon: "warning" });
       });
+    }).catch(function () { UI.toast("The app did not answer. Try again.", { problem: true, icon: "warning" }); });
+  }
+
+  // Lines given to one speaker (v1.283.0): one line or many, to a name or
+  // to a new speaker with no name yet. One change, one Undo.
+  function giveLines(indexes, name, role) {
+    var ids = indexes.map(function (index) { return segments[index].id; });
+    return fetch("/recording/" + window.VIEWER.recording + "/lines/speaker", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
+      body: JSON.stringify(name ? { segments: ids, speaker: name, role: role || "" } : { segments: ids, fresh: true })
+    }).then(function (answer) { return answer.json(); }).then(function (said) {
+      if (said.error) { UI.toast(said.error, { problem: true, icon: "warning" }); return; }
+      if (!said.changed) { UI.toast("Those lines are " + said.to + "'s already; nothing changed."); return; }
+      reloadTold();
     }).catch(function () { UI.toast("The app did not answer. Try again.", { problem: true, icon: "warning" }); });
   }
 
@@ -2431,6 +2462,28 @@
       if (castBox.classList.contains("folded")) { foldCast(false); }
       by = castBox.querySelector(".row");
     }
+    stopCorrecting();
+    // The name is already a speaker here (v1.283.0): the question before
+    // the two join, with the line in hand and both voices to hear.
+    function ask(to, role, said) {
+      window.Picker.join({
+        recording: window.VIEWER.recording,
+        anchor: row,
+        float: by,
+        from: name,
+        to: to,
+        lines: said.lines,
+        theirs: said.theirs,
+        line: segment ? { clock: clock(segment.start), text: (segment.text || "").slice(0, 120), start: segment.start, end: segment.end } : null,
+        play: function (start, end) { window.VIEWER.playRange(start, end); },
+        back: function () { whoIs(name, index, chip); },
+        onChoice: function (what) {
+          if (what === "line") { giveLines([index], to, role); }
+          else if (what === "run") { correctLines([index], to); }
+          else if (what === "all") { rename(name, to, role, null, true); }
+        }
+      });
+    }
     window.Picker.open({
       recording: window.VIEWER.recording,
       anchor: row,
@@ -2440,10 +2493,225 @@
       play: function (start, end) { window.VIEWER.playRange(start, end); },
       newGo: "Add and name this speaker",
       oneLine: row ? function () { pickSpeakerFor(index, true); } : null,
+      multi: function () { correctLines(row ? [index] : []); },
       onPick: function (to, role) {
         if (!to || to === name) { return; }
-        return rename(name, to, role);
+        return rename(name, to, role, function (said) { ask(to, role, said); });
       }
+    });
+  }
+
+  // Correct multiple lines (v1.283.0; Phase 5 chapter 3; the drawing
+  // phase-5-some-lines-and-joining.html). Two steps: tick the lines in the
+  // transcript, whoever each is under, then say who said them. The box sits
+  // beside the transcript so every line stays in view, and no line moves.
+  var correcting = null;   // { list: [indexes, in order], last, prefer, step }
+
+  function canTick(index) {
+    var segment = segments[index];
+    return !!segment && !systemNames[segment.speaker];
+  }
+
+  function markTicks() {
+    if (!column) { return; }
+    Array.prototype.forEach.call(column.children, function (row) {
+      var index = parseInt(row.dataset.index, 10);
+      row.classList.toggle("can-tick", !!correcting && canTick(index));
+      row.classList.toggle("in-run", !!correcting && correcting.list.indexOf(index) !== -1);
+    });
+    document.body.classList.toggle("picking", !!correcting);
+  }
+
+  function stopCorrecting() {
+    if (!correcting) { return; }
+    correcting = null;
+    hearing += 1;
+    markTicks();
+  }
+
+  function say(count, one, many) { return count + " " + (count === 1 ? one : many); }
+  function andList(names) {
+    return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  }
+
+  // Who the ticked lines are under now, in the order they come.
+  function holdersOf(list) {
+    var out = [];
+    list.forEach(function (index) {
+      var name = segments[index].speaker || "";
+      var one = out.filter(function (held) { return held.name === name; })[0];
+      if (!one) { one = { name: name, lines: [] }; out.push(one); }
+      one.lines.push(index);
+    });
+    return out;
+  }
+
+  function linesUnder(name) {
+    return segments.filter(function (segment) { return segment.speaker === name; }).length;
+  }
+
+  function stepsHtml(on) {
+    function step(n, words) {
+      return "<span class='step" + (n === on ? " on" : n < on ? " done" : "") + "'><span class='num'>" + n + "</span>" + words + "</span>";
+    }
+    return "<div class='steps'>" + step(1, "Tick the lines") + "<span class='bar'></span>" + step(2, "Say who said them") + "</div>";
+  }
+
+  // The count, and under it whose the ticked lines are now, each with a
+  // link that unticks that speaker's lines in one press.
+  function ticksHtml(list) {
+    if (!list.length) { return "<span>No line ticked yet</span>"; }
+    var holders = holdersOf(list);
+    var first = clock(segments[list[0]].start);
+    var words = say(list.length, "line", "lines") + " ticked" +
+      (list.length > 1 ? ", from " + first + " to " + clock(segments[list[list.length - 1]].start) : ", at " + first);
+    return "<span>" + words + "</span><span class='under'>" + (holders.length === 1
+      ? "all under " + escape(holders[0].name || "no speaker")
+      : holders.map(function (one, n) {
+        return "<span>" + one.lines.length + " under " + escape(one.name || "no speaker") +
+          "<a href='#' data-pick-drop='" + n + "'>untick</a></span>";
+      }).join("")) + "</span>";
+  }
+
+  function firstTicked() {
+    return correcting && correcting.list.length && column ? column.querySelector('.seg[data-index="' + correcting.list[0] + '"]') : null;
+  }
+
+  // Step 1: the box that counts the ticks.
+  function correctLines(list, prefer) {
+    if (!window.Picker || !window.Picker.sheet || !column) { return; }
+    list = (list || []).filter(canTick).sort(function (a, b) { return a - b; });
+    correcting = { list: list, last: list.length ? list[list.length - 1] : null, prefer: prefer || "", step: 1 };
+    markTicks();
+    window.Picker.sheet({
+      className: "pick",
+      besideLines: { column: column, level: firstTicked },
+      html: "<div class='q'><b>Correct multiple lines</b><button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>" +
+        stepsHtml(1) +
+        "<div class='how'><p><b>" + (prefer ? "Tick each line that is really " + escape(prefer) + "'s." : "Tick each line that has the wrong speaker.") + "</b></p>" +
+        "<p>Press a line in the transcript to tick it, and again to untick it. The lines can be under different names: they all go to the one speaker you choose next.</p>" +
+        "<p class='tip'>A long stretch? Tick its first line, scroll down, then hold Shift and press its last line: every line in between is ticked.</p></div>" +
+        "<div class='evidence'><span class='said' id='pick-count'>" + ticksHtml(list) + "</span></div>" +
+        "<div class='pick-acts'><button type='button' class='primary small' data-pick-next" + (list.length ? "" : " disabled") + ">Next: say who said them</button>" +
+        "<a href='#' data-pick-clear>Untick all</a><a href='#' data-pick-cancel>Cancel</a></div>",
+      onClick: function (event) {
+        var drop = event.target.closest("[data-pick-drop]");
+        if (drop) {
+          event.preventDefault();
+          var gone = holdersOf(correcting.list)[parseInt(drop.dataset.pickDrop, 10)];
+          if (gone) { correcting.list = correcting.list.filter(function (index) { return gone.lines.indexOf(index) === -1; }); }
+          showTicks();
+          return;
+        }
+        if (event.target.closest("[data-pick-clear]")) { event.preventDefault(); correcting.list = []; correcting.last = null; showTicks(); return; }
+        if (event.target.closest("[data-pick-cancel]")) { event.preventDefault(); window.Picker.close(); return; }
+        if (event.target.closest("[data-pick-next]")) { sayWho(); }
+      },
+      onKey: function (event) {
+        if (event.key === "Enter" && correcting && correcting.list.length) { sayWho(); return true; }
+        return false;
+      }
+    });
+  }
+  window.VIEWER.correctLines = correctLines;
+
+  function showTicks() {
+    markTicks();
+    var count = document.getElementById("pick-count");
+    if (count) { count.innerHTML = ticksHtml(correcting.list); }
+    var box = window.Picker.box();
+    var next = box ? box.querySelector("[data-pick-next]") : null;
+    if (next) { next.disabled = !correcting.list.length; }
+    window.Picker.place();
+  }
+
+  // A press on a line while correcting. Step 1: it is ticked or unticked,
+  // and with Shift held every line from the last one pressed to this one is
+  // ticked. Step 2: it is added or taken out, and the last line left stays.
+  function pressedWhileCorrecting(index, stretch) {
+    if (!canTick(index)) { return; }
+    var list = correcting.list.slice();
+    var where = list.indexOf(index);
+    if (correcting.step === 1 && stretch && correcting.last !== null && correcting.last !== index) {
+      for (var i = Math.min(correcting.last, index); i <= Math.max(correcting.last, index); i += 1) {
+        if (list.indexOf(i) === -1 && canTick(i)) { list.push(i); }
+      }
+    } else if (where === -1) { list.push(index); }
+    else if (correcting.step === 1 || list.length > 1) { list.splice(where, 1); }
+    list.sort(function (a, b) { return a - b; });
+    correcting.list = list;
+    correcting.last = index;
+    if (correcting.step === 2) { sayWho(); } else { showTicks(); }
+  }
+
+  // The ticked lines played one after another, each as it was said.
+  var hearing = 0;
+  function hearLines(list) {
+    hearing += 1;
+    var mine = hearing;
+    var at = 0;
+    function next() {
+      if (mine !== hearing || at >= list.length || !player) { return; }
+      var segment = segments[list[at]];
+      at += 1;
+      window.VIEWER.playRange(Math.max(0, segment.start - 0.2), segment.end + 0.2);
+      window.setTimeout(next, Math.max(600, (segment.end - segment.start + 0.4) * 1000 / (player.playbackRate || 1)) + 250);
+    }
+    next();
+  }
+
+  // Step 2: who said them. The list as everywhere, a new speaker first.
+  function sayWho() {
+    if (!correcting || !correcting.list.length) { return; }
+    correcting.step = 2;
+    hearing += 1;
+    var list = correcting.list.slice();
+    var many = list.length > 1;
+    var holders = holdersOf(list);
+    var held = {};
+    holders.forEach(function (one) { held[one.name] = one.lines.length; });
+    var lastRow = column.querySelector('.seg[data-index="' + list[list.length - 1] + '"]');
+    var names = holders.map(function (one) { return one.name || "no speaker"; });
+    var foot = (many ? "These " + list.length + " lines go" : "This line goes") + " to whoever you choose. ";
+    if (holders.length === 1) {
+      var kept = linesUnder(holders[0].name) - list.length;
+      foot += kept ? names[0] + " keeps the other " + kept + " here. " : names[0] + " has no other line here. ";
+    } else {
+      foot += "Any already under that speaker stay as they are. ";
+    }
+    foot += "Undo puts it back.";
+    markTicks();
+    window.Picker.open({
+      recording: window.VIEWER.recording,
+      float: lastRow ? lastRow.querySelector(".who .name") || lastRow : column,
+      besideLines: { column: column, level: firstTicked },
+      stays: true,
+      fresh: true,
+      head: "<div class='q'><b>Correct multiple lines</b><button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>" + stepsHtml(2),
+      question: many ? "Who said these " + list.length + " lines?" : "Who said this line?",
+      quote: many ? clock(segments[list[0]].start) + " to " + clock(segments[list[list.length - 1]].start) : "\u201c" + (segments[list[0]].text || "").slice(0, 80) + "\u201d",
+      hearThem: player ? function () { hearLines(list); } : null,
+      hearWords: many ? "Hear them" : "Hear it",
+      hearTitle: many ? "Play these lines one after another" : "Play this line",
+      tip: (many ? "They are" : "It is") + " now under " + andList(names) + ". Choose who really said " + (many ? "them" : "it") + ".",
+      holders: held,
+      total: list.length,
+      currentPill: many ? "has them now" : "has it now",
+      prefer: correcting.prefer,
+      at: segments[list[0]].start,
+      play: function (start, end) { hearing += 1; window.VIEWER.playRange(start, end); },
+      newGo: many ? "Add and give these lines" : "Add and give this line",
+      footWords: foot,
+      backToLines: function () { correctLines(list, correcting ? correcting.prefer : ""); },
+      onPick: function (name, role) { return giveLines(list, name, role); }
+    });
+  }
+
+  var correctButton = document.getElementById("correct-lines");
+  if (correctButton) {
+    correctButton.addEventListener("click", function () {
+      if (correcting) { window.Picker.close(); return; }
+      correctLines([]);
     });
   }
 
@@ -2490,11 +2758,16 @@
     var row = column ? column.children[index] : null;
     if (!segment || !window.Picker) { return; }
     var manage = document.getElementById("manage-speakers");
+    stopCorrecting();
     window.Picker.open({
       recording: window.VIEWER.recording,
       anchor: row,
       float: row ? row.querySelector(".who .name") || row : null,
       back: fromWhole ? function () { whoIs(segment.speaker, index); } : null,
+      // A line's own list (v1.283.0): a new speaker first, and the way to
+      // several lines at its foot. The Call system's line is only given away.
+      fresh: !systemNames[segment.speaker],
+      multi: systemNames[segment.speaker] ? null : function () { correctLines([index]); },
       question: "Whose line is this?",
       quote: "“" + (segment.text || "").slice(0, 80) + "”",
       current: segment.speaker,
@@ -2502,18 +2775,47 @@
       at: segment.start,
       play: function (start, end) { window.VIEWER.playRange(start, end); },
       manageUrl: manage ? manage.dataset.href : "",
-      onPick: function (name, role) {
-        return fetch("/recording/" + window.VIEWER.recording + "/segment/" + segment.id + "/speaker", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
-          body: JSON.stringify({ speaker: name, role: role || "" })
-        }).then(function (answer) { return answer.json(); }).then(function (said) {
-          if (said.error) { UI.toast(said.error, { problem: true, icon: "warning" }); return; }
-          reloadTold();
-        });
-      }
+      onPick: function (name, role) { return giveLines([index], name, role); }
     });
   }
+
+  // Listen again (v1.283.0; Phase 5 chapter 2): one quiet line under the
+  // Undo line while the voice reads the speakers whose lines were moved,
+  // and what it did; a press where it could not.
+  (function () {
+    var line = document.getElementById("voices-again-line");
+    if (!line) { return; }
+    var words = line.querySelector(".words");
+    var button = document.getElementById("voices-again");
+    function show(told) {
+      told = told || {};
+      line.hidden = !told.words;
+      line.dataset.state = told.state || "";
+      if (words) { words.textContent = told.words || ""; }
+      if (button) { button.hidden = !told.again; }
+      if (told.state === "listening") { window.setTimeout(ask, 5000); }
+    }
+    function ask() {
+      fetch("/recording/" + window.VIEWER.recording + "/voices/again", { credentials: "same-origin" })
+        .then(function (answer) { return answer.json(); })
+        .then(show)
+        .catch(function () { window.setTimeout(ask, 15000); });
+    }
+    if (line.dataset.state === "listening") { window.setTimeout(ask, 5000); }
+    if (button) {
+      button.addEventListener("click", function () {
+        button.disabled = true;
+        fetch("/recording/" + window.VIEWER.recording + "/voices/again", {
+          method: "POST",
+          headers: { "X-CSRFToken": cookie("csrftoken") }
+        }).then(function (answer) { return answer.json(); }).then(function (told) {
+          button.disabled = false;
+          if (told.error) { UI.toast(told.error, { problem: true, icon: "warning" }); return; }
+          show(told);
+        }).catch(function () { button.disabled = false; UI.toast("The app did not answer. Try again.", { problem: true, icon: "warning" }); });
+      });
+    }
+  }());
 
   function reloadSegments() {
     if (!window.VIEWER.hasTranscript) { return; }

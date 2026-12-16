@@ -17,6 +17,61 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.283.0, 2026-12-15
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Correcting who said a line, and the voice learning from it. From a staff
+report: one speaker the app had made turned out to hold two people, and
+naming it had put both under one name with no easy way back. Drawn first as
+`docs/spec/mockups/phase-5-some-lines-and-joining.html`. The database gains
+one column (migration 0129); nothing already stored changes.
+
+- **Correct multiple lines.** A new button above the transcript, beside
+  Manage speakers, and a link at the foot of the speaker lists. Step 1:
+  tick each line that has the wrong speaker, whoever it is under; hold
+  Shift and press a second line to tick every line in between. Step 2:
+  say who said them: a new speaker with no name yet, somebody new,
+  somebody already on the recording, or somebody in the case. The lines
+  move in one change, the speakers they left keep their other lines, and
+  one Undo puts them all back.
+- **Nothing joins unasked.** On the recording page, choosing a name that
+  is already a speaker on the recording now asks which you mean: only
+  this line is theirs, several lines are theirs, or the two speakers are
+  one person and should be joined. The line and both voices can be heard
+  first, and nothing changes until you answer. Until now the two joined
+  at once. The Speakers page merges as before.
+- **This line is not (the speaker's name)** is the new wording of the link
+  at the foot of a speaker's list, and that line's own list now starts
+  with "A new speaker, not named yet".
+- **A correction teaches the voice.** Where the office remembers voices
+  across a case and the voice listens on the recording's type, the app
+  listens again to the speakers whose lines were moved, about a quarter
+  of a minute after the last change, and learns each voice afresh from
+  the lines they hold now. A known person's voice from that recording is
+  replaced; a new speaker's voice is kept for when they are named. A
+  speaker needs three clear lines of two seconds or more; with less, what
+  was learnt from that recording is set aside rather than kept wrong. A
+  quiet line under Undo says what the voice is doing and what it did,
+  and offers **Listen again** when it could not listen. The Speakers
+  tab's "How the voice was learnt" says when a voice was learnt again
+  after a correction, and who corrected.
+- **Undo no longer makes a voice forget a whole recording.** Undoing a
+  one-line move used to drop everything the person's voice had learnt
+  from that recording. Now the voice is forgotten only where the person
+  has no line left there; otherwise it is learnt again from the lines
+  they hold.
+- **Mended in passing:** undoing a one-line move treated the speaker the
+  line had gone to as though it had been renamed back, which could
+  rewrite the wording of waiting speaker proposals and move a kept voice
+  to the wrong name.
+- Two new audit rows, counts only and never a name: "Speaker changed on
+  several lines", and "Voices listened to again" (or "Voices not listened
+  to again").
+
 ## v1.282.0, 2026-12-15
 
 ```

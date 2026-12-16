@@ -736,7 +736,7 @@
                               <b class="small">How the voice was learnt</b>
                               <ul>
                                 {% for link in v.chain_rows %}
-                                  <li><span>{{ link.how|capfirst }} on</span>{% if link.recording %}<a href="{% url 'viewer' link.recording %}" title="Open {{ link.title }}">{{ link.title }}</a>{% else %}<span>{{ link.title }}</span>{% endif %}<span class="t">{{ link.when }}{% if link.by %}, {{ link.by }}{% endif %}</span></li>
+                                  <li><span>{{ link.how|capfirst }} on</span>{% if link.recording %}<a href="{% url 'viewer' link.recording %}" title="Open {{ link.title }}">{{ link.title }}</a>{% else %}<span>{{ link.title }}</span>{% endif %}<span class="t">{{ link.when }}{% if link.by %}, {{ link.by }}{% endif %}{% if link.again_when %} · learnt again after a correction ({{ link.again_when }}{% if link.again_by %}, {{ link.again_by }}{% endif %}){% endif %}</span></li>
                                 {% endfor %}
                               </ul>
                               <p class="muted small m0">This is what Unlearn would undo.</p>

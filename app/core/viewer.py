@@ -117,9 +117,14 @@ def picker(request: HttpRequest, recording_id) -> JsonResponse:
     whose = (request.GET.get("for") or "").strip()
     if whose not in {one["name"] for one in speakers}:
         whose = ""
-    return JsonResponse(
-        speakers_page.picker(recording, transcript, speakers, whose=whose)
-    )
+    offer = speakers_page.picker(recording, transcript, speakers, whose=whose)
+    # The label a new Speaker with no name yet would take (v1.283.0).
+    offer["next_label"] = next_label(transcript)
+    return JsonResponse(offer)
+
+
+# The most lines one Correct multiple lines may carry (v1.283.0).
+LINES_AT_ONCE = 2000
 
 
 def colour_for(index: int) -> str:
@@ -456,6 +461,9 @@ def _page_context(request: HttpRequest, recording: Recording) -> dict:
         # What that change did, said for the page (v1.260.0): the line above
         # the transcript after a Speaker is named or a line changes hands.
         "last_change_told": last_change_told(transcript) if transcript else {},
+        # Listen again (v1.283.0): what the voice is doing, or did, about the
+        # Speakers whose lines a person moved.
+        "voices_again": _voices_again_told(transcript) if transcript else {},
         "being_replaced": being_replaced(recording),
         # The last Process again failed after this transcript was made
         # (v1.141.1): said on the page, since the earlier transcript staying
@@ -1042,6 +1050,9 @@ def split_line(
         part=part,
         words_moved=len(second if part == "second" else first),
     )
+    from core import voice_relearn
+
+    voice_relearn.ask(transcript, [old["speaker"], to], by=by)
     return 1
 
 
@@ -1222,21 +1233,36 @@ def speakers(request: HttpRequest, recording_id) -> JsonResponse:
     role = (wanted.get("role") or "").strip()
     if role not in people.roles():
         role = ""
+    # The question before two speakers join (v1.283.0): the recording page
+    # says "ask" until a person has answered it, and "yes" once they have.
+    join = str(wanted.get("join") or "")
 
     # One transaction under the transcript's row lock (v1.131.0): the
     # Speaker check's store takes the same lock, and two renames at once no
     # longer lose an undo entry.
     with transaction.atomic():
-        return _speakers_under_the_lock(request, recording, transcript, was, now, role)
+        return _speakers_under_the_lock(
+            request, recording, transcript, was, now, role, join
+        )
 
 
-def _speakers_under_the_lock(request, recording, transcript, was, now, role):
+def _speakers_under_the_lock(request, recording, transcript, was, now, role, join=""):
     from core import people
     from core.jobs import Transcript
 
     Transcript.objects.select_for_update().get(pk=transcript.pk)
     transcript.refresh_from_db()
     merging = transcript.segments.filter(speaker=now).exists()
+    if merging and was != now and join == "ask":
+        # Nothing joins unasked (v1.283.0): the page puts the question.
+        return JsonResponse(
+            {
+                "joins": True,
+                "lines": transcript.segments.filter(speaker=was).count(),
+                "theirs": transcript.segments.filter(speaker=now).count(),
+            },
+            status=409,
+        )
     moved = list(transcript.segments.filter(speaker=was).values_list("pk", flat=True))
     changed = transcript.segments.filter(pk__in=moved).update(speaker=now)
     # The Speaker check's corrections follow the change (v1.129.0): a merge
@@ -1271,14 +1297,24 @@ def _speakers_under_the_lock(request, recording, transcript, was, now, role):
     )
     # The Case remembers the voice (v1.144.0): the label's print on this
     # recording teaches the Person's, when the Admin's switch is on.
-    from core import voice_prints
+    from core import voice_prints, voice_relearn
 
-    voice_prints.learn_on_name(recording, was, now, by=request.user)
+    # Listen again (v1.283.0): where the voice listens, two Speakers joined
+    # are heard together, so the share is the print of every line the
+    # Person holds now and not of the label that joined them alone.
+    listens = voice_relearn.wanted(recording)
+    learnt = False
+    if not (merging and listens):
+        learnt = voice_prints.learn_on_name(recording, was, now, by=request.user)
     # The re-read after a name (v1.144.1): the proposals catch up with it,
     # the print just taught among what the voices are matched against.
     speaker_check.reread_after_name(
         transcript, was, now, by=request.user, followed=followed
     )
+    # A join, or a name for a Speaker no print is kept for: the voice
+    # listens for the Person then.
+    if listens and was != now and (merging or not learnt):
+        voice_relearn.ask(transcript, [now], by=request.user)
 
     audit.write(
         audit.Category.EDITS,
@@ -1393,9 +1429,10 @@ def speakers_swap(request: HttpRequest, recording_id) -> JsonResponse:
         segments_changed=len(were_a) + len(were_b),
         seconds=round(end - start),
     )
-    from core import speaker_check
+    from core import speaker_check, voice_relearn
 
     speaker_check.rescore(transcript)
+    voice_relearn.ask(transcript, [a, b], by=request.user)
     return JsonResponse(
         {"changed": len(were_a) + len(were_b), "undo": last_change_line(transcript)}
     )
@@ -1480,6 +1517,9 @@ def split_speaker(
         lines=len(moved),
         at_seconds=round(at, 1),
     )
+    from core import voice_relearn
+
+    voice_relearn.ask(transcript, [name, made], by=by)
     return made
 
 
@@ -1503,6 +1543,11 @@ def last_change_line(transcript) -> str:
         return (
             f"swapping {last['a']} and {last['b']} between "
             f"{_clock(last.get('start', 0))} and {_clock(last.get('end', 0))}"
+        )
+    if last.get("lines"):
+        return (
+            f"giving {_count(len(last.get('segments') or []), 'line', 'lines')} "
+            f"to {last['to']}"
         )
     if last.get("line"):
         return f"giving one line of {last['from']} to {last['to']}"
@@ -1534,14 +1579,46 @@ def last_change_told(transcript) -> dict:
         return {}
     was, now = last.get("from", ""), last.get("to", "")
     moved = last.get("segments") or []
-    if not was or not now:
-        return {}
     recording = transcript.recording
     tab_url = (
         reverse("case", args=[recording.case_id]) + "?tab=speakers"
         if recording.case_id
         else ""
     )
+    if last.get("lines") and now:
+        # Correct multiple lines (v1.283.0): the lines by their times, whose
+        # they are now, and what each Speaker they left keeps.
+        starts = list(
+            transcript.segments.filter(pk__in=moved)
+            .order_by("start")
+            .values_list("start", flat=True)
+        )
+        if not starts:
+            return {}
+        words = (
+            f"{len(starts)} lines from {_clock(starts[0])} to {_clock(starts[-1])} "
+            f"are now {now}'s."
+            if len(starts) > 1
+            else f"The line at {_clock(starts[0])} is now {now}'s."
+        )
+        for move in last.get("moves") or []:
+            left = move.get("from", "")
+            kept = transcript.segments.filter(
+                speaker=left, same_as_other_side=False
+            ).count()
+            words += (
+                f" {left} keeps {_count(kept, 'line', 'lines')} here."
+                if kept
+                else f" {left} has no line left here."
+            )
+        if last.get("fresh") and _is_a_label(now):
+            words += (
+                f" {now} is a new speaker with no name yet: press the name "
+                "on a line to say who it is."
+            )
+        return {"words": words, "tab_url": tab_url}
+    if not was or not now:
+        return {}
     if last.get("line"):
         segment = transcript.segments.filter(pk__in=moved).first()
         at = f" at {_clock(segment.start)}" if segment is not None else ""
@@ -1698,7 +1775,175 @@ def move_line(
         from core import speaker_check
 
         speaker_check.rescore(transcript)
+    # Listen again (v1.283.0): both Speakers are heard from the lines they
+    # hold now, so a correction teaches the voice.
+    from core import voice_relearn
+
+    voice_relearn.ask(transcript, [was, now], by=by)
     return 1
+
+
+def move_lines(
+    transcript, segment_ids, now: str, *, by, request=None, fresh=False, role: str = ""
+) -> dict:
+    """Correct multiple lines (Phase 5 chapter 3, v1.283.0): the lines named
+    go to one Speaker, whoever each is under now. `fresh` makes that Speaker
+    the next free label, to be named afterwards. Lines already the Speaker's
+    stay as they are. One change, remembered for Undo with the name each
+    line had; one audit row, counts only. Returns {"changed", "to"}, or
+    {"missing": True} when a line named is no longer on the Transcript."""
+    from core import people, speaker_check, voice_relearn
+    from core.jobs import Transcript
+
+    recording = transcript.recording
+    wanted = sorted({int(one) for one in segment_ids})
+    with transaction.atomic():
+        Transcript.objects.select_for_update().get(pk=transcript.pk)
+        transcript.refresh_from_db()
+        rows = list(
+            transcript.segments.filter(
+                pk__in=wanted, same_as_other_side=False
+            ).order_by("start", "id")
+        )
+        if len(rows) != len(wanted):
+            return {"missing": True}
+        if fresh:
+            now = next_label(transcript)
+        moves: dict[str, list[int]] = {}
+        for row in rows:
+            if row.speaker != now:
+                moves.setdefault(row.speaker, []).append(row.pk)
+        moved = [pk for pks in moves.values() for pk in pks]
+        if not moved:
+            return {"changed": 0, "to": now}
+        # The fit was to the old speaker's print (v1.142.0).
+        transcript.segments.filter(pk__in=moved).update(speaker=now, voice_fit=None)
+        changes = list(transcript.speaker_changes or [])
+        changes.append(
+            {
+                "lines": True,
+                "to": now,
+                "fresh": bool(fresh),
+                "segments": moved,
+                "moves": [
+                    {"from": name, "segments": pks} for name, pks in moves.items()
+                ],
+                "merged": False,
+                "at": timezone.now().isoformat(),
+            }
+        )
+        transcript.speaker_changes = changes[-20:]
+        transcript.save(update_fields=["speaker_changes"])
+        people.on_named(
+            recording, now, by=by, how="named in the viewer", request=request, role=role
+        )
+    audit.write(
+        audit.Category.EDITS,
+        "Speaker changed on several lines",
+        actor=by,
+        request=request,
+        affected_user=(
+            recording.user if by is not None and recording.user_id != by.pk else None
+        ),
+        object_type="recording",
+        object_id=recording.pk,
+        object_label=recording.original_filename,
+        segments_changed=len(moved),
+        speakers_left=len(moves),
+        new_speaker=bool(fresh),
+    )
+    # A hand move closes the proposals it made moot and re-scores the rest.
+    speaker_check.rescore(transcript)
+    voice_relearn.ask(transcript, [*moves, now], by=by)
+    return {"changed": len(moved), "to": now}
+
+
+@login_required
+@require_POST
+def lines_speaker(request: HttpRequest, recording_id) -> JsonResponse:
+    """Correct multiple lines (v1.283.0): several lines, or one, given to one
+    Speaker: a name, or a new Speaker with no name yet. The row holds no name."""
+    recording = Recording.objects.filter(pk=recording_id).first()
+    if recording is None or not cases.standing(recording, request.user):
+        return JsonResponse({"error": "no such recording"}, status=404)
+    cases.used(recording, by=request.user)
+    transcript = getattr(recording, "transcript", None)
+    if transcript is None:
+        return JsonResponse({"error": "there is no transcript yet"}, status=404)
+    if being_replaced(recording):
+        return JsonResponse(
+            {
+                "error": "This transcript is being replaced, so its speakers "
+                "cannot be changed until the new one lands."
+            },
+            status=409,
+        )
+    try:
+        wanted = json.loads(request.body or b"{}")
+        ids = [int(one) for one in (wanted.get("segments") or [])]
+    except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
+        return JsonResponse({"error": "that could not be read"}, status=400)
+    fresh = bool(wanted.get("fresh"))
+    now = "" if fresh else " ".join(str(wanted.get("speaker") or "").split())[:60]
+    if not ids or len(ids) > LINES_AT_ONCE:
+        return JsonResponse({"error": "tick the lines first"}, status=400)
+    if not fresh and not now:
+        return JsonResponse({"error": "a name is needed"}, status=400)
+    from core import call_system, people
+
+    if call_system.is_system(now):
+        return JsonResponse(
+            {
+                "error": "The call system is the phone system's recorded voice, "
+                "not a person: lines are not given to it by hand."
+            },
+            status=409,
+        )
+    role = (wanted.get("role") or "").strip()
+    if role not in people.roles():
+        role = ""
+    done = move_lines(
+        transcript, ids, now, by=request.user, request=request, fresh=fresh, role=role
+    )
+    if done.get("missing"):
+        return JsonResponse(
+            {
+                "error": "One of those lines is not on this transcript any "
+                "more. Load the page again."
+            },
+            status=409,
+        )
+    return JsonResponse({**done, "undo": last_change_line(transcript)})
+
+
+def _voices_again_told(transcript) -> dict:
+    from core import voice_relearn
+
+    return voice_relearn.told(transcript)
+
+
+@login_required
+def voices_again(request: HttpRequest, recording_id) -> JsonResponse:
+    """Listen again (v1.283.0): what the voice is doing, or did, about the
+    Speakers whose lines a person moved; a POST asks once more after the
+    voice could not."""
+    recording = Recording.objects.filter(pk=recording_id).first()
+    if recording is None or not cases.standing(recording, request.user):
+        return JsonResponse({"error": "no such recording"}, status=404)
+    transcript = getattr(recording, "transcript", None)
+    if transcript is None:
+        return JsonResponse({})
+    if request.method == "POST":
+        from core import voice_relearn
+
+        if being_replaced(recording):
+            return JsonResponse(
+                {"error": "This transcript is being replaced."}, status=409
+            )
+        cases.used(recording, by=request.user)
+        voice_relearn.again(transcript, by=request.user)
+        transcript.refresh_from_db(fields=["voices_again"])
+    return JsonResponse(_voices_again_told(transcript))
 
 
 @login_required
@@ -1744,6 +1989,14 @@ def speakers_undo(request: HttpRequest, recording_id) -> JsonResponse:
         restored += transcript.segments.filter(
             pk__in=last.get("segments_b") or [], speaker=last.get("a", "")
         ).update(speaker=last.get("b", ""))
+    elif last.get("lines"):
+        # Correct multiple lines (v1.283.0): each line goes back under the
+        # name it had, where it still carries the name it was given.
+        restored = 0
+        for move in last.get("moves") or []:
+            restored += transcript.segments.filter(
+                pk__in=move.get("segments") or [], speaker=last.get("to", "")
+            ).update(speaker=move.get("from", ""), voice_fit=None)
     else:
         restored = transcript.segments.filter(
             pk__in=last.get("segments") or [], speaker=last.get("to", "")
@@ -1759,23 +2012,52 @@ def speakers_undo(request: HttpRequest, recording_id) -> JsonResponse:
             )
     transcript.speaker_changes = changes
     transcript.save(update_fields=["speaker_changes"])
+    from core import voice_relearn
+
+    # The Speakers the change had moved lines between, for the voice.
+    if last.get("swap"):
+        touched = [last.get("a", ""), last.get("b", "")]
+    elif last.get("lines"):
+        touched = [one.get("from", "") for one in last.get("moves") or []]
+        touched.append(last.get("to", ""))
+    else:
+        touched = [last.get("from", ""), last.get("to", "")]
+    lines_moved = bool(
+        last.get("swap")
+        or last.get("lines")
+        or last.get("line")
+        or last.get("split")
+        or last.get("split_line")
+        or last.get("merged")
+    )
+    listens = voice_relearn.wanted(recording)
     if recording.case_id and not last.get("swap"):
         from core import people, voice_prints
 
-        people.on_named(
-            recording,
-            last.get("from", ""),
-            by=request.user,
-            how="undo in the viewer",
-            request=request,
-        )
-        # Undo takes the name back and the print forgets this call (v1.144.0).
+        for name in touched[:-1]:
+            people.on_named(
+                recording,
+                name,
+                by=request.user,
+                how="undo in the viewer",
+                request=request,
+            )
         if last.get("book_check"):
             # The book's row goes back to waiting (v1.146.0).
             from core import voice_book
 
             voice_book.undo_accept(transcript, last)
-        voice_prints.forget_recording(recording, last.get("to", ""))
+        # Undo takes the name back and the print forgets this call
+        # (v1.144.0). Since v1.283.0 only where the Person has no line left
+        # here: with a line of theirs still on the recording the share is
+        # made again from what they hold now (Listen again), and where the
+        # voice does not listen, a share a join had overwritten goes.
+        to = last.get("to", "")
+        holds = bool(to) and transcript.segments.filter(speaker=to).exists()
+        if not holds or (last.get("merged") and not listens):
+            voice_prints.forget_recording(recording, to)
+    if lines_moved:
+        voice_relearn.ask(transcript, touched, by=request.user)
     audit.write(
         audit.Category.EDITS,
         "Speaker change undone",
@@ -1793,11 +2075,18 @@ def speakers_undo(request: HttpRequest, recording_id) -> JsonResponse:
     )
     from core import speaker_check
 
-    # Undo of a name is a name back (v1.144.1): the proposals are re-read for
-    # the label again and the re-read's note goes.
-    speaker_check.reread_after_name(
-        transcript, last.get("to", ""), last.get("from", ""), by=request.user
-    )
+    if last.get("line") or last.get("lines") or last.get("split_line"):
+        # Lines went back and no Speaker changed name (v1.283.0): the
+        # proposals are scored again, as after the move, and none is
+        # rewritten. Until this release the re-read below ran here too, and
+        # read the Speaker the line had gone to as though it had been renamed.
+        speaker_check.rescore(transcript)
+    else:
+        # Undo of a name is a name back (v1.144.1): the proposals are re-read
+        # for the label again and the re-read's note goes.
+        speaker_check.reread_after_name(
+            transcript, last.get("to", ""), last.get("from", ""), by=request.user
+        )
     return JsonResponse({"restored": restored, "undo": last_change_line(transcript)})
 
 

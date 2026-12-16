@@ -305,6 +305,12 @@ class Transcript(models.Model):
     # exactly. Kept to the last twenty; nothing here reaches the audit log,
     # since a Speaker's name is on the never-logged list.
     speaker_changes = models.JSONField(default=list, blank=True)
+    # Listen again (Phase 5 chapter 2, v1.283.0): the Speakers whose lines a
+    # person moved and whom the voice step is to read again, and what the
+    # last listening did, as names and counts. Never a vector: those stay
+    # on the Person and on the run. {"state", "names", "asked", "by",
+    # "tries", "more", "told", "finished"}; empty when nothing was asked.
+    voices_again = models.JSONField(default=dict, blank=True)
     # The seconds where the picture or the sound changes sharply, from the
     # scan, kept once per Transcript for the picture record's cut (Phase 4
     # chapter 6); null until scanned.

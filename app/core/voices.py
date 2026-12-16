@@ -55,6 +55,10 @@ class Unavailable(Exception):
     """The voices could not be read; the check runs on words alone."""
 
 
+class NothingToRead(Unavailable):
+    """No line to ask the service about: nothing is wrong with the service."""
+
+
 # Which recordings --------------------------------------------------------------------
 
 
@@ -107,11 +111,12 @@ def own_spans(segment) -> tuple[list[list[float]], bool]:
     return [[float(segment.start), float(segment.end)]], False
 
 
-def stretches_of(transcript) -> dict[int, list[dict]]:
+def stretches_of(transcript, only: set[str] | None = None) -> dict[int, list[dict]]:
     """Per Side number, the stretches for the voices request: one per line,
     the other Side's copies left out. The Call system's lines are read too
     since v1.159.0, so the phone system's voice can be taught from them;
-    the judge leaves them out of every print and proposal as before."""
+    the judge leaves them out of every print and proposal as before. With
+    `only` (v1.283.0, Listen again), the lines of those Speakers alone."""
     by_side: dict[int, list[dict]] = defaultdict(list)
     sides = {side.pk: side.number for side in transcript.recording.sides.all()}
     for segment in (
@@ -123,6 +128,8 @@ def stretches_of(transcript) -> dict[int, list[dict]]:
         # on somebody else's audio, or nobody's: no vector, no print, no word.
         # A line the re-read placed again (v1.152.0) is sure.
         if clock_check.unsure(segment.clock):
+            continue
+        if only is not None and segment.speaker not in only:
             continue
         spans, timed = own_spans(segment)
         number = sides.get(segment.side_id) or (
@@ -140,11 +147,15 @@ def stretches_of(transcript) -> dict[int, list[dict]]:
     return by_side
 
 
-def ask(transcript) -> dict:
+def ask(transcript, only: set[str] | None = None) -> dict:
     """The service's answer for every Side, merged: the stretches by segment
-    id, each with its vector, net seconds and loudness. Raises Unavailable."""
+    id, each with its vector, net seconds and loudness. Raises Unavailable.
+    With `only`, the lines of those Speakers alone are asked about, and
+    NothingToRead says they hold no line the voice can read."""
     recording = transcript.recording
-    by_side = stretches_of(transcript)
+    by_side = stretches_of(transcript, only)
+    if only is not None and not any(by_side.values()):
+        raise NothingToRead("no lines to read")
     sides = {side.number: side for side in recording.sides.all()}
     stretches: dict[str, dict] = {}
     labels: dict[tuple, dict] = {}

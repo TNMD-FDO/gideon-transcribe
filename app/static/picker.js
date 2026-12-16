@@ -34,6 +34,31 @@
 //       room for it; the phone sheet as before),
 //     onPick: function (name, role) { return Promise }  (name "" means a new speaker)
 //   })
+//
+// Since v1.283.0 (Phase 5 chapter 3; the drawing
+// phase-5-some-lines-and-joining.html) the list also serves Correct multiple
+// lines and a line's own list:
+//     fresh: true (the list leads with "A new speaker": one with no name
+//       yet, and Someone new),
+//     head: html (a title and the two steps, above the question),
+//     tip: "..." (a line of help under the question),
+//     holders: { name: lines in hand under that name }, total: lines in hand
+//       (rows say "has them now" or "has 2 of them"),
+//     hearThem: function () {...} (a "Hear them" button by the question),
+//     footWords: "...", backToLines: function () {...} (the foot of step 2),
+//     multi: function () {...} (a "Correct multiple lines" link at the foot),
+//     prefer: "Riley" (that row is lit first, with no pill),
+//     stays: true (a press elsewhere on the page does not close the list),
+//     besideLines: { column: element, level: function () { return element } }
+//       (the list sits to the left of the transcript, level with that line,
+//       so every line stays in view; where the window is too narrow it
+//       floats by `float` as any list does).
+//
+//   Picker.sheet({ html, className, besideLines, onClick(event, box),
+//     onKey(event) }) is a floating box of the host's own making, placed and
+//     closed as the list is: step 1 of Correct multiple lines.
+//   Picker.join({ recording, from, to, lines, theirs, line, play, float,
+//     onChoice(what) }) asks the question before two speakers join.
 (function () {
   function escape(text) {
     return String(text == null ? "" : text).replace(/[&<>"']/g, function (c) {
@@ -118,6 +143,45 @@
     var h = box.offsetHeight || 0;
     var vw = window.innerWidth;
     var vh = window.innerHeight;
+    if (opened.floats && opened.lines) {
+      // Beside the transcript, level with the first line in hand (v1.283.0),
+      // so every ticked line stays in view; on a laptop the box narrows a
+      // little to fit there.
+      var kept = box.scrollTop;
+      box.style.maxHeight = "";
+      box.style.width = "";
+      w = box.offsetWidth;
+      h = box.offsetHeight;
+      var lines = opened.lines.column.getBoundingClientRect();
+      if (lines.left - w - 16 < 8 && lines.left - 24 >= 400) {
+        box.style.width = (lines.left - 24) + "px";
+        w = box.offsetWidth;
+        h = box.offsetHeight;
+      }
+      if (lines.left - w - 16 >= 8) {
+        if (h > vh - 16) { box.style.maxHeight = (vh - 16) + "px"; h = vh - 16; }
+        var first = opened.lines.level ? opened.lines.level() : null;
+        var level = first && first.isConnected ? first.getBoundingClientRect().top : lines.top;
+        box.style.left = (lines.left - w - 16) + "px";
+        box.style.top = Math.max(8, Math.min(level - 8, vh - h - 8)) + "px";
+        if (box.scrollTop !== kept) { box.scrollTop = kept; }
+        return;
+      }
+      if (opened.sheet) {
+        // No room beside the transcript (a laptop, a recording with no
+        // picture): a narrower box in the window's lower right corner, over
+        // the ends of the lines and clear of their times and names; the
+        // transcript scrolls under it.
+        box.style.width = Math.min(360, vw - 16) + "px";
+        w = box.offsetWidth;
+        h = box.offsetHeight;
+        if (h > vh * 0.7) { box.style.maxHeight = Math.round(vh * 0.7) + "px"; h = box.offsetHeight; }
+        box.style.left = Math.max(8, vw - w - 16) + "px";
+        box.style.top = Math.max(8, vh - h - 8) + "px";
+        if (box.scrollTop !== kept) { box.scrollTop = kept; }
+        return;
+      }
+    }
     if (opened.floats) {
       // In front of the page by what was pressed (v1.260.1): under it where
       // the list fits or has a fair room, over it where the room above is
@@ -165,7 +229,9 @@
     place();
   }
 
-  function close() {
+  // handover: another list or box of the same task follows at once, so the
+  // host does not take the close for the person leaving (v1.283.0).
+  function close(handover) {
     if (!opened) { return; }
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("click", onOutside, true);
@@ -174,17 +240,19 @@
     if (opened.box.parentNode) { opened.box.parentNode.removeChild(opened.box); }
     var anchor = opened.options.anchor || null;
     var floated = !!opened.floats;
+    var left = opened.options.onClose || null;
     opened = null;
+    if (left) { left(handover === true); }
     // The page may move again, and returns to the line in hand (v1.142.1);
     // a sheet that floated moved nothing, so there is nothing to return to.
-    document.dispatchEvent(new CustomEvent("picker-close", { detail: { anchor: anchor, floated: floated } }));
+    document.dispatchEvent(new CustomEvent("picker-close", { detail: { anchor: anchor, floated: floated, handover: handover === true } }));
   }
 
   function onOutside(event) {
     if (opened && !opened.box.contains(event.target)) { close(); }
   }
 
-  function items() { return opened ? Array.prototype.slice.call(opened.box.querySelectorAll(".opt[data-name], .opt[data-new]")) : []; }
+  function items() { return opened ? Array.prototype.slice.call(opened.box.querySelectorAll(".opt[data-name], .opt[data-new], .opt[data-join]")) : []; }
 
   // still: light the row without bringing it into view, for a list that is
   // about to be placed (v1.260.0); the browser's own bringing into view can
@@ -202,6 +270,12 @@
     var box = opened.box;
     var typing = box.querySelector(".newbox input");
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
+    // A box that stays while the page is used (v1.283.0): a key pressed in
+    // a field of the page is that field's, not the list's.
+    var at = event.target;
+    if (at && at.nodeType === 1 && !box.contains(at) && (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || at.isContentEditable)) { return; }
+    if (event.ctrlKey || event.metaKey || event.altKey) { return; }
+    if (opened.options.onKey && opened.options.onKey(event) === true) { event.preventDefault(); event.stopPropagation(); return; }
     if (typing && document.activeElement === typing) {
       if (event.key === "Enter") { event.preventDefault(); box.querySelector(".new-go").click(); }
       return;
@@ -211,6 +285,7 @@
       if (byKey) { event.preventDefault(); event.stopPropagation(); choose(byKey); }
       return;
     }
+    if (!items().length) { return; }
     if (event.key === "ArrowDown") { event.preventDefault(); light(opened.lit + 1); return; }
     if (event.key === "ArrowUp") { event.preventDefault(); light(opened.lit - 1); return; }
     if (event.key === "Enter") {
@@ -223,6 +298,14 @@
   function choose(opt) {
     if (!opened || opt.classList.contains("now")) { return; }
     if (opt.dataset.new === "box") { openNewBox(); return; }
+    if (opt.dataset.join) {
+      // The answer to the question before two speakers join (v1.283.0).
+      var answered = opened.options.onChoice;
+      var what = opt.dataset.join;
+      close(true);
+      if (answered) { answered(what); }
+      return;
+    }
     var options = opened.options;
     var name = opt.dataset.new === "speaker" ? "" : opt.dataset.name;
     var done = options.onPick(name, "");
@@ -387,17 +470,33 @@
         }
       }
     } else {
+    // A title and the two steps above the question (v1.283.0).
+    if (options.head) { parts.push(options.head); }
     parts.push("<div class='q'><b>" + escape(options.question || "Whose line is this?") + "</b>" +
       (options.quote ? " <span class='small muted quote'>" + escape(options.quote) + "</span>" : "") +
-      "<button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>");
+      (options.hearThem ? "<button type='button' class='hear-speaker hear-them' title='" + escape(options.hearTitle || "Play these lines one after another") + "'>" + playIcon() + " " + escape(options.hearWords || "Hear them") + "</button>" : "") +
+      (options.head ? "" : "<button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button>") + "</div>");
+    if (options.tip) { parts.push("<div class='how'><p class='tip'>" + escape(options.tip) + "</p></div>"); }
+    if (options.fresh) {
+      // A new speaker comes first (v1.283.0): the commonest answer when a
+      // line is under the wrong name is somebody the recording has no
+      // speaker for yet.
+      key += 1;
+      parts.push("<div class='grp'><div class='gh'>A new speaker</div>" +
+        "<div class='opt fresh' data-new='speaker' data-key='1'><kbd>1</kbd><span class='plus'>+</span><span class='nm'>A new speaker, not named yet</span>" +
+        "<span class='facts'>" + (data.next_label ? "becomes " + escape(data.next_label) : "to be named afterwards") + "</span></div>" +
+        "<div class='opt add' data-new='box'><span class='plus'>+</span><span class='nm'>Someone new</span><span class='facts'>type their name now</span></div></div>");
+    }
+    var holders = options.holders || null;
     var onCall = (data.on_call || []).map(function (one) {
-      var now = one.name === options.current;
+      var has = holders ? (holders[one.name] || 0) : 0;
+      var now = holders ? has === options.total : one.name === options.current;
       var hear = one.samples && one.samples.length && !one.system ? "<button type='button' class='hear-one' title='Play a sample of this voice; press again for the next'>" + (window.UI && window.UI.icon ? window.UI.icon("play") : "play") + "<span class='n'>1/" + one.samples.length + "</span></button>" : "";
       key += 1;
       var facts = one.lines + (one.lines === 1 ? " line" : " lines") + (!now && options.merging && !one.system ? " \u00b7 the same person" : "");
-      return row({ name: one.name, colour: one.colour, role: one.role, system: one.system, now: now || exclude.indexOf(one.name) >= 0 || one.system, facts: facts, hear: hear }, one.system ? "" : String(key), (now ? " <span class='pill'>" + escape(options.currentPill || "has it now") + "</span>" : "") + suggestedPill(options, one.name) + (one.system ? "" : herePill(one.name)));
+      return row({ name: one.name, colour: one.colour, role: one.role, system: one.system, now: now || exclude.indexOf(one.name) >= 0 || one.system, facts: facts, hear: hear }, one.system ? "" : String(key), (now ? " <span class='pill'>" + escape(options.currentPill || "has it now") + "</span>" : has ? " <span class='pill'>has " + has + " of them</span>" : "") + suggestedPill(options, one.name) + (one.system ? "" : herePill(one.name)));
     });
-    parts.push("<div class='grp'><div class='gh'>On this call</div>" + (onCall.join("") || "<div class='small muted'>No other speaker on this call yet.</div>") + "</div>");
+    parts.push("<div class='grp'><div class='gh'>" + (options.fresh ? "Someone already on this recording" : "On this call") + "</div>" + (onCall.join("") || "<div class='small muted'>No other speaker on this call yet.</div>") + "</div>");
     if (data.in_case) {
       var people = (data.people || []).map(function (one) {
         key += 1;
@@ -405,7 +504,11 @@
         var hear = one.sample ? "<button type='button' class='hear-else' title='Hear this person in another recording of the case'>" + (window.UI && window.UI.icon ? window.UI.icon("play") : "play") + " Preview</button>" : "";
         return row({ name: one.name, colour: "", role: one.role, facts: facts, hear: hear }, key <= 9 ? String(key) : "", suggestedPill(options, one.name) + herePill(one.name));
       });
+      if (options.fresh) {
+        if (people.length) { parts.push("<div class='grp'><div class='gh'>Someone in this case, not yet on this recording</div>" + people.join("") + "</div>"); }
+      } else {
       parts.push("<div class='grp'><div class='gh'>In this case, not yet on this call</div>" + (people.join("") || "<div class='small muted'>Everyone in the case is on this call already.</div>") + "</div>");
+      }
     }
     }
     if (data.in_case) {
@@ -448,12 +551,22 @@
     if (options.newSpeaker) {
       parts.push("<div class='grp'><div class='gh'>Or</div><div class='opt' data-new='speaker'><kbd></kbd><span class='dot'></span><span class='nm'>A new speaker on this call</span><span class='facts'>the next free label, to be named later</span><span class='hear'></span></div></div>");
     }
-    parts.push("<div class='opt add' data-new='box'><span class='plus'>+</span><span class='nm'>Someone new</span><span class='facts'>" + (data.in_case ? "a person not yet in the case" : "a speaker not on this recording") + "</span></div>");
+    if (!options.fresh || whole) {
+      parts.push("<div class='opt add' data-new='box'><span class='plus'>+</span><span class='nm'>Someone new</span><span class='facts'>" + (data.in_case ? "a person not yet in the case" : "a speaker not on this recording") + "</span></div>");
+    }
+    // The feet (v1.283.0): the other ways in, as links on a line of their own.
+    var links = [];
     if (whole) {
+      if (options.oneLine) { links.push("<a href='#' data-scope='line'>This line is not " + escape(whole.speaker) + "</a>"); }
+      if (options.multi) { links.push("<a href='#' data-scope='multi'>Correct multiple lines</a>"); }
       parts.push("<div class='manage small muted'>" + (data.in_case ? "Names every line of this speaker on this recording, and the case's Speakers tab at the same moment." : "Names every line of this speaker on this recording.") +
-        (options.oneLine ? " <a href='#' data-scope='line'>Only this line is somebody else's?</a>" : "") + "</div>");
-    } else if (options.back) {
-      parts.push("<div class='manage small muted'>Gives this one line to whoever you choose; the speaker's other lines stay as they are. <a href='#' data-scope='speaker'>Back to the whole speaker</a></div>");
+        (links.length ? " <span class='links'>" + links.join("") + "</span>" : "") + "</div>");
+    } else if (options.backToLines) {
+      parts.push("<div class='manage small muted'>" + escape(options.footWords || "") + " <span class='links'><a href='#' data-scope='lines'>Back to the lines</a></span></div>");
+    } else if (options.back || options.multi) {
+      if (options.multi) { links.push("<a href='#' data-scope='multi'>Correct multiple lines</a>"); }
+      if (options.back) { links.push("<a href='#' data-scope='speaker'>Back to the whole speaker</a>"); }
+      parts.push("<div class='manage small muted'>Gives this one line to whoever you choose. The other lines of " + escape(options.current || "this speaker") + " stay as they are. <span class='links'>" + links.join("") + "</span></div>");
     } else if (options.manageUrl) {
       parts.push("<div class='manage small muted'>Doesn't sound right? <a href='" + escape(options.manageUrl) + "'>Manage speakers</a> is where a sample can be corrected.</div>");
     }
@@ -467,6 +580,7 @@
       opened.placeAt = beside || floatAt;
       opened.floats = !!floatAt;
       if (floatAt) { box.classList.add("floats"); }
+      if (floatAt && options.besideLines && options.besideLines.column) { opened.lines = options.besideLines; }
       place();
       window.addEventListener("resize", place);
       document.addEventListener("scroll", onScroll, true);
@@ -479,8 +593,9 @@
     var all = items();
     var first = all.findIndex(function (one) { return one.dataset.new === "speaker"; });
     if (first < 0) { first = all.findIndex(function (one) { return !one.classList.contains("now"); }); }
-    if (options.suggested) {
-      var hinted = all.findIndex(function (one) { return one.dataset.name === options.suggested && !one.classList.contains("now"); });
+    var wanted = options.suggested || options.prefer;
+    if (wanted) {
+      var hinted = all.findIndex(function (one) { return one.dataset.name === wanted && !one.classList.contains("now"); });
       if (hinted >= 0) { first = hinted; }
     }
     light(first < 0 ? 0 : first, !!whole || !!floatAt);
@@ -499,11 +614,12 @@
       var scope = event.target.closest("[data-scope]");
       if (scope) {
         event.preventDefault();
-        var other = scope.dataset.scope === "line" ? options.oneLine : options.back;
-        close();
+        var other = { line: options.oneLine, speaker: options.back, multi: options.multi, lines: options.backToLines }[scope.dataset.scope];
+        close(true);
         if (other) { other(); }
         return;
       }
+      if (event.target.closest(".hear-them")) { if (options.hearThem) { options.hearThem(); } return; }
       if (event.target.closest(".hear-speaker")) { playSamples(whole.speaker, null); return; }
       if (event.target.closest(".x")) { close(); return; }
       if (event.target.closest(".newbox")) { return; }
@@ -512,15 +628,109 @@
       if (opt) { choose(opt); }
     });
     document.addEventListener("keydown", onKey, true);
-    window.setTimeout(function () { document.addEventListener("click", onOutside, true); }, 0);
+    if (!options.stays) { window.setTimeout(function () { document.addEventListener("click", onOutside, true); }, 0); }
     // The page holds still while the picker is open (v1.142.1): following
     // would scroll to a sample as it plays and take the row with it.
     document.dispatchEvent(new CustomEvent("picker-open", { detail: { anchor: anchor || null, floated: !!floatAt } }));
     if (!beside && !floatAt) { box.scrollIntoView({ block: "nearest" }); }
   }
 
+  // A floating box of the host's own making (v1.283.0), placed and closed as
+  // the list is: step 1 of Correct multiple lines, where the lines are
+  // ticked in the transcript and the box only counts them. It stays while
+  // the page is used; Esc, or its own Cancel, closes it.
+  function sheet(options) {
+    close(true);
+    var box = document.createElement("div");
+    box.className = "picker who-is floats " + (options.className || "");
+    box.setAttribute("role", "dialog");
+    box.innerHTML = options.html;
+    opened = { box: box, options: options, data: {}, lit: 0, cycle: {}, sheet: true, floats: true };
+    opened.placeAt = options.float && options.float.isConnected ? options.float : (options.besideLines ? options.besideLines.column : document.body);
+    if (options.besideLines && options.besideLines.column) { opened.lines = options.besideLines; }
+    document.body.appendChild(box);
+    place();
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", onScroll, true);
+    box.addEventListener("click", function (event) {
+      if (event.target.closest(".x")) { event.preventDefault(); close(); return; }
+      if (options.onClick) { options.onClick(event, box); }
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.dispatchEvent(new CustomEvent("picker-open", { detail: { anchor: null, floated: true } }));
+    return box;
+  }
+
+  // The question before two speakers join (v1.283.0): the name chosen is
+  // already a speaker on this recording, and nothing moves until the person
+  // says which they mean: this one line, several lines, or the two being one
+  // person. Both voices can be heard first, and the line itself.
+  function join(options) {
+    close(true);
+    return fetchOffer(options.recording, "").then(function (data) {
+      if (data.error) { if (window.UI && window.UI.toast) { window.UI.toast(data.error, { problem: true, icon: "warning" }); } return; }
+      var line = options.line || null;
+      var count = options.lines || 0;
+      var theirs = options.theirs || 0;
+      function say(n, one, many) { return n + " " + (n === 1 ? one : many); }
+      function has(name) {
+        var card = (data.on_call || []).filter(function (one) { return lower(one.name) === lower(name); })[0];
+        return !!(card && card.samples && card.samples.length && options.play);
+      }
+      function hear(name) {
+        return has(name) ? "<button type='button' class='hear-voice' data-voice='" + escape(name) + "' title='Play a sample of this voice; press again for the next'>" + playIcon() + " " + escape(name) + "</button>" : "";
+      }
+      var n = 0;
+      function choice(what, title, sub) {
+        n += 1;
+        return "<div class='opt choice' data-join='" + what + "' data-key='" + n + "'><kbd>" + n + "</kbd>" +
+          "<span class='nm'>" + escape(title) + "<span class='sub'>" + escape(sub) + "</span></span></div>";
+      }
+      var box = document.createElement("div");
+      box.className = "picker who-is join floats";
+      box.setAttribute("role", "dialog");
+      box.innerHTML = "<div class='q'><b>" + escape(options.to) + " is already a speaker on this recording</b>" +
+        "<button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div>" +
+        "<div class='evidence'>" +
+        (line
+          ? "<span class='said'><span class='mono'>" + escape(line.clock) + "</span> \u201c" + escape(line.text) + "\u201d</span>" +
+            (options.play ? "<button type='button' class='hear-line' title='Play this line'>" + playIcon() + " This line</button>" : "")
+          : "<span class='said'>" + say(count, "line", "lines") + " under " + escape(options.from) + ", " + theirs + " under " + escape(options.to) + "</span>") +
+        hear(options.from) + hear(options.to) + "</div>" +
+        "<div class='grp'><div class='gh'>Which do you mean?</div>" +
+        (line ? choice("line", "Only this line is " + options.to + "'s",
+          "The line at " + line.clock + " moves. " + options.from + (count > 1 ? " keeps the other " + (count - 1) + "." : " has no other line here.")) : "") +
+        (line && count > 1 ? choice("run", "Several lines are " + options.to + "'s",
+          "You tick them in the transcript, then they move. Other speakers' lines stay.") : "") +
+        choice("all", options.from + " and " + options.to + " are one person: join them",
+          (count === 1 ? "The one line" : "All " + count + " lines") + " under " + options.from + " become " + options.to + "'s, " + (count + theirs) + " in all.") +
+        "</div>" +
+        "<div class='manage small muted'>Nothing has changed yet. Whichever you choose, Undo puts it back." +
+        (options.back ? " <span class='links'><a href='#' data-scope='back'>Back to the list</a></span>" : "") + "</div>";
+      opened = { box: box, options: options, data: data, lit: 0, cycle: {}, floats: true };
+      opened.placeAt = options.float && options.float.isConnected ? options.float : document.body;
+      document.body.appendChild(box);
+      place();
+      window.addEventListener("resize", place);
+      document.addEventListener("scroll", onScroll, true);
+      light(0, true);
+      box.addEventListener("click", function (event) {
+        var voice = event.target.closest(".hear-voice");
+        var opt = event.target.closest(".opt");
+        if (event.target.closest("[data-scope]")) { event.preventDefault(); close(true); if (options.back) { options.back(); } return; }
+        if (event.target.closest(".x")) { close(); return; }
+        if (voice) { playSamples(voice.dataset.voice, null); return; }
+        if (event.target.closest(".hear-line") && line) { options.play(Math.max(0, line.start - 0.3), line.end + 0.3); return; }
+        if (opt) { choose(opt); }
+      });
+      document.addEventListener("keydown", onKey, true);
+      window.setTimeout(function () { document.addEventListener("click", onOutside, true); }, 0);
+      document.dispatchEvent(new CustomEvent("picker-open", { detail: { anchor: options.anchor || null, floated: true } }));
+    });
+  }
+
   function open(options) {
-    close();
+    close(true);
     return fetchOffer(options.recording, options.whole).then(function (data) {
       if (data.error) { if (window.UI && window.UI.toast) { window.UI.toast(data.error, { problem: true, icon: "warning" }); } return; }
       if (options.whole && !data.whole) {
@@ -531,5 +741,9 @@
     });
   }
 
-  window.Picker = { open: open, close: close, forget: forget, isOpen: function () { return !!opened; } };
+  window.Picker = {
+    open: open, sheet: sheet, join: join, close: function () { close(); }, forget: forget,
+    place: place, box: function () { return opened ? opened.box : null; },
+    isOpen: function () { return !!opened; }
+  };
 })();

@@ -218,3 +218,29 @@ cases' prints and names stay. Nothing of a book is logged, exported or
 sent anywhere, and the Voices place shows a case's name only to a reader
 who may open it.
 
+**Noted 2026-12-15, at v1.283.0 (the voice listens again after a
+correction).** A staff report showed one engine label holding two people,
+named as one of them. The maintainer asked that a correction by hand
+"serve the speaker ecosystem" and teach the voice, and said "Yes, both
+together" to building it with Correct multiple lines (Phase 5 chapter 3).
+Decision 6 is amended: a print is still learnt from what people accept
+only, and a person moving lines between Speakers is such an acceptance.
+After any such move, on a recording in a Case where the voice listens and
+the switch is on, the voice step is asked again for the lines the Speakers
+touched hold now; a named Speaker's share from that recording is replaced
+by the print made again, an unnamed Speaker's kept label vector likewise,
+and a share that can no longer be made (too little voice, or the service
+unable to answer after four tries) is set aside rather than kept, since it
+was learnt from lines a person has since given to somebody else. How the
+name first came to the recording stays on the share, so Unlearn undoes
+what it did before. Undo of a move listens again as the move did, and no
+longer makes a print forget a recording the Person still speaks on.
+Decision 5 stands as amended on 2026-10-21: the per-line vectors of this
+second listening are used and dropped in the one task, and what is kept is
+the one vector per label on the newest run and the share on the Person.
+The Transcript holds the names waiting and what the last listening did,
+as words and counts, never a vector. The cost is one voices request per
+run of corrections, for the touched Speakers' lines only, a quarter of a
+minute after the last change, one at a time for a recording, outside the
+Queue. Chapter 2's "The voice listens again after a correction" has the
+rules.

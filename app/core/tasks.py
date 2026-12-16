@@ -418,6 +418,17 @@ def poll_reread(transcript_id: str) -> None:
         ).defer(transcript_id=transcript_id)
 
 
+@app.task(queue="llm", name="listen_again")
+def listen_again(transcript_id: str) -> None:
+    """Listen again (Phase 5 chapter 2, v1.283.0): the voice step reads the
+    lines of the Speakers a person moved lines between, outside the Queue.
+    On the lane the Speaker check makes the same request from, so a long
+    answer never holds up the minute's own tasks."""
+    from core import voice_relearn
+
+    voice_relearn.run(transcript_id)
+
+
 @app.task(queue="default", name="poll_service")
 def poll_service(attempt: int = 1) -> None:
     """Ask the service about every Run at once, then ask again in a moment.
@@ -594,6 +605,13 @@ def keep_the_queue_moving(timestamp: int) -> None:
     again = camera_paths.read_again_the_old()
     if again:
         log.info("%d path file(s) read again after a parser change", again)
+
+    # A listening left with no task behind it (v1.283.0).
+    from core import voice_relearn
+
+    for left in voice_relearn.left_without_a_task():
+        log.warning("listen again for %s had no task; sent again", left.pk)
+        listen_again.defer(transcript_id=str(left.pk))
 
     # A speaker check left queued with no task behind it (v1.56.1).
     from core import speaker_check

@@ -2939,6 +2939,72 @@ button.corrections-pill:disabled { cursor: default; opacity: 0.8; }
 #speakers-undo-line.told a { color: var(--accent); white-space: nowrap; }
 #speakers-undo-line.fresh { color: var(--text); background: var(--ok-soft); border-radius: var(--radius); padding: 6px 8px; margin: 6px 0; line-height: 1.5; }
 .cast.folded #speakers-undo-line.fresh { display: block; }
+/* Listen again (v1.283.0): what the voice is doing, or did, about the
+   speakers whose lines were moved; one quiet line under the Undo line. */
+#voices-again-line { margin: 4px 0 0; line-height: 1.5; }
+#voices-again-line[data-state="failed"] { color: var(--text); }
+.cast.folded #voices-again-line { display: none; }
+/* Folded, it shows with the line that says what the change did, and when
+   the voice could not listen, since that one waits for a press. */
+.cast.folded #speakers-undo-line.fresh ~ #voices-again-line:not([hidden]),
+.cast.folded #voices-again-line[data-state="failed"]:not([hidden]) { display: block; }
+
+/* Correct multiple lines (v1.283.0; the drawing
+   phase-5-some-lines-and-joining.html). A tick box on every line, whoever it
+   is under, in the space the time sits in, so no line moves; the ticked
+   lines are outlined; the box that counts them sits beside the transcript. */
+.seg.in-run { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); background: var(--accent-soft); }
+body.picking #transcript { user-select: none; }
+body.picking #transcript li.seg { cursor: pointer; }
+body.picking #transcript li.seg:not(.can-tick) { opacity: 0.4; cursor: default; }
+body.picking #transcript li.seg.can-tick { position: relative; }
+body.picking #transcript li.seg.can-tick .t { padding-left: 24px; pointer-events: none; }
+body.picking #transcript li.seg .actions { visibility: hidden; }
+body.picking #transcript li.seg.can-tick::before { content: ""; position: absolute; left: 8px; top: 9px; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 4px; background: var(--bg); }
+body.picking #transcript li.seg.can-tick:hover::before { border-color: var(--accent); }
+body.picking #transcript li.seg.can-tick.in-run::before { border-color: var(--accent); background: var(--accent); }
+body.picking #transcript li.seg.can-tick.in-run::after { content: ""; position: absolute; left: 13px; top: 11px; width: 5px; height: 9px; box-sizing: border-box; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.picker.floats.pick { width: 430px; }
+.picker .steps { display: flex; gap: 8px; align-items: center; margin: 2px 0 8px; font-size: var(--t-label); color: var(--muted); }
+.picker .steps .step { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.picker .steps .num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); font-weight: 600; font-size: var(--t-label); }
+.picker .steps .step.on { color: var(--text); font-weight: 600; }
+.picker .steps .step.on .num { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.picker .steps .step.done .num { border-color: var(--accent); color: var(--accent); }
+.picker .steps .bar { flex: 0 0 22px; height: 1px; background: var(--muted); opacity: 0.6; }
+.picker .how { margin: 0 0 6px; }
+.picker .how p { margin: 0 0 4px; }
+.picker .how .tip { color: var(--muted); font-size: var(--t-label); }
+.picker .pick-acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.picker .pick-acts a { color: var(--accent); }
+/* The line in question, with its sound, inside the list; and the count of
+   ticked lines with whose they are now. */
+.picker .evidence { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 5px 8px; background: var(--surface-2); border-radius: var(--radius); }
+.picker .evidence .said { flex: 1 1 220px; min-width: 0; }
+.picker .evidence button { font-size: var(--t-label); min-height: 22px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center; }
+.picker .evidence .said > span { display: block; }
+.picker .evidence .said > span.mono { display: inline; }
+.picker .evidence .said > span.under { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; color: var(--muted); font-size: var(--t-label); }
+.picker .evidence .under a { color: var(--accent); margin-left: 4px; }
+/* The choices under the question before two speakers join. */
+.picker.who-is .opt.choice { grid-template-columns: 22px minmax(0, 1fr); align-items: start; padding: 7px 6px; }
+.picker .opt.choice .nm { white-space: normal; }
+.picker .opt.choice .sub { display: block; font-weight: 400; color: var(--muted); }
+.picker .opt.choice kbd { margin-top: 2px; }
+.picker .manage .links { display: flex; gap: 4px 18px; flex-wrap: wrap; margin-top: 4px; }
+/* A new speaker with no name yet, first in the list. */
+.picker .opt.fresh { grid-template-columns: 22px 10px auto minmax(0, 1fr); border-bottom: 1px dashed var(--line); padding-bottom: 8px; margin-bottom: 2px; border-radius: var(--radius) var(--radius) 0 0; }
+.picker.who-is .opt.fresh { grid-template-columns: 22px 10px auto minmax(0, 1fr); }
+.picker .opt.fresh .plus { color: var(--accent); font-weight: 700; text-align: center; }
+.picker .opt.fresh .nm { overflow: visible; }
+.picker .opt.fresh .facts { text-align: right; }
+.picker .opt.fresh + .opt.add { border-top: 0; margin-top: 0; padding-top: 4px; }
+/* The new button above the transcript: on a laptop the tools take a row of
+   their own, so the speakers keep their width. */
+@media (max-width: 1500px) {
+  .cast:not(.folded) .row { flex-wrap: wrap; }
+  .cast:not(.folded) .row .cast-tools { flex: 1 0 100%; display: flex; justify-content: flex-end; border-left: 0; padding-left: 0; }
+}
 .sp-card .sample-pair { display: inline-flex; gap: 2px; align-items: center; }
 .sp-card .not-voice { padding: 0 4px; }
 .sp-card .mixed-line { margin: 6px 0 0 16px; }

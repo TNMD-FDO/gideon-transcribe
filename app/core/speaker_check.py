@@ -1056,6 +1056,10 @@ def reread_after_name(
                     "start": one.start,
                 }
             )
+    # The names waiting to be listened to again follow it too (v1.283.0).
+    from core import voice_relearn
+
+    voice_relearn.follow(transcript, was, now)
     # The prints kept on the runs follow the name.
     if was:
         for check in transcript.speaker_checks.exclude(prints={}):

@@ -181,6 +181,41 @@ def learn(recording, label: str, person, *, by, how: str = HAND) -> bool:
     return True
 
 
+def learn_again(recording, person, found: dict, *, by: str) -> None:
+    """Listen again (v1.283.0): a person moved lines on this recording, and
+    the Person's share from it is replaced by the print of the lines they
+    hold now. How the name first came here stays on the share, so Unlearn
+    undoes what it did before; a share first made this way counts as named
+    by hand. Who corrected and when go beside it, for the Chain."""
+    now = timezone.now().isoformat(timespec="seconds")
+    kept = person.voice_print or {"vector": None, "parts": {}, "scope": "case"}
+    parts = kept.setdefault("parts", {})
+    had = parts.get(str(recording.pk)) or {}
+    parts[str(recording.pk)] = {
+        "vector": found["vector"],
+        "label": had.get("label") or person.name,
+        "lines": found.get("lines", 0),
+        "seconds": found.get("seconds", 0.0),
+        "how": had.get("how") or HAND,
+        "by": had.get("by") or by or "",
+        "at": had.get("at") or now,
+        "again_by": by or "",
+        "again_at": now,
+    }
+    person.voice_print = kept
+    _rebuild(person)
+    person.voice_unlearnt_at = None
+    person.voice_unlearnt_by = ""
+    person.save(update_fields=["voice_print", "voice_unlearnt_at", "voice_unlearnt_by"])
+    case = person.case
+    if case.voices_forgotten_at is not None:
+        case.voices_forgotten_at = None
+        case.save(update_fields=["voices_forgotten_at"])
+    from core import voice_book
+
+    voice_book.teach(person)
+
+
 def learn_on_name(recording, label: str, name: str, *, by, how: str = HAND) -> bool:
     """The hook the viewer and the suggestions call once a Speaker label has
     taken a Person's name."""
@@ -647,6 +682,14 @@ def accept(row, *, by, request=None) -> int:
     person = row.person
     changed = 0
     followed = None
+    # The Person already speaks on this recording under their name: the
+    # accept joins two Speakers, and the voice listens to both together
+    # (v1.283.0, Listen again).
+    joins = (
+        row.kind == VoiceMatch.MATCH
+        and row.speaker != person.name
+        and transcript.segments.filter(speaker=person.name).exists()
+    )
     with transaction.atomic():
         if row.kind == VoiceMatch.MATCH and row.speaker != person.name:
             moved = list(
@@ -664,7 +707,7 @@ def accept(row, *, by, request=None) -> int:
                     "from": row.speaker,
                     "to": person.name,
                     "segments": moved,
-                    "merged": False,
+                    "merged": joins,
                     "corrections": followed,
                     "voice_match": row.pk,
                     "at": timezone.now().isoformat(),
@@ -702,6 +745,10 @@ def accept(row, *, by, request=None) -> int:
         speaker_check.reread_after_name(
             transcript, row.speaker, person.name, by=by, followed=followed
         )
+    if joins:
+        from core import voice_relearn
+
+        voice_relearn.ask(transcript, [person.name], by=by)
     _row(
         "Sounds like accepted"
         if row.kind == VoiceMatch.MATCH
@@ -871,6 +918,10 @@ def forget_everything(*, by=None) -> dict:
         cases_count = cases.update(voices_forgotten_at=now)
         Person.objects.exclude(voice_print=None).update(voice_print=None)
         SpeakerCheck.objects.exclude(prints={}).update(prints={})
+        # Nothing waits to be listened to again once nothing is remembered.
+        from core.jobs import Transcript
+
+        Transcript.objects.exclude(voices_again={}).update(voices_again={})
         withdrawn = VoiceMatch.objects.filter(state=VoiceMatch.PENDING).update(
             state=VoiceMatch.WITHDRAWN, decided_at=now
         )
@@ -1048,6 +1099,10 @@ def tab_rows(case, people) -> dict:
                     "by": part.get("by") or "",
                 }
             )
+            # Listen again (v1.283.0): a person moved lines there since.
+            if part.get("again_at"):
+                chain_rows[-1]["again_when"] = part["again_at"][:10]
+                chain_rows[-1]["again_by"] = part.get("again_by") or ""
         has_print = bool(kept.get("vector"))
         preview = None
         if has_print:

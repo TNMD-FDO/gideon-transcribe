@@ -163,6 +163,17 @@ urlpatterns = [
         viewer.line_speaker,
         name="line-speaker",
     ),
+    # Correct multiple lines, and Listen again (v1.283.0).
+    path(
+        "recording/<uuid:recording_id>/lines/speaker",
+        viewer.lines_speaker,
+        name="lines-speaker",
+    ),
+    path(
+        "recording/<uuid:recording_id>/voices/again",
+        viewer.voices_again,
+        name="voices-again",
+    ),
     # What the speaker picker offers (v1.142.0).
     path(
         "recording/<uuid:recording_id>/picker",

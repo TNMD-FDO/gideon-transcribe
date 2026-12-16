@@ -415,6 +415,10 @@
                 <span id="cast-count" class="small muted"></span>
                 {% comment %}The tools, set apart from the count (v1.111.0, the walk's item 18): the line had read as one run-on sentence.{% endcomment %}
                 <span class="cast-tools">
+                  {% if transcript and not being_replaced %}
+                    {# Correct multiple lines (v1.283.0; Phase 5 chapter 3): tick the lines in the transcript, then say who said them. #}
+                    <button type="button" id="correct-lines" class="ghost tiny" title="Some lines are under the wrong speaker? Tick them in the transcript, then say who said them">Correct multiple lines</button>
+                  {% endif %}
                   <button type="button" id="manage-speakers" class="ghost tiny" data-href="{% url 'speakers' recording.pk %}" title="A page of its own for saying who each speaker is: hear each voice, name it, merge the ones the engine split">Manage speakers</button>
                   {% if assistant.speaker_check %}
                     {# The Speaker check's count (Phase 5 chapter 3), filled by assistant.js; a press opens the Speakers page. #}
@@ -456,6 +460,17 @@
               <p class="small muted{% if last_change_told %} told{% endif %}" id="speakers-undo-line"{% if not last_change %} hidden{% endif %}>
                 <button type="button" class="ghost tiny" id="speakers-undo">Undo</button>
                 <span id="speakers-undo-what" data-what="{{ last_change }}">{% if last_change_told %}{{ last_change_told.words }}{% if last_change_told.tab_url %} <a href="{{ last_change_told.tab_url }}">See the Speakers tab</a>{% endif %}{% else %}{{ last_change }}{% endif %}</span>
+              </p>
+              {% comment %}
+                Listen again (v1.283.0; Phase 5 chapter 2): after lines are
+                moved between speakers the voice reads those speakers again,
+                so what the case knows of a voice follows the correction.
+                One quiet line while it does and for a while after; a press
+                where it could not.
+              {% endcomment %}
+              <p class="small muted" id="voices-again-line" data-state="{{ voices_again.state }}"{% if not voices_again.words %} hidden{% endif %}>
+                <span class="words">{{ voices_again.words }}</span>
+                <button type="button" class="ghost tiny" id="voices-again"{% if not voices_again.again %} hidden{% endif %}>Listen again</button>
               </p>
             {% endif %}
             {% if assistant.suggestions %}
