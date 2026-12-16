@@ -408,7 +408,7 @@
                         data-name="{{ speaker.name }}"{% if speaker.unnamed %} data-unnamed="1"{% endif %}
                         {% if not speaker.system %}title="Say who this speaker is"{% endif %}
                         style="--speaker: {{ speaker.colour }}">
-                      <span class="dot"></span>{{ speaker.name }}{% if speaker.role %} <span class="pill role">{{ speaker.role }}</span>{% endif %}
+                      <span class="dot"></span>{{ speaker.name }}{% if speaker.role %} <span class="pill role">{{ speaker.role }}</span>{% endif %}{% if speaker.camera_mark %} <span class="pill own-camera" title="{{ camera_officer.words }}">{{ speaker.camera_mark }}</span>{% endif %}
                     </li>
                   {% endfor %}
                 </ul>
@@ -448,6 +448,14 @@
                 the speakers.
               {% endcomment %}
               <p class="gentle" id="cast-careful">{% icon "info" %}<span>Speakers are the app's best guess. It can put two people under one speaker, or split one person in two. Listen before you rely on who said a line.</span></p>
+              {% if camera_officer %}
+                {% comment %}
+                  Whose camera this is (v1.287.0; Phase 12 chapter 4, "a
+                  recording says whose camera it is"): a fact from the path
+                  file about the camera, never about who is speaking.
+                {% endcomment %}
+                <p class="gentle" id="cast-camera">{% icon "camera" %}<span>{{ camera_officer.words }}</span></p>
+              {% endif %}
               <div class="hint" id="cast-hint" hidden>
                 {% icon "info" %}
                 <span class="grow">Press a speaker here, or a name on a line, to say who they are: the case's people are listed, the voices most alike first. Drag one speaker onto another when two labels are the same person.</span>
@@ -597,6 +605,8 @@
   </div>
 
   {{ speakers|json_script:"speaker-colours" }}
+  {# Whose camera made this recording, as its path file says (v1.287.0). #}
+  {% if camera_officer %}{{ camera_officer|json_script:"camera-officer" }}{% endif %}
   <script>
     window.VIEWER = {
       recording: "{{ recording.pk }}",

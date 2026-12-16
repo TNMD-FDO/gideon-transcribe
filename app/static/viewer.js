@@ -2597,6 +2597,53 @@
   }
 
   // The line in hand is played, and a bar runs for as long as it lasts.
+  // The cameras' files on each line (v1.287.0; Phase 12 chapter 4): while a
+  // person answers yes or no on a recording with a path file, each line
+  // says where the chosen officer's camera was when it was said. The place
+  // for it is kept on every line, so the answers never move. It is a fact
+  // under the eye: it answers no line, and the app names nobody by itself.
+  function sameName(a, b) {
+    function plain(text) { return String(text || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+    return !!plain(a) && plain(a) === plain(b);
+  }
+  function cameraOfficer() {
+    var kept = document.getElementById("camera-officer");
+    try { return kept ? JSON.parse(kept.textContent) : null; } catch (e) { return null; }
+  }
+  function askWalkFiles(w) {
+    if (!window.VIEWER.hasPath) { return; }
+    var own = cameraOfficer();
+    w.files = { own: own && sameName(own.name, w.to) ? own : null, at: {} };
+    if (w.files.own) { return; }
+    var most = 2000;
+    for (var from = 0; from < w.queue.length; from += most) {
+      (function (part, first) {
+        fetch("/recording/" + window.VIEWER.recording + "/path/officers", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
+          body: JSON.stringify({ times: part.map(function (index) { return segments[index].start; }) })
+        }).then(function (answer) { return answer.ok ? answer.json() : null; }).then(function (told) {
+          if (!told || !told.has_path || walking !== w) { return; }
+          (told.at || []).forEach(function (row, j) {
+            var metres;
+            Object.keys(row.metres || {}).forEach(function (name) { if (sameName(name, w.to)) { metres = row.metres[name]; } });
+            w.files.at[w.queue[first + j]] = metres;
+          });
+          var slot = document.querySelector("#hear-body .files-fact");
+          if (slot && w.stage === "lines") { slot.innerHTML = walkFilesFact(w, w.queue[w.pos]); }
+        }).catch(function () {});
+      })(w.queue.slice(from, from + most), from);
+    }
+  }
+  function walkFilesFact(w, index) {
+    if (!w.files) { return ""; }
+    if (w.files.own) { return UI.icon("camera") + " " + escape(w.to) + " " + escape(w.files.own.mark) + "."; }
+    var metres = w.files.at[index];
+    if (metres === undefined) { return ""; }
+    return UI.icon("camera") + " " + escape(w.to) + "'s camera was " + (metres < 1000 ? metres + " m" : (metres / 1000).toFixed(1) + " km") + " away when this was said.";
+  }
+
   function playWalk() {
     var w = walking;
     if (!w || w.stage !== "lines" || !player) { return; }
@@ -2653,6 +2700,7 @@
       "<div class='hear-now'><div class='top'><span class='mono'>" + clock(segment.start) + "</span>" +
       "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (said === undefined ? "" : said === "skip" ? " · you skipped it" : " · you said " + (said ? "yes" : "no")) + "</span>" +
       (player ? "<button type='button' class='ghost' data-hear-again title='Play this line again'>" + UI.icon("play") + " Hear again <kbd>Space</kbd></button>" : "") + "</div>" +
+      (w.files ? "<p class='files-fact'>" + walkFilesFact(w, index) + "</p>" : "") +
       "<p class='said'>“" + escape(segment.text || "") + "”</p><div class='playbar'><b></b></div></div>" +
       "<div class='hear-answers'>" +
       "<button type='button' class='primary' data-hear='yes'><kbd>Y</kbd><span class='nm'>Yes, " + to + "</span></button>" +
@@ -2811,8 +2859,9 @@
     stopCorrecting();
     walking = {
       name: name, to: to, role: role || "", queue: queue, answers: answers, unheard: {}, trail: [], sending: false,
-      pos: Math.min(pos, queue.length - 1), stage: pos < queue.length ? "lines" : "done"
+      pos: Math.min(pos, queue.length - 1), stage: pos < queue.length ? "lines" : "done", files: null
     };
+    askWalkFiles(walking);
     window.Picker.sheet({
       className: "pick hear",
       besideLines: { column: column, level: function () { return walkLevel; } },

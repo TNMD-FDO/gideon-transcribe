@@ -4,6 +4,8 @@ and the one reading the tab draws from."""
 
 from __future__ import annotations
 
+import json
+
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpRequest, JsonResponse
 from django.urls import reverse
@@ -411,6 +413,32 @@ def where(request: HttpRequest, recording_id) -> JsonResponse:
     except ValueError:
         return JsonResponse({"error": "The moment was not read."}, status=400)
     return JsonResponse(camera_paths.where_at(recording, t))
+
+
+@login_required
+@require_POST
+def officers(request: HttpRequest, recording_id) -> JsonResponse:
+    """Where the other officers' cameras were at each of a Speaker's lines
+    (chapter 4, built in v1.287.0): `where`, asked for many moments in one
+    question, with the moments in the body. A reading: nothing is kept and
+    no row is written; never a position."""
+    _maps_or_404()
+    recording = _recording_for(request, recording_id)
+    if recording is None:
+        return JsonResponse({"error": "no such recording"}, status=404)
+    try:
+        body = json.loads(request.body or b"{}")
+        times = [float(t) for t in body.get("times") or []]
+    except (ValueError, TypeError, AttributeError):
+        return JsonResponse({"error": "The moments were not read."}, status=400)
+    if not times or len(times) > camera_paths.OFFICER_MOMENTS:
+        return JsonResponse(
+            {"error": f"Between 1 and {camera_paths.OFFICER_MOMENTS} moments."},
+            status=400,
+        )
+    if any(t != t or t in (float("inf"), float("-inf")) for t in times):
+        return JsonResponse({"error": "The moments were not read."}, status=400)
+    return JsonResponse(camera_paths.officers_at(recording, times))
 
 
 @login_required

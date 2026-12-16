@@ -5858,3 +5858,23 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
   .sg-desk.three .sg-cast { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30vh; }
   .sg-desk.three .sg-focus { max-height: none; }
 }
+
+/* The cameras' files where speakers are named (v1.287.0; Phase 12 chapter 4:
+   a recording says whose camera it is, the files' line under a name, and
+   the fact on each line of the yes and no). A fact about the camera, in a
+   quiet voice; it never says who is speaking. */
+.pill.own-camera { font-size: var(--t-label); padding: 0 6px; margin-left: 4px; background: var(--accent-soft); color: var(--text); }
+.pill.small.own-camera { margin-left: 0; }
+#cast-camera { color: var(--text); }
+.sg-cast .gentle.own-camera { margin: 0 0 2px; color: var(--text); }
+.sg-cast .row .st .own-camera { display: inline-flex; gap: 4px; align-items: center; color: var(--text); }
+.sg-cast .row .st .own-camera .i { color: var(--muted); }
+.sg-choice .why.files { display: flex; gap: 5px; align-items: flex-start; }
+.sg-choice .why.files .i { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.sg-focus .hear-now .slot.files, .sg-focus .hear-now .slot.files .i { color: var(--muted); }
+.picker .opt .files { grid-column: 3 / -1; color: var(--muted); font-size: var(--t-label); line-height: 1.35; margin-top: -3px; }
+.picker .hear-now .files-fact { display: flex; gap: 5px; align-items: center; margin: 4px 0 0; min-height: 18px; font-size: var(--t-label); line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.picker .hear-now .files-fact .i { flex: none; width: 13px; height: 13px; }
+@media (max-width: 599px) {
+  .picker .opt .files { grid-column: 2 / -1; }
+}

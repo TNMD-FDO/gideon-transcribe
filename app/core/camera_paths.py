@@ -2576,6 +2576,107 @@ def where_at(recording, t: float) -> dict:
     return out
 
 
+def own_officer(recording) -> dict | None:
+    """Whose camera made this recording, as its path file says (v1.287.0;
+    chapter 4, "a recording says whose camera it is"): who wore a body
+    camera, or who drove an in-car unit. A fact about the camera for the
+    whole recording, fix or no fix; it says nothing of who is speaking.
+    None without a path file, where the file names nobody, with Maps off,
+    or outside a Case."""
+    if not on() or not recording.case_id:
+        return None
+    path = of(recording)
+    if path is None:
+        return None
+    name = " ".join((path.wearer or "").split())
+    if not name:
+        return None
+    car = path.source == CAR
+    if car:
+        camera = " ".join((path.unit or "").split())
+        did, short = "drove this unit", "drove this unit"
+    else:
+        camera = str((recording.stamp or {}).get("camera") or "").strip()
+        did, short = "wore this camera", "wore this camera"
+    return {
+        "name": name,
+        "car": car,
+        "camera": camera,
+        # Beside the name of a Speaker who has it.
+        "mark": short,
+        # The one sentence, where speakers are named.
+        "words": f"{name} {did}{f' ({camera})' if camera else ''}, from its path file.",
+    }
+
+
+# The most moments one question about the officers may carry (v1.287.0).
+OFFICER_MOMENTS = 2000
+
+
+def officers_at(recording, times: list[float]) -> dict:
+    """Where the case's other officers' cameras were at each of several
+    moments of this recording (v1.287.0): `where_at`'s reading asked for
+    all the lines of a Speaker at once, for the fact shown on each line
+    while a person answers yes or no. For each moment: whether this camera
+    had a fix, the time of day, and each other officer's nearest camera in
+    metres. An officer's own second camera, or the unit's other stream, is
+    nobody else being near. Distances and times, never a position; nothing
+    is kept."""
+    from core import incidents
+
+    path = of(recording)
+    if path is None or not on():
+        return {"has_path": False}
+    zero = zero_of(recording, path)
+    clock = zero.get("second") if zero else None
+    others = []
+    if clock is not None and recording.case_id:
+        for other in for_case(recording.case):
+            if other.recording_id == recording.pk or not other.fixes:
+                continue
+            name = " ".join((other.wearer or "").split())
+            if not name or same_officer(path, other):
+                continue
+            theirs = zero_of(other.recording, other)
+            if not theirs or theirs.get("second") is None:
+                continue
+            if theirs["date"] != zero["date"]:
+                continue
+            others.append((name, other, theirs["second"]))
+    rows = []
+    for t in times[:OFFICER_MOMENTS]:
+        t = max(0.0, float(t))
+        here = position_at(path, t)
+        nearest: dict[str, tuple[str, int]] = {}
+        if here is not None:
+            for name, other, second in others:
+                there = position_at(other, clock + t - second)
+                if there is None:
+                    continue
+                metres = int(round(metres_between(here, there)))
+                key = name.casefold()
+                if key not in nearest or metres < nearest[key][1]:
+                    nearest[key] = (name, metres)
+        rows.append(
+            {
+                "t": t,
+                "fix": here is not None,
+                "when": (
+                    incidents.hms(clock + t)
+                    if clock is not None
+                    else incidents.elapsed(t) + " in"
+                ),
+                "metres": {name: metres for name, metres in nearest.values()},
+            }
+        )
+    return {
+        "has_path": True,
+        "wearer": " ".join((path.wearer or "").split()),
+        "near_metres": int(NEAR_METRES),
+        "at": rows,
+    }
+
+
 def words(path: CameraPath | None) -> str:
     """The recording's line about its path file, for the Details and the
     Status page: "812 fixes over 38 minutes, in-car, clock from its file"."""

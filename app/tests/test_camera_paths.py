@@ -1466,8 +1466,10 @@ def test_the_cameras_file_says_whose_cameras_were_near_for_the_picker(
     assert "this camera's own officer" in picker
     # An officer's own second camera never makes them "near" themselves.
     assert "one.own || name === here.own" in picker
-    # Without a moment, a file or a fix the picker is built as it was.
-    assert "told && told.has_path && told.fix ? told : null" in picker
+    # Without a moment or a file the picker is built as it was. Since
+    # v1.287.0 the answer is kept without a fix: it then places nobody, and
+    # still says whose camera this is (tests/test_officers_on_lines.py).
+    assert "told && told.has_path ? told : null" in picker
     # The two places a line is given a speaker pass the line's own moment.
     for script in ("viewer.js", "speakers-page.js"):
         assert "at: segment.start," in (static / script).read_text(encoding="utf-8")

@@ -538,6 +538,12 @@ urlpatterns = [
         camera_path_pages.where,
         name="camera-path-where",
     ),
+    # The same reading for all of a Speaker's lines at once (v1.287.0).
+    path(
+        "recording/<uuid:recording_id>/path/officers",
+        camera_path_pages.officers,
+        name="camera-path-officers",
+    ),
     path(
         "case/<uuid:case_id>/chronology/running",
         case_chronology_pages.running,

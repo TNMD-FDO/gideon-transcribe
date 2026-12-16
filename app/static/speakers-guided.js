@@ -67,6 +67,9 @@
   var receipt = "";      // what the last press did, as html
   var canUndo = false;   // the receipt offers Undo
   var busy = false;      // a press is on its way to the app
+  var camera = null;     // whose camera made this recording, as its path file says, or null
+  var hasPath = false;   // the recording has a path file, and Maps are on
+  var hereAt = {};       // what the cameras' files say of a moment, by the moment
   var lastFrom = "";     // the Speaker the last change here was made to, for Undo to go back to
 
   // Small helpers --------------------------------------------------------------
@@ -172,6 +175,8 @@
       cards = (all[0] && all[0].cards) || [];
       said = (all[0] && all[0].said) || { cant: [], not: {} };
       undoLine = (all[0] && all[0].undo) || "";
+      camera = (all[0] && all[0].camera) || null;
+      hasPath = !!(all[0] && all[0].has_path);
       segments = (all[1] && all[1].segments) || [];
       state = all[2] || {};
       check = state.speaker_check || {};
@@ -292,6 +297,9 @@
       } else {
         where = "<span class='meter'><b style='width:" + Math.round(100 * done / n) + "%'></b></span>" + done + " of " + n + " lines checked" + (skipped[one.name] ? " · skipped" : "");
       }
+      // The Speaker who has the name of this camera's own officer says so
+      // (v1.287.0; Phase 12 chapter 4): whose camera it is, never who speaks.
+      if (isOwn(one.name) && one.named) { where += "<span class='own-camera'>" + UI.icon("camera") + escape(camera.mark) + "</span>"; }
       return "<div class='row" + (one.name === at && screen !== "end" ? " on" : "") + "' role='button' tabindex='0' data-go='" + escape(one.name) + "' style='--speaker: " + escape(one.colour) + "'" +
         (inHand() && one.name !== at ? " title='Finish or cancel the speaker in hand first'" : "") + ">" +
         "<span class='sg-dot'></span><span class='nm" + (one.named ? "" : " unnamed") + "' title='" + escape(one.name) + "'>" + escape(one.name) + "</span>" +
@@ -303,8 +311,87 @@
         "<span class='sg-dot'></span><span class='nm'>The phone system</span><span></span>" +
         "<span class='st'>" + plural(one.lines, "line") + " · not a person</span></div>";
     }).join("");
-    el.cast.innerHTML = "<div class='sg-label'>Speakers on this recording</div>" + rows + system +
+    el.cast.innerHTML = "<div class='sg-label'>Speakers on this recording</div>" +
+      (camera ? "<p class='gentle own-camera' id='sg-camera'>" + UI.icon("camera") + "<span>" + escape(camera.words) + "</span></p>" : "") + rows + system +
       "<p class='gentle'>" + UI.icon("info") + "<span>Speakers are the app's best guess. It can put two people under one speaker, or split one person in two. A line counts as checked when a person has heard it and said whose it is.</span></p>";
+  }
+
+  // The cameras' files (Phase 12 chapter 4; v1.287.0) ---------------------------------------
+  // Whose camera made the recording, and where the other officers' cameras
+  // were when a line was said. It orders the names and puts a fact under
+  // the eye; it answers nothing, and the app names nobody by itself.
+
+  function isOwn(name) { return !!camera && lower(name) === lower(camera.name); }
+  function officerOf(name) {
+    var key = lower(name);
+    return (offer.officers || []).filter(function (one) { return lower(one.name) === key; })[0] || null;
+  }
+  function awayWords(metres) { return metres < 1000 ? metres + " m away" : (metres / 1000).toFixed(1) + " km away"; }
+
+  // What the files say of the moment a Speaker first speaks: asked once,
+  // and the screen drawn again when the answer is in.
+  function askHere(card) {
+    var mine = linesOf(card.name);
+    if (!mine.length || !hasPath || !(offer.officers || []).length) { return null; }
+    var key = segments[mine[0]].start.toFixed(1);
+    if (hereAt[key] !== undefined) { return hereAt[key] || null; }
+    hereAt[key] = false;
+    read("/recording/" + V.recording + "/path/where?t=" + encodeURIComponent(key)).then(function (told) {
+      hereAt[key] = told && told.has_path ? told : false;
+      if (at === card.name && screen === "who" && hereAt[key]) { draw(); }
+    }).catch(function () { hereAt[key] = false; });
+    return null;
+  }
+
+  // From the file's answer: this camera's own officer, and each other
+  // officer's nearest camera in metres. An officer's own second camera is
+  // nobody else being near.
+  function placedBy(told) {
+    var out = { own: camera ? lower(camera.name) : "", metres: {}, reach: 50, when: "", fix: false };
+    if (!told) { return out; }
+    out.own = lower(told.wearer) || out.own;
+    out.reach = told.near_metres || 50;
+    out.when = told.when || "";
+    out.fix = !!told.fix;
+    (told.near || []).forEach(function (one) {
+      var name = lower(one.wearer);
+      if (!name || one.own || name === out.own) { return; }
+      if (out.metres[name] === undefined || one.metres < out.metres[name]) { out.metres[name] = one.metres; }
+    });
+    return out;
+  }
+
+  // The fact on each line (the amendment of 2026-12-15): asked for all the
+  // lines of the yes and no at once, where the name is one the files give.
+  function askFacts(w) {
+    var key = lower(w.to);
+    if (!hasPath || !officerOf(w.to)) { return; }
+    w.files = { own: isOwn(w.to), at: {} };
+    if (w.files.own) { return; }
+    var most = 2000;
+    for (var from = 0; from < w.queue.length; from += most) {
+      (function (part, first) {
+        send("/recording/" + V.recording + "/path/officers", { times: part.map(function (index) { return segments[index].start; }) }).then(function (a) {
+          if (!a.ok || !a.said || !a.said.has_path || walk !== w) { return; }
+          (a.said.at || []).forEach(function (row, j) {
+            var metres;
+            Object.keys(row.metres || {}).forEach(function (name) { if (lower(name) === key) { metres = row.metres[name]; } });
+            w.files.at[w.queue[first + j]] = { fix: !!row.fix, metres: metres };
+          });
+          drawFiles();
+        });
+      })(w.queue.slice(from, from + most), from);
+    }
+  }
+  function filesFact(w, index) {
+    if (!w || !w.files) { return ""; }
+    if (w.files.own) { return UI.icon("camera") + " " + escape(w.to) + " " + escape(camera.mark) + "."; }
+    var row = w.files.at[index];
+    return row && row.metres !== undefined ? UI.icon("camera") + " " + escape(w.to) + "'s camera was " + awayWords(row.metres) + " when this was said." : "";
+  }
+  function drawFiles() {
+    var slot = el.focus.querySelector(".slot.files");
+    if (slot && walk && screen === "lines") { slot.innerHTML = filesFact(walk, walk.queue[walk.pos]); }
   }
 
   // Step 1: say who -------------------------------------------------------------------------
@@ -379,21 +466,43 @@
     var hear = one.kind === "hint" ? "<button type='button' class='sg-play tiny' data-start='" + one.start + "' data-end='" + (one.start + 6) + "'>" + UI.icon("play") + "</button>"
       : one.sample ? "<button type='button' class='sg-prev sg-play' data-start='" + Math.max(0, one.sample.start - 0.5) + "' data-end='" + (one.sample.end + 0.5) + "' title='Hear " + escape(one.name) + " on this recording'>" + UI.icon("play") + " Hear</button>"
       : hearButtons(one);
-    return "<div class='sg-choice" + (one.best ? " best" : "") + (one.weak ? " weak" : "") + "'><div><span class='nm'>" + escape(one.name) + "</span> " + (one.role ? "<span class='pill small'>" + escape(one.role) + "</span> " : "") + pill + "<div class='why'>" + escape(one.why) + "</div></div><div class='acts'>" + hear + "<button type='button' class='small" + (one.best ? " primary" : "") + " sg-candidate' data-name='" + escape(one.name) + "' data-role='" + escape(one.role || "") + "'>Choose</button></div></div>";
+    return "<div class='sg-choice" + (one.best ? " best" : "") + (one.weak ? " weak" : "") + "'><div><span class='nm'>" + escape(one.name) + "</span> " + (one.role ? "<span class='pill small'>" + escape(one.role) + "</span> " : "") + (one.own && camera ? "<span class='pill small own-camera'>" + escape(camera.mark) + "</span> " : "") + pill + "<div class='why'>" + escape(one.why) + "</div>" + (one.files ? "<div class='why files'>" + UI.icon("camera") + " " + escape(one.files) + "</div>" : "") + "</div><div class='acts'>" + hear + "<button type='button' class='small" + (one.best ? " primary" : "") + " sg-candidate' data-name='" + escape(one.name) + "' data-role='" + escape(one.role || "") + "'>Choose</button></div></div>";
   }
 
-  // Everyone else who can be chosen: the Speakers already named on this
-  // recording, the case's people, and the names the cameras' files give.
+  // Everyone else who can be chosen, in the order Phase 12 chapter 4 gives
+  // (built in v1.287.0): the officers who were here when the Speaker first
+  // spoke, this camera's own officer first; the other Speakers already
+  // named on this recording; the officers elsewhere; the case's other
+  // people. The people somebody said these lines are not come last.
   function othersFor(card, taken) {
     var seen = taken.map(lower);
     var ruled = notOf(card.name);
-    var out = [];
+    var placed = placedBy(askHere(card));
+    var out = { here: [], named: [], elsewhere: [], rest: [], fix: placed.fix, when: placed.when, count: 0 };
     function add(one) {
       var key = lower(one.name);
       if (!key || key === lower(card.name) || seen.indexOf(key) !== -1) { return; }
       seen.push(key);
-      if (ruled.indexOf(key) !== -1) { one.ruled = true; one.why = "you said these lines are not theirs"; one.rating = ""; }
-      out.push(one);
+      out.count += 1;
+      var officer = officerOf(one.name);
+      one.own = !!placed.own && key === placed.own;
+      one.away = placed.metres[key];
+      var where = one.own ? "this camera's own officer" : one.away !== undefined ? awayWords(one.away) : "";
+      var facts = officer ? officer.facts : one.own ? "from its path file" : "";
+      var line = facts ? (where ? where + " · " : "") + facts : "";
+      if (one.kind === "file") { one.why = line || one.why; } else { one.files = line; }
+      if (ruled.indexOf(key) !== -1) {
+        one.ruled = true; one.why = "you said these lines are not theirs"; one.rating = "";
+        out.rest.push(one);
+      } else if (one.own || (one.away !== undefined && one.away <= placed.reach)) {
+        out.here.push(one);
+      } else if (one.kind === "here") {
+        out.named.push(one);
+      } else if (one.kind === "file") {
+        out.elsewhere.push(one);
+      } else {
+        out.rest.push(one);
+      }
     }
     people().forEach(function (one) {
       if (!one.named) { return; }
@@ -408,8 +517,17 @@
     (offer.wearers || []).forEach(function (one) {
       add({ kind: "file", name: one.name, role: "", why: one.facts || "named in a camera's file" });
     });
-    // The people somebody said these lines are not come last.
-    return out.filter(function (one) { return !one.ruled; }).concat(out.filter(function (one) { return one.ruled; }));
+    // This camera's own officer first, then nearest first.
+    out.here.sort(function (a, b) { return (a.own ? -1 : a.away) - (b.own ? -1 : b.away); });
+    // Elsewhere nearest first where the files say how far, then as listed.
+    out.elsewhere.sort(function (a, b) {
+      if (a.away === undefined && b.away === undefined) { return 0; }
+      if (a.away === undefined) { return 1; }
+      if (b.away === undefined) { return -1; }
+      return a.away - b.away;
+    });
+    out.rest = out.rest.filter(function (one) { return !one.ruled; }).concat(out.rest.filter(function (one) { return one.ruled; }));
+    return out;
   }
 
   function receiptHtml() {
@@ -463,8 +581,26 @@
       return choiceRow(one);
     }).join("");
     var named = strong.some(function (one) { return one.kind === "case" || one.kind === "book" || one.kind === "hint"; });
-    var rest = others.map(choiceRow).join("");
     var group = offer.in_case ? "Other people in this case" : "Other speakers on this recording";
+    function fold(title, rows) {
+      return "<details class='sg-weak'><summary>" + title + " (" + rows.length + ")</summary><div class='sg-choices'>" + rows.map(choiceRow).join("") + "</div></details>";
+    }
+    function headed(title, rows) { return "<div class='sg-label'>" + title + "</div>" + rows.map(choiceRow).join(""); }
+    // Here when these lines were said: always in sight, under the voice's best.
+    var hereRows = others.here.length
+      ? headed(others.fix ? "Here when these lines were said, from the cameras' files" : "This camera's own officer, from its path file", others.here)
+      : "";
+    var away = "Elsewhere, from the cameras' files";
+    var rest;
+    if (named) {
+      // The voice has an answer: everyone else folds under one line.
+      var folded = others.named.concat(others.elsewhere, others.rest);
+      rest = folded.length ? fold(group, folded) : "";
+    } else {
+      rest = others.named.map(choiceRow).join("") +
+        (others.elsewhere.length ? (others.here.length ? fold(away, others.elsewhere) : headed("From the cameras' files", others.elsewhere)) : "") +
+        (others.rest.length ? (others.here.length || others.elsewhere.length ? fold(group, others.rest) : others.rest.map(choiceRow).join("")) : "");
+    }
     var roles = (offer.roles || []).map(function (role) { return "<option>" + escape(role) + "</option>"; }).join("");
     return receiptHtml() + head(card, "Who is " + escape(card.name) + "?") + fewHtml(mine) +
       (cantTell(card.name) ? "<p class='sg-done-words'>You said you can’t tell who this is, so " + (n === 1 ? "the line keeps" : "the lines keep") +
@@ -476,9 +612,7 @@
       (weak.length ? "<details class='sg-weak'><summary>" + weak.length + " weak matches in conflict · listen before choosing</summary><div class='sg-choices'>" +
         weak.map(choiceRow).join("") +
         "<div class='tiny muted'>Two of the case's voices both lean toward this one and neither is sure. Hear each before you choose.</div></div></details>" : "") +
-      (others.length ? (named
-        ? "<details class='sg-weak'><summary>" + group + " (" + others.length + ")</summary><div class='sg-choices'>" + rest + "</div></details>"
-        : rest) : "") +
+      hereRows + rest +
       "<div class='sg-choice plain new'><input type='text' id='sg-new-name' maxlength='60' placeholder='Someone new: type a name' aria-label='A new name' autocomplete='off'>" +
       (roles ? "<select id='sg-new-role' aria-label='Their role'><option value=''>No role</option>" + roles + "</select>" : "<span></span>") +
       "<button type='button' class='small' data-new title='Next you hear each line and say yes or no. Nothing changes, and nobody is added, until you give them a line.'>Choose</button></div></div>" +
@@ -608,6 +742,7 @@
       "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (answer === undefined ? "" : answer === "skip" ? " · you skipped it" : " · you said " + (answer ? "yes" : "no")) + "</span>" +
       (el.player ? "<button type='button' class='ghost' data-again title='Play this line again'>" + UI.icon("play") + " Hear again <kbd>Space</kbd></button>" : "") + "</div>" +
       "<div class='slot'>" + factOf(seg) + "</div>" +
+      (w.files ? "<div class='slot files'>" + filesFact(w, index) + "</div>" : "") +
       "<p class='said'>“" + escape(seg.text || "") + "”</p><div class='playbar'><b></b></div></div>" +
       "<div class='hear-answers'>" +
       "<button type='button' class='primary' data-answer='yes'><kbd>Y</kbd><span class='nm'>Yes, " + to + "</span></button>" +
@@ -745,7 +880,8 @@
     var queue = more.recheck && !more.all ? mine.filter(function (index) { return !segments[index].checked; }) : mine;
     if (!queue.length) { return; }
     walk = { name: at, to: to, role: role || "", queue: queue, pos: 0, answers: {}, unheard: {}, trail: [],
-      recheck: !!more.recheck, again: null, againAt: 0, sending: false };
+      recheck: !!more.recheck, again: null, againAt: 0, sending: false, files: null };
+    askFacts(walk);
     if (!more.keepWords) { receipt = ""; canUndo = false; }
     change = false;
     screen = "lines";

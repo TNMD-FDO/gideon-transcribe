@@ -354,6 +354,22 @@ def type_hint(recording) -> dict | None:
     }
 
 
+def _mark_own_officer(recording, speakers: list[dict]) -> dict | None:
+    """Whose camera made this recording (v1.287.0; Phase 12 chapter 4), and
+    the mark on a Speaker who has that name: "wore this camera". It says
+    whose camera it is, never who is speaking."""
+    from core import camera_paths
+
+    officer = camera_paths.own_officer(recording)
+    if officer is None:
+        return None
+    name = officer["name"].casefold()
+    for speaker in speakers:
+        if " ".join(str(speaker["name"]).split()).casefold() == name:
+            speaker["camera_mark"] = officer["mark"]
+    return officer
+
+
 def _has_path(recording) -> bool:
     from core import camera_paths
 
@@ -373,6 +389,7 @@ def _page_context(request: HttpRequest, recording: Recording) -> dict:
 
     case_people = _people_of(recording)
     speakers = speakers_of(transcript, case_people)
+    camera_officer = _mark_own_officer(recording, speakers)
 
     job = recording.jobs.order_by("-created").first()
     from core import incidents
@@ -445,6 +462,9 @@ def _page_context(request: HttpRequest, recording: Recording) -> dict:
         # The speakers pass over a Live recording still to land (v1.94.0).
         "speakers_pass_running": _speakers_pass_running(recording),
         "speakers": speakers,
+        # Whose camera made this recording, as its path file says (v1.287.0;
+        # Phase 12 chapter 4): one quiet sentence beside the Speakers.
+        "camera_officer": camera_officer,
         "language_name": (
             exports.language_name(transcript.language) if transcript is not None else ""
         ),

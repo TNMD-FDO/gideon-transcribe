@@ -96,7 +96,10 @@
     if (typeof options.at !== "number" || isNaN(options.at) || !(data.wearers || []).length && !data.in_case) { return Promise.resolve(null); }
     return fetch("/recording/" + options.recording + "/path/where?t=" + encodeURIComponent(options.at.toFixed(1)), { credentials: "same-origin" })
       .then(function (answer) { return answer.ok ? answer.json() : null; })
-      .then(function (told) { return told && told.has_path && told.fix ? told : null; })
+      // Whose camera it is does not depend on where it was (v1.287.0): the
+      // answer is kept without a fix, and then it places nobody but says
+      // whose camera this is.
+      .then(function (told) { return told && told.has_path ? told : null; })
       .catch(function () { return null; });
   }
 
@@ -106,8 +109,9 @@
   // officer's nearest camera in metres. An officer's own second camera is
   // nobody else being near.
   function hereOf(told) {
-    var here = { own: "", metres: {}, reach: 50, when: "" };
+    var here = { own: "", metres: {}, reach: 50, when: "", fix: false };
     if (!told) { return here; }
+    here.fix = !!told.fix;
     here.own = lower(told.wearer);
     here.reach = told.near_metres || 50;
     here.when = told.when || "";
@@ -388,7 +392,8 @@
       "<span class='dot' style='--speaker: " + escape(entry.colour || "") + "'></span>" +
       "<span class='nm' style='--speaker: " + escape(entry.colour || "") + "'>" + escape(entry.name) + pills + "</span>" +
       "<span class='facts'>" + (entry.factsHtml || escape(entry.facts || "")) + "</span>" +
-      "<span class='hear'>" + (entry.hear || "") + "</span></div>";
+      "<span class='hear'>" + (entry.hear || "") + "</span>" +
+      (entry.files ? "<span class='files'>" + escape(entry.files) + "</span>" : "") + "</div>";
   }
 
   // How alike two voices sound, in words and a bar (v1.260.0): the words are
@@ -404,9 +409,24 @@
 
   function build(options, data, told) {
     var here = hereOf(told || null);
-    // A pill on a row of the first two groups whose officer was here.
-    function herePill(name) {
-      return isHere(here, name) ? " <span class='pill here'>" + escape(lower(name) === here.own ? "this camera's officer" : "here, " + awayWords(here.metres[lower(name)])) + "</span>" : "";
+    // Whose camera made the recording is known without a moment or a fix
+    // (v1.287.0; Phase 12 chapter 4, "a recording says whose camera it is").
+    if (!here.own && data.camera) { here.own = lower(data.camera.name); }
+    // Under a row of the first two groups whose person the files name, a
+    // line of its own says where their camera was (v1.287.0; it takes the
+    // place of the pill, which a long name cut short): "this camera's own
+    // officer · wore BWC-1, from its path file", "4 m away · wore BWC-3,
+    // from its path file", and for an officer far off as well.
+    function filesLine(name) {
+      var key = lower(name);
+      var officer = (data.officers || []).filter(function (one) { return lower(one.name) === key; })[0];
+      if (!officer && key !== here.own) { return ""; }
+      var where = hereWords(here, name);
+      return (where ? where + " \u00b7 " : "") + (officer ? officer.facts : "from its path file");
+    }
+    // The camera's own officer carries the mark beside the name as well.
+    function ownPill(name) {
+      return data.camera && lower(name) === lower(data.camera.name) ? " <span class='pill own-camera'>" + escape(data.camera.mark) + "</span>" : "";
     }
     var box = document.createElement("div");
     var whole = options.whole ? data.whole : null;
@@ -446,7 +466,7 @@
         } else if (!one.now && one.sample) {
           hear = "<button type='button' class='hear-else' title='Hear this person in another recording of the case, to compare'>" + playIcon() + " Hear</button>";
         }
-        return row({ name: one.name, colour: card ? card.colour : "", role: one.role, now: one.now, factsHtml: facts.join(" \u00b7 "), hear: hear, title: called }, key <= 9 ? String(key) : "", (one.now ? " <span class='pill'>now</span>" : "") + herePill(one.name));
+        return row({ name: one.name, colour: card ? card.colour : "", role: one.role, now: one.now, factsHtml: facts.join(" \u00b7 "), hear: hear, title: called, files: filesLine(one.name) }, key <= 9 ? String(key) : "", (one.now ? " <span class='pill'>now</span>" : "") + ownPill(one.name));
       };
       if (data.in_case) {
         var byVoice = everyone.filter(function (one) { return !!one.voice; });
@@ -457,6 +477,9 @@
             rest.push({ name: one.name, role: one.role, here: true, now: false, voice: null });
           }
         });
+        // Where no voice gives an order, this camera's own officer stands
+        // first (v1.287.0); where a voice does, the voice's order stands.
+        rest = rest.filter(function (one) { return lower(one.name) === here.own; }).concat(rest.filter(function (one) { return lower(one.name) !== here.own; }));
         if (byVoice.length) {
           parts.push("<div class='grp'><div class='gh'>In this case, best voice match first</div>" + byVoice.map(personRow).join("") + "</div>");
         }
@@ -501,7 +524,7 @@
       var hear = one.samples && one.samples.length && !one.system ? "<button type='button' class='hear-one' title='Play a sample of this voice; press again for the next'>" + (window.UI && window.UI.icon ? window.UI.icon("play") : "play") + "<span class='n'>1/" + one.samples.length + "</span></button>" : "";
       key += 1;
       var facts = one.lines + (one.lines === 1 ? " line" : " lines") + (!now && options.merging && !one.system ? " \u00b7 the same person" : "");
-      return row({ name: one.name, colour: one.colour, role: one.role, system: one.system, now: now || exclude.indexOf(one.name) >= 0 || one.system, facts: facts, hear: hear }, one.system ? "" : String(key), (now ? " <span class='pill'>" + escape(options.currentPill || "has it now") + "</span>" : has ? " <span class='pill'>has " + has + " of them</span>" : "") + suggestedPill(options, one.name) + (one.system ? "" : herePill(one.name)));
+      return row({ name: one.name, colour: one.colour, role: one.role, system: one.system, now: now || exclude.indexOf(one.name) >= 0 || one.system, facts: facts, hear: hear, files: one.system ? "" : filesLine(one.name) }, one.system ? "" : String(key), (now ? " <span class='pill'>" + escape(options.currentPill || "has it now") + "</span>" : has ? " <span class='pill'>has " + has + " of them</span>" : "") + suggestedPill(options, one.name) + (one.system ? "" : ownPill(one.name)));
     });
     parts.push("<div class='grp'><div class='gh'>" + (options.fresh ? "Someone already on this recording" : "On this call") + "</div>" + (onCall.join("") || "<div class='small muted'>No other speaker on this call yet.</div>") + "</div>");
     if (data.in_case) {
@@ -509,7 +532,7 @@
         key += 1;
         var facts = (one.recordings ? "in " + one.recordings + (one.recordings === 1 ? " recording" : " recordings") : "not heard yet") + (one.also_called && one.also_called.length ? " · also called " + one.also_called.join(", ") : "");
         var hear = one.sample ? "<button type='button' class='hear-else' title='Hear this person in another recording of the case'>" + (window.UI && window.UI.icon ? window.UI.icon("play") : "play") + " Preview</button>" : "";
-        return row({ name: one.name, colour: "", role: one.role, facts: facts, hear: hear }, key <= 9 ? String(key) : "", suggestedPill(options, one.name) + herePill(one.name));
+        return row({ name: one.name, colour: "", role: one.role, facts: facts, hear: hear, files: filesLine(one.name) }, key <= 9 ? String(key) : "", suggestedPill(options, one.name) + ownPill(one.name));
       });
       if (options.fresh) {
         if (people.length) { parts.push("<div class='grp'><div class='gh'>Someone in this case, not yet on this recording</div>" + people.join("") + "</div>"); }
@@ -546,10 +569,16 @@
       function wearerRow(one) {
         key += 1;
         var where = hereWords(here, one.name);
-        return row({ name: one.name, colour: "", facts: (where ? where + " \u00b7 " : "") + one.facts }, key <= 9 ? String(key) : "", suggestedPill(options, one.name));
+        var said = (where ? where + " \u00b7 " : "") + one.facts;
+        // This camera's own officer has the longest words of any row: they
+        // go on a line of their own under the name, never cut (v1.287.0).
+        var own = lower(one.name) === here.own;
+        return row({ name: one.name, colour: "", facts: own ? "" : said, files: own ? said : "" }, key <= 9 ? String(key) : "", suggestedPill(options, one.name));
       }
       if (present.length) {
-        parts.push("<div class='grp here'><div class='gh'>Here when this was said" + (here.when ? ", " + escape(here.when) : "") + "</div>" + present.map(wearerRow).join("") + "</div>");
+        // Without a fix nobody is placed, and the group holds this camera's
+        // own officer alone (v1.287.0).
+        parts.push("<div class='grp here'><div class='gh'>" + (here.fix ? "Here when this was said" + (here.when ? ", " + escape(here.when) : "") : "This camera's own officer, from its path file") + "</div>" + present.map(wearerRow).join("") + "</div>");
       }
       if (elsewhere.length) {
         parts.push("<div class='grp'><div class='gh'>" + (present.length ? "Elsewhere, from the cameras' files" : "From the cameras' files") + "</div>" + elsewhere.map(wearerRow).join("") + "</div>");

@@ -17,7 +17,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from core import case_bar, cases, clock_check, viewer
+from core import camera_paths, case_bar, cases, clock_check, viewer
 from core.recordings import Recording
 
 # Samples: up to three lines a Speaker spoke, one from each third of their
@@ -502,20 +502,24 @@ def picker(recording, transcript, speakers: list[dict], whose: str = "") -> dict
     # The names the case's path files give (Phase 12 chapter 4): the wearer
     # of each body camera and the driver of each unit, offered as names, never
     # matched to a voice by the app.
-    wearers = []
+    wearers, officers, camera = [], [], None
     if recording.case_id:
-        from core import camera_paths
-
+        # Every name the files give, with what the files say of it
+        # (v1.287.0): a Speaker on the call or a Person of the case whom the
+        # files name says so on a line under the name.
+        officers = camera_paths.wearers_of(recording.case)
         wearers = [
-            one
-            for one in camera_paths.wearers_of(recording.case)
-            if one["name"].strip().casefold() not in here
+            one for one in officers if one["name"].strip().casefold() not in here
         ]
+        # Whose camera made this recording (v1.287.0).
+        camera = camera_paths.own_officer(recording)
     return {
         "in_case": bool(recording.case_id),
         "on_call": on_call,
         "people": listed,
         "wearers": wearers,
+        "officers": officers,
+        "camera": camera,
         "roles": people.roles(),
         "whole": whole_speaker(recording, transcript, made, whose) if whose else None,
     }
@@ -606,6 +610,11 @@ def cards_feed(request: HttpRequest, recording_id) -> JsonResponse:
             "cards": cards(transcript, speakers),
             "said": viewer.said_about(transcript),
             "undo": viewer.last_change_line(transcript),
+            # Whose camera made this recording (v1.287.0), or null.
+            "camera": camera_paths.own_officer(recording),
+            # The recording has a path file and Maps are on: the files can
+            # say where the officers' cameras were at a line.
+            "has_path": viewer._has_path(recording),
         }
     )
 

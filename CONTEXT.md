@@ -659,6 +659,10 @@ _Avoid_: point, waypoint, ping, location (that is a place, not a reading), coord
 The text file a body-worn or in-car camera's export puts beside the video, with the video's name and the ending .vtt, holding one reading a second: the position, the microphone and battery flags, the wearer, the unit, the department, and for an in-car unit its own clock, speed and switches. Added from the Case's head (Add path files), where a folder's worth finds their videos by name; kept with the Recording as the camera's own record. One whose video is not in the Case yet waits on the Case, read by nothing, and becomes the Recording's Path when a video of its name lands (Phase 12 chapter 6). Phase 12 chapter 1.
 _Avoid_: GPS file, metadata file, subtitle file, sidecar, caption file
 
+**Camera's own officer**:
+The officer a Recording's Path file names for its camera: who wore a body camera, who drove an in-car unit (v1.287.0, Phase 12 chapter 4). Where speakers are named the Recording says so in one sentence ("Ash Kim wore this camera (BWC-3), from its path file."), a Speaker who has that name is marked **wore this camera** or **drove this unit**, and the officer stands first among the names the files give. It says whose camera made the Recording and never who is speaking on a line: the app matches no voice to an officer, and a person still chooses the name and answers each line. Absent without a Path file, where the file names nobody, with Maps off, and outside a Case.
+_Avoid_: owner, operator, wearer (for an in-car unit), the speaker, the camera's voice
+
 **Reading**:
 One moment a Path file records of its camera, with its time of day: the camera on and off, the officer activating it, the mic muted and back, the lights, the siren, the brakes, the crash sensor, a bookmark, a low battery, the top speed, a spell stood still, a stretch with no fix. Listed per camera on the Map tab (Phase 12 chapter 3), drawn on the lanes, told to Gideon, the memo, the comparison and the timeline report, and offered to the chronology as a Proposed event with the source "From the camera's file".
 _Avoid_: metadata, telemetry, event (that is a Chronology's), flag (on a page)

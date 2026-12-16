@@ -17,6 +17,42 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.287.0, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The third of the three pieces of naming line by line: the cameras' files.
+
+- **A recording says whose camera it is.** Where a recording in a case has a
+  path file that names its officer, one line says so wherever speakers are
+  named: beside the Speakers on the recording's page and above the speakers
+  on Manage speakers. "Ash Kim wore this camera (BWC-3), from its path
+  file.", and for an in-car unit "drove this unit". A speaker who has that
+  officer's name carries a small mark, "wore this camera".
+- **That officer comes first among the officers** in every list that asks who
+  a speaker is, whether or not the camera had a position at that moment.
+- **Manage speakers groups the officers by who was there.** "Here when these
+  lines were said, from the cameras' files" holds the camera's own officer
+  and each officer whose camera was within 50 metres when the speaker first
+  spoke, nearest first; the others fold under "Elsewhere, from the cameras'
+  files". A person of the case or a speaker already named who is one of
+  those officers has a second line saying where their camera was.
+- **Each line says how far the officer's camera was.** While you answer yes
+  or no for a name the files give, the line shows "Sam Roe's camera was 55 m
+  away when this was said.", or "Ash Kim wore this camera." for the camera's
+  own officer, in a place of its own so the answers never move. On both
+  pages.
+- **On the recording's page** the words under a name take the place of the
+  small pill that a long name used to cut short.
+- It says whose camera it is and how far a camera was, never who is
+  speaking: the app still names nobody by itself and matches no voice to an
+  officer. Nothing new is kept, no audit row is written, and no position is
+  shown. With Maps off, without a path file, or outside a case, none of it
+  appears.
+
 ## v1.286.0, 2026-12-16
 
 ```
