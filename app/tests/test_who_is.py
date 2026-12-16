@@ -243,6 +243,17 @@ def test_the_pages_open_the_one_list_and_the_tab_opens_the_transcript(
     assert "its transcript comes up at the first of them" in tab
 
 
+def test_someone_new_keeps_its_own_columns_in_the_whole_speaker_list():
+    """v1.285.1: the list's rule for a named row (a key, a dot, the name, the
+    facts, a play) also matched the Someone new row, whose words then sat in
+    the dot's 10 px and showed as their first letter. The row's own rule has
+    to come after the list's, since the two weigh the same."""
+    css = (HERE / "static" / "app.css").read_text(encoding="utf-8")
+    named = css.index(".picker.who-is .opt { grid-template-columns: 22px 10px ")
+    own = ".picker.who-is .opt.add { grid-template-columns: 22px minmax(0, 1fr) auto; }"
+    assert own in css and css.index(own) > named
+
+
 def test_the_scripts_and_the_specification_carry_the_one_list():
     page = (HERE / "static" / "viewer.js").read_text(encoding="utf-8")
     assert "function whoIs(name, index, chip, unpressed)" in page

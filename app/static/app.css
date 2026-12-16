@@ -2921,6 +2921,10 @@ button.corrections-pill:disabled { cursor: default; opacity: 0.8; }
 .picker.floats { position: fixed; z-index: 45; margin: 0; width: 520px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow), 0 0 0 1px var(--accent-soft); }
 .seg.in-hand { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
 .picker.who-is .opt { grid-template-columns: 22px 10px minmax(120px, 1fr) minmax(0, auto) auto; }
+/* Someone new has no dot and no play (v1.285.1): without its own columns
+   here the rule above put its words in the dot's 10 px, and only their
+   first letter showed. */
+.picker.who-is .opt.add { grid-template-columns: 22px minmax(0, 1fr) auto; }
 .picker.who-is .opt .facts { overflow: hidden; text-overflow: ellipsis; }
 .picker .q .hear-speaker { font-size: var(--t-label); min-height: 22px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center; }
 .picker .alike { display: inline-flex; align-items: center; gap: 6px; }

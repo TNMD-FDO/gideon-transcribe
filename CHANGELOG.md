@@ -17,6 +17,21 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.285.1, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+- **Mended: "Someone new" showed as "S" in the list that asks who a speaker
+  is.** On a recording's page, the last row of that list read "S" where it
+  should read "Someone new". A layout rule written for the named rows (a
+  key, a dot, the name, the facts, a play) also caught this row, which has
+  no dot and no play, and put its words in the dot's narrow place. The row
+  has its own rule again. The fault dates from v1.260.0; the row worked
+  all along, and only its words were cut.
+
 ## v1.285.0, 2026-12-16
 
 ```
