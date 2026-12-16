@@ -1,9 +1,31 @@
 # Gideon Transcribe
 
-Local transcription, translation to English, and speaker diarization for an
-office that handles privileged material, running entirely on the office's
-own server. Free tools only, Docker only, no cloud service and nothing sent
-outside the building.
+**Gideon Transcribe is a comprehensive, AI-augmented audio and video
+research platform.**
+
+It takes an office's recordings (calls, interviews, camera footage) and
+makes them something you can research: transcribed, translated, searchable,
+tied to the moment on the player, and gathered into Cases where an AI
+assistant summarises, answers questions with citations, and compares what
+was recorded against a written report.
+
+Body-worn camera (BWC) footage gets particular care. The app reads the
+date, time and camera id burned into the picture, describes what the camera
+showed as well as what was said, and writes an investigator's memo for each
+recording. The body cameras of every officer at a stop, and the in-car
+camera of each unit, are laid on one clock so they play in step, placed by
+the clock in the picture, by the unit's path file, or by matching their
+sound. Their paths are drawn on a map, with the lights, the siren and the
+speed shown as the video plays, and the police report can be read beside
+the cameras and compared, claim by claim, against what they recorded.
+
+It is rich in features: speaker and voice matching, notes, clips, live
+recording, team review, sharing, Word exports, retention, backups and a
+full audit trail.
+
+It is built for privileged material. Everything, the AI models included,
+runs on the office's own server with free tools, in Docker, and nothing is
+sent outside the building.
 
 ## Who it is for
 
