@@ -64,6 +64,9 @@ class Refusal:
     # reason class stays QUOTA_EXCEEDED.
     QUOTA_EXCEEDED_THEIRS = "quota_exceeded_theirs"
     LIMIT_EXCEEDED = "limit_exceeded"
+    # The wording key for a Process again Batch that can take no more
+    # (v1.288.0); the reason class stays LIMIT_EXCEEDED.
+    BATCH_FULL = "batch_full"
     BATCH_IN_PROGRESS = "batch_in_progress"
     SERVICE_UNREACHABLE = "service_unreachable"
     DISK_FULL = "disk_full"
@@ -131,6 +134,11 @@ class Refusal:
         ),
         LIMIT_EXCEEDED: (
             "A batch can hold up to {limit} files. Remove {over} to continue."
+        ),
+        # Not a reason class of its own: a Process again that would join a
+        # Batch already holding the office's files per Batch.
+        "batch_full": (
+            "Your batch already holds {limit} {recordings}; wait for it to finish."
         ),
         BATCH_IN_PROGRESS: "You have a batch in progress; wait for it to finish.",
         SERVICE_UNREACHABLE: (

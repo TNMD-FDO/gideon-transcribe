@@ -55,9 +55,11 @@ One transcription runs at a time for the whole office, in the order recordings a
 
 Beside the list, **Ready now** names the transcripts that are already finished, each with **Open**, and offers the download of them so far; under it is how many are still to come and when they should be done.
 
-**Cancel batch** stops everything in it that has not finished. A recording that has already finished keeps its transcript.
+**Cancel batch** stops everything in it that has not finished, and removes those recordings; they would have to be uploaded again. A recording that has already finished stays, with its transcript.
 
 You have one unfinished batch at a time. The Upload page takes you back to it until it has finished.
+
+**Process again on several recordings** (v1.288.0). Process again starts a batch of its own, headed **Processing again**. If you press Process again on another recording while that batch is still going, it joins that batch instead of being refused, and the page says "Added to the batch you have in progress: 2 recordings being processed again." So three cameras from one evening can be lined up one after another without waiting for each to finish. They are transcribed in the order you pressed, and the batch holds as many recordings as an upload may (25 unless your Admin changed it). While a batch of uploads is going, Process again still asks you to wait. **Cancel processing again** on that page removes nothing: each recording that has not finished keeps the transcript it has, and one that has already finished keeps its new one.
 
 ## Getting the transcripts out
 

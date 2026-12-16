@@ -196,7 +196,7 @@ def _with_their_state(recordings):
         job = newest.get(one.pk)
         one.being_replaced = bool(
             job is not None and job.is_live and job.batch.is_reprocessing
-        )
+        ) or audio_being_made_again(one)
         one.in_the_queue = bool(job is not None and job.is_live)
         # A hand-over held (v1.163.1) says what it waits for; a Job that
         # failed says so, rather than Ready for a recording never transcribed.
@@ -212,6 +212,17 @@ def _with_their_state(recordings):
         one.state_word, one.state_tone = state_words(one)
         one.refused_goes = refused_goes(one)
     return rows
+
+
+def audio_being_made_again(recording) -> bool:
+    """Whether a Process again has this Recording at its first step, the
+    audio made again, before there is a Job (v1.288.0): in a Batch that
+    holds several that step can last, and the old Transcript is as much
+    about to be replaced as it is once the Job runs."""
+    return bool(
+        recording.media_state == MediaState.PREPARING
+        and recording.batch.is_reprocessing
+    )
 
 
 def refused_goes(one):
@@ -920,16 +931,24 @@ def clear_recordings(request: HttpRequest) -> JsonResponse:
 def cancel_batch(request: HttpRequest, batch_id) -> JsonResponse:
     """Stop everything in a Batch, and remove what it made.
 
-    Cancelling removes the recording, which is what the confirmation says, so
-    that a person is never left with half of something they meant to be rid
-    of.
+    Cancelling removes each recording that has not finished, which is what
+    the confirmation says, so that a person is never left with half of
+    something they meant to be rid of. A recording that is Done stays, as
+    the specification fixes (v1.288.0; until then it went with the rest).
+
+    A Process again Batch is the exception the specification names, built
+    in v1.288.0: only the new work is given up. Every Recording stays with
+    the Transcript it has, which unlocks. Until then this removed the
+    Recording itself, and a Batch that now holds several of them made that
+    too much to leave.
     """
     found = Batch.objects.filter(pk=batch_id, user=request.user).first()
     if found is None:
         return JsonResponse({"error": "no such batch"}, status=404)
 
     for recording in found.recordings.all():
-        for job in recording.jobs.filter(state__in=JobState.LIVE):
+        live = list(recording.jobs.filter(state__in=JobState.LIVE))
+        for job in live:
             for run in job.runs.exclude(service_job_id=""):
                 whisperx.delete(run.service_job_id, run.lane)
             job.state = JobState.CANCELLED
@@ -944,9 +963,33 @@ def cancel_batch(request: HttpRequest, batch_id) -> JsonResponse:
                 object_id=recording.pk,
                 object_label=recording.original_filename,
             )
+        if found.is_reprocessing:
+            # Its audio was still being made again, so there is no Job yet:
+            # back to Ready, and the media worker, finding it so, makes none.
+            waiting = Recording.objects.filter(
+                pk=recording.pk, media_state=MediaState.PREPARING
+            ).update(media_state=MediaState.READY)
+            if waiting:
+                audit.write(
+                    audit.Category.JOBS,
+                    "Job cancelled",
+                    actor=request.user,
+                    request=request,
+                    object_type="recording",
+                    object_id=recording.pk,
+                    object_label=recording.original_filename,
+                    why="process again, before its audio was ready",
+                )
+            continue
+        if (
+            not live
+            and recording.media_state == MediaState.READY
+            and hasattr(recording, "transcript")
+        ):
+            continue
         _remove(request, recording, cause="cancel")
 
-    return JsonResponse({"cancelled": True})
+    return JsonResponse({"cancelled": True, "kept": found.is_reprocessing})
 
 
 @login_required
@@ -1072,16 +1115,26 @@ def process_again(request: HttpRequest, recording_id) -> JsonResponse:
         return JsonResponse(
             {"error": "this recording has no transcript to replace"}, status=400
         )
-    if recording.jobs.filter(state__in=JobState.LIVE).exists():
+    if (
+        recording.media_state == MediaState.PREPARING
+        or recording.jobs.filter(state__in=JobState.LIVE).exists()
+    ):
         # Not while a Job runs (v1.131.0): the page hides the button, and the
-        # endpoint refuses too, so no second Job joins the first's.
+        # endpoint refuses too, so no second Job joins the first's. Nor while
+        # its audio is being made again, before there is a Job (v1.288.0).
         return JsonResponse(
             {"error": "This recording is being transcribed; wait for it to finish."},
             status=409,
         )
 
+    # A Process again pressed while the person's own Process again Batch is
+    # still going joins that Batch (v1.288.0): three cameras had meant three
+    # waits, each with somebody watching for the moment to press again. The
+    # rule stands, one unfinished Batch a person; the Batch grows, up to the
+    # office's files per Batch, which is the bound an upload has. An upload
+    # Batch still refuses: its page and its download are that upload's own.
     unfinished = Batch.unfinished_for(request.user)
-    if unfinished is not None:
+    if unfinished is not None and not unfinished.is_reprocessing:
         return JsonResponse(
             {
                 "error": Refusal.MESSAGES[Refusal.BATCH_IN_PROGRESS],
@@ -1090,6 +1143,20 @@ def process_again(request: HttpRequest, recording_id) -> JsonResponse:
             },
             status=409,
         )
+    if unfinished is not None:
+        per_batch = settings_store.files_per_batch()
+        if unfinished.recordings.exclude(pk=recording.pk).count() >= per_batch:
+            return JsonResponse(
+                {
+                    "error": Refusal.MESSAGES[Refusal.BATCH_FULL].format(
+                        limit=per_batch,
+                        recordings="recording" if per_batch == 1 else "recordings",
+                    ),
+                    "reason_class": Refusal.LIMIT_EXCEEDED,
+                    "batch": str(unfinished.pk),
+                },
+                status=409,
+            )
 
     if not whisperx.is_alive():
         return JsonResponse(
@@ -1133,7 +1200,8 @@ def process_again(request: HttpRequest, recording_id) -> JsonResponse:
             if line.strip()
         ]
 
-    batch = Batch.objects.create(user=request.user, is_reprocessing=True)
+    joined = unfinished is not None
+    batch = unfinished or Batch.objects.create(user=request.user, is_reprocessing=True)
     recording.batch = batch
     # Preparing, because the audio the model hears is made again first. Handing
     # back the file prepared at upload would mean a Recording could never be
@@ -1152,11 +1220,44 @@ def process_again(request: HttpRequest, recording_id) -> JsonResponse:
         object_type="recording",
         object_id=recording.pk,
         object_label=recording.original_filename,
-        why="process again",
+        why=(
+            "process again, added to the batch in progress"
+            if joined
+            else "process again"
+        ),
         diarize=recording.diarize,
         translate=recording.translate,
     )
-    return JsonResponse({"batch": str(batch.pk)})
+    if not joined:
+        return JsonResponse({"batch": str(batch.pk)})
+    # Said on the Batch page the person lands on, and in the answer.
+    added = ADDED_TO_BATCH.format(count=_going_in(batch))
+    messages.info(request, added)
+    return JsonResponse({"batch": str(batch.pk), "added": added})
+
+
+# What a person is told when a Process again joins the Batch they have going.
+ADDED_TO_BATCH = (
+    "Added to the batch you have in progress: {count} recordings being processed again."
+)
+
+
+def _going_in(batch: Batch) -> int:
+    """How many of a Batch's Recordings have not ended: still being
+    prepared, or with a Job queued or running."""
+    from core.jobs import Job
+
+    going = set(
+        batch.recordings.filter(media_state__in=MediaState.UNFINISHED).values_list(
+            "pk", flat=True
+        )
+    )
+    going |= set(
+        Job.objects.filter(batch=batch, state__in=JobState.LIVE).values_list(
+            "recording_id", flat=True
+        )
+    )
+    return len(going)
 
 
 @login_required

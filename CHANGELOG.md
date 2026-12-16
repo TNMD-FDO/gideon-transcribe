@@ -17,6 +17,40 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.288.0, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Process again on several recordings, one after another, without waiting.
+
+- **A Process again joins the batch you already have going.** Process again
+  starts a batch of its own, and a person has one unfinished batch at a
+  time, so a second Process again was refused until the first had finished.
+  Now, while your own Process again batch is still going, another Process
+  again joins it, and the page says "Added to the batch you have in
+  progress: 2 recordings being processed again." Three cameras can be lined
+  up at once; they are transcribed in the order pressed, and the audio of
+  one is made again while another is transcribed.
+- **The same bound as an upload.** The batch holds as many recordings as the
+  office's files per Batch (25 as shipped); past that it says "Your batch
+  already holds 25 recordings; wait for it to finish." The rule of one
+  unfinished batch a person is unchanged, and a batch of uploads still asks
+  a Process again to wait.
+- **Cancel on a Process again batch removes nothing.** The button reads
+  "Cancel processing again", and each recording that has not finished keeps
+  the transcript it has; one that has already finished keeps its new one.
+  Before this release that Cancel removed the recordings themselves, against
+  what the specification fixes.
+- **Cancel on a batch of uploads keeps what is already transcribed**, as the
+  specification and the guide have always said. It had removed those too.
+- **The old transcript is locked from the press.** A recording says
+  "Processing again", and takes no correction and no second Process again,
+  from the moment it is pressed, not only once its turn in the line comes:
+  the audio is made again first, and in a batch of several that can last.
+
 ## v1.287.0, 2026-12-16
 
 ```

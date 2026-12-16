@@ -136,6 +136,11 @@ class Gone(Exception):
     the media worker held it; nothing more is to be written."""
 
 
+class NotWanted(Exception):
+    """A Process again was cancelled while its audio was being made again
+    (v1.288.0): the Recording is Ready as it was, and no Job is wanted."""
+
+
 def _keep(recording: Recording) -> bool:
     """Save the row as an update and never an insert (v1.131.0).
 
@@ -263,9 +268,17 @@ def prepare_audio_again(recording: Recording) -> Recording:
             media.MediaError(Reason.MESSAGES[Reason.INTERNAL], Reason.INTERNAL),
         )
 
+    # Ready only if it is still Preparing (v1.288.0): a Batch's Cancel puts
+    # a Recording back to Ready while this runs, and the caller must be able
+    # to tell that from the audio being made, or it would make the Job the
+    # person cancelled.
+    still = Recording.objects.filter(
+        pk=recording.pk, media_state=MediaState.PREPARING
+    ).update(media_state=MediaState.READY)
     recording.media_state = MediaState.READY
-    recording.save(update_fields=["media_state"])
     recording.measure_disk()
+    if not still:
+        raise NotWanted
     return recording
 
 

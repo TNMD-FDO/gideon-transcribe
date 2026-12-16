@@ -1383,6 +1383,7 @@ Every refusal has one plain message for users and one reason class for Admins; t
 | `This batch would go over your storage space (52 of 50 GB). Remove some files, or delete recordings you no longer need. IT can raise your space.` (the figures are the user's own after this Batch and their quota) | Before upload: on the Upload page, and by the pre-create hook | `quota_exceeded` |
 | `A batch can hold up to 25 files. Remove N to continue.` (the Files per Batch setting) | Before upload: on the Upload page, and by the pre-create hook | `limit_exceeded` |
 | `You have a batch in progress; wait for it to finish.` | When the Upload page opens or Submit is pressed while the user's one unfinished Batch exists | `batch_in_progress` |
+| `Your batch already holds N recordings; wait for it to finish.` | When a Process again would join the user's own Process again Batch and that Batch already holds the files-per-Batch number (v1.288.0; chapter "Queue and Jobs") | `limit_exceeded` |
 | `Transcription is not available right now. Try again later.` | When the Upload page opens and when Submit is pressed, if the WhisperX service liveness check fails; no Batch is created | `service_unreachable` |
 | `Uploading is paused because the server is low on space. Ask IT.` | Before upload, while free space on the App data folder is below the Minimum free disk space setting | `disk_full` |
 
@@ -1807,7 +1808,8 @@ The Upload page and the Batch page are one page. After Submit the Upload page sh
   - the two-channel-call and two-track notes under the row.
 - **Refused rows** stay in the list with their reason until the Batch ends. Zip files, empty files, and files over the size limit are refused before uploading; no audio, undecodable audio, an incomplete file, over the length limit, and duplicates after checking (the messages are in the chapter "Media handling"). A duplicate's reason names the recording it already is as a link (v1.44.0).
 - **A Batch added from a Case** (v1.44.0): while it runs, `Ready now` ends with a line saying the batch carries on without you and a **Back to <case>** button; when it finishes, the finished state says "Back to <case> in 8 seconds..." and returns there, with **Stay here** to stop it, because what the batch made is on the Case page, refused rows with their reasons included. A Batch whose files went to several places, or to the person's own recordings, has no one place to go back to and behaves as before.
-- **Cancel** for a Recording and for the Batch each confirm first; the confirmation says the recording is removed from your recordings and must be uploaded again.
+- **Cancel** for a Recording and for the Batch each confirm first; the confirmation says the recording is removed from your recordings and must be uploaded again. The Batch's confirmation says it of each Recording that has not finished, and that one already transcribed stays (v1.288.0, as the chapter "Queue and Jobs" fixes).
+- **A Process again Batch** (v1.288.0) may hold several Recordings, one row each as above. A Process again that joined it lands on this page under `Added to the batch you have in progress: N recordings being processed again.` Its Cancel reads **Cancel processing again**, and its confirmation says that nothing is removed: each Recording that has not finished keeps the Transcript it has, and one that has already finished keeps its new one.
 - **Retry** on a Failed Recording, with its plain message beside it (a new one-Recording Batch with the same settings, reusing the media steps that succeeded; chapter "Queue and Jobs").
 - There is no list of past Batches. Each Recording on the Recordings page shows the time of its batch, and the Batch download and the sign-out dialog's zips cover downloads.
 
@@ -1912,7 +1914,7 @@ This chapter fixes the app's Queue and Job model: how Batches, Jobs, and Runs si
 
 | Object | What it is |
 |---|---|
-| Batch | The set of Recordings a user submits together, with shared settings and per-Recording overrides. A Batch is a real object with its own page (the Batch page), and every Job belongs to exactly one Batch. Retry and Process again each create a Batch of one Recording; a Process again Batch is marked as a re-processing. |
+| Batch | The set of Recordings a user submits together, with shared settings and per-Recording overrides. A Batch is a real object with its own page (the Batch page), and every Job belongs to exactly one Batch. Retry and Process again each create a Batch of one Recording; a Process again Batch is marked as a re-processing, and from v1.288.0 a later Process again joins it while it is unfinished. |
 | Job | One Recording's pass through the Queue, created the moment the Recording is Ready. A Job holds one Run per Side and is Queued, Running, Done, Failed, or Cancelled. |
 | Run | One Side's pass through the WhisperX service; the service's own API calls it a job. The app submits each Run with `client_reference` set to the Run's own id, which is the service's duplicate protection. |
 | Queue | The office-wide line of Jobs: the WhisperX service's line seen through the app. |
@@ -1934,6 +1936,19 @@ How the two lines relate:
 You have a batch in progress; wait for it to finish.
 ```
 
+- **A Process again joins the user's own Process again Batch** (v1.288.0). While the user's one unfinished Batch is itself a Process again Batch, a further Process again is not refused: its Recording joins that Batch, and the user lands on the Batch page under
+
+```
+Added to the batch you have in progress: N recordings being processed again.
+```
+
+  where N counts the Recordings in it that have not ended. The rule above stands, one unfinished Batch a user; the Batch grows. It holds at most the "files per Batch" number, the bound an upload has, and past it the Process again is refused with reason class `limit_exceeded`:
+
+```
+Your batch already holds N recordings; wait for it to finish.
+```
+
+  The Recordings are worked through in the order pressed, each keeping its own settings; the audio of one is made again while another is transcribed. While the unfinished Batch is an **upload**, a Process again is refused as before: that Batch's page and its download are the upload's own. Retry is unchanged.
 - The Upload page shows the unfinished Batch and its progress and accepts no new files until it is finished.
 - The only size rule is the admin setting "files per Batch", default 25. There is no separate cap on waiting Recordings, because the one-Batch rule bounds it, and there is no "queued Jobs per user" setting.
 - The Submit button carries a one-time token, so a double click makes one Batch. Uploads start on Submit, never before. A Recording has at most one unfinished Job at a time, and the Run id is the service's `client_reference`, which is the service's own duplicate guard.
@@ -2042,7 +2057,7 @@ This stops the transcription and removes the recording from your Workspace. You 
 
 - Cancelling a running Run kills the service's model process and costs the next job a short reload; accepted.
 - **Cancel removes the Recording**: its files, its folder, its Clips, and its row, as if it had never been uploaded. Cancelling a Batch does that to every Recording in it that is not Done, including ones still uploading or preparing; Done Recordings stay. A Clip render in flight is stopped by Cancel.
-- Exception: cancelling a Process again Job discards only the new Job; the Recording and its old Transcript stay and the old Transcript unlocks.
+- Exception: cancelling a Process again Job discards only the new Job; the Recording and its old Transcript stay and the old Transcript unlocks. From v1.288.0 the Batch page's Cancel does exactly this on a Process again Batch, for every Recording in it: a Job queued or running is cancelled, a Recording whose audio was still being made again goes back to Ready with no Job made, and one whose new Transcript has landed keeps it. Nothing is removed, and no "Recording deleted" row is written. (Until then that Cancel removed the Recording, and a cancelled upload Batch removed its Done Recordings too; both now do as fixed here.)
 - Admins cancel any Job from the Queue tab, audited with the affected user. There is no Pause and no reordering.
 - Audit rows: "Job cancelled" (by whom) and "Recording deleted" (cause: cancel).
 
@@ -2103,8 +2118,8 @@ You signed in from another place; this session has ended
 
 ### Process again
 
-- Process again is a Details-panel action. It pre-fills the Recording's settings (Spoken language, Translate to English, Diarization and its hint, Vocabulary, context line), warns what will be lost (the list is in the Transcription, translation, and diarization choices chapter), and submits a one-Recording Batch, marked as a re-processing, through the normal line, obeying the one-Batch rule.
-- While the new Job is unfinished the Recording shows "Processing again" in lists, and the old Transcript stays readable but locked: no Corrections, merges, Speaker naming, or new Clips, under a banner:
+- Process again is a Details-panel action. It pre-fills the Recording's settings (Spoken language, Translate to English, Diarization and its hint, Vocabulary, context line), warns what will be lost (the list is in the Transcription, translation, and diarization choices chapter), and submits a one-Recording Batch, marked as a re-processing, through the normal line, obeying the one-Batch rule; or, while the user's own Process again Batch is unfinished, joins that Batch (v1.288.0, the one-Batch rule above).
+- From the press until the new Job has ended (v1.288.0: from the press, because the audio is made again before there is a Job, and in a Batch of several that step can last) the Recording shows "Processing again" in lists, takes no second Process again, and the old Transcript stays readable but locked: no Corrections, merges, Speaker naming, or new Clips, under a banner:
 
 ```
 A new transcription is in progress; this transcript will be replaced.
@@ -2112,7 +2127,7 @@ A new transcription is in progress; this transcript will be replaced.
 
 - Cancelling the new Job unlocks the old Transcript untouched.
 - When the new Transcript lands it replaces the old. Only then do Summaries and Chats get their "based on an earlier transcript" mark and Clip excerpts refresh. The Provenance keeps both processings.
-- The re-run is recorded in the audit log as "Batch submitted" for the one-Recording Batch, with its settings.
+- The re-run is recorded in the audit log as "Batch submitted" for the one-Recording Batch, with its settings; a Process again that joined a Batch writes the same row, one a press, saying so.
 
 ### Batch download
 
@@ -2182,7 +2197,7 @@ The app's own bearer token for the service is written into the app's `.env` by t
 
 | Row | When it is written |
 |---|---|
-| Batch submitted | At Submit, with each Recording's settings: Diarization choice and hint, Translation, whether Vocabulary was given, preprocessing profile, model. Also for the one-Recording Batch of a Retry and of a Process again. |
+| Batch submitted | At Submit, with each Recording's settings: Diarization choice and hint, Translation, whether Vocabulary was given, preprocessing profile, model. Also for the one-Recording Batch of a Retry and of a Process again, and for each Recording a Process again adds to a Batch in progress (v1.288.0). |
 | Job completed (duration) | When the merged Transcript is stored. |
 | Job failed (reason class) | When a Job ends Failed. |
 | Job cancelled (by whom) | When a user or an Admin cancels; with the affected user when an Admin cancels. |
@@ -2217,6 +2232,7 @@ Viewing the Queue tab writes no row. Queued and started are never rows.
 
 ### Amendments applied
 
+- **2026-12-16, v1.288.0, at the maintainer's word** ("I'm trying to reprocess another video but it says there is a batch running and I need to wait"; drafted, "Yes, build it"). Three car cameras had meant three waits, each with a person watching for the moment to press again, and the wait is mostly the audio being made again (ten minutes for a 7.2 GB video, against two of transcribing). A Process again pressed while the user's own Process again Batch is unfinished joins that Batch, up to the files-per-Batch number; an upload Batch still refuses, at the maintainer's choice. The one-Batch rule is unchanged. Three things the build settled, because a Batch of several made them matter: the Batch page's Cancel on a Process again Batch does what this chapter always fixed (only the new work is given up; it had removed the Recording); a cancelled upload Batch keeps its Done Recordings, as fixed (it had removed them); and the old Transcript is locked from the press, not only once the Job exists. No database change.
 - **2026-12-11, v1.268.0.** From the maintainer, on the code review of 2026-12-11 ("fix 1, 2, 3, 4, 5, 6 ... 8, 9, 10"; the finding about privileged text in the journal set aside: "privileged info is never an issue in this app, the system is fully internal"). Found by reading the code, none of it seen to happen on the server. What it changes in this chapter. **A silent service holds, and no longer fails** ("Failure, Retry, and the reason classes", "Fixed intervals and limits"): two polls that failed to connect failed every live Job, the held ones too, six seconds into a restart of the service's container, while the service kept its line across the restart and transcribed for nobody, and each Retry had the card do the work again. The poll now holds them as the hand-over has since v1.163.1 (`queue.hold`, the same half hour, the row saying what it waits for), asks again every thirty seconds, and lets a Job go when the service answers (`queue.release`). This changes a specified value, at the maintainer's word. **A job the queue gives up on takes its row with it** ("Background work"): `retry_stalled_jobs` failed a job that had stopped its worker twice and left the app's own row as it was, so a Recording stayed Checking (its owner's next upload refused), a video stayed preparing (every night's enrichment stopped for the whole office) and a Preservation copy stayed making (the Delete waiting on it held). `tasks.give_up_on` now marks the row failed with the app's own reason, by the task's name. The Speaker check and the reading of the lines in doubt have the last resort the other writers have; a video's preparation catches its own errors; a Preservation copy left making is taken up again when its job is handed back. The task that answers a question on an incident page named a row that never existed (since v1.131.0) and stopped on its first line; it names the Case Chat turn. **One Playback copy at a time**: the "copy never came" check counts its ten minutes from the day the row was made, before the upload, so a video whose copy took over a minute was transcoded up to four times at once into one part file. The copy is now asked for under a lock and a queueing lock of the Recording's own, a try is counted only when a job was queued, and a job that finds the copy made stops. **What no sweep removed**: a Recording deleted while it uploads takes its pieces with it; the nightly sweep removes a working folder left directly under `scratch/` by a request that was killed (a still, a Word export's pictures) once it is a day old; one Clip comes down as a stream and its zip stores the media file, where it had been read whole into memory up to three times. **The service, 0.8.2** (the contract's own amendment has it): the voices request and the diarizer's two calls run on a thread, and the service removes at its start any file in its audio and results folders that no job names. Phase 2 chapter 9 has the dumps and Phase 3 chapter 1 the Live recording left open. Left out, by the maintainer's word on privileged text: the failed mail job's arguments in the journal, and the vocabulary and context a failed job's row keeps at the service for its month.
 - **2026-11-12, v1.232.0.** The street map fetched with one command (Phase 12 chapter 1's amendment of the same day has the whole of it). What it touches here: `./transcribe basemap fetch` joins the script's commands; the guide's first page lists it with the pieces added later, its section 3 leads with it, its failure table has the new note's row and its appendix names `build.protomaps.com` as a host reached by that command alone; the wider check names that host before an install only, as a note and never one of the three things that stop an install; and `bring-up` ends by naming the command while no street map is in place. The install itself does not fetch the map and asks nothing new.
 - **2026-11-10, v1.231.0.** The fourth step of the streamlined install, at the maintainer's word ("build with stand ins, I don't have a throw away machine right now"). `prepare.sh`, in the repository's root, does the guide's Steps 0 to 2 for a fresh Ubuntu server and then starts `./transcribe install`: Docker with the Compose plugin from Docker's own repository, the image store on the Docker volume, with an NVIDIA card the driver and (after a restart) the container toolkit with CDI, the app's account and its two folders, and the newest Release fetched into the install home. Its commands are the guide's, command for command, and a test holds the two together, with the ledger's three refusals (no `nvidia-ctk runtime configure`, no `libnvidia-container` source, no restart of Docker alone). It asks before each group of changes and prints each command before running it; `--check-only` looks and changes nothing. It never restarts Docker or moves the image store on a server whose Docker holds an image or a container, never changes a Docker installed another way, never touches a driver that already answers, proposes no data folder on the operating system's drive, refuses to run as root, and on anything but Ubuntu Server 24.04 or newer only looks. **It is not promoted.** It has been tested against stand-ins for the system's commands (twelve shapes) and its look-only mode has run on the office's server, read-only; it has not been run end to end on a clean machine, since none was to hand. So the script says so when it starts, the guide's page one keeps Steps 1 to 3 by hand as the way it stands behind, and the guide's own section on the script says where it stands. Promotion (page one pointing at it, the Release carrying it as an asset) waits for a clean-machine run and for the box ledger entry that announces it to GIDEON, whose layer it provisions on a fresh box by GIDEON's own recipe.
@@ -2319,7 +2335,7 @@ For the Provenance and the viewer markers, the app keeps on the Recording: the t
 
 ### Process again
 
-- The Details panel offers Process again with the Recording's settings pre-filled: Spoken language, Translate to English, Diarization and its hint, Vocabulary, context line. The user edits them and submits; the app makes a new one-Recording Batch and Job through the normal line, and the new Transcript replaces the old one when it lands. The mechanics (the one-Batch rule, the locked old Transcript, the banner, Cancel) are in the Queue and Jobs chapter.
+- The Details panel offers Process again with the Recording's settings pre-filled: Spoken language, Translate to English, Diarization and its hint, Vocabulary, context line. The user edits them and submits; the app makes a new one-Recording Batch (or adds the Recording to the user's Process again Batch in progress, v1.288.0) and a Job through the normal line, and the new Transcript replaces the old one when it lands. The mechanics (the one-Batch rule, the locked old Transcript, the banner, Cancel) are in the Queue and Jobs chapter.
 - **Lost**, and the user is warned before submitting: Corrections, Speaker names and merges, and Speaker suggestions.
 - **Kept**: Summaries and Chats, marked as based on an earlier Transcript once the new one lands; Clips keep their time spans and rendered files, and their transcript excerpts are refreshed from the new Transcript.
 - The Provenance keeps both processings. The audit log records the re-run as "Batch submitted" with its settings.

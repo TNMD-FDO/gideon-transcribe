@@ -28,6 +28,8 @@
   var downloadDone = document.getElementById("download-done");
   var whileRunning = document.getElementById("while-running");
   var heading = document.getElementById("heading");
+  // Whether this is a Process again batch, known from the first answer.
+  var again = false;
   var lead = document.getElementById("lead");
 
   var STATES = {
@@ -184,6 +186,10 @@
 
     if (state.reprocessing) {
       document.getElementById("heading").textContent = "Processing again";
+      // Cancelling it gives up the new work only (v1.288.0), and the button
+      // says which cancel it is.
+      again = true;
+      cancel.textContent = "Cancel processing again";
     }
 
     cancel.hidden = state.finished;
@@ -260,9 +266,21 @@
   }
 
   cancel.addEventListener("click", function () {
-    UI.confirm({
+    UI.confirm(again ? {
+      title: "Cancel processing again?",
+      body: [
+        "Nothing is removed. Each recording that has not finished keeps the transcript it has now, which can be corrected again.",
+        "A recording that has already finished keeps its new transcript."
+      ],
+      ok: "Cancel processing again",
+      cancel: "Keep going",
+      danger: true
+    } : {
       title: "Cancel this batch?",
-      body: "Each recording is removed from your recordings and would have to be uploaded again.",
+      body: [
+        "Each recording that has not finished is removed from your recordings and would have to be uploaded again.",
+        "A recording that is already transcribed stays."
+      ],
       ok: "Cancel the batch",
       cancel: "Keep going",
       danger: true

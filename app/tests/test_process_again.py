@@ -106,6 +106,9 @@ def test_the_audio_is_made_from_the_uploaded_bytes(done, monkeypatch):
         lambda source, target, track, **rest: made.append((source, target)),
     )
 
+    # As the press leaves it: Preparing until the audio is made again.
+    done.media_state = MediaState.PREPARING
+    done.save(update_fields=["media_state"])
     pipeline.prepare_audio_again(done)
 
     assert len(made) == 1

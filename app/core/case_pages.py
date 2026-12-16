@@ -943,7 +943,7 @@ def _rows_for(case: Case, names: dict | None = None) -> list:
         job = newest.get(one.pk)
         one.being_replaced = bool(
             job is not None and job.is_live and job.batch.is_reprocessing
-        )
+        ) or pages.audio_being_made_again(one)
         one.in_the_queue = bool(job is not None and job.is_live)
         # A hand-over held, and a Job that failed (v1.163.2): the same flags
         # the other pages' rows carry, so the row says Waiting or Failed

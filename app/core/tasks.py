@@ -144,7 +144,17 @@ def prepare_audio_again(recording_id: str) -> None:
         log.info("recording %s is gone; nothing to process again", recording_id)
         return
 
-    recording = pipeline.prepare_audio_again(recording)
+    if recording.media_state != MediaState.PREPARING:
+        # Cancelled before its turn came (v1.288.0): the Batch's Cancel put
+        # it back to Ready, and there is nothing to make.
+        log.info("recording %s is no longer to be processed again", recording_id)
+        return
+
+    try:
+        recording = pipeline.prepare_audio_again(recording)
+    except pipeline.NotWanted:
+        log.info("recording %s was cancelled while its audio was made", recording_id)
+        return
     if recording.media_state != MediaState.READY:
         # The audio could not be prepared, so the Recording is Failed and says
         # why. There is nothing to hand the service.

@@ -2,7 +2,9 @@
 //
 // Both make a batch of one recording and take the person to its batch page,
 // which is where everything about a running transcription already lives. The
-// only difference is what they are told first.
+// only difference is what they are told first. A Process again pressed while
+// the person's own Process again batch is still going joins that batch
+// (v1.288.0), and the batch page says so when it opens.
 
 (function () {
   "use strict";

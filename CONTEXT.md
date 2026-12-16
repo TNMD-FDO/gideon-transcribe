@@ -331,7 +331,7 @@ _Avoid_: forward, share (that is a Case's), email (the mail is one part of it), 
 ### Processing
 
 **Batch**:
-The set of Recordings a user submits together, with shared settings and per-Recording overrides. Every Job belongs to one Batch, and a user has one unfinished Batch at a time. A finished Batch's download is offered on Home (Ready to download) and on My recordings until Done with these, never only on the Batch page (Phase 8 chapter 13).
+The set of Recordings a user submits together, with shared settings and per-Recording overrides. Every Job belongs to one Batch, and a user has one unfinished Batch at a time. A Process again makes a Batch of one Recording, and a later Process again joins the Batch while it is unfinished (v1.288.0), up to the files-per-Batch number. A finished Batch's download is offered on Home (Ready to download) and on My recordings until Done with these, never only on the Batch page (Phase 8 chapter 13).
 
 **Job**:
 One Recording's pass through the Queue, holding one Run per Side. A Job is Queued, Running, Done, Failed, or Cancelled.
@@ -378,7 +378,7 @@ _Avoid_: ETA, progress bar, countdown, percent done, stage (that is a Step)
 Submitting a Failed Job again with the same settings. Media work that already succeeded is not repeated.
 
 **Process again**:
-Submitting a Done Recording again with different settings. The new Transcript replaces the old one; the old one stays readable but locked until then.
+Submitting a Done Recording again with different settings. The new Transcript replaces the old one; the old one stays readable but locked until then, from the press. Pressed while the user's own Process again Batch is still going, it joins the Batch instead of being refused (v1.288.0); cancelling that Batch gives up the new work only, and every Recording keeps the Transcript it has.
 _Avoid_: reprocess, re-transcribe
 
 **Batch download**:

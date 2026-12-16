@@ -1090,7 +1090,15 @@ def being_replaced(recording) -> bool:
     told.
     """
     from core.jobs import JobState
+    from core.recordings import MediaState
 
+    # From the press, not from the Job (v1.288.0): the audio is made again
+    # first, and in a Batch of several that step can last.
+    if (
+        recording.media_state == MediaState.PREPARING
+        and recording.batch.is_reprocessing
+    ):
+        return True
     return recording.jobs.filter(
         state__in=JobState.LIVE, batch__is_reprocessing=True
     ).exists()
