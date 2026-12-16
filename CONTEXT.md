@@ -172,6 +172,9 @@ How a Speaker takes a name on the recording page (v1.284.0) and on Manage speake
 **Checked line**:
 A line of which a person has said, for that line itself, whose it is (v1.284.0, Phase 5 chapter 3; kept for each line, and not yet shown on any page): by a yes to it Line by line, by pressing it to begin, or by giving it to a Speaker singly or among lines they ticked. A line that took a name with its whole Speaker is not checked, nor one taken unheard by "The rest are all". On pages "checked", and always a person's doing: "N of M lines checked by a person". It is a count for people and holds nothing back. Never the Speaker check's doing: a line the check proposed and nobody answered for is not checked. The word is the maintainer's to change. Avoid: verified, confirmed, approved, validated, reviewed (that is a Recording's mark).
 
+**Skipped line**:
+A line a person heard while naming Line by line and gave no answer for, because they could not tell whose it was (v1.285.0, Phase 5 chapter 3). It keeps the app's label, takes no name and is not a Checked line. The app records nothing against it: the Speaker check's proposal for it, if any, stays open, and the line is asked again whenever its Speaker is next named. On pages: "Not sure, skip", "skipped". Not Cannot tell who, which is an answer for a whole Speaker. Avoid: unknown line, unsure line, passed.
+
 **Cannot tell who**:
 A person's answer, on Manage speakers, for a Speaker without a name whose voice they cannot place (specified 2026-12-15, Phase 5 chapter 3; not yet built): the Speaker keeps the app's label, leaves the list of things left to do, and its lines are counted apart. On pages: "I can't tell who this is", "can't tell who", "N lines nobody could place". It can be named at any time afterwards. Avoid: unknown speaker, unidentified, orphan, loose line, unassigned.
 

@@ -252,6 +252,72 @@ def test_what_the_door_refuses(client, owner, a_case):
     )
 
 
+# Not sure, skip (v1.285.0) ----------------------------------------------------------
+
+
+def test_a_skipped_line_stays_and_nothing_is_recorded_against_it(client, owner, a_case):
+    recording = a_long_recording(owner, a_case)
+    signed_in(client, owner)
+    url = f"/recording/{recording.pk}/speaker/by-line"
+    mine = lines_of(recording, "Speaker 1")
+    yes, no, skipped = mine[:2], [mine[2]], [mine[3], mine[4]]
+    on_no = a_proposal(recording, mine[2])
+    on_skipped = a_proposal(recording, mine[3])
+    answer = post(
+        client,
+        url,
+        {
+            "from": "Speaker 1",
+            "to": "Dana Reyes",
+            "yes": yes,
+            "no": no,
+            "skipped": skipped,
+        },
+    )
+    assert answer.status_code == 200, answer.content
+    assert answer.json()["changed"] == 2 and answer.json()["left"] == 3
+    # A skipped line keeps the app's label, as a no does, and is not checked.
+    assert lines_of(recording, "Dana Reyes") == yes
+    assert lines_of(recording, "Speaker 1") == no + skipped
+    assert checked_of(recording) == set(yes)
+    # A no is an answer and closes the check's proposal; a skip is none.
+    on_no.refresh_from_db()
+    on_skipped.refresh_from_db()
+    assert on_no.state == SpeakerCorrection.ANSWERED
+    assert on_skipped.state == SpeakerCorrection.PENDING
+    # The row counts the skipped, and still holds no name.
+    row = Row.objects.get(event="Speaker named line by line")
+    assert row.details["lines_skipped"] == 2 and row.details["lines_left"] == 3
+    assert row.details["proposals_closed"] == 1
+    assert "Dana" not in json.dumps(row.details)
+    transcript = recording.transcript
+    transcript.refresh_from_db()
+    assert transcript.speaker_changes[-1]["by_line"]["skipped"] == 2
+    # One Undo, as for any naming.
+    assert client.post(f"/recording/{recording.pk}/speakers/undo").status_code == 200
+    assert lines_of(recording, "Speaker 1") == mine
+
+
+def test_what_the_door_refuses_of_skipped_lines(client, owner, a_case):
+    recording = a_long_recording(owner, a_case)
+    signed_in(client, owner)
+    url = f"/recording/{recording.pk}/speaker/by-line"
+    mine = lines_of(recording, "Speaker 1")
+    other = lines_of(recording, "Speaker 2")
+    # Skipping every line gives nobody a line.
+    body = {"from": "Speaker 1", "to": "Dana", "skipped": mine}
+    assert post(client, url, body).status_code == 400
+    # A skipped line that is not that Speaker's, and one also answered.
+    body = {"from": "Speaker 1", "to": "Dana", "yes": mine[:1], "skipped": other}
+    assert post(client, url, body).status_code == 409
+    body = {"from": "Speaker 1", "to": "Dana", "yes": mine[:2], "skipped": mine[1:3]}
+    assert post(client, url, body).status_code == 409
+    body = {"from": "Speaker 1", "to": "Dana", "yes": mine[:1], "skipped": "x"}
+    assert post(client, url, body).status_code == 400
+    assert lines_of(recording, "Speaker 1") == mine
+    assert not Row.objects.filter(event="Speaker named line by line").exists()
+
+
 # The check's own proposals ----------------------------------------------------------
 
 
@@ -442,7 +508,19 @@ def test_the_page_carries_the_flow_and_the_notices(client, owner, a_case):
         "is, then you hear each line and say yes or no.",
         "Lines for ",
         "<b>Is this ",
-        "'s lines in turn, and the transcript follows. Say yes or no to each.",
+        "'s lines in turn, and the transcript follows. Say yes or no to each, "
+        "or skip one you cannot tell.",
+        # Not sure, skip (v1.285.0).
+        "<kbd>S</kbd><span class='nm'>Not sure, skip",
+        " skipped · ",
+        " · you skipped it",
+        " of those you skipped.",
+        "data-hear-skipped>Hear the skipped ",
+        "function walkAgain()",
+        'else if (key === "s") { walkAnswer("skip"); }',
+        "the ones you skipped",
+        " you said no to",
+        "skipped: []",
         "Hear again <kbd>Space</kbd>",
         "<kbd>Y</kbd><span class='nm'>Yes, ",
         "<kbd>N</kbd><span class='nm'>No, someone else",
@@ -471,5 +549,7 @@ def test_the_page_carries_the_flow_and_the_notices(client, owner, a_case):
         ".picker .playbar",
         "body.picking #transcript li.seg.now-playing",
         ".cast.folded .gentle",
+        "li.seg.can-tick.said-skip::before",
+        ".picker .hear-answers button.skip",
     ):
         assert rule in css, rule

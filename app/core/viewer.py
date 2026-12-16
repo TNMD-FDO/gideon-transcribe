@@ -2048,7 +2048,17 @@ def lines_speaker(request: HttpRequest, recording_id) -> JsonResponse:
 
 
 def name_by_line(
-    request, recording, transcript, was, now, *, yes, no=(), unheard=(), role=""
+    request,
+    recording,
+    transcript,
+    was,
+    now,
+    *,
+    yes,
+    no=(),
+    unheard=(),
+    skipped=(),
+    role="",
 ) -> dict:
     """Naming line by line (Phase 5 chapter 3, v1.284.0): a person said who
     the Speaker `was` is, then answered yes or no to its lines. The lines
@@ -2058,15 +2068,18 @@ def name_by_line(
     `now` is already a Speaker here; otherwise the lines move as Correct
     multiple lines moves them. The lines answered yes are Checked lines, and
     the Speaker check's proposal on a line answered either way is closed as
-    answered by a person. One change, one Undo, one audit row with counts
-    only. Returns {"changed", "to"}, or {"missing": True} when the lines are
-    no longer all under that Speaker."""
+    answered by a person. A Skipped line (v1.285.0: heard, and no answer
+    given) is checked as the others are and nothing is done for it, so the
+    check's proposal on it stays open. One change, one Undo, one audit row
+    with counts only. Returns {"changed", "to"}, or {"missing": True} when
+    the lines are no longer all under that Speaker."""
     from core import speaker_check
     from core.jobs import Transcript
 
     yes = {int(one) for one in yes}
     no = {int(one) for one in no}
     unheard = {int(one) for one in unheard}
+    skipped = {int(one) for one in skipped}
     with transaction.atomic():
         Transcript.objects.select_for_update().get(pk=transcript.pk)
         transcript.refresh_from_db()
@@ -2075,8 +2088,9 @@ def name_by_line(
                 speaker=was, same_as_other_side=False
             ).values_list("pk", flat=True)
         )
-        named = yes | no | unheard
-        if not mine or named - mine or len(named) != len(yes) + len(no) + len(unheard):
+        named = yes | no | unheard | skipped
+        each = len(yes) + len(no) + len(unheard) + len(skipped)
+        if not mine or named - mine or len(named) != each:
             return {"missing": True}
         given = yes | unheard
         if not given:
@@ -2090,6 +2104,7 @@ def name_by_line(
             "lines_given": len(given),
             "lines_left": left,
             "lines_unheard": len(unheard),
+            "lines_skipped": len(skipped),
             "joined": joined,
             "proposals_closed": len(closed.get("answered", []))
             + len(closed.get("answered_handovers", [])),
@@ -2100,6 +2115,7 @@ def name_by_line(
                 "yes": len(yes),
                 "no": len(no),
                 "unheard": len(unheard),
+                "skipped": len(skipped),
                 "left": left,
             },
             **closed,
@@ -2161,6 +2177,7 @@ def speaker_by_line(request: HttpRequest, recording_id) -> JsonResponse:
         yes = [int(one) for one in (wanted.get("yes") or [])]
         no = [int(one) for one in (wanted.get("no") or [])]
         unheard = [int(one) for one in (wanted.get("unheard") or [])]
+        skipped = [int(one) for one in (wanted.get("skipped") or [])]
     except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
         return JsonResponse({"error": "that could not be read"}, status=400)
     was = str(wanted.get("from") or "").strip()
@@ -2169,7 +2186,7 @@ def speaker_by_line(request: HttpRequest, recording_id) -> JsonResponse:
         return JsonResponse({"error": "both names are needed"}, status=400)
     if not yes and not unheard:
         return JsonResponse({"error": "say yes to a line first"}, status=400)
-    if len(yes) + len(no) + len(unheard) > BY_LINE_AT_ONCE:
+    if len(yes) + len(no) + len(unheard) + len(skipped) > BY_LINE_AT_ONCE:
         return JsonResponse({"error": "that is too many lines at once"}, status=400)
     from core import call_system, people
 
@@ -2193,6 +2210,7 @@ def speaker_by_line(request: HttpRequest, recording_id) -> JsonResponse:
         yes=yes,
         no=no,
         unheard=unheard,
+        skipped=skipped,
         role=role,
     )
     if done.get("missing"):

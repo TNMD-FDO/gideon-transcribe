@@ -17,6 +17,40 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.285.0, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Not sure, skip. From the maintainer's look at naming line by line on the
+server: the flow works, and a person needs a way past a line when it is
+hard to tell who is speaking.
+
+- **A third answer, Not sure, skip (S).** It sits beside Yes and No in the
+  box that plays a speaker's lines. A skipped line stays as it is, under
+  the app's label with no name, and the app moves on to the next line.
+  Back one line takes a skip back like any answer.
+- **Hear the skipped lines again.** Before the one button, the box says how
+  many lines were skipped and offers to play just those again, with the
+  same three answers. A voice is often easier to place once more of it has
+  been heard.
+- **A skip is not a no.** A no tells the app that a person said the line is
+  not that speaker, and closes the Speaker check's suggestion for the line.
+  A skip records nothing: a suggestion for the line stays open, and the
+  line comes up again when that speaker is next named.
+- **The counts say so.** Under the answers: "4 yes · 1 no · 2 skipped · 6 to
+  hear". Who next? says what was left under the speaker just named: the
+  lines answered no, the lines skipped, the lines not heard.
+- The rest are all (the person's) does not take a line that was heard and
+  skipped.
+- The audit row "Speaker named line by line" gains one count, the lines
+  skipped. Still counts only, never a name.
+- The count before the one button now puts each number beside the lines it
+  is about: the lines given and how many of them were not heard, then the
+  lines that stay and how many of those were skipped.
+
 ## v1.284.0, 2026-12-15
 
 ```

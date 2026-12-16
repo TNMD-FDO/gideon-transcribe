@@ -2974,7 +2974,9 @@ body.picking #transcript li.seg.can-tick.in-run::after { content: ""; position: 
 .cast.folded .gentle { display: none; }
 #speakers-undo-line .gentle-words { display: block; margin: 2px 0; }
 #speakers-undo-line .gentle-words a { color: var(--accent); }
-.picker.floats.hear, .picker.floats.next { width: 450px; }
+.picker.floats.next { width: 450px; }
+/* Wide enough for the three answers side by side (v1.285.0). */
+.picker.floats.hear { width: 490px; }
 .picker .hear-now { margin: 6px 0; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius); }
 .picker .hear-now .top { display: flex; gap: 8px; align-items: center; }
 .picker .hear-now .top .grow { flex: 1; min-width: 0; color: var(--muted); font-size: var(--t-label); }
@@ -2993,6 +2995,8 @@ body.picking #transcript li.seg.can-tick.in-run::after { content: ""; position: 
 .picker .hear-done { margin: 6px 0 8px; }
 body.picking #transcript li.seg.now-playing { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--radius); background: var(--surface-2); }
 body.picking #transcript li.seg.said-no .txt, body.picking #transcript li.seg.said-no .who { opacity: 0.55; }
+body.picking #transcript li.seg.can-tick.said-skip::before { border-style: dashed; }
+.picker .hear-answers button.skip { flex: 0 1 auto; font-weight: 500; color: var(--muted); }
 body.picking #transcript li.seg.can-tick.said-no::after { content: ""; position: absolute; left: 12px; top: 16px; width: 8px; height: 2px; background: var(--muted); }
 .picker .steps { display: flex; gap: 8px; align-items: center; margin: 2px 0 8px; font-size: var(--t-label); color: var(--muted); }
 .picker .steps .step { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }

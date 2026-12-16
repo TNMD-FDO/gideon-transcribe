@@ -2531,7 +2531,9 @@
   // they say yes or no. One button gives the name to the lines answered
   // yes and to no other; nothing changes before it. The box sits where
   // Correct multiple lines' box sits, and the two answers stay in one place.
-  var walking = null;   // { name, to, role, queue, pos, answers, unheard, stage, trail, sending }
+  // An answer is true (yes), false (no) or "skip" (v1.285.0: heard, and
+  // the person could not tell; no answer is given for the line).
+  var walking = null;   // { name, to, role, queue, pos, answers, unheard, stage, trail, sending, again, againAt }
 
   // Where the box sits: beside the transcript, level with the first line
   // in view under the Speakers strip, and under the picture where there is
@@ -2566,6 +2568,7 @@
       row.classList.toggle("can-tick", mine);
       row.classList.toggle("in-run", mine && w.answers[index] === true);
       row.classList.toggle("said-no", mine && w.answers[index] === false);
+      row.classList.toggle("said-skip", mine && w.answers[index] === "skip");
       row.classList.toggle("now-playing", mine && !done && index === w.queue[w.pos]);
     });
     document.body.classList.toggle("picking", !!w);
@@ -2580,15 +2583,16 @@
 
   function walkCounts() {
     var w = walking;
-    var out = { yes: 0, no: 0, unheard: 0 };
+    var out = { yes: 0, no: 0, unheard: 0, skipped: 0 };
     w.queue.forEach(function (index) {
       if (w.unheard[index]) { out.unheard += 1; }
       else if (w.answers[index] === true) { out.yes += 1; }
       else if (w.answers[index] === false) { out.no += 1; }
+      else if (w.answers[index] === "skip") { out.skipped += 1; }
     });
     out.given = out.yes + out.unheard;
     out.left = w.queue.length - out.given;
-    out.toHear = w.queue.length - out.given - out.no;
+    out.toHear = w.queue.length - out.given - out.no - out.skipped;
     return out;
   }
 
@@ -2630,8 +2634,11 @@
       body.innerHTML = "<div class='evidence hear-done'><span class='said'><span><b>" +
         (counts.given ? (counts.given === 1 ? "1 line is " : counts.given + " lines are ") + to + "'s." : "You said yes to no line.") + "</b></span>" +
         "<span class='under'>" + (!counts.given ? "Go back and say yes to a line, or Cancel. Nothing has changed."
-          : (counts.left ? say(counts.left, "line stays", "lines stay") + " " + was + ", to name next." : "That is every line of " + was + ".") +
-            (counts.unheard ? " " + counts.unheard + " of them you did not hear." : "")) + "</span></span></div>" +
+          : (counts.unheard ? counts.unheard + " of them you did not hear. " : "") +
+            (counts.left ? say(counts.left, "line stays", "lines stay") + " " + was + ", to name next." : "That is every line of " + was + ".") +
+            (counts.skipped ? " " + counts.skipped + " of those you skipped." : "")) + "</span>" +
+        (counts.skipped ? "<span class='under'><a href='#' data-hear-skipped>Hear the skipped " + (counts.skipped === 1 ? "line" : "lines") + " again</a></span>" : "") +
+        "</span></div>" +
         "<div class='pick-acts'><button type='button' class='primary small' data-hear-give" + (counts.given ? "" : " disabled") + ">" +
         "<span class='nm'>Give " + say(counts.given, "line", "lines") + " to " + to + "</span></button>" +
         (w.trail.length ? "<a href='#' data-hear-back>Go back</a>" : "") + cancel + "</div>";
@@ -2642,17 +2649,18 @@
     var segment = segments[index];
     var said = w.answers[index];
     body.innerHTML =
-      "<div class='how'><p><b>Is this " + to + "?</b> The app plays each of " + was + "'s lines in turn, and the transcript follows. Say yes or no to each.</p></div>" +
+      "<div class='how'><p><b>Is this " + to + "?</b> The app plays each of " + was + "'s lines in turn, and the transcript follows. Say yes or no to each, or skip one you cannot tell.</p></div>" +
       "<div class='hear-now'><div class='top'><span class='mono'>" + clock(segment.start) + "</span>" +
-      "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (said === undefined ? "" : " · you said " + (said ? "yes" : "no")) + "</span>" +
+      "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (said === undefined ? "" : said === "skip" ? " · you skipped it" : " · you said " + (said ? "yes" : "no")) + "</span>" +
       (player ? "<button type='button' class='ghost' data-hear-again title='Play this line again'>" + UI.icon("play") + " Hear again <kbd>Space</kbd></button>" : "") + "</div>" +
       "<p class='said'>“" + escape(segment.text || "") + "”</p><div class='playbar'><b></b></div></div>" +
       "<div class='hear-answers'>" +
       "<button type='button' class='primary' data-hear='yes'><kbd>Y</kbd><span class='nm'>Yes, " + to + "</span></button>" +
-      "<button type='button' data-hear='no'><kbd>N</kbd><span class='nm'>No, someone else</span></button></div>" +
-      "<div class='hear-progress'><span>" + counts.yes + " yes · " + counts.no + " no · " + counts.toHear + " to hear</span>" +
+      "<button type='button' data-hear='no'><kbd>N</kbd><span class='nm'>No, someone else</span></button>" +
+      "<button type='button' class='skip' data-hear='skip' title='You cannot tell who this is: the line stays as it is, and you can hear it again at the end'><kbd>S</kbd><span class='nm'>Not sure, skip</span></button></div>" +
+      "<div class='hear-progress'><span>" + counts.yes + " yes · " + counts.no + " no · " + (counts.skipped ? counts.skipped + " skipped · " : "") + counts.toHear + " to hear</span>" +
       (w.trail.length ? "<a href='#' data-hear-back>Back one line</a>" : "") + "</div>" +
-      "<div class='pick-acts hear-foot'><a href='#' data-hear-rest>The rest are all " + to + "'s</a>" +
+      "<div class='pick-acts hear-foot'>" + (w.again ? "" : "<a href='#' data-hear-rest>The rest are all " + to + "'s</a>") +
       "<a href='#' data-hear-stop>Stop here</a>" + cancel + "</div>";
     var row = walkRow();
     if (row) { showLine(row); }
@@ -2663,7 +2671,7 @@
   // Each answer can be taken back, newest first.
   function walkKeep() {
     var w = walking;
-    w.trail.push(JSON.stringify({ pos: w.pos, answers: w.answers, unheard: w.unheard, stage: w.stage }));
+    w.trail.push(JSON.stringify({ pos: w.pos, answers: w.answers, unheard: w.unheard, stage: w.stage, again: w.again || null, againAt: w.againAt || 0 }));
   }
 
   function walkBack() {
@@ -2671,7 +2679,7 @@
     var was = w && w.trail.pop();
     if (!was) { return; }
     was = JSON.parse(was);
-    ["pos", "answers", "unheard", "stage"].forEach(function (part) { w[part] = was[part]; });
+    ["pos", "answers", "unheard", "stage", "again", "againAt"].forEach(function (part) { w[part] = was[part]; });
     showWalk(true);
   }
 
@@ -2679,12 +2687,20 @@
   // none left, the count and the one button.
   function walkOn() {
     var w = walking;
+    if (w.again) {
+      // The second hearing: the skipped lines in turn and no others.
+      w.againAt += 1;
+      if (w.againAt < w.again.length) { w.pos = w.again[w.againAt]; }
+      else { w.again = null; w.stage = "done"; window.VIEWER.pause(); }
+      return;
+    }
     var next = -1;
     for (var i = w.pos + 1; i < w.queue.length && next === -1; i += 1) { if (w.answers[w.queue[i]] === undefined) { next = i; } }
     for (var j = 0; j < w.pos && next === -1; j += 1) { if (w.answers[w.queue[j]] === undefined) { next = j; } }
     if (next === -1) { w.stage = "done"; window.VIEWER.pause(); } else { w.pos = next; }
   }
 
+  // yes is true, false, or "skip" for a line the person cannot tell.
   function walkAnswer(yes) {
     var w = walking;
     if (!w || w.stage !== "lines") { return; }
@@ -2710,10 +2726,27 @@
     showWalk(false);
   }
 
+  // "Hear the skipped lines again" (v1.285.0), from the count: a voice
+  // is easier to place once more of it has been heard.
+  function walkAgain() {
+    var w = walking;
+    if (!w || w.stage !== "done") { return; }
+    var again = [];
+    w.queue.forEach(function (index, at) { if (w.answers[index] === "skip") { again.push(at); } });
+    if (!again.length) { return; }
+    walkKeep();
+    w.again = again;
+    w.againAt = 0;
+    w.pos = again[0];
+    w.stage = "lines";
+    showWalk(true);
+  }
+
   function walkStop() {
     var w = walking;
     if (!w || w.stage !== "lines") { return; }
     walkKeep();
+    w.again = null;
     w.stage = "done";
     window.VIEWER.pause();
     showWalk(false);
@@ -2734,12 +2767,13 @@
   function walkGive() {
     var w = walking;
     if (!w || w.sending) { return; }
-    var body = { from: w.name, to: w.to, role: w.role, yes: [], no: [], unheard: [] };
+    var body = { from: w.name, to: w.to, role: w.role, yes: [], no: [], unheard: [], skipped: [] };
     w.queue.forEach(function (index) {
       var id = segments[index].id;
       if (w.unheard[index]) { body.unheard.push(id); }
       else if (w.answers[index] === true) { body.yes.push(id); }
       else if (w.answers[index] === false) { body.no.push(id); }
+      else if (w.answers[index] === "skip") { body.skipped.push(id); }
     });
     var given = body.yes.length + body.unheard.length;
     if (!given) { return; }
@@ -2754,7 +2788,9 @@
       // and the box asks who is next.
       try {
         window.sessionStorage.setItem("speakers-next", JSON.stringify({
-          recording: String(window.VIEWER.recording), to: w.to, given: given, walked: said.left ? w.name : ""
+          recording: String(window.VIEWER.recording), to: w.to, given: given, walked: said.left ? w.name : "",
+          no: body.no.length, skipped: body.skipped.length,
+          notHeard: w.queue.length - given - body.no.length - body.skipped.length
         }));
       } catch (ignored) { /* the line above the transcript still says it */ }
       window.Picker.forget(window.VIEWER.recording);
@@ -2783,13 +2819,14 @@
       html: "<div class='q'><b>Lines for " + escape(to) + "</b><button type='button' class='ghost tiny x' title='Close (Esc)'>Esc</button></div><div id='hear-body'></div>",
       onClick: function (event) {
         var answer = event.target.closest("[data-hear]");
-        if (answer) { walkAnswer(answer.dataset.hear === "yes"); return; }
+        if (answer) { walkAnswer(answer.dataset.hear === "skip" ? "skip" : answer.dataset.hear === "yes"); return; }
         if (event.target.closest("[data-hear-again]")) { playWalk(); return; }
         if (event.target.closest("[data-hear-give]")) { walkGive(); return; }
         var link = event.target.closest("a[href='#']");
         if (!link) { return; }
         event.preventDefault();
         if (link.hasAttribute("data-hear-back")) { walkBack(); }
+        else if (link.hasAttribute("data-hear-skipped")) { walkAgain(); }
         else if (link.hasAttribute("data-hear-rest")) { walkRest(); }
         else if (link.hasAttribute("data-hear-stop")) { walkStop(); }
         else if (link.hasAttribute("data-pick-cancel")) { window.Picker.close(); }
@@ -2809,6 +2846,7 @@
         }
         if (key === "y") { walkAnswer(true); }
         else if (key === "n") { walkAnswer(false); }
+        else if (key === "s") { walkAnswer("skip"); }
         else if (key === " ") { playWalk(); }
         // Enter answers nothing while lines are still being heard.
         return plain;
@@ -2829,13 +2867,19 @@
       return { name: name, colour: chip.style.getPropertyValue("--speaker"), lines: lines };
     }).filter(function (one) { return one.lines.length && !systemNames[one.name]; });
     left.sort(function (a, b) { return (b.name === at.walked) - (a.name === at.walked); });
+    // What was left under the speaker just named (v1.285.0): one kind
+    // in words, more than one as the count of each.
+    var kinds = [[at.no || 0, " you said no to", "the ones you said no to"], [at.skipped || 0, " you skipped", "the ones you skipped"],
+      [at.notHeard || 0, " not heard", "not heard yet"]].filter(function (kind) { return kind[0]; });
+    var leftAs = !kinds.length ? "the ones you said no to" : kinds.length === 1 ? kinds[0][2]
+      : kinds.map(function (kind) { return kind[0] + kind[1]; }).join(", ");
     var heard = {};
     var rows = left.map(function (one, n) {
       var key = n < 9 ? String(n + 1) : "";
       return "<div class='opt' data-next='" + n + "'" + (key ? " data-key='" + key + "'" : "") + "><kbd>" + key + "</kbd>" +
         "<span class='dot' style='--speaker: " + escape(one.colour) + "'></span>" +
         "<span class='nm' style='--speaker: " + escape(one.colour) + "'>" + escape(one.name) + "</span>" +
-        "<span class='facts'>" + say(one.lines.length, "line", "lines") + (one.name === at.walked ? " · the ones you said no to" : "") + "</span>" +
+        "<span class='facts'>" + say(one.lines.length, "line", "lines") + (one.name === at.walked ? " · " + leftAs : "") + "</span>" +
         "<span class='hear'>" + (player ? "<button type='button' class='hear-else' title='Play a line of this speaker; press again for the next'>" + UI.icon("play") + "</button>" : "") + "</span></div>";
     }).join("");
     function open(n) {
