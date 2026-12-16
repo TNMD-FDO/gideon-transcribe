@@ -553,3 +553,36 @@ def test_the_page_carries_the_flow_and_the_notices(client, owner, a_case):
         ".picker .hear-answers button.skip",
     ):
         assert rule in css, rule
+
+
+def test_the_box_begins_where_the_person_pressed():
+    """v1.289.1, at the maintainer's word of 2026-12-16: a naming begun from a
+    line in the middle of a transcript had gone "all the way back at the top"
+    of that Speaker, "jarring and confusing". The box begins at the Speaker's
+    next line after the one pressed and comes round to the earlier lines
+    after the last, saying so beside the count. The line pressed is still a
+    yes that is not asked, and with no line pressed it begins at the first."""
+    script = (HERE / "static" / "viewer.js").read_text(encoding="utf-8")
+    start = script.index("  function walkLines(name, to, role, pressed) {")
+    walk = script[start : script.index("window.Picker.sheet({", start)]
+    # The line pressed, found among the Speaker's lines, and counted as yes.
+    assert (
+        'var began = typeof pressed === "number" ? queue.indexOf(pressed) : -1;' in walk
+    )
+    assert "if (began !== -1) { answers[pressed] = true; }" in walk
+    # First the lines after it, then the lines before it.
+    after = walk.index("for (var after = began + 1; after < queue.length")
+    before = walk.index("for (var before = 0; before < began")
+    assert after < before
+    # The old start, the first line with no answer from the top, is gone.
+    assert "var pos = 0;" not in walk
+    assert "began: began" in walk
+    # Among the earlier lines the count says so, in the row that is always
+    # there, so the answers do not move.
+    assert '(w.pos < w.began ? " · earlier in the recording" : "")' in script
+    # The words of the specification that say so.
+    spec = (HERE.parent / "docs" / "spec" / "SPEC-PHASE-5.md").read_text(
+        encoding="utf-8"
+    )
+    assert "It now **begins where the person is**" in spec
+    assert "counts as yes already and is not asked." in spec

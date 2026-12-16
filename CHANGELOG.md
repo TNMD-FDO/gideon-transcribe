@@ -17,6 +17,23 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.289.1, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+- **Naming a speaker begins where you pressed.** When a naming was begun
+  from a line in the middle of a transcript, the yes and no went all the way
+  back to that speaker's first line. It now begins at the speaker's next
+  line after the one you pressed and goes on down; the earlier lines come
+  round after the last, and the count says so while you are among them
+  ("line 2 of 11 · earlier in the recording"). Every line is still asked
+  once, and the line you pressed still counts as yes. A naming begun from a
+  speaker's chip, from Who next? or on Manage speakers begins at the first
+  line as before.
+
 ## v1.289.0, 2026-12-16
 
 ```

@@ -2698,7 +2698,7 @@
     body.innerHTML =
       "<div class='how'><p><b>Is this " + to + "?</b> The app plays each of " + was + "'s lines in turn, and the transcript follows. Say yes or no to each, or skip one you cannot tell.</p></div>" +
       "<div class='hear-now'><div class='top'><span class='mono'>" + clock(segment.start) + "</span>" +
-      "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (said === undefined ? "" : said === "skip" ? " · you skipped it" : " · you said " + (said ? "yes" : "no")) + "</span>" +
+      "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (w.pos < w.began ? " · earlier in the recording" : "") + (said === undefined ? "" : said === "skip" ? " · you skipped it" : " · you said " + (said ? "yes" : "no")) + "</span>" +
       (player ? "<button type='button' class='ghost' data-hear-again title='Play this line again'>" + UI.icon("play") + " Hear again <kbd>Space</kbd></button>" : "") + "</div>" +
       (w.files ? "<p class='files-fact'>" + walkFilesFact(w, index) + "</p>" : "") +
       "<p class='said'>“" + escape(segment.text || "") + "”</p><div class='playbar'><b></b></div></div>" +
@@ -2853,13 +2853,20 @@
     if (!queue.length) { return; }
     // The line that was pressed is theirs already: the person just said so.
     var answers = {};
-    if (typeof pressed === "number" && queue.indexOf(pressed) !== -1) { answers[pressed] = true; }
-    var pos = 0;
-    while (pos < queue.length && answers[queue[pos]] !== undefined) { pos += 1; }
+    var began = typeof pressed === "number" ? queue.indexOf(pressed) : -1;
+    if (began !== -1) { answers[pressed] = true; }
+    // The box begins where the person is (v1.289.1; the maintainer's word of
+    // 2026-12-16: starting "all the way back at the top" was "jarring and
+    // confusing"): at the Speaker's next line after the one pressed, going
+    // on down; the lines before it come round after the last, as walkOn has
+    // always taken them. With no line pressed it begins at the first.
+    var pos = queue.length;
+    for (var after = began + 1; after < queue.length && pos === queue.length; after += 1) { if (answers[queue[after]] === undefined) { pos = after; } }
+    for (var before = 0; before < began && pos === queue.length; before += 1) { if (answers[queue[before]] === undefined) { pos = before; } }
     stopCorrecting();
     walking = {
       name: name, to: to, role: role || "", queue: queue, answers: answers, unheard: {}, trail: [], sending: false,
-      pos: Math.min(pos, queue.length - 1), stage: pos < queue.length ? "lines" : "done", files: null
+      pos: Math.min(pos, queue.length - 1), stage: pos < queue.length ? "lines" : "done", files: null, began: began
     };
     askWalkFiles(walking);
     window.Picker.sheet({
