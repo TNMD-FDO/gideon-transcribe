@@ -246,11 +246,14 @@ def _rows() -> list[Definition]:
             name="Diarization available",
             kind=TOGGLE,
             default=True,
-            what_it_does=("Users may separate a Recording into Speakers."),
+            what_it_does=(
+                "Users can have a Recording split by who is speaking (Speaker "
+                "1, Speaker 2)."
+            ),
             when_changed=(
                 "Off hides the Diarization choice on the Upload page. "
                 "Recordings already processed keep their Speakers, and Jobs "
-                "already in the line run as they were submitted."
+                "already waiting run as submitted."
             ),
         ),
         Definition(
@@ -259,10 +262,13 @@ def _rows() -> list[Definition]:
             name="Translation available",
             kind=TOGGLE,
             default=True,
-            what_it_does='Users may ask for "Translate to English".',
+            what_it_does=(
+                "Users can ask for a Recording in another language to be put "
+                "into English (Translate to English)."
+            ),
             when_changed=(
-                "Off hides the choice. A Recording holding more than one "
-                "language is then transcribed in its winning language with a "
+                "Off hides the choice. A Recording with more than one language "
+                "is then transcribed in its main language alone, with a "
                 "warning, whatever the mixed-language setting says."
             ),
         ),
@@ -273,14 +279,14 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=True,
             what_it_does=(
-                "Users may save a chosen span of a Recording as a playable "
-                "file, a Clip."
+                "Users can save a stretch of a Recording as a playable file of "
+                "its own, a Clip."
             ),
             when_changed=(
-                "Off hides New Clip and the Clips sheet, hides the Clips page "
-                "in the navigation, and drops Clips from the sign-out dialog "
-                'and "Download everything". Clip files already made stay '
-                "until their Recording goes."
+                "Off hides New Clip, the Clips sheet and the Clips page, and "
+                "leaves Clips out of the sign-out dialog and Download "
+                "everything. Clips already made stay until their Recording "
+                "goes."
             ),
         ),
         # Documents beside the cameras (Phase 8 chapter 4, part 1).
@@ -470,10 +476,13 @@ def _rows() -> list[Definition]:
             name="Reports",
             kind=TOGGLE,
             default=True,
-            what_it_does="Users may send a Report from any page (Report a problem).",
+            what_it_does=(
+                "Users can tell the Admins about a problem from any page "
+                "(Report a problem)."
+            ),
             when_changed=(
-                "At once. Off hides the link on every page and refuses the "
-                "endpoint; the Reports page and its reports stay for the Admins."
+                "Off hides the link on every page. Reports already sent stay on "
+                "the Reports page."
             ),
         ),
         # Cases ----------------------------------------------------------------
@@ -504,13 +513,13 @@ def _rows() -> list[Definition]:
             default=True,
             needs="folder_management",
             what_it_does=(
-                "A case's Map tab shows each camera's path from its path file on "
-                "a map, with a clock; a path file (.vtt, beside the video) is "
-                "added from the Map tab."
+                "A case gets a Map tab showing where each camera went, on a "
+                "street map with a clock, from the camera's path file (.vtt, "
+                "exported beside the video), which users add on the Map tab."
             ),
             when_changed=(
-                "At once. Off hides the Map tab, the path endpoints and the "
-                "street map; path files already there stay."
+                "Off hides the Map tab and the street map. Path files already "
+                "added stay."
             ),
         ),
         Definition(
@@ -521,13 +530,12 @@ def _rows() -> list[Definition]:
             default=False,
             needs="folder_management",
             what_it_does=(
-                "Users may make a recording in the browser on an office "
-                "computer, from the microphone, into a case; it is transcribed "
-                "at the front of the queue when it ends."
+                "Users can record from an office computer's microphone, in the "
+                "browser, into a case. When it ends, the recording goes to the "
+                "front of the Queue."
             ),
             when_changed=(
-                "At once. Off hides Record everywhere; a recording in "
-                "progress finishes."
+                "Off hides Record everywhere. A recording in progress finishes."
             ),
         ),
         Definition(
@@ -538,14 +546,15 @@ def _rows() -> list[Definition]:
             default=False,
             needs="live_recording",
             what_it_does=(
-                "Users may record from the Start page, choosing a dictation, a "
-                "meeting in the room, or a call on the computer: a recording "
-                "kept on its own under Recorded here on My recordings, with a "
-                "memo or summary one click away, sent to colleagues one at a time."
+                "Users can record without a case, from Record now in the menu: "
+                "a dictation, a meeting in the room, or a call on the computer. "
+                "It is kept under Recorded here on My recordings, with a memo "
+                "or summary one click away, and sent to colleagues one at a "
+                "time."
             ),
             when_changed=(
-                "At once. Off hides Record now and Recorded here; every "
-                "recording made there is kept."
+                "Off hides Record now and Recorded here. Every recording made "
+                "there is kept."
             ),
         ),
         Definition(
@@ -727,12 +736,11 @@ def _rows() -> list[Definition]:
             lines=1,
             needs="chat_available",
             what_it_does=(
-                "The chat's name on every page: the tab, the Ask button, the "
-                "drawer's head and a conversation's export title. Empty falls "
-                "back to Chat. The word in code, settings and the audit log "
-                "stays Chat."
+                "What users see the chat called: on its tab, the Ask button, "
+                "the drawer's heading and an exported conversation's title. "
+                "Leave it empty and it is called Chat. The settings pages and "
+                "the audit log always say Chat."
             ),
-            when_changed="The next page drawn.",
         ),
         Definition(
             key="export_marking",
@@ -743,10 +751,10 @@ def _rows() -> list[Definition]:
             default="Privileged and confidential. Attorney work product.",
             lines=2,
             what_it_does=(
-                "The line at the head of every page of every Word export, before "
-                "the document's title. Empty prints no marking."
+                "The line printed at the head of every page of every Word "
+                "export, above the document's title. Leave it empty to print no "
+                "marking."
             ),
-            when_changed="The next export.",
         ),
         Definition(
             key="office_name",
@@ -756,10 +764,10 @@ def _rows() -> list[Definition]:
             default="",
             lines=1,
             what_it_does=(
-                "The office's name, under the logo on the sign-in page and on "
-                "the cover of every Word export. Empty shows the app's name alone."
+                "Your office's name, shown under the logo on the sign-in page "
+                "and on the cover of every Word export. Leave it empty and the "
+                "app's name stands alone."
             ),
-            when_changed="The next page or export.",
         ),
         # The Email page (Phase 2, Email notifications): two switches and the
         # four Notifications' wordings. Operator mail obeys .env alone.
@@ -1211,10 +1219,11 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=False,
             what_it_does=(
-                "Puts the office logo, uploaded on this page, at the head of every "
-                "Word export's cover: transcripts, summaries, chats and case chats."
+                "Puts the office's logo, uploaded on this page, at the head of "
+                "the cover of every Word export: Transcripts, Summaries, Chats "
+                "and Case Chats."
             ),
-            when_changed="The next export. Nothing already exported changes.",
+            when_changed=("Nothing already exported changes."),
         ),
         Definition(
             key="speaker_roles",
@@ -1244,7 +1253,7 @@ def _rows() -> list[Definition]:
             most=100,
             unit="GB",
             what_it_does=(
-                "The biggest file a person can upload. A six-hour body-worn "
+                "The biggest file a user can upload. A six-hour body-worn "
                 "camera export is about 13 GB, so raise this if your office "
                 "gets those."
             ),
@@ -1274,8 +1283,8 @@ def _rows() -> list[Definition]:
             most=8 * 60,
             unit="minutes",
             what_it_does=(
-                "The longest Clip a person can save. At 30, a 45-minute "
-                "stretch has to be saved as two Clips."
+                "The longest Clip a user can save. At 30, a 45-minute stretch "
+                "has to be saved as two Clips."
             ),
         ),
         Definition(
@@ -1332,8 +1341,8 @@ def _rows() -> list[Definition]:
             most=200,
             unit="files",
             what_it_does=(
-                "The most files a person can upload together. Set it to 1 to "
-                "have people upload one at a time."
+                "The most files a user can upload together. Set it to 1 to have "
+                "users upload one at a time."
             ),
         ),
         Definition(
@@ -1346,8 +1355,8 @@ def _rows() -> list[Definition]:
             most=5000,
             unit="GB",
             what_it_does=(
-                "The space each person's recordings may take; an upload that "
-                "would go over it is refused. One person's own figure, on the "
+                "The space each user's recordings may take; an upload that "
+                "would go over it is refused. One user's own figure, on the "
                 "Users page, wins. Lowering this removes nothing already "
                 "stored."
             ),
@@ -1362,11 +1371,11 @@ def _rows() -> list[Definition]:
             most=365,
             unit="days",
             what_it_does=(
-                "How many days a temporary raise of one person's space lasts, "
-                "unless you type another figure when you raise it. When it "
-                "ends nothing of theirs is removed: their space shrinks to "
-                "what they have stored, then to the usual quota as they delete "
-                "or cases are removed under the Retention policy."
+                "How many days a temporary raise of one user's space lasts, "
+                "unless you type another figure when you raise it. When it ends "
+                "nothing of theirs is removed: their space shrinks to what they "
+                "have stored, then to the usual quota as they delete or cases "
+                "are removed under the Retention policy."
             ),
             when_changed="Raises already made keep their dates.",
         ),
@@ -3265,14 +3274,14 @@ def _rows() -> list[Definition]:
             most=24 * 60,
             unit="minutes",
             what_it_does=(
-                "How long a Login session may sit idle before it ends. This "
-                "is also the Workspace's lifetime: recordings and transcripts "
-                "are removed when a session ends. The grace period after a "
-                "session's last Job equals it."
+                "A user who does nothing for this long is signed out, with a "
+                "warning fifteen minutes before. Their Workspace ends with the "
+                "session: its Recordings and Transcripts are removed. If "
+                "uploads are still being transcribed, it is kept until the last "
+                "finishes and this long after."
             ),
             when_changed=(
-                "The next request of every open session. The fifteen-minute "
-                "warning stands."
+                "Open sessions follow the new figure from their next request."
             ),
         ),
         # Maintenance windows (Phase 13 chapter 6): how long before a window
@@ -3287,15 +3296,12 @@ def _rows() -> list[Definition]:
             most=168,
             unit="hours",
             what_it_does=(
-                "How long before a Maintenance window opens the warning line "
-                "appears on every page and on the sign-in page. A person may "
-                "hide it until the window's last hour. Windows are scheduled "
-                "on the Maintenance page, under Server."
+                "How long before a Maintenance window opens users are warned, "
+                "by a line on every page and on the sign-in page. A user can "
+                "hide it until the window's last hour. Windows are scheduled on "
+                "the Maintenance page."
             ),
-            when_changed=(
-                "The next page anybody opens; a window already scheduled is "
-                "warned of by the new figure."
-            ),
+            when_changed=("A window already scheduled is warned of by the new figure."),
         ),
         # The unit's voice book (Phase 5 chapter 2, v1.146.0): the units,
         # each with the directory folder its accounts sit under.
@@ -3308,19 +3314,19 @@ def _rows() -> list[Definition]:
             lines=4,
             what_it_does=(
                 "The office's units, one per line: the unit's name, a vertical "
-                "bar, then how the directory tells its accounts, in one of four "
-                "forms: a folder chain (Appeals | OU=Appeals,OU=Staff), a group "
+                "bar, then how the directory tells who is in it, in one of four "
+                "ways: a folder chain (Appeals | OU=Appeals,OU=Staff), a group "
                 "(Trial | group=Trial Attorneys), an attribute (Trial | "
-                "department=Trial Division), or everyone (Office | everyone). The "
-                "lines are tried in order at each sign-in and the first that fits "
-                "places the account; an account no line fits is in no unit. A "
-                "nested unit goes above its parent. The Users page shows each "
-                "user's unit and the line that placed them, and an Admin may pin "
-                "any account's unit by hand there, which the directory then leaves "
-                "alone. Check directory now counts the accounts per unit and lists "
-                "the ones in no listed unit with their folder chains."
+                "department=Trial Division), or everyone (Office | everyone). "
+                "At each sign-in the lines are tried from the top and the first "
+                "that fits places the user, so a unit inside another goes above "
+                "its parent; a user no line fits is in no unit. The Users page "
+                "shows each user's unit and the line that placed them; an Admin "
+                "can set a user's unit by hand there, and the directory then "
+                "leaves it alone. Check directory now counts the users in each "
+                "unit and lists those in none, with their folder chains."
             ),
-            when_changed=("Each person's next sign-in, and the next directory check."),
+            when_changed=("At each user's next sign-in, and the next directory check."),
         ),
         Definition(
             key="directory_check_hour",
@@ -3332,10 +3338,9 @@ def _rows() -> list[Definition]:
             most=23,
             unit="o'clock",
             what_it_does=(
-                "The hour, office time, of the nightly comparison of accounts "
-                "against the directory."
+                "The hour, office time, when the app compares its accounts with "
+                "the directory each night."
             ),
-            when_changed="The next night.",
         ),
         # Audit log ------------------------------------------------------------
         Definition(
@@ -3348,12 +3353,12 @@ def _rows() -> list[Definition]:
             most=120,
             unit="months",
             what_it_does=(
-                "How long an audit row is kept. Three months is enough to "
-                "troubleshoot with. An office that wants a longer record of "
-                "who opened whose material raises it, and the admin guide "
-                "says plainly that an Admin access is forgotten after this."
+                "How long the audit log keeps a row. Three months is enough to "
+                "troubleshoot with. Raise it if your office wants a longer "
+                "record of who opened whose material: once a row is gone, so is "
+                "the record that an Admin opened it."
             ),
-            when_changed=("The next sweep. Shortening it removes rows the same night."),
+            when_changed=("Shortening it removes the older rows the same night."),
         ),
     ]
 

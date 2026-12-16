@@ -173,7 +173,8 @@ def test_a_settings_page_in_plain_words(admin, client):
     )
     assert "foot of the panel" not in page
     assert "People may" not in page
-    assert page.count("Users may") >= 6
+    # "Users may" until v1.290.0, when the Features page was reworded.
+    assert page.count("Users can") >= 6
     # The fixed rules fold shut under their heading, with their count.
     count = len(panel.FIXED_RULES)
     assert (

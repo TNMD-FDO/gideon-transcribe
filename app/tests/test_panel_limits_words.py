@@ -126,14 +126,22 @@ def test_the_page_prints_one_when_changed_line(admin, client):
 @pytest.mark.django_db
 def test_the_other_pages_keep_every_line(admin, client):
     signed_in(client, admin)
+    # The pages reworded since (v1.290.0: Features, Sign-in and directory,
+    # Appearance, Audit settings) are checked in test_panel_office_words.py.
+    done = {
+        settings_store.LIMITS,
+        settings_store.FEATURES,
+        settings_store.SIGN_IN,
+        settings_store.APPEARANCE,
+        settings_store.AUDIT,
+    }
     for page_key, _name in settings_store.PAGES:
-        if page_key == settings_store.LIMITS:
+        if page_key in done:
             continue
         rows = settings_store.page_settings(page_key)
-        # Only the Limits page is reworded in this release.
         assert all(one.when_changed for one in rows), page_key
-    page = client.get(reverse("panel-settings", args=["features"])).content.decode()
-    rows = settings_store.page_settings(settings_store.FEATURES)
+    page = client.get(reverse("panel-settings", args=["notices"])).content.decode()
+    rows = settings_store.page_settings(settings_store.NOTICES)
     assert len(re.findall(r'<div class="effect">', page)) == len(rows)
 
 

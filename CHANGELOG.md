@@ -17,6 +17,42 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.290.0, 2026-12-16
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Four more settings pages say what each setting does, in plain words. Only
+Admins see these pages, and no setting, range or default changes.
+
+- **Features, Sign-in and directory, Appearance and Audit settings are
+  reworded**, sixteen settings, to the rules the Limits page was written to
+  in v1.289.0: what the setting does for the users, and what is kept or
+  removed.
+- **Idle timeout says what it costs.** "A user who does nothing for this
+  long is signed out, with a warning fifteen minutes before. Their Workspace
+  ends with the session: its Recordings and Transcripts are removed. If
+  uploads are still being transcribed, it is kept until the last finishes
+  and this long after."
+- **No words about how the app is built.** "Refuses the endpoint" and "the
+  path endpoints" stood on the Features page and are gone.
+- **"When changed" only where it tells you something.** Four lines that only
+  said when ("The next night." and the like) are no longer printed. Under a
+  switch the line stays, because it says what Off hides and what is kept;
+  "At once." is gone from the front of it.
+- **One fact put right.** Record now's help said "from the Start page",
+  which has not been so since v1.86.0. It says "from Record now in the
+  menu".
+- **Staff are "users" on these pages, and on Limits too.** The five Limits
+  settings that said "a person" or "people" in v1.289.0 say "user" and
+  "users"; nothing else on that page changes.
+- **The other nine settings pages are untouched** and keep every line. They
+  are reworded the same way in later releases.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-office.html`
+  (finding 14 of the Admin Panel review of 2026-12-14).
+
 ## v1.289.1, 2026-12-16
 
 ```
