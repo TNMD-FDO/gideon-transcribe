@@ -17,6 +17,61 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.286.0, 2026-12-16
+
+```
+Models: unchanged
+Database: migrates
+```
+
+The migration adds one small column to each transcript and fills nothing in
+for the past; it takes a moment.
+
+- **Manage speakers goes line by line.** The Speakers page of a recording
+  is now the sit-down version of naming on the recording's page: every
+  speaker in turn, the whole recording. Three columns: the speakers on the
+  recording at the left, one question in the middle, and the whole
+  transcript at the right, with the picture above it on a recording that
+  has one. For each speaker there are two steps. Say who: the people it
+  could be, the voice's best match first. Then yes or no to each line, with
+  the same answers and keys as on the recording's page (Yes, No, Not sure
+  skip, Hear again, Back one line, The rest are all, Stop here). Nothing
+  changes until the one button at the end, and one Undo takes it back. The
+  page then goes on to the next speaker by itself.
+- **Checked lines are shown.** A line a person has heard and answered for
+  carries a tick in the transcript, each named speaker shows "3 of 13 lines
+  checked", and the top of the page counts "N of M lines checked by a
+  person" for the whole recording. It is a count for people and holds
+  nothing back.
+- **A named speaker can be checked.** A speaker who already has a name goes
+  straight to yes or no over the lines nobody has checked. The lines
+  answered no leave that speaker and become a new speaker with no name, to
+  name next.
+- **"I can't tell who this is."** For a voice nobody can place, often a
+  line or two left over when everyone else has a name: the speaker keeps
+  the app's label in the transcript and in exports, leaves the list of
+  things left to do, and is counted apart ("2 lines nobody could place").
+  It can be named later. A new audit row, Speaker left without a name,
+  holds the count of its lines and nothing else.
+- **A speaker left over remembers who it is not.** After you answer no to
+  some lines of a speaker, that person is offered last for the lines left,
+  with "you said these lines are not theirs".
+- **No answer on this page names every line of a speaker any more.**
+  Choosing the voice's best match starts the yes and no like any other
+  name. The three samples with "not this voice", and Lines in doubt, The
+  check's proposals and Done as steps of this page, are gone from it; the
+  classic page, under Tools, keeps the check's proposals, the lanes, zoom
+  and Swap two speakers.
+- **Mended: a page opened in a window of its own was squeezed into a
+  narrow strip.** Open in a window (the Speakers page, and the Clips,
+  Summary, Chat and Details tabs of a recording) hides the menu at the
+  left, but the page still kept the menu's narrow column and sat inside
+  it. The page has the whole window again. An older fault, found while
+  walking this release.
+- How the app tells speakers apart is unchanged. The officers' names and
+  distances from the cameras' files on each line are the next piece, and
+  are not in this release.
+
 ## v1.285.1, 2026-12-16
 
 ```

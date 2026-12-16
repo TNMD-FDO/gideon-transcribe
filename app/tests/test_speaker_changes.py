@@ -116,7 +116,9 @@ def test_a_merge_is_remembered_and_undone_exactly(owner, client):
 
     answer = undo(client, recording)
     assert answer.status_code == 200
-    assert answer.json() == {"restored": 1, "undo": ""}
+    # Since v1.286.0 the answer also says whose change it was, so Manage
+    # speakers can go back to that Speaker.
+    assert answer.json() == {"restored": 1, "undo": "", "back_to": "Speaker 2"}
     # Only the line that was moved goes back; Speaker 1's own lines stay.
     assert names_in(recording) == ["Speaker 1", "Speaker 2", "Speaker 3", "Speaker 1"]
     assert Transcript.objects.get(recording=recording).speaker_changes == []

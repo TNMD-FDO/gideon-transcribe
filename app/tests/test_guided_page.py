@@ -1,7 +1,12 @@
 """The guided Speakers page (Phase 5 chapter 3, "The guided page", v1.148.0):
 the Speakers address draws the guide, the question and its context from
 the check's state; the classic page stays at /classic; the script keeps
-the six rules' pieces and acts only through the endpoints the page had."""
+the six rules' pieces and acts only through the endpoints the page had.
+
+Since v1.286.0 the page goes line by line ("Manage speakers, line by line";
+tests/test_manage_line_by_line.py): the steps are Say who, then Yes or no to
+each line, for each Speaker in turn, and the answers go through the door the
+recording's page uses."""
 
 from pathlib import Path
 
@@ -34,10 +39,12 @@ def test_the_speakers_address_is_the_guided_page_and_classic_is_kept(
     assert 'id="sg"' in page and 'id="guide"' in page
     assert 'id="sg-focus"' in page and 'id="sg-context"' in page
     assert 'id="sg-next"' in page and 'id="sg-back"' in page and 'id="sg-undo"' in page
-    assert "speakers-guided.js" in page and "picker.js" in page
+    assert "speakers-guided.js" in page and "preview.js" in page
     assert 'id="sg-cards"' in page and "Done for now" in page
     assert f"/recording/{recording.pk}/speakers/classic" in page
-    assert "Lanes, zoom and swap (the classic page)" in page
+    # The classic page keeps what the guided page no longer has as steps
+    # (v1.286.0): the check's proposals, beside the lanes, zoom and swap.
+    assert "Lanes, zoom, swap and the check's proposals (the classic page)" in page
     # The classic page is the page as it was, at its own address.
     classic = client.get(f"/recording/{recording.pk}/speakers/classic").content.decode()
     assert 'class="sp-cast"' in classic and 'id="sg"' not in classic
@@ -68,41 +75,50 @@ def test_the_no_type_line_and_the_empty_page_sit_in_the_guided_frame(
 
 def test_the_script_keeps_the_six_rules_and_the_old_endpoints():
     script = (HERE / "static" / "speakers-guided.js").read_text(encoding="utf-8")
-    # Where am I, what now, what next, how back.
+    # Where am I, what now, what next, how back. Since v1.286.0 the steps are
+    # Say who, then Yes or no to each line, for each Speaker in turn.
     for piece in (
-        '"Step " + step + " of " + steps.length',
-        '"Voice " + (index + 1) + " of "',
-        '"Line " + (index + 1) + " of "',
-        "Next voice",
-        "Next line",
+        '"Step 1 of 2 · Say who"',
+        '"Step 2 of 2 · Yes or no to each line"',
+        '" · line " + (walk.pos + 1) + " of " + walk.queue.length',
         "Finish",
-        "Skip this voice",
-        "Leave it for now",
+        "Skip this speaker",
+        "Back one line",
     ):
         assert piece in script, piece
     # The answers in plain words, ranked.
     assert "sounds very like" in script and "sounds a bit like" in script
-    assert "a name said on the call" in script and "Who is this?" in script
-    assert "Whose line is this?" in script and "Split at the word" in script
-    # Every act goes through the endpoints the page already had.
+    assert "a name said on the call" in script and '"Who is " + ' in script
+    # What went with v1.286.0, by the specification: one answer naming every
+    # line, the samples with "not this voice", and Lines in doubt, The
+    # check's proposals and Done as steps of this page (the classic page
+    # keeps the proposals).
+    for gone in (
+        "Next voice",
+        "Skip this voice",
+        "not this voice",
+        "Lines in doubt",
+        "/stage/",
+        "/voice-match/",
+        "/corrections/",
+        "Accept all",
+        "accept-all",
+    ):
+        assert gone not in script, gone
+    # Every act goes through an endpoint the app already had, or one of the
+    # two this release adds for the page.
     for url in (
         "/assistant",
         "/segments?words=0",
-        '/speakers"',
+        "/picker",
+        "/speakers/cards",
         "/speakers/undo",
-        "/stage/",
-        '/corrections/" + verdict + "-many',
-        "/corrections/accept-many",
-        "/voice-match/",
-        "/book-check/",
+        '"/speaker/by-line"',
+        '"/speaker/cant-tell"',
         '/book-check"',
-        "/segment/",
-        '/speaker-check"',
+        "speakers/system-line/",
     ):
         assert url in script, url
-    # Nothing accepts everything: the one shortcut is the lines voice and
-    # words agree on, and the words-first one the voice backs.
-    assert "Accept all" in script and "accept-all" not in script
     css = (HERE / "static" / "app.css").read_text(encoding="utf-8")
     assert (
         ".sg-guide {" in css

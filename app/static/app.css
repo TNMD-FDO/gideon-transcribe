@@ -1691,6 +1691,10 @@ body.no-speakers .seg .actions { grid-column: 3; }
    The window has no nav and no guide; a head names what it is. The tab that
    is out is marked on the page. */
 body.window .nav, body.window .rail, body.window .help-pane, body.window #help-beside { display: none; }
+/* The menu at the left is hidden in a window, so its column goes too
+   (v1.286.0): without this the page sat squeezed in the menu's narrow
+   column. */
+body.window .frame { grid-template-columns: minmax(0, 1fr); }
 .winhead {
   display: flex;
   align-items: center;
@@ -5739,4 +5743,118 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 @media (min-width: 2560px) {
   .panes.users { grid-template-columns: minmax(0, 1fr) 520px; }
   .tbl.users-list td:first-child { max-width: 520px; }
+}
+
+/* Manage speakers, line by line (v1.286.0; Phase 5 chapter 3; the drawing
+   phase-5-manage-speakers-checked.html). Three columns where the guided page
+   had two: the speakers, the question, the transcript with the picture. */
+.sg-desk.three { grid-template-columns: minmax(220px, 260px) minmax(380px, 480px) minmax(0, 1fr); height: calc(100vh - 318px); min-height: 380px; }
+.sg-desk.three > * { min-height: 0; overflow: auto; }
+.sg-desk.three .sg-side { overflow: hidden; }
+.sg-desk.three .sg-side .sg-context { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; }
+
+/* The count in the guide. */
+.sg .meter { display: inline-block; width: 46px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; flex: none; }
+.sg .meter b { display: block; height: 100%; background: var(--ok); }
+.sg-tally { display: inline-flex; gap: 8px; align-items: center; margin-left: auto; font-size: var(--t-small); }
+.sg-tally .meter { width: 120px; height: 7px; }
+
+/* The speakers, each with how many of its lines a person has checked. */
+.sg-cast { border-right: 1px solid var(--line); padding: 12px 10px; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-small); }
+.sg-cast .row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; padding: 7px 8px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); cursor: pointer; }
+.sg-cast .row:hover, .sg-cast .row:focus-visible { border-color: var(--accent); }
+.sg-cast .row.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.sg-cast .row .nm { font-weight: 600; color: var(--speaker, var(--text)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-cast .row .nm.unnamed { text-decoration: underline dotted; text-underline-offset: 3px; }
+.sg-cast .row.sys .nm, .sg-cast .row.sys .sg-dot { color: var(--muted); }
+.sg-cast .row .st { grid-column: 2 / 4; color: var(--muted); font-size: var(--t-label); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sg-cast .row .st .i { width: 13px; height: 13px; color: var(--ok); flex: none; }
+.sg-cast .row .sg-prev { min-height: 22px; padding: 0 6px; font-size: var(--t-label); }
+.sg-cast .gentle { margin-top: 8px; }
+
+/* The question: who, then yes or no to each line. */
+.sg-focus .sg-receipt { background: var(--ok-soft); border-radius: var(--radius); padding: 6px 8px; line-height: 1.5; }
+.sg-focus .sg-receipt a, .sg-focus .quiet a, .sg-focus .sg-left a, .sg-focus .sg-done-words a { color: var(--accent); }
+.sg-focus .sg-receipt a { white-space: nowrap; }
+.sg-focus .sg-choice .nm { overflow-wrap: anywhere; }
+.sg-focus .sg-choice.new { grid-template-columns: minmax(0, 1fr) auto auto; }
+.sg-focus .sg-choice.new input, .sg-focus .sg-choice.new select { min-height: 28px; font-size: var(--t-small); min-width: 0; }
+.sg-focus .quiet { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
+.sg-focus .quiet button { display: inline-flex; gap: 8px; align-items: center; }
+.sg-focus .sg-done-words { margin: 0; font-size: var(--t-body); line-height: 1.5; }
+.sg-focus .sg-done-words.small { font-size: var(--t-small); }
+.sg-focus .sg-left { display: flex; flex-direction: column; gap: 4px; }
+.sg-focus .hear-now { padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius); }
+.sg-focus .hear-now .top { display: flex; gap: 8px; align-items: center; }
+.sg-focus .hear-now .top .grow { flex: 1; min-width: 0; color: var(--muted); font-size: var(--t-label); }
+.sg-focus .hear-now .top button { font-size: var(--t-label); min-height: 24px; padding: 0 6px; display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+/* The line's words and the one fact above them keep their room, so the answers never move. */
+.sg-focus .hear-now .said { margin: 4px 0 0; font-size: var(--t-heading); line-height: 1.4; height: 4.2em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.sg-focus .hear-now .slot { min-height: 22px; margin-top: 4px; font-size: var(--t-label); line-height: 22px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-focus .hear-now .slot .i { width: 14px; height: 14px; color: var(--warn); vertical-align: -2px; }
+.sg-focus .hear-now.unsure { box-shadow: inset 3px 0 0 var(--warn); background: var(--warn-soft); }
+.sg-focus .playbar { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.sg-focus .playbar b { display: block; width: 0; height: 100%; background: var(--accent); }
+/* Yes and no side by side, and the skip on a line of its own under them: the
+   column is narrower than the recording page's box, and no answer is cut short. */
+.sg-focus .hear-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-focus .hear-answers button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 8px; display: inline-flex; gap: 8px; align-items: center; justify-content: center; font-weight: 600; font-size: var(--t-body); }
+.sg-focus .hear-answers button .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-focus .hear-answers button.primary kbd { color: var(--text); }
+.sg-focus .hear-answers button.skip { flex: 1 0 100%; min-height: 32px; font-weight: 500; font-size: var(--t-small); color: var(--muted); }
+.sg-focus .hear-progress { display: flex; gap: 10px; justify-content: space-between; min-height: 1.45em; color: var(--muted); font-size: var(--t-label); }
+.sg-focus .hear-progress a, .sg-focus .hear-foot a { color: var(--accent); }
+.sg-focus .hear-foot { display: flex; gap: 6px 16px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--line); font-size: var(--t-label); }
+/* A speaker of three lines or fewer shows them with the question. */
+.sg-few { padding: 6px 8px; background: var(--surface-2); border-radius: var(--radius); display: flex; flex-direction: column; gap: 4px; }
+.sg-few .l { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; font-size: var(--t-body); align-items: baseline; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; text-align: left; white-space: normal; min-height: 0; }
+.sg-few .l .mono { font-size: var(--t-label); color: var(--muted); }
+.sg-choices > .sg-label { margin: 6px 0 0; }
+
+/* The picture, on a recording that has one. */
+.sg-picture { padding: 10px 14px 0; flex: none; }
+.sg-picture .screen { height: 30vh; max-height: 300px; max-width: 100%; margin: 0 auto; background: var(--well); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.sg-picture .screen video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sg-picture .pic-bar { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0 6px; font-size: var(--t-label); border-bottom: 1px solid var(--line); }
+.sg-picture .pic-bar a { color: var(--accent); white-space: nowrap; }
+@media (max-height: 820px) { .sg-picture .screen { height: 22vh; } }
+.sg.pic-folded .sg-picture .screen, .sg.pic-folded .sg-picture .pic-bar .muted { display: none; }
+.sg.pic-folded .sg-picture .pic-bar { justify-content: flex-end; }
+.sg-side.has-preview .sg-picture { display: none; }
+
+/* The transcript beside the question: the speaker in hand lit, the line in
+   hand outlined, a tick on each line a person has checked. */
+.sg-context .sg-label { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.sg-context .legend { display: inline-flex; gap: 5px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.sg-context .legend .i, .sg-ctx-line .ck .i { width: 13px; height: 13px; color: var(--ok); }
+.sg-ctx-line.wide { grid-template-columns: 44px 150px minmax(0, 1fr) 16px; padding: 5px 6px; font-size: var(--t-body); align-items: baseline; }
+.sg-ctx-line.wide .s { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-ctx-line.wide.yes { background: var(--ok-soft); }
+.sg-ctx-line.wide.no .x, .sg-ctx-line.wide.no .s, .sg-ctx-line.wide.skip .x, .sg-ctx-line.wide.skip .s { opacity: 0.5; }
+.sg-ctx-line.wide.skip { box-shadow: inset 3px 0 0 var(--line); }
+.sg-ctx-line.wide.now { outline: 3px solid var(--accent); outline-offset: -3px; background: var(--surface-2); }
+
+/* A narrow window: the transcript goes under the speakers and the question. */
+/* A laptop's own screen is short: the line box gives up a line and the
+   answers a little height, so the three answers stay in sight under a
+   receipt without scrolling the column. */
+@media (max-height: 820px) {
+  .sg-focus .hear-now { padding: 6px 10px; }
+  .sg-focus .hear-now .said { height: 2.8em; -webkit-line-clamp: 2; line-clamp: 2; }
+  .sg-focus .hear-answers button { min-height: 40px; }
+  .sg-focus .hear-answers button.skip { min-height: 28px; }
+  .sg-focus .sg-receipt { padding: 4px 8px; line-height: 1.4; }
+}
+@media (max-width: 1100px) {
+  .sg-desk.three { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); height: auto; }
+  .sg-desk.three .sg-cast, .sg-desk.three .sg-focus { max-height: 60vh; }
+  .sg-desk.three .sg-side { grid-column: 1 / -1; border-top: 1px solid var(--line); max-height: none; overflow: visible; }
+  .sg-desk.three .sg-side .sg-context { flex: none; max-height: 45vh; }
+  .sg-tally { margin-left: 0; }
+}
+/* A phone: one column, as the guided page has it. */
+@media (max-width: 900px) {
+  .sg-desk.three { grid-template-columns: 1fr; }
+  .sg-desk.three .sg-cast { border-right: 0; border-bottom: 1px solid var(--line); max-height: 30vh; }
+  .sg-desk.three .sg-focus { max-height: none; }
 }

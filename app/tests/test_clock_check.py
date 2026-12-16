@@ -611,15 +611,19 @@ def test_the_scripts_and_the_styles_carry_the_marks():
     assert "clock re-read · was" in viewer and 'classList.add("retimed")' in viewer
     assert "not found by the re-read" in viewer
     guided = (HERE / "static" / "speakers-guided.js").read_text(encoding="utf-8")
+    # Since v1.286.0 the guided page has no Lines in doubt step: the strip
+    # under a marked line and the voice's sentence went with it. What stays:
+    # a line whose clock is unsure plays on to where the sound is, the line
+    # box says so, and the transcript marks it and a line the re-read placed.
     for piece in (
         "function verdictOf(",
-        "function stripHtml(",
         "heard about",
-        "this line’s clock is unsure, so the voice did not measure it",
+        "This line's clock is unsure",
         "play_from",
         "play_to",
         '" retimed"',
-        "clock re-read, was",
+        '" unsure"',
+        "sg-about ok'>was ",
     ):
         assert piece in guided, piece
     preview = (HERE / "static" / "preview.js").read_text(encoding="utf-8")

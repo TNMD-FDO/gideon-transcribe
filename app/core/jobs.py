@@ -311,6 +311,13 @@ class Transcript(models.Model):
     # on the Person and on the run. {"state", "names", "asked", "by",
     # "tries", "more", "told", "finished"}; empty when nothing was asked.
     voices_again = models.JSONField(default=dict, blank=True)
+    # What people have said about the app's labels on this Transcript
+    # (Phase 5 chapter 3, "Manage speakers, line by line", v1.286.0):
+    # {"cant": [label, ...]} the Speakers somebody heard and could not place
+    # ("I can't tell who this is"), and {"not": {label: [name, ...]}} whom a
+    # label is not, from lines answered no. Names, so never in the audit
+    # log; a label with no line left is read as absent.
+    speakers_said = models.JSONField(default=dict, blank=True)
     # The seconds where the picture or the sound changes sharply, from the
     # scan, kept once per Transcript for the picture record's cut (Phase 4
     # chapter 6); null until scanned.

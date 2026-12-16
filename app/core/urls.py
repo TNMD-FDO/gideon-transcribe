@@ -152,6 +152,13 @@ urlpatterns = [
         speakers_page.classic,
         name="speakers-classic",
     ),
+    # The Speakers as the page lists them, read again after each change
+    # (v1.286.0), so the page goes on to the next Speaker without loading.
+    path(
+        "recording/<uuid:recording_id>/speakers/cards",
+        speakers_page.cards_feed,
+        name="speakers-cards",
+    ),
     path(
         "recording/<uuid:recording_id>/speakers",
         speakers_page.route,
@@ -179,6 +186,12 @@ urlpatterns = [
         "recording/<uuid:recording_id>/speaker/by-line",
         viewer.speaker_by_line,
         name="speaker-by-line",
+    ),
+    # "I can't tell who this is" on the Speakers page (v1.286.0).
+    path(
+        "recording/<uuid:recording_id>/speaker/cant-tell",
+        viewer.speaker_cant_tell,
+        name="speaker-cant-tell",
     ),
     # What the speaker picker offers (v1.142.0).
     path(

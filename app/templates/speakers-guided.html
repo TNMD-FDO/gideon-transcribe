@@ -14,6 +14,12 @@
     at the top, the question on the left, its context on the right, the
     player at the foot. The script draws every screen from the check's
     state and the transcript; this template is the frame.
+
+    Line by line since v1.286.0 ("Manage speakers, line by line"; the drawing
+    docs/spec/mockups/phase-5-manage-speakers-checked.html): three columns,
+    the Speakers on this recording with how many of each one's lines a
+    person has checked, one question at a time, and the transcript with the
+    picture above it where the recording has one.
   {% endcomment %}
   <div class="sg" id="sg" data-recording="{{ recording.pk }}">
     <div class="sg-top">
@@ -27,7 +33,7 @@
           <button type="button" class="small" id="sg-done-window" title="Close this window; the recording's page is where you left it">Close this window</button>
         {% else %}
           <span class="small muted" id="sg-back-words">{{ back_words }}</span>
-          <a class="btn small" id="sg-done" href="{{ back_url }}" title="Leave the page at this step; it brings you back here">Done for now</a>
+          <a class="btn small" id="sg-done" href="{{ back_url }}" title="Leave the page; it opens here again at the first speaker with something left">Done for now</a>
         {% endif %}
       {% endif %}
     </div>
@@ -43,31 +49,40 @@
     {% else %}
       <div class="sg-guide" id="guide">
         <div class="sg-where">
-          <span class="sg-step" id="sg-step">Loading the check...</span>
+          <span class="sg-step" id="sg-step">Loading the speakers...</span>
           <span class="sg-bars" id="sg-bars" aria-hidden="true"></span>
           <span class="sg-count" id="sg-count"></span>
-          <span class="sg-chips" id="sg-chips"></span>
+          {% comment %}The count (v1.286.0): the lines a person has checked and the speakers named, with a meter.{% endcomment %}
+          <span class="sg-tally" id="sg-tally"></span>
         </div>
         <div class="sg-acts">
           <button type="button" class="ghost tiny" id="sg-undo" hidden title="Take back the last change">Undo</button>
           <button type="button" class="small" id="sg-back">Back</button>
-          <button type="button" class="primary" id="sg-next">Next</button>
+          <button type="button" class="primary" id="sg-next" title="Leave this speaker for now and go to the next">Next speaker</button>
         </div>
         <p class="sg-now" id="sg-now"></p>
       </div>
 
-      <div class="sg-desk">
+      <div class="sg-desk three" id="sg-desk">
+        <nav class="sg-cast" id="sg-cast" aria-label="Speakers on this recording"></nav>
         <section class="sg-focus" id="sg-focus" aria-live="polite"></section>
         {% comment %}The context column; the Preview (v1.151.0) takes it while a person's voice is being heard, and gives it back on Close.{% endcomment %}
         <aside class="sg-side">
           <div class="sg-preview" data-preview-host hidden></div>
+          {% comment %}The picture (v1.286.0): above the transcript on a recording that has one, following the line in hand. Until then the page played sound alone.{% endcomment %}
+          {% if media_url and is_video %}
+            <div class="sg-picture" id="sg-picture">
+              <div class="screen"><video id="player" src="{{ media_url }}" preload="metadata" playsinline></video></div>
+              <div class="pic-bar"><span class="muted">The picture follows the line you are asked about.</span><a href="#" id="sg-pic-fold">Hide the picture</a></div>
+            </div>
+          {% endif %}
           <div class="sg-context" id="sg-context"></div>
         </aside>
       </div>
 
       <div class="sg-foot">
         {% if media_url %}
-          {% if is_video %}<video id="player" src="{{ media_url }}" preload="metadata" hidden></video>{% else %}<audio id="player" src="{{ media_url }}" preload="metadata" hidden></audio>{% endif %}
+          {% if not is_video %}<audio id="player" src="{{ media_url }}" preload="metadata" hidden></audio>{% endif %}
           <button type="button" class="small" id="sg-play" title="Play or pause (Space)">{% icon "play" %} Play</button>
           <span class="mono small" id="sg-time">0:00 / 0:00</span>
           <input type="range" id="sg-scrub" min="0" max="1000" value="0" aria-label="Where the recording is">
@@ -77,8 +92,7 @@
         <details class="sg-tools">
           <summary class="btn small">Tools</summary>
           <div class="sg-tools-menu">
-            <button type="button" class="small ghost" id="sg-whole">Show the whole call</button>
-            <a class="small ghost" href="{% url 'speakers-classic' recording.pk %}" title="The lanes, zoom and Swap two speakers, on the page as it was">Lanes, zoom and swap (the classic page)</a>
+            <a class="small ghost" href="{% url 'speakers-classic' recording.pk %}" title="The lanes, zoom, Swap two speakers and the check's proposals, on the page as it was">Lanes, zoom, swap and the check's proposals (the classic page)</a>
             {% if not in_window %}<button type="button" class="small ghost" id="sg-window" data-href="{{ window_url }}">Open in a window</button>{% endif %}
           </div>
         </details>
@@ -103,7 +117,6 @@
     };
   </script>
   <script src="{% static 'preview.js' %}"></script>
-  <script src="{% static 'picker.js' %}"></script>
   <script src="{% static 'speakers-guided.js' %}"></script>
   <script src="{% static 'type-hint.js' %}"></script>
 {% endblock %}

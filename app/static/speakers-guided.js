@@ -1,12 +1,19 @@
-// The guided Speakers page (Phase 5 chapter 3, "The guided page", v1.148.0;
-// the drawing docs/spec/mockups/phase-5-speakers-page-redesign.html). One
-// question at a time with its context beside it; the guide at the top says
-// where you are, what to do now and what comes next, with Back and Undo
-// beside the one primary. Every screen is drawn from the check's state
-// (the recording's /assistant answer) and the transcript (/segments); every
-// act goes through the endpoints the page already had: rename and merge,
-// the line's speaker, accept or dismiss a proposal, Sounds like, the unit's
-// book, the stages, Undo. Nothing here decides anything by itself.
+// The guided Speakers page (Phase 5 chapter 3, "The guided page", v1.148.0),
+// line by line since v1.286.0 ("Manage speakers, line by line"; the drawing
+// docs/spec/mockups/phase-5-manage-speakers-checked.html). The sit-down
+// version of the recording page's flow: the whole recording, one Speaker
+// after another. Three columns: the Speakers on this recording with how many
+// of each one's lines a person has checked, one question at a time, and the
+// transcript with the picture above it. The guide at the top says where you
+// are, what to do now and how to go back.
+//
+// For each Speaker, two steps: say who it is, then yes or no to each of its
+// lines. Nothing changes until the one button at the end of the lines, and
+// that goes through the door the recording's page uses (speaker/by-line).
+// The page reads the Speakers (speakers/cards), the transcript (/segments),
+// the check's state (/assistant) and the people who can be chosen (/picker),
+// and reads them again after each change. Nothing here decides anything by
+// itself, and nothing answers a line for the person.
 
 (function () {
   "use strict";
@@ -23,17 +30,21 @@
     step: document.getElementById("sg-step"),
     bars: document.getElementById("sg-bars"),
     count: document.getElementById("sg-count"),
-    chips: document.getElementById("sg-chips"),
+    tally: document.getElementById("sg-tally"),
     undo: document.getElementById("sg-undo"),
     back: document.getElementById("sg-back"),
     next: document.getElementById("sg-next"),
     now: document.getElementById("sg-now"),
+    desk: document.getElementById("sg-desk"),
+    cast: document.getElementById("sg-cast"),
     focus: document.getElementById("sg-focus"),
     context: document.getElementById("sg-context"),
+    picture: document.getElementById("sg-picture"),
+    fold: document.getElementById("sg-pic-fold"),
+    foot: root.querySelector(".sg-foot"),
     play: document.getElementById("sg-play"),
     time: document.getElementById("sg-time"),
     scrub: document.getElementById("sg-scrub"),
-    whole: document.getElementById("sg-whole"),
     windowButton: document.getElementById("sg-window"),
     closeWindow: document.getElementById("sg-done-window"),
     winState: document.getElementById("sg-win-state"),
@@ -42,16 +53,21 @@
 
   // What the page holds -------------------------------------------------------
 
-  var state = null;      // the /assistant answer
+  var state = {};        // the /assistant answer
   var check = {};        // state.speaker_check
   var segments = [];     // the transcript's lines
-  var mode = "words";    // "voices" where the voice listened and the run left a stage
-  var steps = [];        // the steps of this recording
-  var step = 1;          // the step on screen
-  var index = 0;         // the voice or the line on screen, inside the step
-  var sub = "";          // step 2's first screen ("choice") or the lines ("lines"); step 3's "lines"
-  var wholeCall = false; // the context shows every line
-  var busy = false;
+  var said = { cant: [], not: {} };   // what people have said about the app's labels
+  var offer = { people: [], wearers: [], roles: [], in_case: false };   // who can be chosen
+  var undoLine = "";     // what Undo would take back, in words
+  var at = "";           // the Speaker in hand, by the name or label its lines carry
+  var screen = "who";    // who | lines | done | end | system
+  var change = false;    // choosing again for a Speaker that has a name
+  var walk = null;       // the yes and no in hand
+  var skipped = {};      // the Speakers passed over on this visit
+  var receipt = "";      // what the last press did, as html
+  var canUndo = false;   // the receipt offers Undo
+  var busy = false;      // a press is on its way to the app
+  var lastFrom = "";     // the Speaker the last change here was made to, for Undo to go back to
 
   // Small helpers --------------------------------------------------------------
 
@@ -64,6 +80,7 @@
     return found ? found.pop() : "";
   }
   function plural(n, word, words) { return n + " " + (n === 1 ? word : (words || word + "s")); }
+  function lower(text) { return String(text || "").trim().toLowerCase(); }
   function clock(seconds) {
     var s = Math.max(0, Math.floor(seconds || 0));
     var m = Math.floor(s / 60);
@@ -79,17 +96,16 @@
       options.body = JSON.stringify(body || {});
     }
     return fetch(url, options).then(function (answer) {
-      return answer.json().then(function (said) { return { ok: answer.ok, said: said }; }, function () { return { ok: answer.ok, said: {} }; });
+      return answer.json().then(function (told) { return { ok: answer.ok, said: told }; }, function () { return { ok: answer.ok, said: {} }; });
     }).catch(function () { return { ok: false, said: { error: "The app did not answer." } }; });
   }
-  function problem(said, fallback) {
-    UI.toast((said && (said.error || said.why)) || fallback || "That was not changed.", { problem: true, icon: "warning" });
+  function read(url) { return fetch(url).then(function (answer) { return answer.json(); }); }
+  function problem(told, fallback) {
+    UI.toast((told && (told.error || told.why)) || fallback || "That was not changed.", { problem: true, icon: "warning" });
   }
-  function colourOf(name) {
-    var card = cards.find(function (one) { return one.name === name; });
-    return card ? card.colour : "";
-  }
-  function isLabel(name) { return /^Speaker \d+$/.test(name || ""); }
+  function cardOf(name) { return cards.find(function (one) { return one.name === name; }) || null; }
+  function colourOf(name) { var card = cardOf(name); return card ? card.colour : ""; }
+  function isLabel(name) { return /^(Side \d+ )?Speaker \d+$/.test(name || ""); }
   function shortName(name) { return isLabel(name) ? name : String(name || "").split(" ")[0]; }
   function remember(key, value) { try { sessionStorage.setItem("sg-" + V.recording + "-" + key, String(value)); } catch (e) { /* no storage */ } }
   function recall(key) { try { return sessionStorage.getItem("sg-" + V.recording + "-" + key); } catch (e) { return null; } }
@@ -101,15 +117,18 @@
     if (!el.player) { return; }
     el.player.currentTime = Math.max(0, start || 0);
     stopAt = end || null;
-    el.player.play();
+    // A browser may refuse sound before the first press on the page.
+    var started = el.player.play();
+    if (started && started.catch) { started.catch(function () {}); }
   }
+  function pause() { if (el.player && !el.player.paused) { stopAt = null; el.player.pause(); } }
   function toggle() {
     if (!el.player) { return; }
     if (el.player.paused) { stopAt = null; el.player.play(); } else { el.player.pause(); }
   }
   function playSamples(card) {
     var samples = card.samples || [];
-    if (!samples.length) { return; }
+    if (!samples.length || !el.player) { return; }
     var i = 0;
     function next() {
       if (i >= samples.length) { el.player.removeEventListener("sg-stopped", next); return; }
@@ -118,6 +137,10 @@
     }
     el.player.addEventListener("sg-stopped", next);
     next();
+  }
+  // The picture shows the moment of a line without playing it.
+  function show(start) {
+    if (el.player && el.player.paused) { try { el.player.currentTime = Math.max(0, start || 0); } catch (e) { /* not loaded yet */ } }
   }
   if (el.player) {
     el.player.addEventListener("timeupdate", function () {
@@ -139,80 +162,155 @@
   // The data -------------------------------------------------------------------------
 
   function load() {
+    var base = "/recording/" + V.recording;
     return Promise.all([
-      fetch("/recording/" + V.recording + "/assistant").then(function (a) { return a.json(); }),
-      fetch("/recording/" + V.recording + "/segments?words=0").then(function (a) { return a.json(); })
-    ]).then(function (both) {
-      state = both[0] || {};
+      read(base + "/speakers/cards"),
+      read(base + "/segments?words=0"),
+      read(base + "/assistant").catch(function () { return {}; }),
+      read(base + "/picker").catch(function () { return {}; })
+    ]).then(function (all) {
+      cards = (all[0] && all[0].cards) || [];
+      said = (all[0] && all[0].said) || { cant: [], not: {} };
+      undoLine = (all[0] && all[0].undo) || "";
+      segments = (all[1] && all[1].segments) || [];
+      state = all[2] || {};
       check = state.speaker_check || {};
-      segments = (both[1] && both[1].segments) || [];
-      compute();
-      render();
+      offer = all[3] || {};
+      drawTranscript();
+      return true;
     }).catch(function () {
-      el.step.textContent = "The check's state could not be read.";
+      el.step.textContent = "The speakers could not be read.";
       el.now.textContent = "Reload the page; if it keeps failing, the recording's page still works.";
+      return false;
     });
   }
 
-  function voicesInOrder() {
-    var people = cards.filter(function (one) { return !one.system; });
-    var unnamed = people.filter(function (one) { return !one.named; });
-    var named = people.filter(function (one) { return one.named; });
-    return unnamed.concat(named).concat(cards.filter(function (one) { return one.system; }));
-  }
   function pendingRows() { return (check.pending || []).slice(); }
-  function agreeRows() {
-    return pendingRows().filter(function (one) { return one.voice === "agrees" && one.words === "agrees" && one.split_at === null; });
-  }
+  // The lines the app itself doubts: a line the voice holds in doubt, a mixed
+  // line, a line with a correction proposed. The page says only that the app
+  // is unsure, never whom the check would give the line to.
+  function doubted(id) { return pendingRows().some(function (one) { return one.segment === id; }); }
 
-  function compute() {
-    mode = check.stage ? "voices" : "words";
-    steps = mode === "voices"
-      ? [{ name: "Who is speaking" }, { name: "Lines in doubt" }, { name: "Done" }]
-      : [{ name: "Who is speaking" }, { name: "The check's proposals" }];
-    if (mode === "voices") {
-      step = Math.min(Math.max(check.stage, 1), 3);
-    } else {
-      var kept = parseInt(recall("step") || "", 10);
-      var anyUnnamed = cards.some(function (one) { return !one.named && !one.system; });
-      step = kept === 2 ? 2 : (anyUnnamed ? 1 : 2);
-    }
-    var pick = new URLSearchParams(window.location.search).get("pick");
-    if (pick && step === 1) {
-      var at = voicesOrder().findIndex(function (one) { return one.name === pick; });
-      if (at >= 0) { index = at; }
-    }
-    if (step === 2 && !sub) { sub = (mode === "voices" && agreeRows().length) ? "choice" : "lines"; }
-    if (step !== 2 && step !== 3) { sub = ""; }
-    index = Math.max(0, index);
-    el.undo.hidden = false;
+  // Who is who ----------------------------------------------------------------------------
+
+  function people() { return cards.filter(function (one) { return !one.system; }); }
+  function linesOf(name) {
+    var list = [];
+    segments.forEach(function (seg, index) { if (seg.speaker === name) { list.push(index); } });
+    return list;
   }
-  function voicesOrder() { return voicesInOrder(); }
+  function checkedOf(name) { return linesOf(name).filter(function (index) { return segments[index].checked; }).length; }
+  function cantTell(name) { return (said.cant || []).indexOf(name) !== -1; }
+  function notOf(name) { return ((said.not || {})[name] || []).map(lower); }
+  function toDo(card) {
+    if (!card.named) { return !cantTell(card.name); }
+    return checkedOf(card.name) < linesOf(card.name).length;
+  }
+  // The lines under a Speaker somebody could not place.
+  function unplaced() {
+    return people().filter(function (one) { return !one.named && cantTell(one.name); })
+      .reduce(function (sum, one) { return sum + linesOf(one.name).length; }, 0);
+  }
+  // The next Speaker with something left, going down the list from this one
+  // and round again. `was` is where the Speaker stood in the list, for one
+  // whose lines have all gone to somebody else.
+  function nextAfter(name, was) {
+    var list = people();
+    var from = list.findIndex(function (one) { return one.name === name; });
+    if (from === -1) { from = Math.max(-1, Math.min(list.length - 1, (was === undefined ? 0 : was) - 1)); }
+    for (var step = 1; step <= list.length; step += 1) {
+      var one = list[(from + step) % list.length];
+      if (one && toDo(one) && !skipped[one.name]) { return one.name; }
+    }
+    return null;
+  }
+  function placeOf(name) { return people().findIndex(function (one) { return one.name === name; }); }
 
   // The guide ------------------------------------------------------------------------
 
-  function renderGuide(opts) {
-    el.step.textContent = "Step " + step + " of " + steps.length + " · " + steps[step - 1].name;
-    el.bars.innerHTML = steps.map(function (one, i) {
-      var n = i + 1;
-      return "<i class='" + (n < step ? "done" : n === step ? "on" : "") + "'></i>";
-    }).join("");
-    el.count.textContent = opts.count || "";
-    var voices = voicesOrder();
-    el.chips.innerHTML = voices.map(function (one, i) {
-      var cls = "sg-chip" + (one.system ? " sys" : "") + (one.named ? " done" : "") + (step === 1 && i === index ? " on" : "");
-      return "<button type='button' class='" + cls + "' data-voice='" + i + "' style='--speaker: " + escape(one.colour) + "' title='" + escape(one.name) + "'>" + (one.named ? "✓ " : "") + escape(one.system ? "phone system" : one.name) + "</button>";
-    }).join("");
-    el.now.textContent = opts.now || "";
-    el.next.textContent = opts.next || "Next";
-    el.next.disabled = !!opts.nextOff;
-    el.back.disabled = !!opts.backOff;
-    el.next.onclick = opts.onNext || null;
-    el.back.onclick = opts.onBack || null;
+  function walking() { return screen === "lines" || screen === "done"; }
+  // A walk is in hand once an answer has been given: leaving it then would lose the answers.
+  function inHand() { return walking() && !!walk && (walk.trail.length > 0 || screen === "done"); }
+
+  function drawGuide() {
+    var card = screen === "end" ? null : cardOf(at);
+    var step, now, count;
+    if (screen === "end") {
+      step = "Done"; count = "";
+      now = people().filter(toDo).length
+        ? "You have been down the list. What you left for later is listed here; press one to go back to it, or finish."
+        : unplaced() ? "Every speaker has a name or was set aside. A line nobody could place keeps the app's label."
+        : "Every speaker has a name and a person has checked every line.";
+    } else if (screen === "system") {
+      step = "The phone system"; count = card ? plural(card.lines, "line") : "";
+      now = "This is the phone system, not a person. Nothing to name; check its lines if you like.";
+    } else if (!walking()) {
+      step = "Step 1 of 2 · Say who";
+      count = card ? card.name + " · " + plural(linesOf(at).length, "line") : "";
+      now = card && card.named && !change
+        ? "This speaker has a name. Check its lines, change who it is, or go on to the next speaker."
+        : "Say who this speaker is. Then you hear each of its lines and say yes or no.";
+    } else {
+      step = "Step 2 of 2 · Yes or no to each line";
+      count = at + (screen === "done" ? " · every answer in" : " · line " + (walk.pos + 1) + " of " + walk.queue.length);
+      now = screen === "done"
+        ? "Look at the count, then press the button. Nothing has changed yet."
+        : "Hear the line, then say yes or no. Nothing changes until the button at the end.";
+    }
+    el.step.textContent = step;
+    el.bars.innerHTML = screen === "end" ? "<i class='done'></i><i class='done'></i>"
+      : screen === "system" ? ""
+      : walking() ? "<i class='done'></i><i class='on'></i>" : "<i class='on'></i><i></i>";
+    el.count.textContent = count;
+    el.now.textContent = now;
+    var list = people();
+    var all = 0, done = 0;
+    list.forEach(function (one) { all += linesOf(one.name).length; done += checkedOf(one.name); });
+    var named = list.filter(function (one) { return one.named; }).length;
+    var loose = unplaced();
+    el.tally.innerHTML = "<span class='meter'><b style='width:" + (all ? Math.round(100 * done / all) : 0) + "%'></b></span>" +
+      "<span><b>" + done + " of " + all + "</b> lines checked by a person · " + named + " of " + list.length + " speakers named" +
+      (loose ? " · " + plural(loose, "line") + " nobody could place" : "") + "</span>";
+    el.undo.hidden = !undoLine;
+    el.undo.title = undoLine ? "Take back the last change: " + undoLine : "Take back the last change";
+    el.next.disabled = inHand() || screen === "end";
+    el.next.title = inHand() ? "Finish or cancel this speaker first" : "Leave this speaker for now and go to the next";
+    el.back.disabled = !walking() && !change && screen !== "end" && placeOf(at) <= 0 && screen !== "system";
   }
 
-  // Step 1: one voice at a time ----------------------------------------------------------
+  // The speakers, down the left ---------------------------------------------------------
 
+  function drawCast() {
+    var rows = people().map(function (one) {
+      var n = linesOf(one.name).length;
+      var done = checkedOf(one.name);
+      var where;
+      if (!one.named) {
+        where = plural(n, "line") + (cantTell(one.name) ? " · can’t tell who" : " · no name yet" + (skipped[one.name] ? " · skipped" : ""));
+      } else if (done === n) {
+        where = UI.icon("done") + (n === 1 ? "1 line, checked" : "all " + n + " lines checked");
+      } else {
+        where = "<span class='meter'><b style='width:" + Math.round(100 * done / n) + "%'></b></span>" + done + " of " + n + " lines checked" + (skipped[one.name] ? " · skipped" : "");
+      }
+      return "<div class='row" + (one.name === at && screen !== "end" ? " on" : "") + "' role='button' tabindex='0' data-go='" + escape(one.name) + "' style='--speaker: " + escape(one.colour) + "'" +
+        (inHand() && one.name !== at ? " title='Finish or cancel the speaker in hand first'" : "") + ">" +
+        "<span class='sg-dot'></span><span class='nm" + (one.named ? "" : " unnamed") + "' title='" + escape(one.name) + "'>" + escape(one.name) + "</span>" +
+        ((one.samples || []).length && el.player ? "<button type='button' class='sg-prev' data-sample='" + escape(one.name) + "' title='Play a sample of this speaker'>" + UI.icon("play") + " Hear</button>" : "<span></span>") +
+        "<span class='st'>" + where + "</span></div>";
+    }).join("");
+    var system = cards.filter(function (one) { return one.system; }).map(function (one) {
+      return "<div class='row sys" + (one.name === at && screen === "system" ? " on" : "") + "' role='button' tabindex='0' data-go='" + escape(one.name) + "'>" +
+        "<span class='sg-dot'></span><span class='nm'>The phone system</span><span></span>" +
+        "<span class='st'>" + plural(one.lines, "line") + " · not a person</span></div>";
+    }).join("");
+    el.cast.innerHTML = "<div class='sg-label'>Speakers on this recording</div>" + rows + system +
+      "<p class='gentle'>" + UI.icon("info") + "<span>Speakers are the app's best guess. It can put two people under one speaker, or split one person in two. A line counts as checked when a person has heard it and said whose it is.</span></p>";
+  }
+
+  // Step 1: say who -------------------------------------------------------------------------
+
+  // The answers the voice and the words offer for a Speaker, ranked as the
+  // guided page has ranked them since v1.150.0.
   function candidatesFor(card) {
     var out = [];
     var label = card.name;
@@ -221,14 +319,13 @@
       if (group.speaker !== label || group.kind === "side") { return; }
       // Weak in conflict (v1.150.0): two or more people over one voice and
       // none of them better than medium. Such answers never lead the screen;
-      // they fold under Choose..., to be heard before anything is pressed.
+      // they fold away, to be heard before anything is pressed.
       var weak = group.kind === "conflict" && group.people.every(function (person) { return person.rating !== "high"; });
       group.people.forEach(function (person) {
         out.push({
           kind: "case", name: person.name, role: person.role, rating: person.rating, weak: weak, cross: !!person.cross_kind,
           why: "their voice on " + plural(person.recordings, "recording") + " of this case" + (group.kind === "conflict" ? " · two of the case's voices claim this one" : "") + (person.caution ? " · " + person.caution : ""),
-          heard: person.heard || [],
-          act: function () { return send("/voice-match/" + person.id + "/accept").then(function (a) { if (!a.ok) { problem(a.said); return false; } return true; }); }
+          heard: person.heard || []
         });
       });
     });
@@ -242,8 +339,7 @@
         out.push({
           kind: "book", name: voice.name, role: voice.role, rating: voice.rating,
           why: "the " + group.unit + " unit's known voices, " + plural(voice.cases, "case"),
-          heard: voice.heard || [], openable: voice.openable,
-          act: function () { return send("/book-check/" + voice.id + "/accept").then(function (a) { if (!a.ok) { problem(a.said); return false; } return true; }); }
+          heard: voice.heard || [], openable: voice.openable
         });
       });
     });
@@ -252,19 +348,15 @@
     }
     (state.pending || []).forEach(function (hint) {
       if (hint.speaker !== label || hint.kind !== "name") { return; }
-      out.push({ kind: "hint", name: hint.name, why: "at " + clock(hint.start) + ": “" + hint.quote + "” · a name said on the call; the words only, no voice", start: hint.start,
-        act: function () { return rename(label, hint.name, ""); } });
+      out.push({ kind: "hint", name: hint.name, why: "at " + clock(hint.start) + ": “" + hint.quote + "” · a name said on the call; the words only, no voice", start: hint.start });
     });
+    // A person somebody said these lines are not is never the voice's best.
+    var ruled = notOf(label);
+    out = out.filter(function (one) { return !one.name || one.kind === "none" || one.kind === "bookcheck" || ruled.indexOf(lower(one.name)) === -1; });
     var best = out.findIndex(function (one) { return one.kind === "case" && one.rating === "high"; });
     if (best < 0) { best = out.findIndex(function (one) { return (one.kind === "case" && !one.weak) || one.kind === "book"; }); }
     if (best >= 0) { out[best].best = true; }
     return out;
-  }
-
-  function choiceRow(one, i) {
-    var pill = one.kind === "hint" ? "<span class='pill small'>a name said on the call</span>" : "<span class='pill small " + (one.rating === "high" ? "ok" : "") + "'>" + ratingWords(one.rating) + "</span>" + (one.cross ? " <span class='pill small warn' title='Taught on another kind of recording'>another kind of recording</span>" : "");
-    var button = one.kind === "hint" ? "Use this name" : "It’s " + escape(shortName(one.name));
-    return "<div class='sg-choice" + (one.best ? " best" : "") + (one.weak ? " weak" : "") + "' data-candidate='" + i + "'><div><span class='nm'>" + escape(one.name) + "</span> " + (one.role ? "<span class='pill small'>" + escape(one.role) + "</span> " : "") + pill + "<div class='why'>" + escape(one.why) + "</div></div><div class='acts'>" + (one.kind === "hint" ? "<button type='button' class='sg-play tiny' data-start='" + one.start + "' data-end='" + (one.start + 6) + "'>" + UI.icon("play") + "</button>" : hearButtons(one)) + "<button type='button' class='small" + (one.best ? " primary" : "") + " sg-candidate' data-candidate='" + i + "'>" + button + "</button></div></div>";
   }
 
   function ratingWords(rating) { return rating === "high" ? "sounds very like" : "sounds a bit like"; }
@@ -274,26 +366,142 @@
       // The Preview opens as the page's panel (v1.151.0) with the person,
       // their role, a tab per recording that taught the print, and their
       // samples on the recording it plays.
-      return "<button type='button' class='sg-prev' data-preview-recording='" + escape(one.recording) + "' data-preview-at='" + one.start + "' data-preview-person='" + escape(candidate.name) + "' data-preview-role='" + escape(candidate.role || "") + "' data-preview-speaker='" + escape(candidate.name) + "' data-preview-tabs='" + escape(JSON.stringify((candidate.heard || []).map(function (h) { return { recording: h.recording, title: h.title, start: h.start }; }))) + "' title='Hear " + escape(candidate.name) + " on " + escape(one.title) + "'>" + UI.icon("play") + " hear " + escape(shortName(candidate.name)) + "</button>";
+      return "<button type='button' class='sg-prev' data-preview-recording='" + escape(one.recording) + "' data-preview-at='" + one.start + "' data-preview-person='" + escape(candidate.name) + "' data-preview-role='" + escape(candidate.role || "") + "' data-preview-speaker='" + escape(candidate.name) + "' data-preview-tabs='" + escape(JSON.stringify((candidate.heard || []).map(function (h) { return { recording: h.recording, title: h.title, start: h.start }; }))) + "' title='Hear " + escape(candidate.name) + " on " + escape(one.title) + "'>" + UI.icon("play") + " Hear</button>";
     }).join("") + (!(candidate.heard || []).length && candidate.kind === "book" && !candidate.openable ? "<span class='pill small' title='The voice is heard only from a recording you may open'>heard on a case you may not open</span>" : "");
   }
 
+  // One answer: a name, why it is offered, a way to hear them, and Choose.
+  // Choosing names nothing: it starts the yes and no over the lines.
+  function choiceRow(one) {
+    var pill = one.kind === "hint" ? "<span class='pill small'>a name said on the call</span>"
+      : one.rating ? "<span class='pill small " + (one.rating === "high" ? "ok" : "") + "'>" + ratingWords(one.rating) + "</span>" + (one.cross ? " <span class='pill small warn' title='Taught on another kind of recording'>another kind of recording</span>" : "")
+      : "";
+    var hear = one.kind === "hint" ? "<button type='button' class='sg-play tiny' data-start='" + one.start + "' data-end='" + (one.start + 6) + "'>" + UI.icon("play") + "</button>"
+      : one.sample ? "<button type='button' class='sg-prev sg-play' data-start='" + Math.max(0, one.sample.start - 0.5) + "' data-end='" + (one.sample.end + 0.5) + "' title='Hear " + escape(one.name) + " on this recording'>" + UI.icon("play") + " Hear</button>"
+      : hearButtons(one);
+    return "<div class='sg-choice" + (one.best ? " best" : "") + (one.weak ? " weak" : "") + "'><div><span class='nm'>" + escape(one.name) + "</span> " + (one.role ? "<span class='pill small'>" + escape(one.role) + "</span> " : "") + pill + "<div class='why'>" + escape(one.why) + "</div></div><div class='acts'>" + hear + "<button type='button' class='small" + (one.best ? " primary" : "") + " sg-candidate' data-name='" + escape(one.name) + "' data-role='" + escape(one.role || "") + "'>Choose</button></div></div>";
+  }
+
+  // Everyone else who can be chosen: the Speakers already named on this
+  // recording, the case's people, and the names the cameras' files give.
+  function othersFor(card, taken) {
+    var seen = taken.map(lower);
+    var ruled = notOf(card.name);
+    var out = [];
+    function add(one) {
+      var key = lower(one.name);
+      if (!key || key === lower(card.name) || seen.indexOf(key) !== -1) { return; }
+      seen.push(key);
+      if (ruled.indexOf(key) !== -1) { one.ruled = true; one.why = "you said these lines are not theirs"; one.rating = ""; }
+      out.push(one);
+    }
+    people().forEach(function (one) {
+      if (!one.named) { return; }
+      add({ kind: "here", name: one.name, role: one.role, sample: (one.samples || [])[0] || null,
+        why: "already on this recording: the lines you say yes to join theirs" });
+    });
+    (offer.people || []).forEach(function (one) {
+      var where = one.recordings || 0;
+      add({ kind: "person", name: one.name, role: one.role, heard: one.sample ? [one.sample] : [],
+        why: where ? "heard on " + plural(where, "other recording") + " in this case" : "a person of this case" });
+    });
+    (offer.wearers || []).forEach(function (one) {
+      add({ kind: "file", name: one.name, role: "", why: one.facts || "named in a camera's file" });
+    });
+    // The people somebody said these lines are not come last.
+    return out.filter(function (one) { return !one.ruled; }).concat(out.filter(function (one) { return one.ruled; }));
+  }
+
+  function receiptHtml() {
+    if (!receipt) { return ""; }
+    return "<div class='sg-receipt'>" + receipt + (canUndo ? " <a href='#' data-undo>Undo</a>" : "") + "</div>";
+  }
+  function head(card, question) {
+    var mine = linesOf(card.name);
+    return "<div class='sg-h' style='--speaker: " + escape(card.colour) + "'>" +
+      (el.player ? "<button type='button' class='sg-bigplay' id='sg-bigplay' title='Hear this speaker'>" + UI.icon("play") + "</button>" : "") +
+      "<div><div class='sg-q'><span class='sg-dot'></span>" + question +
+      (card.role ? " <span class='pill small role'>" + escape(card.role) + "</span>" : "") + "</div>" +
+      "<div class='tiny muted'>" + plural(mine.length, "line") + (mine.length ? ", first at " + clock(segments[mine[0]].start) : "") + "</div></div></div>";
+  }
+  function fewHtml(mine) {
+    if (mine.length > 3) { return ""; }
+    return "<div class='sg-few'>" + mine.map(function (index) {
+      var seg = segments[index];
+      return "<button type='button' class='l sg-play' data-start='" + Math.max(0, seg.start - 0.2) + "' data-end='" + (seg.end + 0.2) + "' title='Play this line'><span class='mono'>" + clock(seg.start) + "</span><span>“" + escape(seg.text) + "”</span></button>";
+    }).join("") + "</div>";
+  }
+
+  function whoHtml(card) {
+    var mine = linesOf(card.name);
+    var n = mine.length;
+    var done = checkedOf(card.name);
+    var skip = "<a href='#' data-skip>Skip this speaker</a>";
+    if (card.named && !change) {
+      var left = n - done;
+      return receiptHtml() + head(card, escape(card.name)) +
+        "<p class='sg-done-words'>" + (left
+          ? (done ? done + " of " + n + " lines are checked. " : "This speaker was named, but nobody has checked its lines. ") +
+            "The app chose which lines are " + escape(card.name) + "'s, and it can be wrong."
+          : (n === 1 ? "The one line of " : "Every line of ") + escape(card.name) + " has been heard and checked by a person.") + "</p>" +
+        "<div class='quiet'>" +
+        (left ? "<button type='button' class='primary' data-check>Check the " + (left === 1 ? "line" : left + " lines") + "</button>"
+              : (el.player ? "<button type='button' class='small' data-check='all'>Hear " + (n === 1 ? "it" : "them") + " again</button>" : "")) +
+        "<a href='#' data-change>Change who this is</a>" + (left ? skip : "") + "</div>";
+    }
+    var candidates = candidatesFor(card);
+    var strong = candidates.filter(function (one) { return !one.weak; });
+    var weak = candidates.filter(function (one) { return one.weak; });
+    var others = othersFor(card, candidates.map(function (one) { return one.name || ""; }));
+    var top = strong.map(function (one) {
+      if (one.kind === "none") {
+        return "<div class='sg-choice plain'><div>" + escape(one.name) + "<div class='why'>" + escape(one.why) + "</div></div><div class='acts'><button type='button' class='small sg-bookcheck'>Check again</button></div></div>";
+      }
+      if (one.kind === "bookcheck") {
+        return "<div class='sg-choice plain'><div>The " + escape(one.unit) + " unit's known voices" + (one.ok ? "" : "<div class='why'>" + escape(one.why) + "</div>") + "</div><div class='acts'><button type='button' class='small sg-bookcheck'" + (one.ok ? "" : " disabled title='" + escape(one.why) + "'") + ">Check</button></div></div>";
+      }
+      return choiceRow(one);
+    }).join("");
+    var named = strong.some(function (one) { return one.kind === "case" || one.kind === "book" || one.kind === "hint"; });
+    var rest = others.map(choiceRow).join("");
+    var group = offer.in_case ? "Other people in this case" : "Other speakers on this recording";
+    var roles = (offer.roles || []).map(function (role) { return "<option>" + escape(role) + "</option>"; }).join("");
+    return receiptHtml() + head(card, "Who is " + escape(card.name) + "?") + fewHtml(mine) +
+      (cantTell(card.name) ? "<p class='sg-done-words'>You said you can’t tell who this is, so " + (n === 1 ? "the line keeps" : "the lines keep") +
+        " the label " + escape(card.name) + ". Choose a name here if you find out.</p>" : "") +
+      "<p class='gentle'>" + UI.icon("info") + "<span>" + (n === 1
+        ? "The app sorted this line by voice, and it can be wrong. Say who this is, then you hear the line and say yes or no."
+        : "The app sorted these lines by voice, and it can be wrong. Say who this is, then you hear each line and say yes or no.") + "</span></p>" +
+      "<div class='sg-choices'>" + top +
+      (weak.length ? "<details class='sg-weak'><summary>" + weak.length + " weak matches in conflict · listen before choosing</summary><div class='sg-choices'>" +
+        weak.map(choiceRow).join("") +
+        "<div class='tiny muted'>Two of the case's voices both lean toward this one and neither is sure. Hear each before you choose.</div></div></details>" : "") +
+      (others.length ? (named
+        ? "<details class='sg-weak'><summary>" + group + " (" + others.length + ")</summary><div class='sg-choices'>" + rest + "</div></details>"
+        : rest) : "") +
+      "<div class='sg-choice plain new'><input type='text' id='sg-new-name' maxlength='60' placeholder='Someone new: type a name' aria-label='A new name' autocomplete='off'>" +
+      (roles ? "<select id='sg-new-role' aria-label='Their role'><option value=''>No role</option>" + roles + "</select>" : "<span></span>") +
+      "<button type='button' class='small' data-new title='Next you hear each line and say yes or no. Nothing changes, and nobody is added, until you give them a line.'>Choose</button></div></div>" +
+      "<div class='quiet'>" + (change ? "<a href='#' data-change-off>Keep " + escape(card.name) + "</a>"
+        : skip + (cantTell(card.name) ? "" : "<a href='#' data-cant>I can’t tell who this is</a>")) + "</div>";
+  }
+
   // The phone system's voice (v1.159.0; the drawing phase-5-system-voices.html,
-  // figure 2): under the Call system's card, the lines by its words and by
-  // its voice, each voice-given line with Not the system, each line given
-  // back with The system after all; while the voice only counts, what it
-  // would have given, and the labels held back by the ceiling.
+  // figure 2): the lines by its words and by its voice, each voice-given line
+  // with Not the system, each line given back with The system after all;
+  // while the voice only counts, what it would have given, and the labels
+  // held back by the ceiling.
   function phoneSystemHtml() {
     var ps = check.phone_system;
     if (!ps) { return ""; }
-    var head = "Call system: <b>" + plural(ps.words, "line") + "</b> by its words";
-    if (ps.voice) { head += ", <b>" + plural(ps.voice, "more line") + " by its voice</b>"; }
-    else if (ps.would) { head += " · its voice would have given " + plural(ps.would, "more line") + " (" + escape(ps.name || "the phone system") + " is counting, not moving)"; }
+    var top = "Call system: <b>" + plural(ps.words, "line") + "</b> by its words";
+    if (ps.voice) { top += ", <b>" + plural(ps.voice, "more line") + " by its voice</b>"; }
+    else if (ps.would) { top += " · its voice would have given " + plural(ps.would, "more line") + " (" + escape(ps.name || "the phone system") + " is counting, not moving)"; }
     var held = Object.keys(ps.held || {});
     if (held.length) {
-      head += " · held back: " + held.map(function (name) { return plural(ps.held[name], "line") + " of " + escape(name); }).join(", ") + " (that voice sounds like the system; a person should look)";
+      top += " · held back: " + held.map(function (name) { return plural(ps.held[name], "line") + " of " + escape(name); }).join(", ") + " (that voice sounds like the system; a person should look)";
     }
-    var html = "<div class='sg-sys-lines'><div class='tiny muted'>" + head + "</div>";
+    var html = "<div class='sg-sys-lines'><div class='tiny muted'>" + top + "</div>";
     (ps.voice_lines || []).forEach(function (one) {
       html += "<div class='l'><button type='button' class='sg-play tiny' data-start='" + one.start + "' data-end='" + one.end + "'>" + UI.icon("play") + " " + escape(one.clock) + "</button>" +
         "<span class='q'>" + escape(one.quote) + "</span>" +
@@ -306,420 +514,464 @@
     });
     return html + "</div>";
   }
+  function systemHtml(card) {
+    return "<div class='sg-h'>" + (el.player ? "<button type='button' class='sg-bigplay sys' id='sg-bigplay' title='Play the samples in a row'>" + UI.icon("play") + "</button>" : "") +
+      "<div><div class='sg-q'><span class='sg-dot'></span>The phone system <span class='pill small'>not a person</span></div>" +
+      "<div class='tiny muted'>" + plural(card.lines, "line") + ", first at " + escape(card.first_clock) + "</div></div></div>" +
+      "<p class='tiny muted'>Its lines never move, never take a name, and stay out of the check and out of the count above; the memo says the call system announced them.</p>" +
+      phoneSystemHtml();
+  }
 
-  function renderVoice() {
-    var voices = voicesOrder();
-    if (!voices.length) { el.focus.innerHTML = "<p class='muted'>No voices on this recording.</p>"; return; }
-    index = Math.min(index, voices.length - 1);
-    var card = voices[index];
-    var named = voices.filter(function (one) { return one.named; }).length;
-    var total = voices.filter(function (one) { return !one.system; }).length;
-    var last = index === voices.length - 1;
-    var nextLabel = last ? (mode === "voices" ? "Next: lines in doubt" : "Next: the proposals") : "Next voice";
-    var now = card.system
-      ? "This is the phone system, not a person. Nothing to name; check its lines if you like."
-      : card.named
-        ? "This voice is named. Change it if the name is wrong, or go on."
-        : "Listen to this voice, then say who it is. Skip it if you are not sure; you can come back.";
-    renderGuide({
-      count: "Voice " + (index + 1) + " of " + voices.length + " · " + named + " named",
-      now: now, next: nextLabel,
-      backOff: index === 0,
-      onBack: function () { index -= 1; render(); },
-      onNext: function () { if (last) { leaveStepOne(); } else { index += 1; render(); } }
+  // Step 2: yes or no to each line --------------------------------------------------------
+
+  function counts() {
+    var w = walk;
+    var out = { yes: 0, no: 0, unheard: 0, skipped: 0 };
+    w.queue.forEach(function (index) {
+      if (w.unheard[index]) { out.unheard += 1; }
+      else if (w.answers[index] === true) { out.yes += 1; }
+      else if (w.answers[index] === false) { out.no += 1; }
+      else if (w.answers[index] === "skip") { out.skipped += 1; }
     });
+    out.given = out.yes + out.unheard;
+    out.left = w.queue.length - out.given;
+    out.toHear = w.queue.length - out.given - out.no - out.skipped;
+    return out;
+  }
 
-    var html = "<div class='sg-h'>" +
-      "<button type='button' class='sg-bigplay" + (card.system ? " sys" : "") + "' id='sg-bigplay' title='Play the samples in a row'>" + UI.icon("play") + "</button>" +
-      "<div><div class='sg-q' style='--speaker: " + escape(card.colour) + "'><span class='sg-dot'></span>" + escape(card.system ? "The phone system" : card.name) + (card.role ? " <span class='pill small role'>" + escape(card.role) + "</span>" : "") + (card.named ? " <span class='pill small ok'>named</span>" : card.system ? " <span class='pill small'>not a person</span>" : " <span class='pill small warn'>unnamed</span>") + "</div>" +
-      "<div class='tiny muted'>" + plural(card.lines, "line") + ", " + escape(card.talking_text) + " talking, first at " + escape(card.first_clock) + "</div></div>" +
-      "<span class='sg-lab'>" + escape(card.label) + "</span></div>";
-    html += "<div class='sg-samples'>" + (card.samples || []).map(function (one) {
-      return "<div class='sg-sample'><button type='button' class='sg-play' data-start='" + one.start + "' data-end='" + one.end + "'>" + UI.icon("play") + " " + escape(one.clock) + "</button><span class='sg-quote'>" + (one.quote ? "“" + escape(one.quote) + "”" : "") + "</span>" + (card.system ? "" : "<button type='button' class='quiet tiny sg-notvoice' data-segment='" + one.id + "' data-start='" + one.start + "' data-end='" + one.end + "' data-quote='" + escape(one.quote) + "'>not this voice</button>") + "</div>";
-    }).join("") + "</div>";
+  // The clock verdict of a line (v1.151.0), from the segments the page read:
+  // on a line whose clock is unsure the play runs on to where the sound is.
+  function verdictOf(seg) { return seg && seg.clock && !seg.clock.retimed ? seg.clock : null; }
+  function rangeOf(seg) {
+    var verdict = verdictOf(seg);
+    return verdict ? [verdict.play_from, verdict.play_to] : [Math.max(0, seg.start - 0.2), seg.end + 0.2];
+  }
+  // The one fact the line box keeps room for, so the answers never move.
+  function factOf(seg) {
+    var verdict = verdictOf(seg);
+    if (doubted(seg.id)) { return UI.icon("warning") + " <b>The app is unsure about this line.</b> Listen closely."; }
+    if (verdict) { return UI.icon("warning") + " This line's clock is unsure: heard about " + clock(verdict.about) + ", so the play runs on to there."; }
+    return "";
+  }
 
-    if (card.system) {
-      html += "<p class='tiny muted'>Its lines never move, never take a name, and stay out of the check; the memo says the call system announced them.</p>";
-      html += phoneSystemHtml();
-    } else if (card.named) {
-      html += "<div class='sg-choices'><div class='sg-choice plain'><div>Named <b>" + escape(card.name) + "</b>. Not them?</div><div class='acts'><button type='button' class='small sg-else'>Change...</button></div></div></div>";
-    } else {
-      var candidates = candidatesFor(card);
-      var weak = candidates.filter(function (one) { return one.weak; });
-      var leads = candidates.some(function (one) { return one.best; });
-      html += "<div class='sg-q small'>Who is this?</div><div class='sg-choices'>";
-      candidates.forEach(function (one, i) {
-        if (one.weak) { return; }
-        if (one.kind === "none") {
-          html += "<div class='sg-choice plain'><div>" + escape(one.name) + "<div class='why'>" + escape(one.why) + "</div></div><div class='acts'><button type='button' class='small sg-bookcheck'>Check again</button></div></div>";
-        } else if (one.kind === "bookcheck") {
-          html += "<div class='sg-choice plain'><div>The " + escape(one.unit) + " unit's known voices" + (one.ok ? "" : "<div class='why'>" + escape(one.why) + "</div>") + "</div><div class='acts'><button type='button' class='small sg-bookcheck'" + (one.ok ? "" : " disabled title='" + escape(one.why) + "'") + ">Check</button></div></div>";
-        } else {
-          html += choiceRow(one, i);
-        }
-      });
-      // The honest lead (v1.150.0): with no answer better than the weak
-      // ones, Choose... is the primary and the weak matches fold under it.
-      html += "<div class='sg-choice plain" + (leads ? "" : " best") + "'><div>Someone else, or the same person as another voice</div><div class='acts'><button type='button' class='small" + (leads ? "" : " primary") + " sg-else'>Choose...</button></div></div>";
-      if (weak.length) {
-        html += "<details class='sg-weak'><summary>" + weak.length + " weak matches in conflict · listen before choosing</summary><div class='sg-choices'>" +
-          weak.map(function (one) { return choiceRow(one, candidates.indexOf(one)); }).join("") +
-          "<div class='tiny muted'>Two of the case's voices both lean toward this one and neither is sure. Hear each, and hear the samples above, before you press anything.</div></div></details>";
+  // The line in hand is played, and a bar runs for as long as it lasts.
+  function playLine() {
+    var w = walk;
+    if (!w || screen !== "lines" || !el.player) { return; }
+    var range = rangeOf(segments[w.queue[w.pos]]);
+    var bar = el.focus.querySelector(".playbar b");
+    if (bar) {
+      bar.style.animation = "none";
+      void bar.offsetWidth;
+      bar.style.animation = "hear-play " + Math.max(0.6, (range[1] - range[0]) / (el.player.playbackRate || 1)).toFixed(2) + "s linear forwards";
+    }
+    play(range[0], range[1]);
+  }
+
+  function walkHtml(card) {
+    var w = walk;
+    var to = escape(w.to);
+    var was = escape(w.name);
+    var c = counts();
+    var cancel = "<a href='#' data-cancel>Cancel</a>";
+    var onward = "<a href='#' data-change>Change who this is</a><a href='#' data-skip>Skip this speaker</a>";
+    if (screen === "done") {
+      var words, button, can;
+      if (w.recheck) {
+        var later = w.queue.length - c.yes - c.no;
+        can = c.yes + c.no > 0;
+        words = "<b>" + (c.yes ? (c.yes === 1 ? "1 line is " : c.yes + " lines are ") + to + "'s." : "You said yes to no line.") + "</b> " +
+          (c.no ? plural(c.no, "line is not: it becomes", "lines are not: they become") + " a new speaker, to name next. " : "") +
+          (later ? plural(later, "line is", "lines are") + " left for later." + (c.skipped ? " " + c.skipped + " of those you skipped." : "") : "") +
+          (can ? "" : " Go back and answer a line, or leave this speaker. Nothing has changed.");
+        button = "Save these answers";
+      } else {
+        can = c.given > 0;
+        words = "<b>" + (c.given ? (c.given === 1 ? "1 line is " : c.given + " lines are ") + to + "'s." : "You said yes to no line.") + "</b> " +
+          (!c.given ? "Go back and say yes to a line, or Cancel. Nothing has changed."
+            : (c.unheard ? c.unheard + " of them you did not hear. " : "") +
+              (c.left ? plural(c.left, "line stays", "lines stay") + " " + was + (isLabel(w.name) ? ", to name next." : ".") : "That is every line of " + was + ".") +
+              (c.skipped ? " " + c.skipped + " of those you skipped." : ""));
+        button = "Give " + plural(c.given, "line") + " to " + to;
       }
-      html += "</div>";
-      html += "<div class='sg-walk'><span>Accept names every line of this voice. Undo takes it back.</span><button type='button' class='quiet tiny sg-skip'>Skip this voice</button></div>";
+      return head(card, to + ": the count") + "<p class='sg-done-words'>" + words + "</p>" +
+        (c.skipped && el.player ? "<p class='sg-done-words small'><a href='#' data-hear-skipped>Hear the skipped " + (c.skipped === 1 ? "line" : "lines") + " again</a></p>" : "") +
+        "<div class='quiet'><button type='button' class='primary' data-give" + (can ? "" : " disabled") + "><span class='nm'>" + button + "</span> <kbd>Enter</kbd></button>" +
+        (w.trail.length ? "<a href='#' data-walk-back>Go back</a>" : "") + (w.recheck ? onward : cancel) + "</div>";
     }
-    el.focus.innerHTML = html;
-    el.focus.dataset.candidates = "";
-    el.focus._candidates = card.system || card.named ? [] : candidatesFor(card);
-    el.focus._card = card;
-    renderContextForVoice(card);
+    var index = w.queue[w.pos];
+    var seg = segments[index];
+    var answer = w.answers[index];
+    var unsure = doubted(seg.id);
+    return receiptHtml() + "<div class='sg-q'>Is this " + to + "?</div>" +
+      "<div class='hear-now" + (unsure ? " unsure" : "") + "'><div class='top'><span class='mono'>" + clock(seg.start) + "</span>" +
+      "<span class='grow'>line " + (w.pos + 1) + " of " + w.queue.length + (answer === undefined ? "" : answer === "skip" ? " · you skipped it" : " · you said " + (answer ? "yes" : "no")) + "</span>" +
+      (el.player ? "<button type='button' class='ghost' data-again title='Play this line again'>" + UI.icon("play") + " Hear again <kbd>Space</kbd></button>" : "") + "</div>" +
+      "<div class='slot'>" + factOf(seg) + "</div>" +
+      "<p class='said'>“" + escape(seg.text || "") + "”</p><div class='playbar'><b></b></div></div>" +
+      "<div class='hear-answers'>" +
+      "<button type='button' class='primary' data-answer='yes'><kbd>Y</kbd><span class='nm'>Yes, " + to + "</span></button>" +
+      "<button type='button' data-answer='no'><kbd>N</kbd><span class='nm'>No, someone else</span></button>" +
+      "<button type='button' class='skip' data-answer='skip' title='You cannot tell who this is: the line stays as it is, and you can hear it again at the end'><kbd>S</kbd><span class='nm'>Not sure, skip</span></button></div>" +
+      "<div class='hear-progress'><span>" + c.yes + " yes · " + c.no + " no · " + (c.skipped ? c.skipped + " skipped · " : "") + c.toHear + " to hear</span>" +
+      (w.trail.length ? "<a href='#' data-walk-back>Back one line</a>" : "") + "</div>" +
+      "<div class='hear-foot'>" + (w.again ? "" : "<a href='#' data-rest>The rest are all " + to + "'s</a>") +
+      "<a href='#' data-stop>Stop here</a>" + (w.recheck ? onward : cancel) + "</div>";
   }
 
-  function leaveStepOne() {
-    if (mode === "voices") {
-      setStage(2).then(function (ok) { if (ok) { sub = agreeRows().length ? "choice" : "lines"; index = 0; render(); } });
-    } else {
-      step = 2; remember("step", 2); sub = "lines"; index = 0; render();
+  // The end -------------------------------------------------------------------------------
+
+  function endHtml() {
+    var list = people();
+    var named = list.filter(function (one) { return one.named; }).length;
+    var all = 0, done = 0;
+    list.forEach(function (one) { all += linesOf(one.name).length; done += checkedOf(one.name); });
+    var left = list.filter(toDo);
+    var loose = unplaced();
+    var waiting = pendingRows().length;
+    return receiptHtml() + "<div class='sg-q'>" + (left.length ? "That is all for now"
+      : loose ? "Every speaker is named or set aside" : "Every speaker is named and every line is checked") + "</div>" +
+      "<div class='sg-summary'>" +
+      "<div class='sg-stat'><div class='n'>" + named + " of " + list.length + "</div><div class='w'>speakers named</div></div>" +
+      "<div class='sg-stat'><div class='n'>" + done + " of " + all + "</div><div class='w'>lines checked by a person</div></div>" +
+      (loose ? "<div class='sg-stat'><div class='n'>" + loose + "</div><div class='w'>" + (loose === 1 ? "line" : "lines") + " nobody could place</div></div>" : "") + "</div>" +
+      (loose ? "<p class='gentle'>" + UI.icon("info") + "<span>A line nobody could place keeps the app's label in the transcript and in exports. Press its speaker on the left to name it later.</span></p>" : "") +
+      (left.length ? "<div class='sg-left'><div class='sg-label'>Left to look at</div>" + left.map(function (one) {
+        var n = linesOf(one.name).length;
+        return "<a href='#' data-go='" + escape(one.name) + "'>" + escape(one.name) + ": " +
+          (one.named ? (n - checkedOf(one.name)) + " of " + n + " lines not checked" : plural(n, "line") + ", no name yet") + "</a>";
+      }).join("") + "</div>" : "") +
+      (waiting ? "<p class='gentle'>" + UI.icon("info") + "<span>The speaker check still has " + plural(waiting, "proposal") + " waiting. They are on the classic page, under Tools.</span></p>" : "") +
+      "<div class='quiet'><button type='button' class='primary' data-finish>Finish</button></div>";
+  }
+
+  function drawFocus() {
+    var card = cardOf(at);
+    el.focus.innerHTML = screen === "end" || !card ? endHtml()
+      : screen === "system" ? systemHtml(card)
+      : screen === "who" ? whoHtml(card) : walkHtml(card);
+  }
+
+  // The transcript, on the right ----------------------------------------------------------
+
+  // Every line, drawn once after each read; the marks are set as the answers come.
+  function drawTranscript() {
+    var rows = segments.map(function (seg, index) {
+      // A line whose clock is unsure (v1.151.0) carries a dotted rule and
+      // the clock the audio suggests; one the re-read placed again says so.
+      var mark = seg.clock ? (seg.clock.retimed ? " retimed" : " unsure") : "";
+      var about = seg.clock && seg.clock.head ? (seg.clock.retimed ? " <span class='sg-about ok'>was " + clock(seg.clock.was) + "</span>" : " <span class='sg-about'>→ ~" + clock(seg.clock.about) + "</span>") : "";
+      var range = rangeOf(seg);
+      return "<div class='sg-ctx-line wide" + mark + "' data-index='" + index + "' data-start='" + range[0] + "' data-end='" + range[1] + "'><span class='t'>" + clock(seg.start) + about + "</span><span class='s' style='--speaker: " + escape(colourOf(seg.speaker)) + "' title='" + escape(seg.speaker) + "'>" + escape(seg.speaker) + "</span><span class='x'>" + escape(seg.text) + "</span><span class='ck'>" + (seg.checked ? UI.icon("done") : "") + "</span></div>";
+    }).join("");
+    el.context.innerHTML = "<div class='sg-label'><span>The transcript</span><span class='legend'>" + UI.icon("done") + " checked by a person</span></div>" + rows;
+  }
+  function markTranscript() {
+    var w = walking() ? walk : null;
+    var lit = screen === "end" ? "" : at;
+    var first = null, now = null;
+    Array.prototype.forEach.call(el.context.querySelectorAll(".sg-ctx-line"), function (row) {
+      var index = parseInt(row.dataset.index, 10);
+      var seg = segments[index];
+      var mine = !!seg && seg.speaker === lit;
+      row.classList.toggle("lit", mine);
+      row.classList.toggle("yes", !!w && w.answers[index] === true);
+      row.classList.toggle("no", !!w && w.answers[index] === false);
+      row.classList.toggle("skip", !!w && w.answers[index] === "skip");
+      var here = !!w && screen === "lines" && index === w.queue[w.pos];
+      row.classList.toggle("now", here);
+      if (here) { now = row; }
+      if (mine && !first) { first = row; }
+    });
+    var target = now || (screen === "who" || screen === "system" ? first : null);
+    if (target) {
+      var box = el.context.getBoundingClientRect();
+      var line = target.getBoundingClientRect();
+      if (line.top < box.top + 30) { el.context.scrollTop -= box.top + 70 - line.top; }
+      else if (line.bottom > box.bottom - 10) { el.context.scrollTop += line.bottom - box.bottom + 70; }
     }
   }
 
-  function setStage(n) {
+  // The three columns take the height the window has left, so the player stays in view.
+  function fit() {
+    if (!el.desk || !el.foot) { return; }
+    if (window.innerWidth <= 1100) { el.desk.style.height = ""; return; }
+    var room = window.innerHeight - el.desk.getBoundingClientRect().top - window.scrollY - el.foot.offsetHeight - 22;
+    el.desk.style.height = Math.max(380, Math.round(room)) + "px";
+  }
+  window.addEventListener("resize", function () { fit(); markTranscript(); });
+
+  function draw(playNow) {
+    drawGuide(); fit(); drawCast(); drawFocus(); markTranscript();
+    if (el.fold) { el.fold.textContent = root.classList.contains("pic-folded") ? "Show the picture" : "Hide the picture"; }
+    if (playNow) { playLine(); }
+  }
+
+  // Arriving and going on -----------------------------------------------------------------
+
+  // Arriving at a Speaker. One with a name and lines nobody has checked goes
+  // straight to yes or no on those lines; one with no name is asked who it is.
+  function arrive(name, keepWords, quiet) {
+    var card = cardOf(name);
+    if (!card) { end(keepWords); return; }
+    pause();
+    at = name; change = false; walk = null;
+    if (!keepWords) { receipt = ""; canUndo = false; }
+    if (card.system) { screen = "system"; draw(); return; }
+    var mine = linesOf(name);
+    if (card.named && checkedOf(name) < mine.length) {
+      startWalk(name, card.role, { recheck: true, keepWords: true, quiet: quiet });
+      return;
+    }
+    screen = "who";
+    if (mine.length) { show(segments[mine[0]].start); }
+    draw();
+  }
+  function go(name) { delete skipped[name]; arrive(name); }
+  function end(keepWords) {
+    pause();
+    walk = null; change = false; screen = "end";
+    if (!keepWords) { receipt = ""; canUndo = false; }
+    draw();
+  }
+  function onward(from, was) {
+    var next = nextAfter(from, was);
+    if (next) { arrive(next, true); } else { end(true); }
+  }
+
+  function startWalk(to, role, more) {
+    more = more || {};
+    var mine = linesOf(at);
+    var queue = more.recheck && !more.all ? mine.filter(function (index) { return !segments[index].checked; }) : mine;
+    if (!queue.length) { return; }
+    walk = { name: at, to: to, role: role || "", queue: queue, pos: 0, answers: {}, unheard: {}, trail: [],
+      recheck: !!more.recheck, again: null, againAt: 0, sending: false };
+    if (!more.keepWords) { receipt = ""; canUndo = false; }
+    change = false;
+    screen = "lines";
+    draw(!more.quiet);
+  }
+  function cancelWalk() {
+    pause();
+    walk = null; screen = "who";
+    draw();
+  }
+
+  // Each answer can be taken back, newest first.
+  function walkKeep() {
+    var w = walk;
+    w.trail.push(JSON.stringify({ pos: w.pos, answers: w.answers, unheard: w.unheard, screen: screen, again: w.again || null, againAt: w.againAt || 0 }));
+  }
+  function walkBack() {
+    var w = walk;
+    var was = w && w.trail.pop();
+    if (!was) { return; }
+    was = JSON.parse(was);
+    ["pos", "answers", "unheard", "again", "againAt"].forEach(function (part) { w[part] = was[part]; });
+    screen = was.screen;
+    draw(screen === "lines");
+  }
+  // The next line with no answer after this one, then any before it; with
+  // none left, the count and the one button.
+  function walkOn() {
+    var w = walk;
+    if (w.again) {
+      // The second hearing: the skipped lines in turn and no others.
+      w.againAt += 1;
+      if (w.againAt < w.again.length) { w.pos = w.again[w.againAt]; }
+      else { w.again = null; screen = "done"; pause(); }
+      return;
+    }
+    var next = -1;
+    for (var i = w.pos + 1; i < w.queue.length && next === -1; i += 1) { if (w.answers[w.queue[i]] === undefined) { next = i; } }
+    for (var j = 0; j < w.pos && next === -1; j += 1) { if (w.answers[w.queue[j]] === undefined) { next = j; } }
+    if (next === -1) { screen = "done"; pause(); } else { w.pos = next; }
+  }
+  // yes is true, false, or "skip" for a line the person cannot tell.
+  function walkAnswer(yes) {
+    var w = walk;
+    if (!w || screen !== "lines" || w.sending) { return; }
+    walkKeep();
+    var index = w.queue[w.pos];
+    w.answers[index] = yes;
+    delete w.unheard[index];
+    walkOn();
+    draw(screen === "lines");
+  }
+  // "The rest are all": every line not yet answered takes the name unheard,
+  // and the page says how many afterwards.
+  function walkRest() {
+    var w = walk;
+    if (!w || screen !== "lines") { return; }
+    walkKeep();
+    w.queue.forEach(function (index) {
+      if (w.answers[index] === undefined) { w.answers[index] = true; w.unheard[index] = true; }
+    });
+    screen = "done";
+    pause();
+    draw();
+  }
+  // "Hear the skipped lines again" (v1.285.0), from the count: a voice is
+  // easier to place once more of it has been heard.
+  function walkAgain() {
+    var w = walk;
+    if (!w || screen !== "done") { return; }
+    var again = [];
+    w.queue.forEach(function (index, place) { if (w.answers[index] === "skip") { again.push(place); } });
+    if (!again.length) { return; }
+    walkKeep();
+    w.again = again;
+    w.againAt = 0;
+    w.pos = again[0];
+    screen = "lines";
+    draw(true);
+  }
+  function walkStop() {
+    var w = walk;
+    if (!w || screen !== "lines") { return; }
+    walkKeep();
+    w.again = null;
+    screen = "done";
+    pause();
+    draw();
+  }
+
+  // The one button: the answers go to the app in one change.
+  function walkGive() {
+    var w = walk;
+    if (!w || w.sending || screen !== "done") { return; }
+    var body = { from: w.name, to: w.to, role: w.role, yes: [], no: [], unheard: [], skipped: [] };
+    w.queue.forEach(function (index) {
+      var id = segments[index].id;
+      if (w.unheard[index]) { body.unheard.push(id); }
+      else if (w.answers[index] === true) { body.yes.push(id); }
+      else if (w.answers[index] === false) { body.no.push(id); }
+      else if (w.answers[index] === "skip") { body.skipped.push(id); }
+    });
+    var given = body.yes.length + body.unheard.length;
+    if (w.recheck ? !(body.yes.length + body.no.length) : !given) { return; }
+    var joined = !w.recheck && !!cardOf(w.to);
+    var was = placeOf(w.name);
+    w.sending = true;
     busy = true;
-    return send("/recording/" + V.recording + "/stage/" + n).then(function (a) {
+    send("/recording/" + V.recording + "/speaker/by-line", body).then(function (a) {
       busy = false;
-      if (!a.ok) { problem(a.said, "The step could not be moved."); return false; }
-      if (a.said.queued === "reading") { UI.toast("The words are reading the lines in doubt against the names; their reading lands in a few seconds.", { icon: "info" }); }
-      if (a.said.queued === "words") { UI.toast("The words are reading the whole call against the names.", { icon: "info" }); }
-      return reload().then(function () { return true; });
+      if (!a.ok) { w.sending = false; problem(a.said, "The app did not answer. Try again."); return; }
+      var to = escape(w.to);
+      if (w.recheck) {
+        receipt = (body.yes.length ? (body.yes.length === 1 ? "1 line of " : body.yes.length + " lines of ") + to + " " + (body.yes.length === 1 ? "is" : "are") + " checked." : "") +
+          (a.said.apart ? " " + plural(body.no.length, "line is", "lines are") + " now " + escape(a.said.apart) + ", to name next." : "");
+      } else {
+        var stay = w.queue.length - given;
+        receipt = (given === 1 ? "1 line is" : given + " lines are") + " now " + to + "'s" +
+          (joined ? ", joined with the " + to + " already here." : ".") +
+          (stay ? " " + plural(stay, "line stays", "lines stay") + " " + escape(w.name) + "." : "") +
+          (body.unheard.length ? " You did not hear " + body.unheard.length + " of them: " + (body.unheard.length === 1 ? "it is" : "they are") + " not counted as checked." : "");
+      }
+      canUndo = true;
+      lastFrom = w.name;
+      delete skipped[w.name];
+      load().then(function (ok) { if (ok) { walk = null; onward(w.name, was); } });
     });
   }
 
-  // Step 2: the lines ------------------------------------------------------------------------
+  // The acts -------------------------------------------------------------------------------
 
-  function renderChoice() {
-    var rows = pendingRows();
-    var agree = agreeRows();
-    var against = rows.filter(function (one) { return one.words === "against"; });
-    var unsure = rows.filter(function (one) { return !one.voice; });
-    var reading = check.reading || {};
-    var notYet = reading.state && reading.state !== "done";
-    renderGuide({
-      count: plural(rows.length, "line") + " · " + (check.settled || []).length + " decided",
-      now: notYet
-        ? "The words are reading the " + rows.length + " lines in doubt against the names you gave. Their reading lands in a few seconds; you can start one by one now."
-        : "The words read the " + rows.length + " lines against the names you gave. On " + agree.length + " of them the voice and the words agree. Accept those first, or go through them one by one.",
-      next: agree.length ? "Accept all " + agree.length : "Go one by one",
-      onBack: function () { setStage(1).then(function (ok) { if (ok) { index = 0; render(); } }); },
-      onNext: function () { if (agree.length) { acceptMany(agree.map(function (one) { return one.id; })); } else { sub = "lines"; index = 0; render(); } }
-    });
-    el.focus.innerHTML = "<div class='sg-summary'>" +
-      "<div class='sg-stat'><div class='n'>" + agree.length + "</div><div class='w'>voice and words agree</div></div>" +
-      "<div class='sg-stat'><div class='n'>" + against.length + "</div><div class='w'>the words read the other way</div></div>" +
-      "<div class='sg-stat'><div class='n'>" + unsure.length + "</div><div class='w'>the voice cannot tell</div></div></div>" +
-      "<div class='sg-walk'><button type='button' class='small sg-onebyone'>Go one by one instead</button><span>Accepting moves the lines as the number keys do; Undo takes it back.</span></div>";
-    el.context.innerHTML = "";
-  }
-
-  function acceptMany(ids) {
+  function takeBack() {
+    if (busy) { return; }
     busy = true;
-    send("/recording/" + V.recording + "/corrections/accept-many", { ids: ids.join(",") }, true).then(function (a) {
+    send("/recording/" + V.recording + "/speakers/undo").then(function (a) {
+      busy = false;
+      if (!a.ok) { problem(a.said, "Nothing to undo."); return; }
+      receipt = "Taken back."; canUndo = false;
+      var was = placeOf(at);
+      load().then(function (ok) {
+        if (!ok) { return; }
+        walk = null;
+        // Back to the Speaker the change was made to: the server says who.
+        var told = (a.said && a.said.back_to) || lastFrom;
+        var back = told && cardOf(told) ? told : at;
+        lastFrom = "";
+        if (cardOf(back)) { arrive(back, true); } else { onward(at, was); }
+      });
+    });
+  }
+
+  function cantTellNow() {
+    var card = cardOf(at);
+    if (!card || busy) { return; }
+    busy = true;
+    send("/recording/" + V.recording + "/speaker/cant-tell", { speaker: at }).then(function (a) {
       busy = false;
       if (!a.ok) { problem(a.said); return; }
-      UI.toast("Accepted " + plural(ids.length, "line") + ".", { icon: "ok" });
-      sub = "lines"; index = 0;
-      reload();
+      receipt = escape(at) + " keeps its label: you said you can’t tell who it is.";
+      canUndo = true;
+      lastFrom = at;
+      load().then(function (ok) { if (ok) { onward(at); } });
     });
   }
 
-  function lineWords(row) {
-    var voice = row.voice === "agrees" ? "<b style='--speaker: " + escape(colourOf(row.to)) + "'>" + escape(row.to) + "</b>, near their print"
-      : row.voice === "against" ? "<b>" + escape(row.from) + "</b>, not " + escape(row.to)
-      : "<span class='pill small'>cannot tell between " + escape(row.from) + " and " + escape(row.to) + "</span>";
-    var words = row.words === "agrees" ? "<b>" + escape(row.to) + "</b>" + (row.words_why ? " <span class='muted tiny'>" + escape(row.words_why) + "</span>" : "")
-      : row.words === "against" ? "<b>" + escape(row.from) + "</b>" + (row.words_why ? " <span class='muted tiny'>" + escape(row.words_why) + "</span>" : "")
-      : row.source === "words" ? "<b>" + escape(row.to) + "</b> <span class='muted tiny'>" + escape(row.reason) + "</span>"
-      : "<span class='muted'>not read yet</span>";
-    return { voice: voice, words: words };
-  }
-
-  function renderLine() {
-    var rows = pendingRows();
-    if (!rows.length) { renderReceipt(); return; }
-    index = Math.min(index, rows.length - 1);
-    var row = rows[index];
-    var last = index === rows.length - 1;
-    var mixed = row.split_at !== null && row.split_at !== undefined;
-    var now = mixed ? "This line carries two voices: the second part sounds like " + row.to + ". Split it at the marked word, or leave it."
-      : !row.voice && row.source === "voice" ? "The voice cannot tell whose line this is. Listen, then choose."
-      : row.words === "against" ? "The voice and the words disagree here. Listen, then say whose line it is."
-      : row.source === "words" && !row.voice ? "The check thinks this line was given to the wrong speaker."
-      : "The voice says " + row.to + (row.words === "agrees" ? " and the words agree." : ".") + " Listen, then confirm.";
-    var decided = (check.settled || []).length;
-    renderGuide({
-      count: "Line " + (index + 1) + " of " + rows.length + " · " + decided + " decided",
-      now: now,
-      next: last ? (mode === "voices" && step === 2 ? "Next: done" : "Finish") : "Next line",
-      backOff: false,
-      onBack: function () {
-        if (index > 0) { index -= 1; render(); return; }
-        if (mode === "voices" && step === 2 && agreeRows().length) { sub = "choice"; render(); return; }
-        if (mode === "voices" && step === 2) { setStage(1).then(function (ok) { if (ok) { index = 0; render(); } }); return; }
-        if (mode === "voices" && step === 3) { setStage(2).then(function (ok) { if (ok) { sub = "lines"; index = 0; render(); } }); return; }
-        step = 1; remember("step", 1); index = 0; render();
-      },
-      onNext: function () {
-        if (!last) { index += 1; render(); return; }
-        if (mode === "voices" && step === 2) { setStage(3).then(function (ok) { if (ok) { sub = ""; index = 0; render(); } }); return; }
-        leave();
-      }
-    });
-    var said = lineWords(row);
-    // The clock verdict (v1.151.0): on a marked line the play runs to where
-    // the sound is, the clock says what the audio suggests, and a strip
-    // under the question shows the window, the line's clock and the sound.
-    // A line the re-read placed again (v1.152.0) is a sure line: no strip,
-    // the voice's word stands, and the clock line says what it was.
-    var verdict = verdictOf(row);
-    var retimed = verdict && verdict.retimed ? verdict : null;
-    if (retimed) { verdict = null; }
-    var playFrom = verdict ? verdict.play_from : Math.max(0, row.start - 0.5);
-    var playTo = verdict ? verdict.play_to : segmentEnd(row) + 0.5;
-    var clockLine = clock(row.start) + (verdict ? " <span class='sg-about'>· heard about " + clock(verdict.about) + "</span> · plays " + clock(playFrom) + " to " + clock(playTo) : "") + (retimed ? " <span class='sg-about ok'>· clock re-read, was " + clock(retimed.was) + "</span>" : "");
-    var html = "<div class='sg-h'><button type='button' class='sg-bigplay sg-play' data-start='" + playFrom + "' data-end='" + playTo + "' title='Play this line" + (verdict ? ", on to where the sound is" : "") + "'>" + UI.icon("play") + "</button><div><div class='sg-q'>Whose line is this?</div><div class='tiny muted mono'>" + clockLine + "</div></div></div>";
-    if (verdict) { html += stripHtml(row, verdict, playFrom, playTo); }
-    html += "<div class='sg-line here'>" + (mixed ? markedQuote(row) : "“" + escape(row.quote) + "”") + "</div>";
-    html += "<div class='sg-sounds'><div class='sg-sound'><span class='k'>now marked</span><span><b>" + escape(row.from) + "</b></span></div>";
-    if (verdict) { html += "<div class='sg-sound'><span class='k'>the voice says</span><span class='muted'>nothing: this line’s clock is unsure, so the voice did not measure it</span></div>"; }
-    else if (row.source === "voice" || row.voice) { html += "<div class='sg-sound'><span class='k'>the voice says</span><span>" + said.voice + "</span></div>"; }
-    html += "<div class='sg-sound'><span class='k'>the words say</span><span>" + said.words + "</span></div></div>";
-    html += "<div class='sg-choices'>";
-    if (mixed) {
-      html += "<div class='sg-choice best'><div><span class='nm'>Split at the word</span><div class='why'>the " + escape(row.split_part) + " part becomes " + escape(row.to) + "'s; Undo puts it back whole</div></div><div class='acts'><button type='button' class='small primary sg-accept'>Split at the word</button></div></div>";
-    } else {
-      var primaryTo = row.words !== "against";
-      html += "<div class='sg-choice" + (primaryTo ? " best" : "") + "'><div><span class='nm' style='--speaker: " + escape(colourOf(row.to)) + "'>" + escape(row.to) + "</span><div class='why'>" + (row.source === "voice" ? "what the voice says" : "what the words say") + "</div></div><div class='acts'>" + sampleButton(row.to) + "<button type='button' class='small" + (primaryTo ? " primary" : "") + " sg-accept'>It’s " + escape(shortName(row.to)) + "</button></div></div>";
-      html += "<div class='sg-choice" + (primaryTo ? "" : " best") + "'><div><span class='nm' style='--speaker: " + escape(colourOf(row.from)) + "'>" + escape(row.from) + "</span><div class='why'>as marked now</div></div><div class='acts'>" + sampleButton(row.from) + "<button type='button' class='small" + (primaryTo ? "" : " primary") + " sg-dismiss'>Keep " + escape(shortName(row.from)) + "</button></div></div>";
-      html += "<div class='sg-choice plain'><div>Someone else</div><div class='acts'><button type='button' class='small sg-lineelse' data-segment='" + row.segment + "'>Choose...</button></div></div>";
+  // Someone new, typed: a person already here by that name is that person.
+  function chooseTyped() {
+    var box = document.getElementById("sg-new-name");
+    var role = document.getElementById("sg-new-role");
+    var typed = box ? box.value.replace(/\s+/g, " ").trim() : "";
+    if (!typed) { if (box) { box.focus(); } UI.toast("Type a name first.", { icon: "info" }); return; }
+    if (isLabel(typed) || cards.some(function (one) { return one.system && lower(one.name) === lower(typed); })) {
+      UI.toast("That is one of the app's own labels. Type the person's name.", { icon: "info" });
+      return;
     }
-    html += "</div><div class='sg-walk'><button type='button' class='quiet tiny sg-leave'>Leave it for now</button>" + (mode === "words" && pendingRows().some(function (one) { return one.voice === "agrees"; }) ? "<button type='button' class='quiet tiny sg-acceptbacked'>Accept all " + pendingRows().filter(function (one) { return one.voice === "agrees"; }).length + " the voice backs</button>" : "") + "</div>";
-    el.focus.innerHTML = html;
-    el.focus._row = row;
-    renderContextForLine(row);
-  }
-
-  function markedQuote(row) {
-    var words = (row.quote || "").split(" ");
-    var at = row.split_at;
-    return "“" + escape(words.slice(0, at).join(" ")) + " <u style='--speaker: " + escape(colourOf(row.to)) + "'>" + escape(words.slice(at).join(" ")) + "</u>”";
-  }
-  function segmentEnd(row) {
-    var seg = segments.find(function (one) { return one.id === row.segment; });
-    return seg ? seg.end : row.start + 5;
-  }
-  // The clock verdict of a line (v1.151.0), from the segments the page read.
-  function verdictOf(row) {
-    var seg = segments.find(function (one) { return one.id === row.segment; });
-    return seg && seg.clock ? seg.clock : null;
-  }
-  // The sound strip under a marked line's question: the window being played
-  // as a bar, the line's own clock marked, and where the sound is lit.
-  function stripHtml(row, verdict, from, to) {
-    var span = Math.max(1, to - from);
-    function pct(t) { return Math.max(0, Math.min(100, 100 * (t - from) / span)); }
-    var hole = verdict.hole && verdict.hole.length === 2 ? verdict.hole : [verdict.about, verdict.to];
-    return "<div class='sg-strip' aria-hidden='true'><div class='bar'>" +
-      "<i class='sound' style='left: " + pct(hole[0]).toFixed(1) + "%; width: " + (pct(hole[1]) - pct(hole[0])).toFixed(1) + "%'></i>" +
-      "<b class='own' style='left: " + pct(row.start).toFixed(1) + "%'></b></div>" +
-      "<div class='scale mono'><span>" + clock(from) + "</span><span>the line’s clock</span><span>where the sound is</span><span>" + clock(to) + "</span></div>" +
-      "<span class='pill small warn'>clock unsure · up to " + Math.round(verdict.bound) + " s early</span></div>";
-  }
-  function sampleButton(name) {
-    var card = cards.find(function (one) { return one.name === name; });
-    var sample = card && card.samples && card.samples[0];
-    if (!sample) { return ""; }
-    return "<button type='button' class='sg-prev sg-play' data-start='" + Math.max(0, sample.start - 0.5) + "' data-end='" + (sample.end + 0.5) + "' title='Hear " + escape(name) + "'>" + UI.icon("play") + " hear " + escape(shortName(name)) + "</button>";
-  }
-
-  function decideLine(verdict) {
-    var row = el.focus._row;
-    if (!row || busy) { return; }
-    busy = true;
-    send("/recording/" + V.recording + "/corrections/" + verdict + "-many", { ids: row.id }, true).then(function (a) {
-      busy = false;
-      if (!a.ok) { problem(a.said); return; }
-      UI.toast(verdict === "accept" ? (row.split_at !== null && row.split_at !== undefined ? "Split at the word." : "Given to " + row.to + ".") : "Kept as " + row.from + ".", { icon: "ok" });
-      reload();
-    });
-  }
-
-  // Step 3 and the words-first end: the receipt ------------------------------------------------
-
-  function renderReceipt() {
-    var voices = voicesOrder().filter(function (one) { return !one.system; });
-    var named = voices.filter(function (one) { return one.named; }).length;
-    var settled = (check.settled || []).length;
-    var left = pendingRows().length;
-    var checked = check.reading && check.reading.state === "done";
-    var neverRan = !check.stage && !settled && !left && !(check.offered || []).length;
-    renderGuide({
-      count: mode === "voices" ? "checked against the names" : (neverRan ? "the check has not run" : plural(left, "line") + " left"),
-      now: neverRan ? "The check has not run on this recording yet. Run it, or finish with the names as they are."
-        : left ? "There " + (left === 1 ? "is " : "are ") + plural(left, "line") + " still to look at. Look at " + (left === 1 ? "it" : "them") + " now, or finish and come back later."
-        : "Nothing is left to decide. Finish, or run the check again with the names as they stand.",
-      next: "Finish",
-      onBack: function () {
-        if (mode === "voices") { setStage(2).then(function (ok) { if (ok) { sub = "lines"; index = 0; render(); } }); }
-        else { step = 1; remember("step", 1); index = 0; render(); }
-      },
-      onNext: leave
-    });
-    var html = "<div class='sg-summary'>" +
-      "<div class='sg-stat'><div class='n'>" + named + " of " + voices.length + "</div><div class='w'>voices named</div></div>" +
-      "<div class='sg-stat'><div class='n'>" + settled + "</div><div class='w'>lines decided</div></div>" +
-      "<div class='sg-stat'><div class='n'>" + left + "</div><div class='w'>left to look at</div></div>" +
-      (checked ? "<div class='sg-stat'><div class='n'>" + ((check.doubt || {}).agree || 0) + "</div><div class='w'>voice and words agreed</div></div>" : "") +
-      "</div>";
-    html += "<div class='sg-walk'>" + (left ? "<button type='button' class='small primary sg-lookleft'>Look at the " + left + " left, one by one</button>" : "") +
-      (V.assistant && V.assistant.speakerCheck ? "<button type='button' class='quiet tiny sg-runagain'>" + (neverRan ? "Run the check" : "Run the check again") + "</button>" : "") +
-      (left ? "<span>The recording page's pill reads “" + plural(left, "line") + " to look at” until they are decided or left.</span>" : "") + "</div>";
-    el.focus.innerHTML = html;
-    el.context.innerHTML = "";
-    sub = "";
-  }
-
-  // The context --------------------------------------------------------------------------------------
-
-  function lineHtml(seg, cls) {
-    // A line whose clock is unsure (v1.151.0) carries a dotted rule and,
-    // at the head of its block, the clock the audio suggests.
-    var mark = seg.clock ? (seg.clock.retimed ? " retimed" : " unsure") : "";
-    var about = seg.clock && seg.clock.head ? (seg.clock.retimed ? " <span class='sg-about ok'>was " + clock(seg.clock.was) + "</span>" : " <span class='sg-about'>→ ~" + clock(seg.clock.about) + "</span>") : "";
-    return "<div class='sg-ctx-line " + cls + mark + "' data-start='" + (seg.clock ? seg.clock.play_from : seg.start) + "' data-end='" + (seg.clock ? seg.clock.play_to : seg.end) + "'><span class='t'>" + clock(seg.start) + about + "</span><span class='s' style='--speaker: " + escape(colourOf(seg.speaker)) + "' title='" + escape(seg.speaker) + "'>" + escape(seg.speaker) + "</span><span>" + escape(seg.text) + "</span></div>";
-  }
-  function renderContextForVoice(card) {
-    if (!segments.length) { el.context.innerHTML = ""; return; }
-    var html = "<div class='sg-label'>" + (wholeCall ? "The whole call" : "This voice’s lines, in the call") + "</div>";
-    var shown = 0;
-    if (wholeCall) {
-      html += segments.map(function (seg) { return lineHtml(seg, seg.speaker === card.name ? "lit" : "dim"); }).join("");
-    } else {
-      var keep = segments.map(function (seg, i) {
-        return seg.speaker === card.name || (segments[i - 1] && segments[i - 1].speaker === card.name) || (segments[i + 1] && segments[i + 1].speaker === card.name);
-      });
-      var gapFrom = null;
-      segments.forEach(function (seg, i) {
-        if (keep[i]) {
-          if (gapFrom !== null) { html += "<div class='sg-gap'>" + clock(gapFrom) + " to " + clock(seg.start) + ", the others</div>"; gapFrom = null; }
-          html += lineHtml(seg, seg.speaker === card.name ? "lit" : "dim");
-          shown += 1;
-        } else if (gapFrom === null) { gapFrom = seg.start; }
-      });
-      if (gapFrom !== null) { html += "<div class='sg-gap'>" + clock(gapFrom) + " to the end, the others</div>"; }
-    }
-    el.context.innerHTML = html;
-    var lit = el.context.querySelector(".lit");
-    if (lit) { lit.scrollIntoView({ block: "nearest" }); }
-  }
-  function renderContextForLine(row) {
-    if (!segments.length) { el.context.innerHTML = ""; return; }
-    var at = segments.findIndex(function (one) { return one.id === row.segment; });
-    var html = "<div class='sg-label'>" + (wholeCall ? "The whole call" : "Around this line") + "</div>";
-    var from = wholeCall ? 0 : Math.max(0, at - 2);
-    var to = wholeCall ? segments.length : Math.min(segments.length, at + 3);
-    html += segments.slice(from, to).map(function (seg) { return lineHtml(seg, seg.id === row.segment ? "here" : "dim"); }).join("");
-    el.context.innerHTML = html;
-    var here = el.context.querySelector(".here");
-    if (here) { here.scrollIntoView({ block: "center" }); }
-  }
-
-  // Render ---------------------------------------------------------------------------------------------
-
-  function render() {
-    if (step === 1) { renderVoice(); return; }
-    if (step === 2 && mode === "voices" && sub === "choice") { renderChoice(); return; }
-    if (step === 2) { renderLine(); return; }
-    if (sub === "lines") { renderLine(); return; }
-    renderReceipt();
-  }
-
-  function reload() {
-    return load();
-  }
-
-  // The acts -------------------------------------------------------------------------------------------
-
-  function rename(from, to, role) {
-    busy = true;
-    return send("/recording/" + V.recording + "/speakers", { from: from, to: to, role: role || "" }).then(function (a) {
-      busy = false;
-      if (!a.ok) { problem(a.said); return false; }
-      UI.toast("Named " + to + ".", { icon: "ok" });
-      return true;
-    });
-  }
-  function merge(from, onto) {
-    busy = true;
-    return send("/recording/" + V.recording + "/speakers", { from: from, to: onto }).then(function (a) {
-      busy = false;
-      if (!a.ok) { problem(a.said); return false; }
-      UI.toast(from + " merged into " + onto + ".", { icon: "ok" });
-      return true;
-    });
-  }
-  function giveLine(segmentId, name, role) {
-    busy = true;
-    return send("/recording/" + V.recording + "/segment/" + segmentId + "/speaker", { speaker: name, role: role || "" }).then(function (a) {
-      busy = false;
-      if (!a.ok) { problem(a.said); return false; }
-      UI.toast("Given to " + name + ".", { icon: "ok" });
-      return true;
-    });
-  }
-  function afterNaming(ok) {
-    if (!ok) { return; }
-    reloadCards().then(function () { reload(); });
-  }
-  function reloadCards() {
-    // The cards come with the page; a name changes them, so the page is
-    // loaded again at this voice, as the old page did (reloadHere).
-    var voices = voicesOrder();
-    var pick = voices[Math.min(index, voices.length - 1)];
-    window.location.replace(window.location.pathname + "?pick=" + encodeURIComponent(pick ? pick.name : ""));
-    return new Promise(function () {});
-  }
-
-  function openPicker(options) {
-    if (!window.Picker) { UI.toast("The picker did not load.", { problem: true }); return; }
-    window.Picker.open(Object.assign({
-      recording: V.recording,
-      anchor: el.focus,
-      beside: el.focus,
-      play: function (start, end) { play(start, end); },
-      manageUrl: ""
-    }, options));
+    if (lower(typed) === lower(at)) { UI.toast("That is the name this speaker has now.", { icon: "info" }); return; }
+    var same = cards.filter(function (one) { return lower(one.name) === lower(typed); })[0] ||
+      (offer.people || []).filter(function (one) { return lower(one.name) === lower(typed); })[0];
+    startWalk(same ? same.name : typed, same ? (same.role || "") : (role ? role.value : ""));
   }
 
   el.focus.addEventListener("click", function (event) {
-    var card = el.focus._card;
-    var playButton = event.target.closest(".sg-play");
-    if (playButton) { play(parseFloat(playButton.dataset.start), parseFloat(playButton.dataset.end)); return; }
-    if (event.target.closest("#sg-bigplay") && card) { playSamples(card); return; }
-    var candidate = event.target.closest(".sg-candidate");
-    if (candidate && !busy) {
-      var one = (el.focus._candidates || [])[parseInt(candidate.dataset.candidate, 10)];
-      if (!one) { return; }
-      candidate.disabled = true;
-      one.act().then(afterNaming);
+    var target = event.target;
+    var card = cardOf(at);
+    var link = target.closest("a[href='#']");
+    if (link) { event.preventDefault(); }
+    if (target.closest("[data-undo]")) { takeBack(); return; }
+    var answer = target.closest("[data-answer]");
+    if (answer) { walkAnswer(answer.dataset.answer === "skip" ? "skip" : answer.dataset.answer === "yes"); return; }
+    if (target.closest("[data-again]")) { playLine(); return; }
+    if (target.closest("[data-give]")) { walkGive(); return; }
+    if (target.closest("[data-walk-back]")) { walkBack(); return; }
+    if (target.closest("[data-hear-skipped]")) { walkAgain(); return; }
+    if (target.closest("[data-rest]")) { walkRest(); return; }
+    if (target.closest("[data-stop]")) { walkStop(); return; }
+    if (target.closest("[data-cancel]")) { cancelWalk(); return; }
+    if (target.closest("[data-skip]")) {
+      if (inHand()) { UI.toast("Your answers for this speaker are not saved yet. Save them first, or take them back.", { icon: "info" }); return; }
+      passOver();
       return;
     }
-    if (event.target.closest(".sg-bookcheck") && card && !busy) {
+    if (target.closest("[data-cant]")) { cantTellNow(); return; }
+    if (target.closest("[data-change]")) { pause(); walk = null; screen = "who"; change = true; draw(); return; }
+    if (target.closest("[data-change-off]")) { arrive(at); return; }
+    if (target.closest("[data-finish]")) { leave(); return; }
+    var again = target.closest("[data-check]");
+    if (again && card) { startWalk(card.name, card.role, { recheck: true, all: again.dataset.check === "all" }); return; }
+    var left = target.closest("[data-go]");
+    if (left) { go(left.dataset.go); return; }
+    if (target.closest("[data-new]")) { chooseTyped(); return; }
+    var playButton = target.closest(".sg-play");
+    if (playButton) { play(parseFloat(playButton.dataset.start), parseFloat(playButton.dataset.end)); return; }
+    if (target.closest("#sg-bigplay") && card) { playSamples(card); return; }
+    var candidate = target.closest(".sg-candidate");
+    if (candidate && !busy) { startWalk(candidate.dataset.name, candidate.dataset.role); return; }
+    if (target.closest(".sg-bookcheck") && card && !busy) {
       busy = true;
       UI.toast("Comparing with the unit's voices…", { icon: "info" });
-      send("/recording/" + V.recording + "/book-check", { speaker: card.name }).then(function (a) { busy = false; if (!a.ok) { problem(a.said); return; } reload(); });
+      send("/recording/" + V.recording + "/book-check", { speaker: card.name }).then(function (a) {
+        busy = false;
+        if (!a.ok) { problem(a.said); return; }
+        load().then(function (ok) { if (ok) { draw(); } });
+      });
       return;
     }
-    var sysLine = event.target.closest(".sg-sys-back, .sg-sys-again");
+    var sysLine = target.closest(".sg-sys-back, .sg-sys-again");
     if (sysLine && !busy) {
       // The phone system's voice (v1.159.0): the way back, and back again.
       busy = true;
@@ -728,88 +980,69 @@
         busy = false;
         if (!a.ok) { problem(a.said); return; }
         UI.toast(verdict === "back" ? "The line is given back; its voice will not give it again." : "The line is the Call system's again.", { icon: "done" });
-        reloadCards();
-      });
-      return;
-    }
-    if (event.target.closest(".sg-skip")) { index += 1; render(); return; }
-    if (event.target.closest(".sg-else") && card) {
-      openPicker({
-        question: card.name + " is",
-        current: card.name,
-        newSpeaker: true,
-        newGo: "Name",
-        onPick: function (picked, role) {
-          if (!picked) { return; }
-          var onCall = cards.some(function (c) { return c.name === picked && c.name !== card.name; });
-          return (onCall ? merge(card.name, picked) : rename(card.name, picked, role)).then(afterNaming);
-        }
-      });
-      return;
-    }
-    var notVoice = event.target.closest(".sg-notvoice");
-    if (notVoice && card) {
-      openPicker({
-        question: "Whose line is this?",
-        quote: notVoice.dataset.quote,
-        current: card.name,
-        newSpeaker: true,
-        onPick: function (picked, role) { return giveLine(notVoice.dataset.segment, picked, role).then(afterNaming); }
-      });
-      return;
-    }
-    if (event.target.closest(".sg-accept")) { decideLine("accept"); return; }
-    if (event.target.closest(".sg-dismiss")) { decideLine("dismiss"); return; }
-    if (event.target.closest(".sg-leave")) { var rows = pendingRows(); if (index < rows.length - 1) { index += 1; render(); } else { el.next.click(); } return; }
-    if (event.target.closest(".sg-onebyone")) { sub = "lines"; index = 0; render(); return; }
-    if (event.target.closest(".sg-acceptbacked")) { acceptMany(pendingRows().filter(function (one) { return one.voice === "agrees"; }).map(function (one) { return one.id; })); return; }
-    if (event.target.closest(".sg-lookleft")) { sub = "lines"; index = 0; render(); return; }
-    if (event.target.closest(".sg-runagain") && !busy) {
-      busy = true;
-      send("/recording/" + V.recording + "/speaker-check").then(function (a) { busy = false; if (!a.ok) { problem(a.said, "The check could not be started."); return; } UI.toast("Checking the speakers… the result lands here.", { icon: "info" }); setTimeout(reload, 4000); });
-      return;
-    }
-    var lineElse = event.target.closest(".sg-lineelse");
-    if (lineElse) {
-      var row = el.focus._row;
-      openPicker({
-        question: "Whose line is this?",
-        quote: row ? row.quote : "",
-        current: row ? row.from : "",
-        newSpeaker: true,
-        onPick: function (picked, role) { return giveLine(lineElse.dataset.segment, picked, role).then(function (ok) { if (ok) { reload(); } }); }
+        load().then(function (ok) { if (ok) { if (cardOf(at)) { draw(); } else { onward(at); } } });
       });
     }
   });
 
+  // Next speaker, and Skip this speaker: leave this one for now.
+  function passOver() {
+    if (screen === "end" || inHand() || busy) { return; }
+    pause();
+    walk = null;
+    if (screen !== "system") { skipped[at] = true; }
+    receipt = ""; canUndo = false;
+    onward(at);
+  }
+  el.next.addEventListener("click", passOver);
+  el.back.addEventListener("click", function () {
+    if (walking() && walk.trail.length) { walkBack(); return; }
+    if (walking() && !walk.recheck) { cancelWalk(); return; }
+    if (change) { change = false; draw(); return; }
+    var list = people();
+    var from = screen === "end" || screen === "system" ? list.length : placeOf(at);
+    if (from > 0) { go(list[from - 1].name); }
+  });
+  el.undo.addEventListener("click", takeBack);
+
+  el.cast.addEventListener("click", function (event) {
+    var sample = event.target.closest("[data-sample]");
+    if (sample) {
+      var card = cardOf(sample.dataset.sample);
+      var one = card && (card.samples || [])[0];
+      if (one) { play(Math.max(0, one.start - 0.5), one.end + 0.5); }
+      return;
+    }
+    var row = event.target.closest("[data-go]");
+    if (!row) { return; }
+    if (inHand()) { if (row.dataset.go !== at) { UI.toast("Finish or cancel the speaker in hand first.", { icon: "info" }); } return; }
+    if (!walking() || row.dataset.go !== at) { go(row.dataset.go); }
+  });
+  el.cast.addEventListener("keydown", function (event) {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-go]")) { event.preventDefault(); event.stopPropagation(); event.target.click(); }
+  });
+
+  // A press on a line of the transcript plays it; while the lines are being
+  // answered, one of the Speaker's own lines becomes the line in hand.
   el.context.addEventListener("click", function (event) {
     var line = event.target.closest(".sg-ctx-line");
-    if (line) { play(parseFloat(line.dataset.start), parseFloat(line.dataset.end)); }
+    if (!line) { return; }
+    var index = parseInt(line.dataset.index, 10);
+    var place = walk && screen === "lines" ? walk.queue.indexOf(index) : -1;
+    if (place !== -1) {
+      if (place !== walk.pos) { walkKeep(); walk.pos = place; }
+      draw(true);
+      return;
+    }
+    play(parseFloat(line.dataset.start), parseFloat(line.dataset.end));
   });
 
-  el.chips.addEventListener("click", function (event) {
-    var chip = event.target.closest(".sg-chip");
-    if (!chip) { return; }
-    var go = function () { step = 1; sub = ""; index = parseInt(chip.dataset.voice, 10); render(); };
-    if (mode === "voices" && step !== 1) { setStage(1).then(function (ok) { if (ok) { go(); } }); } else { remember("step", 1); go(); }
-  });
-
-  el.undo.addEventListener("click", function () {
-    if (busy) { return; }
-    busy = true;
-    send("/recording/" + V.recording + "/speakers/undo").then(function (a) {
-      busy = false;
-      if (!a.ok) { problem(a.said, "Nothing to undo."); return; }
-      UI.toast("Undone.", { icon: "ok" });
-      if (step === 1) { reloadCards(); } else { reload(); }
-    });
-  });
-
-  if (el.whole) {
-    el.whole.addEventListener("click", function () {
-      wholeCall = !wholeCall;
-      el.whole.textContent = wholeCall ? "Show only what bears on this" : "Show the whole call";
-      render();
+  if (el.fold) {
+    if (recall("picture") === "folded") { root.classList.add("pic-folded"); }
+    el.fold.addEventListener("click", function (event) {
+      event.preventDefault();
+      remember("picture", root.classList.toggle("pic-folded") ? "folded" : "shown");
+      draw();
     });
   }
   if (el.windowButton) {
@@ -836,14 +1069,14 @@
       });
     }
     channel.onmessage = function (event) {
-      var said = event.data || {};
-      if (said.kind === "time") {
+      var told = event.data || {};
+      if (told.kind === "time") {
         if (el.player) {
-          if (said.playing && !el.player.paused) { el.player.pause(); }
-          if (el.player.paused && Math.abs(el.player.currentTime - (said.at || 0)) > 1) { el.player.currentTime = said.at || 0; }
+          if (told.playing && !el.player.paused) { el.player.pause(); }
+          if (el.player.paused && Math.abs(el.player.currentTime - (told.at || 0)) > 1) { el.player.currentTime = told.at || 0; }
         }
-        if (el.winState) { el.winState.textContent = said.playing ? "The recording's page is playing, " + clock(said.at || 0) : ""; }
-      } else if (said.kind === "page-closed") {
+        if (el.winState) { el.winState.textContent = told.playing ? "The recording's page is playing, " + clock(told.at || 0) : ""; }
+      } else if (told.kind === "page-closed") {
         if (el.winState) { el.winState.textContent = "The recording's page has closed."; }
       }
     };
@@ -851,17 +1084,45 @@
     window.addEventListener("beforeunload", function () { tell({ kind: "window-closed", panel: "speakers" }); });
   }
 
+  // The keys. While the lines are being answered a plain key belongs to the
+  // answers: Y, N and S, Space to hear the line again, Enter for the one
+  // button, the left arrow or Backspace to take an answer back.
   document.addEventListener("keydown", function (event) {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || document.querySelector(".picker")) { return; }
-    if (event.key === " ") { event.preventDefault(); toggle(); return; }
-    if (event.key === "ArrowRight" && !el.next.disabled) { el.next.click(); return; }
-    if (event.key === "ArrowLeft" && !el.back.disabled) { el.back.click(); return; }
-    if (/^[1-9]$/.test(event.key)) {
-      var buttons = el.focus.querySelectorAll(".sg-candidate, .sg-accept, .sg-dismiss");
-      var button = buttons[parseInt(event.key, 10) - 1];
-      if (button) { button.click(); }
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+    if (typing) {
+      if (event.key === "Enter" && event.target.id === "sg-new-name") { event.preventDefault(); chooseTyped(); }
+      return;
     }
+    if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector(".picker")) { return; }
+    var key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (screen === "lines") {
+      if (key === "y") { event.preventDefault(); walkAnswer(true); }
+      else if (key === "n") { event.preventDefault(); walkAnswer(false); }
+      else if (key === "s") { event.preventDefault(); walkAnswer("skip"); }
+      else if (key === " ") { event.preventDefault(); playLine(); }
+      else if (key === "ArrowLeft" || key === "Backspace") { event.preventDefault(); walkBack(); }
+      else if (key === "Escape" && !walk.recheck) { event.preventDefault(); cancelWalk(); }
+      return;
+    }
+    if (screen === "done") {
+      if (key === "Enter") { event.preventDefault(); walkGive(); }
+      else if (key === "ArrowLeft" || key === "Backspace") { event.preventDefault(); walkBack(); }
+      else if (key === "Escape" && !walk.recheck) { event.preventDefault(); cancelWalk(); }
+      return;
+    }
+    if (event.target.closest && event.target.closest("button, a, summary, [role='button']")) { return; }
+    if (key === " ") { event.preventDefault(); toggle(); return; }
+    if (key === "ArrowRight" && !el.next.disabled) { el.next.click(); return; }
+    if (key === "ArrowLeft" && !el.back.disabled) { el.back.click(); }
   });
 
-  load();
+  // The start: the Speaker another page asked for, or the first with something left.
+  load().then(function (ok) {
+    if (!ok) { return; }
+    var pick = new URLSearchParams(window.location.search).get("pick");
+    if (pick && cardOf(pick)) { go(pick); return; }
+    var first = people().filter(toDo)[0];
+    // No line is played as the page opens: the first press starts the sound.
+    if (first) { arrive(first.name, false, true); } else { end(); }
+  });
 })();

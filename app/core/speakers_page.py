@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -586,6 +586,27 @@ def classic(request: HttpRequest, recording_id) -> HttpResponse:
     cases.used(recording, by=request.user)
     return render(
         request, "speakers-page.html", context(request, recording, in_window=False)
+    )
+
+
+@login_required
+def cards_feed(request: HttpRequest, recording_id) -> JsonResponse:
+    """The Speakers as the page lists them, and what people have said about
+    the app's labels (Phase 5 chapter 3, "Manage speakers, line by line",
+    v1.286.0). The page reads this at the start and after each change."""
+    recording = Recording.objects.filter(pk=recording_id).first()
+    if recording is None or not cases.standing(recording, request.user):
+        return JsonResponse({"error": "no such recording"}, status=404)
+    transcript = getattr(recording, "transcript", None)
+    if transcript is None:
+        return JsonResponse({"cards": [], "said": {"cant": [], "not": {}}, "undo": ""})
+    speakers = viewer.speakers_of(transcript, viewer._people_of(recording))
+    return JsonResponse(
+        {
+            "cards": cards(transcript, speakers),
+            "said": viewer.said_about(transcript),
+            "undo": viewer.last_change_line(transcript),
+        }
     )
 
 
