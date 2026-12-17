@@ -18,6 +18,7 @@ import time
 import uuid
 from urllib.parse import urlparse
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -224,8 +225,8 @@ SHIPPED_TEMPLATES = (
     ),
     (
         "dictation",
-        "Dictation memo",
-        "The dictated words written out as the document, nothing summarised.",
+        "As dictated",
+        "Your words typed up clean. Nothing cut, nothing added.",
         ("Dictation",),
     ),
     (
@@ -235,10 +236,93 @@ SHIPPED_TEMPLATES = (
         "person said.",
         ("Meeting",),
     ),
+    # The kinds offered on the New recording page (v1.295.0), in the order
+    # the page lists them. For no Recording type: a file that arrives as an
+    # upload keeps its type's template, and these are chosen by a person.
+    (
+        "unit_meeting",
+        "Unit meeting notes",
+        "Your unit's regular meeting: what was decided and who owes what.",
+        (),
+    ),
+    (
+        "case_team_meeting",
+        "Case team meeting",
+        "The team on a case: where it stands and who does what next.",
+        (),
+    ),
+    (
+        "client_meeting",
+        "Client meeting",
+        "A sit-down with a client: what they were told and what they said.",
+        (),
+    ),
+    (
+        "witness_interview",
+        "Witness interview notes",
+        "Your own interview of a witness: their account, in their words.",
+        (),
+    ),
+    (
+        "training",
+        "Training or presentation",
+        "A training or a talk: the main points and what to do with them.",
+        (),
+    ),
+    (
+        "general_meeting",
+        "General meeting",
+        "Anything else: decisions and tasks, then the discussion.",
+        (),
+    ),
+    ("letter", "Letter", "Your words, laid out as a letter.", ()),
+    ("memo_to_file", "Memo to file", "Your words, under To, From, Date and Re.", ()),
+    (
+        "file_note",
+        "File note",
+        "A call, visit or hearing, talked through and sorted for the file.",
+        (),
+    ),
+    (
+        "field_notes",
+        "Field notes",
+        "A visit or canvass, talked through: where, who, what you saw.",
+        (),
+    ),
 )
 
 
 SHIPPED_DESCRIPTIONS = {key: line for key, _, line, _ in SHIPPED_TEMPLATES}
+SHIPPED_ORDER = {key: at for at, (key, _, _, _) in enumerate(SHIPPED_TEMPLATES)}
+
+# The line under a shipped template's name is the office's to reword
+# (v1.295.0), so an upgrade replaces it only while it is still one the app
+# shipped: today's, or one of these earlier ones.
+FORMER_DESCRIPTIONS = {
+    "dictation": (
+        "The dictated words written out as the document, nothing summarised.",
+    ),
+}
+
+# What a person records on the New recording page, for the question under
+# the styles (v1.295.0): a meeting (in the room or on this computer) or a
+# dictation. A Summary template ticked for one is a kind offered there.
+OFFERED_FOR = ("meeting", "dictation")
+SHIPPED_OFFERED = {
+    "unit_meeting": ("meeting",),
+    "case_team_meeting": ("meeting",),
+    "client_meeting": ("meeting",),
+    "witness_interview": ("meeting",),
+    "training": ("meeting",),
+    "general_meeting": ("meeting",),
+    "dictation": ("dictation",),
+    "letter": ("dictation",),
+    "memo_to_file": ("dictation",),
+    "file_note": ("dictation",),
+    "field_notes": ("dictation",),
+}
+# "Transcript only", the one kind that is not a template: nothing is written.
+NO_KIND = "none"
 
 
 class SummaryTemplate(models.Model):
@@ -265,6 +349,9 @@ class SummaryTemplate(models.Model):
     # setting names them; empty means any. A type removed from the setting
     # stays here, as a removed Role stays on a Person.
     recording_types = models.JSONField(default=list, blank=True)
+    # What it is offered for on the New recording page (v1.295.0): any of
+    # OFFERED_FOR, ticked on the Templates page. Empty: not offered there.
+    offered_for = models.JSONField(default=list, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     # The hash of the shipped wording a built-in row last took (v1.53.0);
     # empty for an office's own template. See PromptTemplate.shipped_hash.
@@ -307,6 +394,7 @@ class SummaryTemplate(models.Model):
                 text=text,
                 built_in=True,
                 recording_types=list(types),
+                offered_for=list(SHIPPED_OFFERED.get(key, ())),
                 shipped_hash=prompts.text_hash(text),
                 is_default=(
                     key == "standard"
@@ -330,10 +418,61 @@ class SummaryTemplate(models.Model):
         found = [one for one in cls.enabled_ones() if one.is_for(recording_type)]
         return sorted(found, key=lambda one: (not one.is_default, one.name.lower()))
 
+    def follow_shipped_line(self) -> bool:
+        """The line under the name, brought to this release's while it is
+        still one the app shipped; the office's own words are left. Not saved."""
+        now = SHIPPED_DESCRIPTIONS.get(self.key)
+        if not now or self.description == now:
+            return False
+        if self.description and self.description not in FORMER_DESCRIPTIONS.get(
+            self.key, ()
+        ):
+            return False
+        self.description = now
+        return True
+
+    @property
+    def written_out(self) -> bool:
+        """A shipped template that writes the dictated words out as the
+        document: never given a length to fit (v1.295.0)."""
+        return self.built_in and self.key in prompts.WRITTEN_OUT
+
+    @classmethod
+    def offered(cls, what: str) -> list[SummaryTemplate]:
+        """The kinds the New recording page offers for a meeting or for a
+        dictation (v1.295.0): the Enabled templates ticked for it, the
+        shipped ones in their shipped order, then the office's own by name."""
+        found = [one for one in cls.enabled_ones() if what in (one.offered_for or [])]
+        return sorted(
+            found,
+            key=lambda one: (
+                not one.built_in,
+                SHIPPED_ORDER.get(one.key, 0) if one.built_in else 0,
+                one.name.lower(),
+            ),
+        )
+
+    @classmethod
+    def kind_of(cls, recording) -> SummaryTemplate | None:
+        """The kind chosen for a Live recording before Record, while that
+        template is still Enabled; None for Transcript only, for a recording
+        with none, and for one whose template has since gone."""
+        chosen = (getattr(recording, "live", None) or {}).get("kind") or ""
+        if not chosen or chosen == NO_KIND:
+            return None
+        try:
+            return cls.objects.filter(pk=chosen, enabled=True).first()
+        except (ValueError, ValidationError):
+            return None
+
     @classmethod
     def chosen_for(cls, recording) -> SummaryTemplate:
-        """What the viewer preselects: the type's template; else, for a video
-        whose Moments reach answers, the Video summary; else the Default."""
+        """What the viewer preselects: the kind chosen before Record; else the
+        type's template; else, for a video whose Moments reach answers, the
+        Video summary; else the Default."""
+        kind = cls.kind_of(recording)
+        if kind is not None:
+            return kind
         for_it = cls.for_type(getattr(recording, "recording_type", ""))
         if for_it:
             return for_it[0]
@@ -394,7 +533,7 @@ class SummaryTemplate(models.Model):
         if prompts.text_hash(self.text) != self.shipped_hash:
             return False
         self.text = shipped
-        self.description = SHIPPED_DESCRIPTIONS.get(self.key, self.description)
+        self.follow_shipped_line()
         self.version += 1
         self.shipped_hash = prompts.text_hash(shipped)
         self.save(update_fields=["text", "description", "version", "shipped_hash"])
@@ -1188,13 +1327,18 @@ def write_summary(summary_id, attempt: int = 1) -> None:
         picture = prompts.digest_block(digest) if digest else prompts.camera_lines(seen)
         # The size follows the recording (v1.294.0): the words asked for, the
         # room and the time each call is given, all by the one figure.
-        growth = prompts.summary_growth(summary.length, prompts.tokens(rendered))
+        read = prompts.tokens(rendered)
+        growth = prompts.summary_growth(summary.length, read)
+        # Written out, not summarised (v1.295.0): no length to fit, and room
+        # for the whole transcript again, since that is what is asked for.
+        written_out = template.written_out
         asked = prompts.summary_input(
             summary.focus,
             summary.length,
             len(seen),
             digest=bool(digest),
             growth=growth,
+            written_out=written_out,
         )
         nature = "\n".join(
             part
@@ -1204,8 +1348,20 @@ def write_summary(summary_id, attempt: int = 1) -> None:
             ]
             if part
         )
-        wanted = int(settings_store.summary_answer_cap(summary.length) * growth)
+        ordinary = settings_store.summary_answer_cap(summary.length)
+        wanted = int(ordinary * growth)
+        if written_out:
+            wanted = max(wanted, read)
+            growth = max(growth, round(wanted / ordinary, 1))
         user = "\n\n".join(part for part in [nature, rendered, picture, asked] if part)
+        if written_out and not prompts.fits(
+            system, user, answer_cap=cap(wanted), window=window()
+        ):
+            # No room for the whole of it beside what is read: the size any
+            # summary of this recording is given, and it carries on from
+            # where it stops, as any does.
+            growth = prompts.summary_growth(summary.length, read)
+            wanted = int(ordinary * growth)
         if growth > 1 and not prompts.fits(
             system, user, answer_cap=cap(wanted), window=window()
         ):
@@ -1213,9 +1369,13 @@ def write_summary(summary_id, attempt: int = 1) -> None:
             # the ordinary size, as before, never a refusal the growth caused.
             growth = 1.0
             asked = prompts.summary_input(
-                summary.focus, summary.length, len(seen), digest=bool(digest)
+                summary.focus,
+                summary.length,
+                len(seen),
+                digest=bool(digest),
+                written_out=written_out,
             )
-            wanted = settings_store.summary_answer_cap(summary.length)
+            wanted = ordinary
             user = "\n\n".join(
                 part for part in [nature, rendered, picture, asked] if part
             )

@@ -309,8 +309,12 @@ The first part of the My recordings page, with the Record now setting on: everyt
 _Avoid_: Record tab, Dictations page (the earlier names), recorder
 
 **Default Dictation preferences**:
-What one person has chosen for the New recording page to start with each time they open it from Record now: the style, the tick "Automatically write and include the memo", and the colleague under "Then send it to". Each person's own, set from the line at the top of that page; nobody else sees or sets them, and changing anything on the page itself only affects that one recording (v1.265.0). Phase 3.
+What one person has chosen for the New recording page to start with each time they open it from Record now: the style, their usual Kind of dictation (v1.295.0), the tick "Automatically write and include the memo", and the colleague under "Then send it to". Each person's own, set from the line at the top of that page; nobody else sees or sets them, and changing anything on the page itself only affects that one recording (v1.265.0). Phase 3.
 _Avoid_: settings (those are the office's, set by an Admin on the Panel), profile, usual choices, defaults on its own
+
+**Kind**:
+What a person chooses under the three styles on the New recording page before Record, answering "What kind of meeting is it?" or "What kind of dictation is it?" (v1.295.0). Each Kind is a Summary template an Admin has ticked under "Offer on the New recording page" on the Templates page, for a meeting, for a dictation, or for both, and people see its name and the line under it. The Kind is kept with the Recording and lays out its memo or summary: written by itself when that was ticked, by Write the memo or Write the summary on My recordings, and as what the Summary tab starts with. A meeting's Kind is chosen every time; a dictation's may be the person's usual one, from their Default Dictation preferences. **Transcript only**, offered for a dictation, is the one Kind that is no template: nothing is written. Eleven are shipped: Unit meeting notes, Case team meeting, Client meeting, Witness interview notes, Training or presentation and General meeting for a meeting; As dictated, Letter, Memo to file, File note and Field notes for a dictation. Phase 3.
+_Avoid_: type (that is the Recording type, which the style still sets), style (the three cards above the question), template on the page a person records on (they choose a Kind; it is a template only on the Panel), category, format
 
 **Folder**:
 A name one person gives to a group of their own recordings under Recorded here on My recordings, to keep them sorted: made, renamed and removed by that person alone, chosen on the New recording page ("Save it in folder") or on a row, and seen by nobody else. A Folder only sorts. It changes nothing about how long a recording is kept, who can see it, or where it is stored, and removing one deletes nothing: its recordings go back to "In no folder" (v1.266.0). Phase 3.
@@ -321,7 +325,7 @@ The Rail's second action, the door to the New recording page (the Start page's d
 _Avoid_: Record tab, Dictation setting
 
 **Memo**:
-The document a Dictation becomes: a Summary written by the shipped Dictation memo template, which writes the dictated words out as a memo rather than summarising a conversation. Asked for by Write the memo on My recordings, or before recording by the tick "Automatically write and include the memo" on the New recording page (v1.263.0). Phase 3.
+The document a Dictation becomes: a Summary written by the Kind of dictation chosen before Record (v1.295.0). The shipped As dictated (named Dictation memo until v1.295.0), Letter and Memo to file write the dictated words out as the document rather than summarising a conversation, and are never given a length to fit; File note and Field notes lay the words out under headings. A Dictation with no Kind is written As dictated. Asked for by Write the memo on My recordings, or before recording by the tick "Automatically write and include the memo" on the New recording page (v1.263.0). Phase 3.
 _Avoid_: transcript (that is the words as spoken), note
 
 **Send to**:
@@ -847,7 +851,7 @@ _Avoid_: the LLM, the model (in anything a user reads)
 English prose the AI assistant writes about one Transcript when a user asks, in the shape of a Summary template, with every point tied to a time. A Transcript can have several; each can be exported to Word.
 
 **Summary template**:
-An admin-kept instruction that fixes the shape of a Summary. "Standard summary", the "Video summary", and one per shipped Recording type are built in; Admins may add more, and users choose one only when more than one is offered.
+An admin-kept instruction that fixes the shape of a Summary. "Standard summary", the "Video summary", one per shipped Recording type, and the shipped Kinds are built in (nineteen in all); Admins may add more, and users choose one only when more than one is offered. One ticked under "Offer on the New recording page" is a Kind (v1.295.0), and its name and the line under it are what people read there; both are the office's to reword, on a built-in one too.
 
 **Overview**:
 The first part of a Summary (the lines after its Overview or Summary heading, else its first part, else its first 600 characters), read by the Case Chat in place of the Transcript when a question is over the ceiling (Phase 9 chapter 6). Still the Summary's own text, kept for its own sake; nothing is indexed.

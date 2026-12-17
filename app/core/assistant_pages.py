@@ -426,7 +426,12 @@ def state(request: HttpRequest, recording_id) -> JsonResponse:
     for_type_ids = {one.pk for one in for_type}
     templates = for_type + [one for one in templates if one.pk not in for_type_ids]
     type_line = ""
-    if chosen is not None and chosen.pk in for_type_ids and len(templates) > 1:
+    kind = SummaryTemplate.kind_of(recording) if features["summary"] else None
+    if kind is not None and chosen is not None and chosen.pk == kind.pk:
+        # The kind chosen before Record (v1.295.0) is what the tab starts with.
+        if len(templates) > 1:
+            type_line = f"{chosen.name} was chosen when this was recorded."
+    elif chosen is not None and chosen.pk in for_type_ids and len(templates) > 1:
         type_line = (
             f"This is a {recording.recording_type.lower()}, so the "
             f"{chosen.name} is chosen."

@@ -63,17 +63,32 @@ def test_the_shipped_templates_are_there_enabled_and_for_their_types(db):
         "hearing": ["Hearing"],
         "dictation": ["Dictation"],
         "meeting": ["Meeting"],
+        # The kinds offered on the New recording page (v1.295.0): for no
+        # Recording type, so no uploaded file takes one by itself.
+        "unit_meeting": [],
+        "case_team_meeting": [],
+        "client_meeting": [],
+        "witness_interview": [],
+        "training": [],
+        "general_meeting": [],
+        "letter": [],
+        "memo_to_file": [],
+        "file_note": [],
+        "field_notes": [],
     }
-    assert SummaryTemplate.objects.filter(built_in=True, enabled=True).count() == 9
+    assert SummaryTemplate.objects.filter(built_in=True, enabled=True).count() == 19
     assert SummaryTemplate.the_default().key == "standard"
     # Made once: asking again makes nothing.
     SummaryTemplate.shipped()
-    assert SummaryTemplate.objects.count() == 9
+    assert SummaryTemplate.objects.count() == 19
     for one in SummaryTemplate.objects.exclude(key="standard"):
         assert one.text == prompts.SHIPPED_SUMMARIES[one.key]
         # The body camera memo (v1.90.0) notes an unclear moment where it
         # falls, in the Breakdown, as the office's own template did.
-        if one.key not in ("dictation", "body_camera"):
+        # The kinds that write a dictation out or lay it out mark an
+        # unclear word where it stands instead (v1.295.0).
+        dictated = ("dictation", "letter", "memo_to_file", "file_note", "field_notes")
+        if one.key not in dictated + ("body_camera",):
             assert "Unclear parts" in one.text
     # The Standard, Video and Body camera summaries are memos to the attorney
     # (v1.53.0): a summary, the people as the words identify them, what
@@ -114,7 +129,9 @@ def test_an_unedited_built_in_follows_the_shipped_wording_on_upgrade(db):
     assert video.shipped_hash == prompts.text_hash(video.text) and not video.behind
     # The copy an earlier release stored, unedited (its hash known).
     video.text = "The older shipped wording."
-    video.description = "Older."
+    # No line of its own: it takes the shipped one. A line the office
+    # reworded is kept from v1.295.0 (test_recording_kinds.py).
+    video.description = ""
     video.shipped_hash = prompts.text_hash(video.text)
     video.save()
     SummaryTemplate.shipped()

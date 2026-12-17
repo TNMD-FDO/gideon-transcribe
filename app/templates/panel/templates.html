@@ -77,7 +77,10 @@
         is the Default among the Enabled; the shipped ones are built in and
         cannot be deleted. A template ticked for a recording type is the one
         the viewer chooses for a recording of that type; a template ticked for
-        none is for any recording.
+        none is for any recording. A template ticked under <b>Offer on the New
+        recording page</b> is a kind people choose from before they record a
+        meeting or a dictation; its name and the line under it are what they
+        see there.
         {% if not folder_management %}Recording types come with Cases, which are off; the ticks apply once Folder management is on.{% endif %}
       </p>
       <details class="tpl-add" id="tpl-add">
@@ -92,13 +95,20 @@
           {% csrf_token %}
           <label class="field"><span>Name</span>
             <input type="text" name="name" maxlength="80" required></label>
-          <label class="field"><span>Description</span>
+          <label class="field"><span>The line under the name</span>
             <input type="text" name="description" maxlength="200"></label>
           <div class="field"><span>For recording types (none means any)</span>
             <div class="row small" style="gap: 10px; flex-wrap: wrap; margin-top: 4px">
               {% for one in types_for_new %}
                 <label class="row gap4"><input type="checkbox" name="types" value="{{ one.name }}"> {{ one.name }}</label>
               {% empty %}<span class="muted">none listed</span>{% endfor %}
+            </div>
+          </div>
+          <div class="field"><span>Offer on the New recording page for</span>
+            <div class="row small wrap gap8 mt4">
+              {% for one in offered_for_new %}
+                <label class="row gap4"><input type="checkbox" name="offered" value="{{ one.key }}"> {{ one.name }}</label>
+              {% endfor %}
             </div>
           </div>
           <label class="field"><span>Instruction text</span>
@@ -116,16 +126,22 @@
             {% if item.edited %}<span class="pill">edited</span>{% endif %}
             {% if row.is_default %}<span class="pill ok">Default</span>{% endif %}
             {% if row.enabled %}<span class="pill">Enabled</span>{% else %}<span class="pill warn">Disabled</span>{% endif %}
+            {% if item.offered_line %}<span class="pill ok" title="{{ item.offered_line }}">Offered</span>{% endif %}
             {% if row.behind %}<span class="pill warn small" title="This copy was edited, and a later release changed the shipped wording. Reset to default takes the new wording; your edits are lost.">shipped wording changed</span>{% endif %}
             <span class="muted small">version {{ row.version }}</span>
           </summary>
           <form method="post" action="{% url 'panel-summary-template' row.pk %}" class="tpl-body">
             {% csrf_token %}
-            {% if not row.built_in %}
-              <input type="text" name="name" value="{{ row.name }}" maxlength="80" aria-label="Name" style="width: 100%; margin: 0 0 8px">
-            {% endif %}
-            <input type="text" name="description" value="{{ row.description }}" maxlength="200" aria-label="Description"
-                   placeholder="One line about what this summary is for" style="width: 100%; margin: 0">
+            {% comment %}
+              The boxes say what they are (v1.295.0), and a built-in
+              template's name can be changed too: the name and the line
+              under it are what people read on the New recording page.
+            {% endcomment %}
+            <label class="tpl-label muted small" for="tpl-name-{{ row.pk }}">Name, as people see it</label>
+            <input type="text" id="tpl-name-{{ row.pk }}" name="name" value="{{ row.name }}" maxlength="80" class="full m0">
+            <label class="tpl-label muted small" for="tpl-line-{{ row.pk }}">The line under the name</label>
+            <input type="text" id="tpl-line-{{ row.pk }}" name="description" value="{{ row.description }}" maxlength="200"
+                   placeholder="One line about what this summary is for" class="full m0">
             <div class="row small types" style="margin: 8px 0 0; gap: 10px; flex-wrap: wrap">
               <span class="muted">For recording types:</span>
               {% for one in item.types %}
@@ -137,7 +153,15 @@
                 <span class="muted">none listed under Cases settings</span>
               {% endfor %}
             </div>
-            <textarea class="full m0 mt8 mb8" name="text" rows="8" aria-label="Instruction text">{{ row.text }}</textarea>
+            <div class="row small wrap gap8 mt8">
+              <span class="muted">Offer on the New recording page for:</span>
+              {% for one in item.offered %}
+                <label class="row gap4"><input type="checkbox" name="offered" value="{{ one.key }}"{% if one.ticked %} checked{% endif %}> {{ one.name }}</label>
+              {% endfor %}
+            </div>
+            <p class="muted small m0 mt4">A person must choose one of the templates ticked for what they are recording.</p>
+            <label class="tpl-label muted small" for="tpl-text-{{ row.pk }}">Instruction text, which the assistant works from</label>
+            <textarea class="full m0 mb8" id="tpl-text-{{ row.pk }}" name="text" rows="8">{{ row.text }}</textarea>
             <div class="row">
               <button type="submit" name="action" value="save" class="primary small">Save</button>
               {% if not row.is_default %}

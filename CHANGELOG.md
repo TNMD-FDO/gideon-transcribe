@@ -17,6 +17,62 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.295.0, 2026-12-17
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Before recording, a person chooses what kind of meeting or dictation it is,
+and the summary or memo is laid out for that kind. At the maintainer's word,
+drawn first (`docs/spec/mockups/phase-3-record-now-kind-of-meeting.html`).
+
+- **What kind of meeting is it?** The New recording page asks it under the
+  three styles, for a meeting in the room and for a call, and inside a case
+  too. Nothing is chosen beforehand, and Record does nothing until one is:
+  the page says "Choose what kind of meeting this is, above. Nothing has
+  been recorded." and does not ask for the microphone. Six are shipped: Unit
+  meeting notes, Case team meeting, Client meeting, Witness interview notes,
+  Training or presentation, General meeting. They lead with what was
+  decided, who is to do what and the dates, and group the discussion by
+  subject instead of retelling it.
+- **What kind of dictation is it?** As dictated (today's Dictation memo
+  under a new name, its wording unchanged), Letter, Memo to file, File note,
+  Field notes, and Transcript only, which writes nothing. A person may save
+  their usual kind in their Default Dictation preferences and is then not
+  asked each time; a meeting's kind is asked for every time.
+- **The kind stays with the recording.** It is what is written by itself
+  when that was ticked, what Write the memo or Write the summary uses on My
+  recordings, and what the recording's Summary tab starts on.
+- **Edited in the Panel.** Each kind is a Summary template on the Templates
+  page. Two new ticks, "Offer on the New recording page for: a meeting, a
+  dictation", decide what people are offered, and an Offered pill marks
+  them. The name and the line under it are what people see when they
+  record: both can be changed, on a built-in template too, and the boxes
+  now say what they are. Add template with a tick puts the office's own
+  kind on the page. An upgrade no longer replaces a line the office
+  reworded.
+- **A dictation written out is not squeezed.** As dictated, Letter and Memo
+  to file were told not to shorten and to fit about 1,500 words at once.
+  They are now given no length to fit, and room for all of it.
+- **The database.** Migration 0132 adds two columns and names the office's
+  existing Dictation memo As dictated; its wording and version are kept.
+- **Not asked** while the assistant's summaries are off, or where the office
+  offers no kind.
+- **Tried on the office's own engine before it was saved**, figures only
+  and nothing kept. On a 71 minute meeting the new meeting templates came
+  back whole 11 times in 12, in 41 to 69 seconds and 1,000 to 1,500 words,
+  where today's Meeting summary took 80 to 94 seconds and listed over a
+  hundred moments line by line. One General meeting repeated itself in its
+  list of tasks and stopped half way; Write the summary again mends that,
+  and the app has no guard of its own against it yet. The wording was
+  tightened from the drawing after the first runs: the people who took
+  part are named once in a short paragraph, a long list keeps what matters
+  most, and File note and Field notes are written as the speaker's own
+  note, in the first person, with dates and times as they were said. The
+  drawing shows the wording as shipped.
+
 ## v1.294.0, 2026-12-17
 
 ```

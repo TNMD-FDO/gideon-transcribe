@@ -41,11 +41,56 @@
     // The word for what is written: a memo for a dictation, a summary for
     // the other two (v1.263.0).
     document.querySelectorAll(".product-word").forEach(function (word) { word.textContent = product(); });
+    // The kind (v1.295.0): the question for what is being recorded.
+    kindBoxes.forEach(function (box) { box.hidden = box !== kindBox(); });
+    applyKind();
     sayWhatStopDoes();
   }
+  // The kind, chosen before Record (v1.295.0): one question for a meeting,
+  // one for a dictation, each there only while the office offers kinds for
+  // it. Record waits until one is chosen. "Transcript only" writes nothing,
+  // so the tick that writes the memo by itself is greyed while it stands.
+  var kindBoxes = Array.prototype.slice.call(document.querySelectorAll(".kind-pick"));
+  var memoNone = document.getElementById("record-memo-none");
+  function kindBox() {
+    var want = style() === "dictation" ? "dictation" : "meeting";
+    return kindBoxes.filter(function (box) { return box.dataset["for"] === want; })[0] || null;
+  }
+  function kindChosen() {
+    var box = kindBox();
+    var chosen = box ? box.querySelector("input[type='radio']:checked") : null;
+    return chosen ? chosen.value : "";
+  }
+  function applyKind() {
+    kindBoxes.forEach(function (box) {
+      var any = false;
+      box.querySelectorAll(".kind-card").forEach(function (card) {
+        var on = card.querySelector("input").checked;
+        card.classList.toggle("on", on);
+        any = any || on;
+      });
+      box.querySelector(".kind-pill").hidden = any;
+      if (any) { box.classList.remove("missing"); }
+    });
+    var none = kindChosen() === "none";
+    if (memoTick && !memoTick.dataset.off) {
+      if (none && !memoTick.disabled) { memoTick.dataset.was = memoTick.checked ? "1" : ""; memoTick.checked = false; memoTick.disabled = true; }
+      else if (!none && memoTick.disabled) { memoTick.disabled = false; memoTick.checked = !!memoTick.dataset.was; }
+    }
+    if (memoNone) { memoNone.hidden = !none; }
+  }
+  kindBoxes.forEach(function (box) {
+    box.addEventListener("change", function () {
+      applyKind();
+      if (!kindBox() || kindChosen()) { problem("before-problem", ""); }
+      sayWhatStopDoes();
+    });
+  });
   // "Automatically write and include the memo" (v1.263.0): the tick, the
   // word for the style chosen, and the line that says what Stop will do.
   var memoTick = document.getElementById("record-memo");
+  // Greyed by the office (the assistant is off), not by Transcript only.
+  if (memoTick && memoTick.disabled) { memoTick.dataset.off = "1"; }
   function product() {
     var chosen = document.querySelector("input[name='style']:checked");
     return (chosen && chosen.dataset.product) || "memo";
@@ -150,6 +195,7 @@
     var prefSend = document.getElementById("pref-send");
     var prefWho = document.getElementById("pref-send-who");
     var prefFolder = document.getElementById("pref-folder");
+    var prefKind = document.getElementById("pref-kind");
     var prefWords = function () {
       prefBox.querySelectorAll(".choice").forEach(function (label) {
         label.classList.toggle("on", label.querySelector("input").checked);
@@ -161,6 +207,7 @@
       var saved = prefBox.dataset;
       prefBox.querySelectorAll("input[name='pref_style']").forEach(function (radio) { radio.checked = radio.value === saved.style; });
       prefMemo.checked = !!saved.memo;
+      if (prefKind) { prefKind.value = saved.kind || ""; }
       prefWho.value = saved.send || "";
       prefSend.checked = !!saved.send && !prefSend.disabled;
       prefFolder.value = saved.folder || "";
@@ -186,7 +233,8 @@
         memo: prefMemo.disabled ? !!prefBox.dataset.memo : prefMemo.checked,
         send: prefSend.checked && !prefSend.disabled,
         send_to: prefWho.value.trim(),
-        folder: prefFolder.value === "new" ? "" : prefFolder.value
+        folder: prefFolder.value === "new" ? "" : prefFolder.value,
+        kind: prefKind ? prefKind.value : ""
       }).then(function (answer) {
         if (!answer.ok) {
           save.disabled = false;
@@ -500,6 +548,15 @@
   document.getElementById("start").addEventListener("click", function () {
     var caseId = CASE;
     problem("before-problem", "");
+    // The kind first (v1.295.0): with none chosen nothing is recorded and
+    // the microphone is not asked for.
+    var asked = kindBox();
+    if (asked && !kindChosen()) {
+      asked.classList.add("missing");
+      problem("before-problem", "Choose what kind of " + asked.dataset["for"] + " this is, above. Nothing has been recorded.");
+      asked.scrollIntoView({ block: "nearest" });
+      return;
+    }
     var button = this;
     button.disabled = true;
     stopTest();
@@ -534,6 +591,7 @@
           case: caseId,
           dictation: !caseId,
           style: style(),
+          kind: kindChosen(),
           recording_type: document.getElementById("record-type").value,
           title: document.getElementById("record-title").value,
           language: document.getElementById("record-language").value,

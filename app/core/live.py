@@ -89,6 +89,79 @@ class Refused(Exception):
     """Why a recording may not start, in the person's words."""
 
 
+# The kind, chosen before Record (v1.295.0) ------------------------------------------
+#
+# Under the three styles the page asks one more question: what kind of
+# meeting, or what kind of dictation. Each kind is a Summary template the
+# office has ticked for it on the Templates page, and the memo or summary is
+# laid out by the one chosen: written by itself when that was ticked, by
+# "Write the memo" on My recordings, and as what the Summary tab starts
+# with. A meeting's kind must be chosen every time; a dictation's may be the
+# person's usual one, from their Default Dictation preferences. "Transcript
+# only", for a dictation, is the one kind that is no template: nothing is
+# written. The question is not asked, and nothing is required, while the
+# office has the assistant's summaries off or offers no kind.
+
+NO_KIND_NAME = "Transcript only"
+NO_KIND_LINE = "Just the transcript. Nothing is written up."
+KIND_MISSING = {
+    "meeting": "Choose what kind of meeting this is, above. Nothing has been recorded.",
+    "dictation": (
+        "Choose what kind of dictation this is, above. Nothing has been recorded."
+    ),
+}
+
+
+def recorded_as(style: str) -> str:
+    """What a style records, as the Templates page's ticks name it."""
+    return "dictation" if style == "dictation" else "meeting"
+
+
+def kinds_on() -> bool:
+    """Whether a memo or summary can be written at all: the two settings."""
+    return bool(settings_store.get("assistant_available")) and bool(
+        settings_store.get("summary_available")
+    )
+
+
+def kinds(what: str) -> list[dict]:
+    """The kinds the page offers for a meeting or a dictation: the name and
+    the line under it, as the Templates page has them; none while the
+    assistant's summaries are off."""
+    from core.assistant import NO_KIND, SummaryTemplate
+
+    if not kinds_on():
+        return []
+    found = [
+        {"id": str(one.pk), "name": one.name, "line": one.description}
+        for one in SummaryTemplate.offered(what)
+    ]
+    if found and what == "dictation":
+        found.append({"id": NO_KIND, "name": NO_KIND_NAME, "line": NO_KIND_LINE})
+    return found
+
+
+def settle_kind(style: str, asked: str):
+    """The kind chosen for a recording of this style, settled before
+    anything is recorded: the template and whether it is Transcript only.
+    Refused when one is offered and none was chosen."""
+    from core.assistant import NO_KIND, SummaryTemplate
+
+    if style not in STYLES or not kinds_on():
+        return None, False
+    what = recorded_as(style)
+    offered = SummaryTemplate.offered(what)
+    if not offered:
+        return None, False
+    asked = str(asked or "")
+    if asked == NO_KIND and what == "dictation":
+        return None, True
+    for one in offered:
+        if str(one.pk) == asked:
+            return one, False
+    raise Refused(KIND_MISSING[what])
+
+
 def start(
     user,
     case,
@@ -105,6 +178,8 @@ def start(
     memo: bool = False,
     send_to=None,
     folder=None,
+    kind=None,
+    transcript_only: bool = False,
     request=None,
 ) -> Recording:
     """Make the Recording a Live recording will become, before a byte arrives.
@@ -153,6 +228,12 @@ def start(
         from core import dictation as _dictation
 
         memo = bool(dictation) and case is None and _dictation.memo_offered()
+    # The kind (v1.295.0): Transcript only writes nothing, so nothing is
+    # written by itself either.
+    if transcript_only:
+        kind, memo = None, False
+    kind_key = "none" if transcript_only else (str(kind.pk) if kind else "")
+    kind_name = NO_KIND_NAME if transcript_only else (kind.name if kind else "")
     # "Then send it to" (v1.264.0): a colleague, for a recording kept on its
     # own; a case is shared by its own rules.
     if send_to is not None and not (dictation and case is None):
@@ -188,6 +269,10 @@ def start(
             "browser": (browser or "")[:120],
             "pauses": [],
             "ended": "",
+            # The kind chosen before Record (v1.295.0): the template's id, or
+            # "none" for Transcript only, and its name as it was that day.
+            "kind": kind_key,
+            "kind_name": kind_name,
         },
     )
     audit.write(
@@ -202,6 +287,7 @@ def start(
         case=case.name if case is not None else "",
         dictation=bool(dictation),
         style=style if style in STYLES else "",
+        kind=kind_name,
         sources=sources,
         language=language or "auto",
         translate=bool(translate),

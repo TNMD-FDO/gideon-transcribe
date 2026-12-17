@@ -20,7 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from core import audit, cases, prompts, settings_store
+from core import assistant, audit, cases, prompts, settings_store
 from core.assistant import PromptTemplate, SummaryTemplate
 from core.panel import admins_only, furniture
 
@@ -61,6 +61,35 @@ def _types_from(request) -> list[str]:
 
 
 STARTERS = ("chat_starters", "case_chat_starters")
+
+# "Offer on the New recording page for" (v1.295.0): the two ticks on every
+# Summary template, by what a person records there.
+OFFERED_NAMES = {"meeting": "a meeting", "dictation": "a dictation"}
+
+
+def _offered(row: SummaryTemplate | None = None) -> list[dict]:
+    ticked = set(row.offered_for or []) if row is not None else set()
+    return [
+        {"key": key, "name": OFFERED_NAMES[key], "ticked": key in ticked}
+        for key in assistant.OFFERED_FOR
+    ]
+
+
+def _offered_line(row: SummaryTemplate) -> str:
+    """What the Offered pill says when pointed at; empty when not offered."""
+    names = [
+        OFFERED_NAMES[key]
+        for key in assistant.OFFERED_FOR
+        if key in (row.offered_for or [])
+    ]
+    if not names:
+        return ""
+    return "Offered on the New recording page for " + " and ".join(names)
+
+
+def _offered_from(request: HttpRequest) -> list[str]:
+    asked = set(request.POST.getlist("offered"))
+    return [key for key in assistant.OFFERED_FOR if key in asked]
 
 
 def _same_words(one: str, other: str) -> bool:
@@ -104,6 +133,8 @@ def templates(request: HttpRequest) -> HttpResponse:
         {
             "row": one,
             "types": _types_offered(one),
+            "offered": _offered(one),
+            "offered_line": _offered_line(one),
             "anchor": f"tpl-{one.pk}",
             "edited": one.built_in
             and bool(one.shipped_text)
@@ -120,6 +151,7 @@ def templates(request: HttpRequest) -> HttpResponse:
             "prompt_templates": prompt_rows,
             "summary_templates": summary_rows,
             "types_for_new": _types_offered(),
+            "offered_for_new": _offered(),
             "folder_management": cases.folder_management_on(),
             "standard_text": prompts.STANDARD_SUMMARY,
             # The starter questions, two lists, edited here like the templates.
@@ -197,6 +229,7 @@ def add_summary_template(request: HttpRequest) -> HttpResponse:
             description=request.POST.get("description", "").strip()[:200],
             text=text,
             recording_types=_types_from(request),
+            offered_for=_offered_from(request),
         )
         _row(
             request,
@@ -205,6 +238,7 @@ def add_summary_template(request: HttpRequest) -> HttpResponse:
             object_label=row.name,
             version=1,
             types=row.recording_types,
+            offered=row.offered_for,
         )
         return _back_to(f"tpl-{row.pk}")
     return _back_to("tpl-add")
@@ -269,7 +303,9 @@ def summary_template(request: HttpRequest, template_id) -> HttpResponse:
         description = request.POST.get("description", "").strip()[:200]
         text = request.POST.get("text", "").strip()
         changed = False
-        if name and name != row.name and not row.built_in:
+        # A built-in template's name is the office's to change too
+        # (v1.295.0): it is what people read on the New recording page.
+        if name and name != row.name:
             row.name = name
             changed = True
         if description != row.description:
@@ -279,8 +315,14 @@ def summary_template(request: HttpRequest, template_id) -> HttpResponse:
         if types != list(row.recording_types or []):
             row.recording_types = types
             changed = True
+        offered = _offered_from(request)
+        if offered != list(row.offered_for or []):
+            row.offered_for = offered
+            changed = True
         if changed:
-            row.save(update_fields=["name", "description", "recording_types"])
+            row.save(
+                update_fields=["name", "description", "recording_types", "offered_for"]
+            )
         if text and text != row.text:
             row.save_text(text)
             changed = True
@@ -292,5 +334,6 @@ def summary_template(request: HttpRequest, template_id) -> HttpResponse:
                 object_label=row.name,
                 version=row.version,
                 types=row.recording_types,
+                offered=row.offered_for,
             )
     return _back_to(f"tpl-{row.pk}")

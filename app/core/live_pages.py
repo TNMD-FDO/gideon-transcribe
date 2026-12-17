@@ -77,6 +77,11 @@ def record(request: HttpRequest) -> HttpResponse:
             "case_name": case.name if case is not None else "",
             "styles": list(live.STYLES.items()),
             "prefs": prefs,
+            # The kind, chosen before Record (v1.295.0): what the office
+            # offers for a meeting and for a dictation. Empty while the
+            # assistant's summaries are off, and the question is not asked.
+            "kinds_meeting": live.kinds("meeting"),
+            "kinds_dictation": live.kinds("dictation"),
             # "Save it in folder" (v1.266.0): the person's own Folders, and
             # the days Recorded here is kept, said beside them so nobody
             # takes a Folder for a way to keep a recording longer.
@@ -137,6 +142,7 @@ def preferences(request: HttpRequest) -> JsonResponse:
             memo=bool(wanted.get("memo")),
             send_to=typed if wanted.get("send") else "",
             folder=str(wanted.get("folder") or ""),
+            kind=str(wanted.get("kind") or ""),
             request=request,
         )
     except dictation.Refused as why:
@@ -185,6 +191,15 @@ def start(request: HttpRequest) -> JsonResponse:
         return JsonResponse(
             {"ok": False, "why": "Choose a case to record into."}, status=400
         )
+    # The kind (v1.295.0), settled first: a recording with none chosen is
+    # never made.
+    style = str(wanted.get("style") or "")
+    if style not in live.STYLES and is_dictation and case is None:
+        style = "dictation"
+    try:
+        kind, transcript_only = live.settle_kind(style, wanted.get("kind"))
+    except live.Refused as why:
+        return JsonResponse({"ok": False, "why": str(why)}, status=400)
     # "Then send it to": the colleague is settled before anything is
     # recorded, so a name that cannot be sent to never costs a recording.
     send_to = None
@@ -221,6 +236,8 @@ def start(request: HttpRequest) -> JsonResponse:
             memo=bool(wanted.get("memo")),
             send_to=send_to,
             folder=folder,
+            kind=kind,
+            transcript_only=transcript_only,
             request=request,
         )
     except live.Refused as why:

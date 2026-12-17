@@ -58,6 +58,60 @@
         {% endfor %}
       </div>
 
+      {% comment %}
+        The kind, chosen before Record (v1.295.0; the drawing
+        docs/spec/mockups/phase-3-record-now-kind-of-meeting.html): one more
+        question under the styles. Each kind is a Summary template the office
+        ticked for it on the Templates page, with the line under its name
+        from there; the memo or summary is laid out by the one chosen. A
+        meeting's kind is chosen every time, nothing preselected; a
+        dictation's may be the person's usual one. Not asked while the
+        assistant's summaries are off or the office offers none. record.js
+        shows the one for the style chosen and holds Record until one is
+        chosen.
+      {% endcomment %}
+      {% if kinds_meeting %}
+        <div class="card stack kind-pick" id="kind-meeting" data-for="meeting" hidden>
+          <div class="row">
+            <b class="grow" id="kind-meeting-title">What kind of meeting is it?</b>
+            <span class="pill warn kind-pill">Choose one</span>
+          </div>
+          <div class="kinds" role="radiogroup" aria-labelledby="kind-meeting-title">
+            {% for kind in kinds_meeting %}
+              <label class="kind-card">
+                <input type="radio" name="kind_meeting" value="{{ kind.id }}">
+                <b>{{ kind.name }}</b>
+                <span class="muted small">{{ kind.line }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <p class="muted small m0">The summary is laid out for the kind you choose. To have it written another way later, open the recording and use its Summary tab.</p>
+        </div>
+      {% endif %}
+      {% if kinds_dictation %}
+        <div class="card stack kind-pick" id="kind-dictation" data-for="dictation" hidden>
+          <div class="row">
+            <b class="grow" id="kind-dictation-title">What kind of dictation is it?</b>
+            <span class="pill warn kind-pill">Choose one</span>
+          </div>
+          <div class="kinds" role="radiogroup" aria-labelledby="kind-dictation-title">
+            {% for kind in kinds_dictation %}
+              <label class="kind-card{% if kind.id == prefs.kind %} on{% endif %}">
+                <input type="radio" name="kind_dictation" value="{{ kind.id }}"{% if kind.id == prefs.kind %} checked{% endif %}>
+                <b>{{ kind.name }}</b>
+                <span class="muted small">{{ kind.line }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% for kind in kinds_dictation %}{% if kind.id == prefs.kind %}
+            <p class="muted small m0">{{ kind.name }} is your usual kind, from your Default Dictation preferences. Choosing another here only affects this recording.</p>
+          {% endif %}{% endfor %}
+          {% if not prefs.kind %}
+            <p class="muted small m0">The memo is laid out for the kind you choose.{% if not chosen_case %} To be asked no more, save your usual kind under Set default Dictation preferences.{% endif %}</p>
+          {% endif %}
+        </div>
+      {% endif %}
+
       {% if chosen_case %}
         <p class="muted small">Into the case <b>{{ case_name }}</b>. It is kept there under the case's clock.</p>
       {% endif %}
@@ -104,7 +158,7 @@
                 <option value="">The style's own</option>
                 {% for one in types %}<option value="{{ one }}">{{ one }}</option>{% endfor %}
               </select>
-              <p class="muted small m0 mt4">Choose one to get its summary instead: a jail call played on this computer, for instance.</p>
+              <p class="muted small m0 mt4">{% if kinds_meeting or kinds_dictation %}The type the recording is listed under: a jail call played on this computer, for instance. Its summary is laid out by the kind chosen above; any other template can be chosen afterwards on its Summary tab.{% else %}Choose one to get its summary instead: a jail call played on this computer, for instance.{% endif %}</p>
             </div>
             <label class="row">
               <input type="checkbox" id="record-computer"> <b>Also record what this computer plays</b>
@@ -160,6 +214,7 @@
             {% if not memo_offered %}
               <p class="muted small under-tick">The AI assistant is off, so nothing can be written automatically. Ask IT.</p>
             {% endif %}
+            <p class="muted small under-tick" id="record-memo-none" hidden>Nothing is written for Transcript only.</p>
             {% comment %}
               Then send it to (v1.264.0): a colleague named before Record.
               The words under it are what Send to says before a person
@@ -259,7 +314,7 @@
       Save checks the colleague by Send to's own rule and opens the page
       again with them in place.
     {% endcomment %}
-    <dialog class="ui-dialog prefs-dialog" id="preferences-dialog" data-style="{{ start_style }}" data-memo="{{ prefs.memo_saved|yesno:'1,' }}" data-send="{{ prefs.send_to }}" data-folder="{{ prefs.folder }}">
+    <dialog class="ui-dialog prefs-dialog" id="preferences-dialog" data-style="{{ start_style }}" data-memo="{{ prefs.memo_saved|yesno:'1,' }}" data-send="{{ prefs.send_to }}" data-folder="{{ prefs.folder }}" data-kind="{{ prefs.kind }}">
       <form class="ui-dialog-form" id="preferences-form">
         <h2 class="ui-dialog-title">Default Dictation preferences</h2>
         <div class="ui-dialog-body">
@@ -271,6 +326,16 @@
             <label class="choice"><input type="radio" name="pref_style" value="{{ key }}"> <span>{{ style.name }}</span></label>
           {% endfor %}
         </div>
+        {% if kinds_dictation %}
+          <label class="row wrap gap8 mb6">
+            <b>Your usual kind of dictation</b>
+            <select id="pref-kind" aria-label="Your usual kind of dictation">
+              <option value="">Ask me every time</option>
+              {% for kind in kinds_dictation %}<option value="{{ kind.id }}">{{ kind.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <p class="muted small m0 mb6">A dictation starts with this kind already chosen. The kind of a meeting is asked for every time.</p>
+        {% endif %}
         <p class="muted small m0 mb6">When a recording is finished:</p>
         <label class="row">
           <input type="checkbox" id="pref-memo"{% if not memo_offered %} disabled{% endif %}>

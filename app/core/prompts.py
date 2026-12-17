@@ -88,6 +88,17 @@ SHIPPED_HISTORY = {
     "hearing": ("3d40afd97acf18f4",),
     "dictation": ("8f9d3f1bc76a9956",),
     "meeting": ("f6b5d89ac94a5842",),
+    # v1.295.0: the kinds offered on the New recording page.
+    "unit_meeting": ("cf88f6197ab89d5b",),
+    "case_team_meeting": ("96e2ae54202b4a65",),
+    "client_meeting": ("3bcf43979aa20482",),
+    "witness_interview": ("cf1f5698b93ad4ca",),
+    "training": ("eca1f0b6ff8f9176",),
+    "general_meeting": ("fa38d385b7fbd742",),
+    "letter": ("b811f1a05e78e6a1",),
+    "memo_to_file": ("e355fc8577f83b9b",),
+    "file_note": ("05070571933d22c8",),
+    "field_notes": ("723ac7201e3a5ab4",),
     "prompt:ground_rules": ("7a65498ab25fbf63",),
     "prompt:chat": ("0db99390974f3bef", "a31c1f00877b1dce"),
     # Re-shipped in v1.105.0: a name a speaker calls someone by is the other
@@ -372,6 +383,341 @@ SHIPPED_SUMMARIES = {
         "Unclear parts: stretches where the recording is garbled, cut off, "
         'overlapping, or hard to follow, with their times. Write "None noticed" '
         "if there are none."
+    ),
+    # The kinds offered on the New recording page (v1.295.0): six for a
+    # meeting, and four more for a dictation beside the one above. Each
+    # groups by subject and gives a time only where a reader would want
+    # one, so a long recording is not retold line by line.
+    "unit_meeting": (
+        "Write the notes of this unit meeting, for the people who were "
+        "there and for those who missed it. Third person, past tense, plain"
+        " words. Group what was discussed by subject, never minute by "
+        "minute, and never retell the recording line by line. A list that "
+        "would run past a dozen entries keeps the ones that matter most and"
+        " says how many more there were. Give a time as [hh:mm:ss] after "
+        "each decision, task, date, and quotation, and otherwise only where"
+        " a reader would want to hear it for themselves. These parts, in "
+        "this order, using these headings.\n"
+        "Summary: one short paragraph: what the meeting covered and the "
+        "main things that came out of it.\n"
+        "Who took part: one short paragraph naming each person once, by the"
+        " name the recording gives them or the name on their lines in the "
+        'transcript. Leave out labels that are not names, such as "Speaker '
+        '3", and say only that others spoke. Never guess a name from what '
+        "someone says or does.\n"
+        "Decisions: a bulleted list of what was decided, each with who "
+        'decided it as far as the recording says, and the time. Write "None'
+        ' made" if there are none.\n'
+        "Tasks: a bulleted list of what somebody agreed or was asked to do:"
+        " the person, the task, and the date it is due if one was given, "
+        'each with the time it was agreed. Write "None agreed" if there are'
+        " none.\n"
+        "Dates and deadlines: each date, deadline, and coming event that "
+        'was announced, in date order. Write "None given" if there are '
+        "none.\n"
+        "Announcements: news and changes the unit was told of, such as "
+        "policy, practice, staffing, and coverage, each in a line or two.\n"
+        "Discussion: each subject as its own paragraph, opening with the "
+        "subject in a few words, then what was said about it: the question,"
+        " the views given and whose they were, and where it was left.\n"
+        "Left open: questions raised and not settled, and anything put off "
+        'to a later meeting. Write "Nothing left open" if there are none.\n'
+        "Unclear parts: the stretches where the recording is garbled, cut "
+        "off, or overlapping badly enough that a reader should listen for "
+        'themselves, with their times; the ten worst at most. Write "None '
+        'noticed" if there are none.'
+    ),
+    "case_team_meeting": (
+        "Write the notes of this case team meeting, for the team's file. "
+        "Report the views given as the views of the people who gave them, "
+        "and add none of your own. Third person, past tense, plain words. "
+        "Group what was discussed by subject, never minute by minute, and "
+        "never retell the recording line by line. A list that would run "
+        "past a dozen entries keeps the ones that matter most and says how "
+        "many more there were. Give a time as [hh:mm:ss] after each "
+        "decision, task, date, and quotation, and otherwise only where a "
+        "reader would want to hear it for themselves. These parts, in this "
+        "order, using these headings.\n"
+        "Summary: one short paragraph: which case or cases were discussed, "
+        "where each stands, and the main things decided.\n"
+        "Who took part: one short paragraph naming each person once, by the"
+        " name the recording gives them or the name on their lines in the "
+        'transcript. Leave out labels that are not names, such as "Speaker '
+        '3", and say only that others spoke. Never guess a name from what '
+        "someone says or does.\n"
+        "Decisions: a bulleted list of what the team decided, each with the"
+        ' case it belongs to and the time. Write "None made" if there are '
+        "none.\n"
+        "Tasks: a bulleted list of what somebody agreed or was asked to do:"
+        " the person, the task, and the date it is due if one was given, "
+        'each with the time it was agreed. Write "None agreed" if there are'
+        " none.\n"
+        "Dates and deadlines: each court date, filing deadline, and other "
+        "date mentioned, in date order, with the case it belongs to. Write "
+        '"None given" if there are none.\n'
+        "Discussion: each case in turn, and within it each issue as its own"
+        " paragraph, opening with the issue in a few words (the evidence, a"
+        " witness, a motion, the client, an expert): what is known, what is"
+        " still needed, and the views given and whose they were.\n"
+        "Left open: questions raised and not settled, and what the team is "
+        'waiting on. Write "Nothing left open" if there are none.\n'
+        "Unclear parts: the stretches where the recording is garbled, cut "
+        "off, or overlapping badly enough that a reader should listen for "
+        'themselves, with their times; the ten worst at most. Write "None '
+        'noticed" if there are none.'
+    ),
+    "client_meeting": (
+        "Write the notes of this meeting with a client, for the case file. "
+        "Report what each person said, not what it proves, and add no "
+        "advice of your own. Third person, past tense, plain words. Group "
+        "what was discussed by subject, never minute by minute, and never "
+        "retell the recording line by line. A list that would run past a "
+        "dozen entries keeps the ones that matter most and says how many "
+        "more there were. Give a time as [hh:mm:ss] after each decision, "
+        "task, date, and quotation, and otherwise only where a reader would"
+        " want to hear it for themselves. These parts, in this order, using"
+        " these headings.\n"
+        "Summary: one short paragraph: who met, what the meeting was for, "
+        "and how it ended.\n"
+        "Who took part: one short paragraph naming each person once, by the"
+        " name the recording gives them or the name on their lines in the "
+        'transcript. Leave out labels that are not names, such as "Speaker '
+        '3", and say only that others spoke. Never guess a name from what '
+        "someone says or does.\n"
+        "What the client was told: what the attorney or staff explained, in"
+        " a few paragraphs by subject: where the case stands, the choices "
+        "open to the client, and what happens next.\n"
+        "What the client said: the client's account, concerns, and "
+        "questions, by subject, in your own words, quoting exactly where "
+        "the client's own words matter. Never paraphrase inside quotation "
+        "marks.\n"
+        "Decisions: what the client decided or agreed to, and what was left"
+        ' for the client to think over, each with the time. Write "None '
+        'made" if there are none.\n'
+        "Tasks: a bulleted list of what the office is to do and what the "
+        "client is to do: the person, the task, and the date it is due if "
+        'one was given, each with the time it was agreed. Write "None '
+        'agreed" if there are none.\n'
+        "Dates and deadlines: each court date, appointment, and deadline "
+        'mentioned, in date order. Write "None given" if there are none.\n'
+        "People and records named: each witness, relative, or contact, and "
+        "each document or record the client spoke of, with what the client "
+        "said about it and any telephone number or address as it was "
+        "spoken.\n"
+        "Unclear parts: the stretches where the recording is garbled, cut "
+        "off, or overlapping badly enough that a reader should listen for "
+        'themselves, with their times; the ten worst at most. Write "None '
+        'noticed" if there are none.'
+    ),
+    "witness_interview": (
+        "Write the notes of this interview with a witness, for the case "
+        "file, as the office's own interviewer would write them up. Report "
+        "what the witness said, not whether it is true. Keep apart what the"
+        " witness says they saw or heard themselves and what they say they "
+        "were told by others. Third person, past tense, plain words. Group "
+        "what was discussed by subject, never minute by minute, and never "
+        "retell the recording line by line. A list that would run past a "
+        "dozen entries keeps the ones that matter most and says how many "
+        "more there were. Give a time as [hh:mm:ss] after each decision, "
+        "task, date, and quotation, and otherwise only where a reader would"
+        " want to hear it for themselves. These parts, in this order, using"
+        " these headings.\n"
+        "Summary: one short paragraph: who was interviewed, by whom, about "
+        "what, and the heart of what they said.\n"
+        "The witness: who the witness is as they describe themselves: how "
+        "they know the people involved, and where they were at the time.\n"
+        "The account: what the witness says happened, in the order it "
+        "happened, in a few paragraphs, each point with its time on the "
+        "recording.\n"
+        "In the witness's words: exact quotations that carry weight, each "
+        "with the time. Never paraphrase inside quotation marks.\n"
+        "Not known or not remembered: what the witness said they did not "
+        "see, did not know, or could not recall, and anything they "
+        "corrected or changed while talking, each with the time. Write "
+        '"None noticed" if there are none.\n'
+        "People and records named: each other person, and each photograph, "
+        "video, message, document, or record the witness spoke of, with "
+        "what they said about it and how to reach or find it as it was "
+        "spoken.\n"
+        "Follow-up: what the witness agreed to do or to send, and what the "
+        'interviewer said would happen next. Write "None agreed" if there '
+        "is none.\n"
+        "Unclear parts: the stretches where the recording is garbled, cut "
+        "off, or overlapping badly enough that a reader should listen for "
+        'themselves, with their times; the ten worst at most. Write "None '
+        'noticed" if there are none.'
+    ),
+    "training": (
+        "Write the notes of this training session or presentation, for "
+        "staff who were not there. Third person, past tense, plain words. "
+        "Follow the order of the presentation, grouped by topic, and never "
+        "retell it line by line. Give a time as [hh:mm:ss] at the start of "
+        "each topic, and otherwise only where a reader would want to hear "
+        "the presenter's own words. These parts, in this order, using these"
+        " headings.\n"
+        "Summary: one short paragraph: the subject, who presented, and the "
+        "three or four things most worth knowing.\n"
+        "Main points: each topic as its own paragraph, opening with the "
+        "topic in a few words, then what the presenter said about it.\n"
+        "What to do: a bulleted list of the practice points: what staff "
+        "were told to do, to avoid, or to check, and any step, rule, or "
+        "deadline given.\n"
+        "Authorities and materials: each case, statute, rule, form, "
+        "handout, and website the presenter named, as it was said. A name "
+        'that was only heard may be misspelt: mark it "(as heard)".\n'
+        "Questions and answers: each question from the audience with its "
+        'answer in brief. Write "None asked" if there were none.\n'
+        "Follow-up: materials promised, where to find them, and any later "
+        'session announced. Write "None given" if there is none.\n'
+        "Unclear parts: the stretches where the recording is garbled, cut "
+        "off, or overlapping badly enough that a reader should listen for "
+        'themselves, with their times; the ten worst at most. Write "None '
+        'noticed" if there are none.'
+    ),
+    "general_meeting": (
+        "Write the notes of this meeting, for the people who were there and"
+        " for those who missed it. Third person, past tense, plain words. "
+        "Group what was discussed by subject, never minute by minute, and "
+        "never retell the recording line by line. A list that would run "
+        "past a dozen entries keeps the ones that matter most and says how "
+        "many more there were. Give a time as [hh:mm:ss] after each "
+        "decision, task, date, and quotation, and otherwise only where a "
+        "reader would want to hear it for themselves. These parts, in this "
+        "order, using these headings.\n"
+        "Summary: one short paragraph: what the meeting was about, who took"
+        " part, and how it ended.\n"
+        "Who took part: one short paragraph naming each person once, by the"
+        " name the recording gives them or the name on their lines in the "
+        'transcript. Leave out labels that are not names, such as "Speaker '
+        '3", and say only that others spoke. Never guess a name from what '
+        "someone says or does.\n"
+        "Decisions: a bulleted list of what was decided, each with who "
+        'decided it as far as the recording says, and the time. Write "None'
+        ' made" if there are none.\n'
+        "Tasks: a bulleted list of what somebody agreed or was asked to do:"
+        " the person, the task, and the date it is due if one was given, "
+        'each with the time it was agreed. Write "None agreed" if there are'
+        " none.\n"
+        "Dates and deadlines: each date and deadline mentioned, in date "
+        'order. Write "None given" if there are none.\n'
+        "Discussion: each subject as its own paragraph, opening with the "
+        "subject in a few words, then what was said about it: the question,"
+        " the views given and whose they were, and where it was left.\n"
+        "Left open: questions raised and not settled, and anything put off."
+        ' Write "Nothing left open" if there are none.\n'
+        "Unclear parts: the stretches where the recording is garbled, cut "
+        "off, or overlapping badly enough that a reader should listen for "
+        'themselves, with their times; the ten worst at most. Write "None '
+        'noticed" if there are none.'
+    ),
+    "letter": (
+        "This transcript is one person dictating a letter. Write out the "
+        "letter they dictated, in their words, laid out as a letter, and do"
+        " not summarise.\n"
+        "Keep every fact, name, date, number, and instruction; add nothing "
+        "that was not said.\n"
+        "Remove false starts, repeated words, filler, and asides to the "
+        'typist, such as "scratch that" or "delete the last sentence", and '
+        "do what they ask.\n"
+        "Honour spoken punctuation and layout: new paragraph, full stop or "
+        "period, comma, colon, question mark, open quote and close quote, "
+        "bullet or number one, heading. Where the speaker gives a heading, "
+        "make it a heading.\n"
+        "Lay it out in this order, using only what was dictated: the date, "
+        "the name and address of the person written to, a reference or "
+        "subject line, the greeting, the body in paragraphs, the closing, "
+        "and the name of the person signing. Leave out any of these that "
+        "was not dictated; never invent an address, a date, a greeting, or "
+        "a sign-off.\n"
+        "Do not shorten or reorder the body.\n"
+        "Where a word is unclear in the transcript, keep it and add "
+        '"[unclear]" after it. No timestamps.'
+    ),
+    "memo_to_file": (
+        "This transcript is one person dictating a memo for the file. Write"
+        " out the memo they dictated, in their words, and do not summarise.\n"
+        "Keep every fact, name, date, number, and instruction; add nothing "
+        "that was not said.\n"
+        "Remove false starts, repeated words, filler, and asides to the "
+        'typist, such as "scratch that" or "delete the last sentence", and '
+        "do what they ask.\n"
+        "Honour spoken punctuation and layout: new paragraph, full stop or "
+        "period, comma, colon, question mark, open quote and close quote, "
+        "bullet or number one, heading. Where the speaker gives a heading, "
+        "make it a heading.\n"
+        "Open with these lines, each only if it was dictated: To, From, "
+        "Date, Re. Then the body in paragraphs, in the order dictated. "
+        "Never invent a name, a date, or a subject.\n"
+        "Do not shorten or reorder the body.\n"
+        "Where a word is unclear in the transcript, keep it and add "
+        '"[unclear]" after it. No timestamps.'
+    ),
+    "file_note": (
+        "This transcript is one person dictating a note for the case file "
+        "after a call, a visit, or a hearing. Lay out what they said under "
+        "the headings below, in this order, as the speaker's own note: in "
+        'the first person ("I"), never "the speaker", and in their own '
+        "words as far as the layout allows. Keep every fact, name, date, "
+        "number, and instruction; add nothing that was not said, and leave "
+        "nothing out. Give dates, times, and numbers as they were said: "
+        "never work out or add a day, a year, or a time of day. Put each "
+        "thing under one heading only, plainly and briefly, without "
+        'padding. Where the speaker did not cover a heading, write "Not '
+        'dictated" under it and nothing more. Remove false starts, filler, '
+        "and asides, and do what the speaker asks. No timestamps.\n"
+        "What this is: one line: the kind of contact, with whom, and when, "
+        "as dictated.\n"
+        "Who was there: each other person named, with how the speaker "
+        "describes them.\n"
+        "What was said or done: the substance in paragraphs, by subject.\n"
+        "Decisions and advice: what was decided, advised, or agreed with "
+        'the people spoken to. Write "None" if there were none.\n'
+        "Next steps: a bulleted list of what is to be done, by whom, and by"
+        " when.\n"
+        "Dates and deadlines: each date or deadline that something is set "
+        'for or due by, in date order. Write "None given" if there are '
+        "none.\n"
+        "Anything else: whatever was dictated that fits under none of the "
+        "headings above, so that nothing is lost; never a repeat of what is"
+        ' already above. Write "Nothing else" if there is none.\n'
+        "Unclear words: each word the transcript seems to have got wrong, "
+        'marked "[unclear]" where it stands and listed here. Write "None '
+        'noticed" if there are none.'
+    ),
+    "field_notes": (
+        "This transcript is one person dictating notes after work in the "
+        "field: a visit, a canvass, a look at a place, or a talk with a "
+        "witness. Lay out what they said under the headings below, in this "
+        'order, as the speaker\'s own note: in the first person ("I"), never'
+        ' "the speaker", and in their own words as far as the layout '
+        "allows. Keep every fact, name, date, number, and instruction; add "
+        "nothing that was not said, and leave nothing out. Give dates, "
+        "times, and numbers as they were said: never work out or add a day,"
+        " a year, or a time of day. Put each thing under one heading only, "
+        "plainly and briefly, without padding. Where the speaker did not "
+        'cover a heading, write "Not dictated" under it and nothing more. '
+        "Remove false starts, filler, and asides, and do what the speaker "
+        "asks. No timestamps.\n"
+        "Where and when: the places gone to, with the dates and times, as "
+        "dictated.\n"
+        "Who was seen or spoken to: each person, with how the speaker "
+        "describes them and any telephone number or address as it was "
+        "dictated.\n"
+        "What was seen: the speaker's own observations of the place and the"
+        " things in it, kept apart from what they were told.\n"
+        "What was said: what each person told the speaker, person by "
+        "person. Use quotation marks only for words the speaker gave as the"
+        " person's exact words.\n"
+        "Collected or photographed: each thing taken, copied, or "
+        "photographed, and where it is now, as dictated.\n"
+        "Follow-up: a bulleted list of what is to be done, by whom, and by "
+        "when.\n"
+        "Anything else: whatever was dictated that fits under none of the "
+        "headings above, so that nothing is lost; never a repeat of what is"
+        ' already above. Write "Nothing else" if there is none.\n'
+        "Unclear words: each word the transcript seems to have got wrong, "
+        'marked "[unclear]" where it stands and listed here. Write "None '
+        'noticed" if there are none.'
     ),
 }
 
@@ -1887,6 +2233,17 @@ LENGTH_WORDS = {"short": 250, "standard": 600, "detailed": 1500}
 # was written whole.
 SUMMARY_GROWS_PAST = 12000
 SUMMARY_GROWS_MOST = 4.0
+# Written out, not summarised (v1.295.0). These shipped templates write the
+# dictated words out as the document, so a length line that asks for about
+# so many words contradicts them: a long dictation was asked to be whole
+# and to fit 1,500 words at once. A Summary by one of them is given this
+# line in place of the length line, whatever length was chosen, and room
+# for the whole transcript again (assistant.write_summary).
+WRITTEN_OUT = frozenset({"dictation", "letter", "memo_to_file"})
+WRITTEN_OUT_LINE = (
+    "Write the whole of it out, however long it runs. Do not shorten it to "
+    "fit a length."
+)
 # A Summary still cut at its cap goes on from where it stopped, this many
 # calls at most, as the incident memo does (v1.90.1).
 SUMMARY_CALLS_MOST = 3
@@ -2766,9 +3123,12 @@ def summary_growth(length: str, transcript_tokens: int) -> float:
     return round(max(1.0, min(SUMMARY_GROWS_MOST, growth)), 1)
 
 
-def length_line(length: str, growth: float = 1.0) -> str:
+def length_line(length: str, growth: float = 1.0, written_out: bool = False) -> str:
     """The Length line, its words grown with the recording and rounded to the
-    hundred."""
+    hundred. A template that writes the words out is never given a length
+    to fit (v1.295.0)."""
+    if written_out:
+        return WRITTEN_OUT_LINE
     if length not in LENGTH_LINES:
         length = "standard"
     if growth <= 1 or length == "short":
@@ -2780,11 +3140,16 @@ def length_line(length: str, growth: float = 1.0) -> str:
 
 
 def summary_input(
-    focus: str, length: str, seen: int = 0, digest: bool = False, growth: float = 1.0
+    focus: str,
+    length: str,
+    seen: int = 0,
+    digest: bool = False,
+    growth: float = 1.0,
+    written_out: bool = False,
 ) -> str:
     """The length line, the Focus, and what to make of the picture: the Digest
     when there is one, else the camera block."""
-    parts = [length_line(length, growth)]
+    parts = [length_line(length, growth, written_out)]
     if focus.strip():
         parts.append(
             f"Concentrate on: {focus.strip()}. Keep every part, but weight the "

@@ -2,7 +2,7 @@
 
 A Dictation is a Recording made on the Dictate page, kept past sign-out, the
 person's alone until sent, in no Case unless they add it to one afterwards.
-Its product is a Memo: a Summary written by the shipped Dictation memo
+Its product is a Memo: a Summary written by the shipped As dictated
 template, which writes the dictated words out and never summarises. Send to
 hands one Dictation to one colleague, who reads it under "Sent to you" on
 their own Dictations page.
@@ -208,10 +208,11 @@ def on_transcript(recording: Recording) -> bool:
 def write_memo(recording: Recording, by, request=None):
     """Ask for the product: a Memo for a dictation, a summary for the others.
 
-    One Summary, with the template the viewer would choose for the
-    recording's type (the Dictation memo for a dictation, the Interview or
-    Meeting summary for the others), at the Detailed length for a memo so
-    nothing is cut short.
+    One Summary, by the kind chosen before Record (v1.295.0); for a
+    recording with none, the template the viewer would choose for its type
+    (As dictated for a dictation, the Interview or Meeting summary for the
+    others). At the Detailed length for a memo, so nothing is cut short; a
+    kind that writes the words out is given no length to fit at all.
     """
     from core import assistant, expectation, tasks
     from core.assistant import Summary, SummaryTemplate
@@ -222,7 +223,7 @@ def write_memo(recording: Recording, by, request=None):
     if getattr(recording, "transcript", None) is None:
         raise Refused("The transcript is not there yet.")
     template = SummaryTemplate.chosen_for(recording)
-    if word == "memo":
+    if word == "memo" and SummaryTemplate.kind_of(recording) is None:
         template = memo_template() or template
     summary = Summary.objects.create(
         recording=recording,
@@ -529,6 +530,9 @@ class DictationPreferences(models.Model):
         blank=True,
         related_name="+",
     )
+    # The person's usual kind of dictation (v1.295.0): a Summary template's
+    # id, "none" for Transcript only, or empty to be asked every time.
+    kind = models.CharField(max_length=40, blank=True, default="")
     updated = models.DateTimeField(default=timezone.now)
 
 
@@ -553,9 +557,14 @@ def preferences(user) -> dict:
         "send_name": "",
         "lost": "",
         "folder": "",
+        "kind": "",
     }
     if row is None:
         return out
+    # The usual kind of dictation (v1.295.0), while the office still offers
+    # it; one since unticked or disabled is simply asked for again.
+    if row.kind and any(one["id"] == row.kind for one in live.kinds("dictation")):
+        out["kind"] = row.kind
     # The Folder each recording is saved in (v1.266.0). One since removed
     # is simply no folder: the person removed it themself.
     out["folder"] = str(row.folder_id) if row.folder_id else ""
@@ -584,7 +593,14 @@ def _typed_for(user, person) -> str:
 
 
 def save_preferences(
-    user, *, style: str, memo: bool, send_to: str, folder: str = "", request=None
+    user,
+    *,
+    style: str,
+    memo: bool,
+    send_to: str,
+    folder: str = "",
+    kind: str = "",
+    request=None,
 ) -> dict:
     """Save the person's own preferences; the colleague is settled here by
     Send to's own rule, so a name that cannot be sent to is never saved."""
@@ -594,6 +610,9 @@ def save_preferences(
         raise Refused("Choose what you usually record.")
     person = find_colleague(user, send_to) if (send_to or "").strip() else None
     kept_in = folder_of(user, folder)
+    # The usual kind of dictation: one the office offers, or none saved.
+    usual = {one["id"]: one["name"] for one in live.kinds("dictation")}
+    kind = kind if kind in usual else ""
     DictationPreferences.objects.update_or_create(
         user=user,
         defaults={
@@ -601,6 +620,7 @@ def save_preferences(
             "memo": bool(memo),
             "send_to": person,
             "folder": kept_in,
+            "kind": kind,
             "updated": timezone.now(),
         },
     )
@@ -613,6 +633,7 @@ def save_preferences(
         memo=bool(memo),
         send_to=person.username if person is not None else "",
         folder=kept_in.name if kept_in is not None else "",
+        kind=usual.get(kind, ""),
     )
     return preferences(user)
 

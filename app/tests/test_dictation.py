@@ -56,6 +56,16 @@ def quiet_tasks(monkeypatch):
     return queued
 
 
+def as_dictated(key: str = "dictation") -> str:
+    """The kind every older test here records as (v1.295.0): As dictated,
+    which writes what the Dictation memo always wrote; a general meeting for
+    the two meeting styles."""
+    from core.assistant import SummaryTemplate
+
+    SummaryTemplate.shipped()
+    return str(SummaryTemplate.objects.get(built_in=True, key=key).pk)
+
+
 def person(username, name, email="", local=False):
     who = User.objects.create_local_admin(username, PASSWORD)
     who.is_local = local
@@ -124,7 +134,9 @@ def test_recording_exists_only_under_its_setting(ana, client):
 def test_a_dictation_is_kept_on_its_own_outside_the_workspace(ana, client):
     signed_in(client, ana)
     answer = client.post(
-        reverse("record-start"), json.dumps({"dictation": True}), "application/json"
+        reverse("record-start"),
+        json.dumps({"dictation": True, "kind": as_dictated()}),
+        "application/json",
     )
     assert answer.status_code == 200, answer.content
     assert answer.json()["case"] == "/recordings"
@@ -157,7 +169,9 @@ def test_a_dictation_is_kept_on_its_own_outside_the_workspace(ana, client):
     # Without the setting a dictation cannot start.
     settings_store.set_to("dictation", False)
     answer = client.post(
-        reverse("record-start"), json.dumps({"dictation": True}), "application/json"
+        reverse("record-start"),
+        json.dumps({"dictation": True, "kind": as_dictated()}),
+        "application/json",
     )
     assert answer.status_code == 400
 
@@ -288,7 +302,7 @@ def test_the_memo_is_written_automatically_when_ticked_before_record(
     # Ticked: the recording remembers it, and its row says so.
     answer = client.post(
         reverse("record-start"),
-        json.dumps({"dictation": True, "memo": True}),
+        json.dumps({"dictation": True, "kind": as_dictated(), "memo": True}),
         "application/json",
     )
     assert answer.status_code == 200, answer.content
@@ -300,7 +314,7 @@ def test_the_memo_is_written_automatically_when_ticked_before_record(
     assert "The memo is written automatically and will be here" in page
 
     # Nothing before the transcript; with it, one memo, asked as the press
-    # asks: the person's own, the Dictation memo template, Detailed.
+    # asks: the person's own, the As dictated template, Detailed.
     assert dictation.on_transcript(recording) is False
     assert quiet_tasks["summaries"] == []
     recording.media_state = MediaState.READY
@@ -389,9 +403,11 @@ def test_no_automatic_memo_without_the_tick_a_case_or_the_assistant(
 
 def started(client, **wanted):
     """A recording begun from the New recording page, as Record begins it."""
+    meeting = wanted.get("style") in ("meeting", "call")
+    kind = as_dictated("general_meeting" if meeting else "dictation")
     answer = client.post(
         reverse("record-start"),
-        json.dumps({"dictation": True, **wanted}),
+        json.dumps({"dictation": True, "kind": kind, **wanted}),
         "application/json",
     )
     assert answer.status_code == 200, answer.content
@@ -451,7 +467,9 @@ def test_then_send_it_to_sends_once_the_memo_is_written(
         assert refused.status_code == 400 and refused.json()["why"]
     refused = client.post(
         reverse("record-start"),
-        json.dumps({"dictation": True, "send_to": "nobody at all"}),
+        json.dumps(
+            {"dictation": True, "kind": as_dictated(), "send_to": "nobody at all"}
+        ),
         "application/json",
     )
     assert refused.status_code == 400 and not Recording.objects.exists()
@@ -752,6 +770,7 @@ def test_default_dictation_preferences_are_each_persons_own(ana, ben, client):
         "memo": True,
         "send_to": "ben",
         "folder": "",
+        "kind": "",
     }
     # The page opens with them filled in, and the dialog on what is saved.
     page = client.get(reverse("record-new")).content.decode()
@@ -828,7 +847,7 @@ def test_the_memo_is_one_click_with_the_shipped_template(ana, client, quiet_task
     assert (
         "Open the memo" in page and f"/recording/{recording.pk}?panel=summary" in page
     )
-    # The viewer preselects the Dictation memo for a dictation.
+    # The viewer preselects As dictated for a dictation.
     assert SummaryTemplate.chosen_for(recording).key == "dictation"
 
 
@@ -1114,7 +1133,7 @@ def test_the_folder_is_chosen_before_record_and_in_the_preferences(ana, ben, cli
     for wrong in (str(bens.pk), "999999"):
         answer = client.post(
             reverse("record-start"),
-            json.dumps({"dictation": True, "folder": wrong}),
+            json.dumps({"dictation": True, "kind": as_dictated(), "folder": wrong}),
             "application/json",
         )
         assert answer.status_code == 400 and "folder" in answer.json()["why"]
