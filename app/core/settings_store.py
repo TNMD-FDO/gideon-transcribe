@@ -1728,7 +1728,10 @@ def _rows() -> list[Definition]:
             least=100,
             most=16000,
             unit="tokens",
-            what_it_does="The most a Short Summary may run to.",
+            what_it_does=(
+                "The most one call of a Short Summary may run to. A Summary cut "
+                "at the cap goes on from where it stopped, three calls at most."
+            ),
             when_changed="The next Summary.",
         ),
         Definition(
@@ -1740,7 +1743,13 @@ def _rows() -> list[Definition]:
             least=100,
             most=16000,
             unit="tokens",
-            what_it_does="The most a Standard Summary may run to.",
+            what_it_does=(
+                "The most one call of a Standard Summary may run to, for a "
+                "recording of up to about half an hour of talk. A longer "
+                "recording's Summary is asked for more words and given more "
+                "room in proportion, up to four times. A Summary cut at the cap "
+                "goes on from where it stopped, three calls at most."
+            ),
             when_changed="The next Summary.",
         ),
         Definition(
@@ -1752,7 +1761,13 @@ def _rows() -> list[Definition]:
             least=100,
             most=16000,
             unit="tokens",
-            what_it_does="The most a Detailed Summary may run to.",
+            what_it_does=(
+                "The most one call of a Detailed Summary may run to, for a "
+                "recording of up to about half an hour of talk. A longer "
+                "recording's Summary is asked for more words and given more "
+                "room in proportion, up to four times. A Summary cut at the cap "
+                "goes on from where it stopped, three calls at most."
+            ),
             when_changed="The next Summary.",
         ),
         Definition(
@@ -1814,7 +1829,9 @@ def _rows() -> list[Definition]:
             most=3600,
             unit="seconds",
             what_it_does=(
-                "How long one Summary call may take. Doubled while the model may think."
+                "How long one Summary call may take. Doubled while the model may "
+                "think, and longer in proportion for a long recording's larger "
+                "Summary."
             ),
             when_changed="The next Summary.",
         ),

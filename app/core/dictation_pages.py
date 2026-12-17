@@ -90,6 +90,10 @@ def _row(recording: Recording, viewer, mine: bool) -> dict:
         "length": exports.clock(recording.duration_seconds or 0),
         "memo_state": memo_state,
         "memo_id": memo_id,
+        # Written, but it stops early (v1.294.0): the row says so, since
+        # the way out is on the memo itself.
+        "memo_cut": memo_state == "done"
+        and bool(getattr(dictation.memo_of(recording), "cut_short", False)),
         "sent_to": list(recording.dictation_shares.select_related("person"))
         if mine
         else [],

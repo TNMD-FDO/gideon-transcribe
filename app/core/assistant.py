@@ -1186,8 +1186,15 @@ def write_summary(summary_id, attempt: int = 1) -> None:
             else prompts.with_camera_rules(prompts.SUMMARY_FORMAT, seen),
         )
         picture = prompts.digest_block(digest) if digest else prompts.camera_lines(seen)
+        # The size follows the recording (v1.294.0): the words asked for, the
+        # room and the time each call is given, all by the one figure.
+        growth = prompts.summary_growth(summary.length, prompts.tokens(rendered))
         asked = prompts.summary_input(
-            summary.focus, summary.length, len(seen), digest=bool(digest)
+            summary.focus,
+            summary.length,
+            len(seen),
+            digest=bool(digest),
+            growth=growth,
         )
         nature = "\n".join(
             part
@@ -1197,26 +1204,84 @@ def write_summary(summary_id, attempt: int = 1) -> None:
             ]
             if part
         )
-        wanted = settings_store.summary_answer_cap(summary.length)
+        wanted = int(settings_store.summary_answer_cap(summary.length) * growth)
         user = "\n\n".join(part for part in [nature, rendered, picture, asked] if part)
+        if growth > 1 and not prompts.fits(
+            system, user, answer_cap=cap(wanted), window=window()
+        ):
+            # An engine with no room for the larger size beside what is read:
+            # the ordinary size, as before, never a refusal the growth caused.
+            growth = 1.0
+            asked = prompts.summary_input(
+                summary.focus, summary.length, len(seen), digest=bool(digest)
+            )
+            wanted = settings_store.summary_answer_cap(summary.length)
+            user = "\n\n".join(
+                part for part in [nature, rendered, picture, asked] if part
+            )
+        limit = math.ceil(time_limit("summary") * growth)
         if not prompts.fits(system, user, answer_cap=cap(wanted), window=window()):
             if not digest:
                 raise engine.Problem(engine.TOO_LONG, "the transcript is too long")
             user = "\n\n".join(part for part in [nature, picture, asked] if part)
             if not prompts.fits(system, user, answer_cap=cap(wanted), window=window()):
                 raise engine.Problem(engine.TOO_LONG, "even the digest is too long")
+        messages = _messages(system, user)
         answer = engine.complete(
-            _messages(system, user),
+            messages,
             max_completion_tokens=cap(wanted),
             thinking=thinking(),
-            timeout=time_limit("summary"),
+            timeout=limit,
             **SAMPLING,
         )
-        usage = answer
-        summary.text = prompts.with_heading_colons(answer["text"].strip())
-        summary.citations = prompts.citations(summary.text, lines, seen)
+        usage = {
+            "input_tokens": answer.get("input_tokens", 0) or 0,
+            "output_tokens": answer.get("output_tokens", 0) or 0,
+        }
         if thought_it_away(answer):
             raise ThoughtItAway()
+        text = answer["text"].strip()
+        # A summary cut at the cap goes on from where it stopped (v1.294.0):
+        # up to two more calls, each shown the summary so far, stitched in
+        # order. One that would no longer fit the engine is left as it is.
+        calls = 1
+        while (
+            answer["finish_reason"] == "length" and calls < prompts.SUMMARY_CALLS_MOST
+        ):
+            so_far = prompts.cut_back(text)
+            if not prompts.fits(
+                system,
+                user,
+                so_far,
+                prompts.CONTINUE_SUMMARY,
+                answer_cap=cap(wanted),
+                window=window(),
+            ):
+                break
+            if not Summary.objects.filter(pk=summary.pk).exists():
+                # Deleted while the engine wrote: nothing is kept.
+                return
+            calls += 1
+            summary.stage = f"continuing {calls} of {prompts.SUMMARY_CALLS_MOST}"
+            summary.save(update_fields=["stage"])
+            answer = engine.complete(
+                messages
+                + [
+                    {"role": "assistant", "content": so_far},
+                    {"role": "user", "content": prompts.CONTINUE_SUMMARY},
+                ],
+                max_completion_tokens=cap(wanted),
+                thinking=thinking(),
+                timeout=limit,
+                **SAMPLING,
+            )
+            usage["input_tokens"] += answer.get("input_tokens", 0) or 0
+            usage["output_tokens"] += answer.get("output_tokens", 0) or 0
+            if thought_it_away(answer):
+                break
+            text = prompts.stitch_continuation(text, answer["text"].rstrip())
+        summary.text = prompts.with_heading_colons(text)
+        summary.citations = prompts.citations(summary.text, lines, seen)
         summary.cut_short = answer["finish_reason"] == "length"
         summary.model = answer["model"]
         summary.moments_used = len(seen)
@@ -1235,6 +1300,8 @@ def write_summary(summary_id, attempt: int = 1) -> None:
             usage=usage,
             started=started,
             outcome="ok",
+            calls=calls,
+            cut_short=summary.cut_short,
             **expectation.for_audit(summary.expectation),
         )
     except engine.Problem as problem:

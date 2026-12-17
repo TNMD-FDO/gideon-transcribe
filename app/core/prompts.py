@@ -1873,6 +1873,29 @@ LENGTH_LINES = {
     "detailed": "Write up to about 1,500 words; be thorough.",
 }
 ANSWER_CAPS = {"short": 800, "standard": 1600, "detailed": 3500}
+# The words each line above asks for, for a recording of ordinary length.
+LENGTH_WORDS = {"short": 250, "standard": 600, "detailed": 1500}
+
+# A Summary's size follows its recording (v1.294.0). The lines and the caps
+# above were one size whatever the recording, while the templates' lists
+# (every decision, every name, each with its time) grow with it: a Standard
+# summary of a 70 minute meeting stopped at its cap twice. Past this much
+# transcript, about half an hour of talk, a Standard or a Detailed summary is
+# asked for proportionally more words and given proportionally more room and
+# time, up to SUMMARY_GROWS_MOST times. A Short summary is the person's ask
+# for a short one and never grows. Measured on that meeting: at 2.2 times it
+# was written whole.
+SUMMARY_GROWS_PAST = 12000
+SUMMARY_GROWS_MOST = 4.0
+# A Summary still cut at its cap goes on from where it stopped, this many
+# calls at most, as the incident memo does (v1.90.1).
+SUMMARY_CALLS_MOST = 3
+CONTINUE_SUMMARY = (
+    "The summary was cut off at the cap, and what was written has been cut "
+    "back to the end of its last whole sentence. Continue from there: begin "
+    "with the sentence that was cut, whole, then go on, without repeating "
+    "anything before it, and finish every remaining part in order."
+)
 CHAT_CAP = 1500
 SUGGESTIONS_CAP = 1500
 # The history a Chat carries back to the model, in tokens, oldest dropped first.
@@ -2732,10 +2755,36 @@ def system_message(ground_rules: str, template: str, answer_format: str) -> str:
     return "\n\n".join(part for part in (ground_rules, template, answer_format) if part)
 
 
-def summary_input(focus: str, length: str, seen: int = 0, digest: bool = False) -> str:
+def summary_growth(length: str, transcript_tokens: int) -> float:
+    """How many times its ordinary size a Summary of this length may run to,
+    by how much transcript it is written from (v1.294.0): 1 up to about half
+    an hour of talk, then in proportion, SUMMARY_GROWS_MOST at most. A Short
+    summary never grows."""
+    if length == "short":
+        return 1.0
+    growth = (transcript_tokens or 0) / SUMMARY_GROWS_PAST
+    return round(max(1.0, min(SUMMARY_GROWS_MOST, growth)), 1)
+
+
+def length_line(length: str, growth: float = 1.0) -> str:
+    """The Length line, its words grown with the recording and rounded to the
+    hundred."""
+    if length not in LENGTH_LINES:
+        length = "standard"
+    if growth <= 1 or length == "short":
+        return LENGTH_LINES[length]
+    words = int(round(LENGTH_WORDS[length] * growth / 100)) * 100
+    if length == "detailed":
+        return f"Write up to about {words:,} words; be thorough."
+    return f"Keep the whole summary to about {words:,} words."
+
+
+def summary_input(
+    focus: str, length: str, seen: int = 0, digest: bool = False, growth: float = 1.0
+) -> str:
     """The length line, the Focus, and what to make of the picture: the Digest
     when there is one, else the camera block."""
-    parts = [LENGTH_LINES.get(length, LENGTH_LINES["standard"])]
+    parts = [length_line(length, growth)]
     if focus.strip():
         parts.append(
             f"Concentrate on: {focus.strip()}. Keep every part, but weight the "

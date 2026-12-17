@@ -216,6 +216,10 @@
         var told = describedCount();
         if (one.stage === "preparing") {
           body = "<p class='muted'>" + (preparingLine() || "Preparing the recording...") + "</p>";
+        } else if (one.stage && one.stage.indexOf("continuing") === 0) {
+          // "continuing 2 of 3": a long summary that reached its size and
+          // is carrying on from where it stopped (v1.294.0).
+          body = "<p class='muted'>Writing a long summary (part " + escape(one.stage.replace("continuing ", "")) + ")...</p>";
         } else if (one.stage && one.stage.indexOf("condensing") === 0) {
           // "condensing 2 of 5": the digest's parts being made (chapter 6).
           body = "<p class='muted'>Condensing the recording (" + escape(one.stage.replace("condensing ", "")) + ")...</p>";
@@ -241,7 +245,11 @@
         body = (one.notice ? "<p class='notice small'>" + escape(one.notice) + "</p>" : "") +
           (one.earlier ? "<p class='muted small'>" + escape(one.earlier) + "</p>" : "") +
           "<div class='answer'>" + paragraphs(one.text, one.citations) + "</div>" +
-          (one.cut_short ? "<p class='muted small'>The answer was cut short.</p>" : "");
+          // Cut short (v1.294.0): said where the text stops, with the way
+          // out beside it while there is a longer length to write it at.
+          (one.cut_short ? "<p class='notice warn small cut-short'>" + escape(one.cut_line || "The answer was cut short.") +
+            (one.longer ? " <button type='button' class='small write-longer' data-summary='" + one.id + "' data-longer='" + escape(one.longer) + "'>Write it again, longer</button>" : "") +
+            "</p>" : "");
       }
       var tools = "<div class='row' style='margin-top:6px'>" +
         (one.state === "done" ? "<a class='btn small' href='/summary/" + one.id + "/export'>Export to Word</a>" : "") +
@@ -250,7 +258,7 @@
         "<button type='button' class='small ghost danger delete-summary' data-summary='" + one.id + "'>Delete</button></div>";
       return "<div class='card summary'>" + head + body + tools + "</div>";
     }).join("");
-    Array.prototype.forEach.call(summaryList.querySelectorAll(".regenerate"), unavailable);
+    Array.prototype.forEach.call(summaryList.querySelectorAll(".regenerate, .write-longer"), unavailable);
     lightAskedParagraph();
   }
 
@@ -307,6 +315,13 @@
       if (again) {
         UI.confirm({ title: "Write this summary again?", body: "The summary here is replaced by a new one with the same choices.", ok: "Write it again" })
           .then(function (yes) { if (yes) { post("/summary/" + again.dataset.summary + "/regenerate").then(refresh); } });
+        return;
+      }
+      var longer = event.target.closest(".write-longer");
+      if (longer) {
+        var word = longer.dataset.longer.charAt(0).toUpperCase() + longer.dataset.longer.slice(1);
+        UI.confirm({ title: "Write this summary again, longer?", body: "The summary here is replaced by a " + word + " one, which is given more room.", ok: "Write it again, longer" })
+          .then(function (yes) { if (yes) { post("/summary/" + longer.dataset.summary + "/regenerate", { longer: true }).then(refresh); } });
         return;
       }
       var gone = event.target.closest(".delete-summary");

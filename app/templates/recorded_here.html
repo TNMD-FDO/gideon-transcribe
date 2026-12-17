@@ -83,6 +83,7 @@
                 {% if row.memo_state == "done" %}
                   <a href="{% url 'viewer' row.recording.pk %}?panel=summary" class="btn small">Open the {{ row.product }}</a>
                   {% if row.memo_automatic %}<div class="small muted">written automatically</div>{% endif %}
+                  {% if row.memo_cut %}<div class="small muted">It was cut short. Open it to write it again, longer.</div>{% endif %}
                 {% elif row.memo_state == "queued" or row.memo_state == "running" %}
                   <span class="pill warn">Writing</span>
                   {% if row.memo_automatic %}<div class="small muted">automatically</div>{% endif %}

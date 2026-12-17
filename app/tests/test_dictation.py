@@ -623,6 +623,62 @@ def test_nothing_is_sent_unless_everything_is_there_and_the_person_said_so(
     nothing_went(gone, "Ben Cole can no longer be sent recordings.")
 
 
+def test_a_memo_cut_short_is_not_sent_by_itself(ana, ben, client, quiet_tasks):
+    """v1.294.0: a colleague is not sent half a memo in the person's name.
+    The row and Home say why, and the row says where the way out is."""
+    signed_in(client, ana)
+    recording = started(client, memo=True, send_to="ben", title="Long meeting")
+    stopped(client, recording)
+    recording = transcribed(recording)
+    dictation.on_transcript(recording)
+    summary = Summary.objects.get(recording=recording)
+    summary.state = "done"
+    summary.text = "Dear colleague, the first half of it"
+    summary.cut_short = True
+    summary.save()
+    dictation.after_memo(summary.pk)
+    dictation.after_memo(summary.pk)
+
+    assert not DictationShare.objects.exists() and quiet_tasks["mail"] == []
+    why = "The memo was cut short, so nothing was sent."
+    recording = Recording.objects.get(pk=recording.pk)
+    assert dictation.sending(recording) == {
+        "state": "not_sent",
+        "name": "Ben Cole",
+        "why": why,
+    }
+    home = client.get(reverse("home")).content.decode()
+    assert "The recording <b>Long meeting</b> was not sent to Ben Cole." in home
+    assert why in home
+    page = client.get(reverse("recordings")).content.decode()
+    assert "Not sent to Ben Cole. " + why in page
+    assert "It was cut short. Open it to write it again, longer." in page
+
+    # Written again whole by hand, the row stops saying so; it still does not
+    # go by itself, as any recording once said to be not sent.
+    summary.cut_short = False
+    summary.save()
+    dictation.after_memo(summary.pk)
+    page = client.get(reverse("recordings")).content.decode()
+    assert "It was cut short." not in page
+    assert not DictationShare.objects.exists()
+
+    # A meeting's product is a summary, and the words follow it.
+    meeting = started(client, memo=True, send_to="ben", style="meeting")
+    stopped(client, meeting)
+    meeting = transcribed(meeting)
+    dictation.on_transcript(meeting)
+    cut = Summary.objects.get(recording=meeting)
+    cut.state = "done"
+    cut.text = "Overview: the first half of it"
+    cut.cut_short = True
+    cut.save()
+    dictation.after_memo(cut.pk)
+    assert dictation.sending(Recording.objects.get(pk=meeting.pk))["why"] == (
+        "The summary was cut short, so nothing was sent."
+    )
+
+
 def test_send_by_itself_is_only_for_a_recording_kept_on_its_own(ana, ben, client):
     from core import cases
 

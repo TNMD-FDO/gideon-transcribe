@@ -17,6 +17,48 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.294.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A long recording's summary is no longer cut short. Reported by the
+maintainer: a Standard summary of a 70 minute meeting made from Record now
+stopped part-way, twice.
+
+- **Why it was cut.** A summary was allowed one size whatever the
+  recording's length, while the templates' lists (every decision, every
+  name, each with its time) grow with the recording. It was not the engine's
+  limit or the time limit. Eight of the office's 243 summaries had been cut
+  the same way, some of them of recordings only minutes long.
+- **The size follows the recording.** Past about half an hour of talk, a
+  Standard or a Detailed summary is asked for more words and given more room
+  and more time in proportion, up to four times. A Short summary stays
+  short. On the meeting of the report this was tried on the office's engine
+  before the build: at about 1,300 words in place of 600 it was written
+  whole in a minute and a half.
+- **A summary that still reaches its size carries on.** The assistant goes
+  on from where it stopped, up to three goes, and the pieces are joined at a
+  whole sentence. The card says "Writing a long summary (part 2 of 3)..."
+  while it does.
+- **One still cut short says so, with the way out.** Where the text stops:
+  "This summary was cut short: it ran past the size allowed for a Standard
+  summary.", with **Write it again, longer** beside it, which writes it
+  again at the next length up. It used to say only "The answer was cut
+  short."
+- **A memo or summary cut short is not sent to a colleague by itself.** A
+  recording made with "Then send it to" waits: the row and Home say "The
+  memo was cut short, so nothing was sent.", and the row says to open it and
+  write it again, longer.
+- **No setting is added or changed.** The three Summary answer caps and the
+  Summary time limit keep their values; their help on the AI assistant page
+  now says each is for one go, and that a long recording is given more.
+- This is for every summary, not only one recorded in the app. The
+  templates' own wording is unchanged; templates for meetings are a later
+  piece.
+
 ## v1.293.0, 2026-12-17
 
 ```

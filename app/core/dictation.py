@@ -638,6 +638,10 @@ def _memo_not_written(recording: Recording) -> str:
     return f"The {product_of(recording)} could not be written, so nothing was sent."
 
 
+def _memo_cut_short(recording: Recording) -> str:
+    return f"The {product_of(recording)} was cut short, so nothing was sent."
+
+
 def _not_sent(recording: Recording, why: str) -> None:
     """Write down why it did not go; nothing when nobody was to get it."""
     if not recording.send_to_id or recording.send_problem:
@@ -690,7 +694,12 @@ def after_memo(summary_id) -> None:
     if not recording.is_dictation or recording.summaries.count() != 1:
         # A memo asked for by hand afterwards is not the one that was to go.
         return
-    if summary.state == assistant.DONE and summary.text:
+    if summary.state == assistant.DONE and summary.text and summary.cut_short:
+        # Written, but it stops early (v1.294.0): a colleague is not sent
+        # half a memo in the person's name. The row and Home say so, and the
+        # person writes it again or sends it as it is, by hand.
+        _not_sent(recording, _memo_cut_short(recording))
+    elif summary.state == assistant.DONE and summary.text:
         send_by_itself(recording)
     elif summary.state == assistant.FAILED or summary.state == assistant.DONE:
         _not_sent(recording, _memo_not_written(recording))

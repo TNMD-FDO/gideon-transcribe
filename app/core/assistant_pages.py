@@ -43,6 +43,25 @@ from core.assistant import (
 from core.recordings import Recording
 
 LENGTHS = ("short", "standard", "detailed")
+# The next length up, for "Write it again, longer" on a Summary that was cut
+# short (v1.294.0). A Detailed one has nowhere to go but the office's setting.
+LONGER = {"short": "standard", "standard": "detailed"}
+
+
+def cut_line(summary: Summary) -> str:
+    """What a Summary cut short says under its last line, and what to do."""
+    if not summary.cut_short:
+        return ""
+    if summary.length in LONGER:
+        return (
+            "This summary was cut short: it ran past the size allowed for a "
+            f"{summary.length.capitalize()} summary."
+        )
+    return (
+        "This summary was cut short: it ran past the largest size the office "
+        "allows. Write a new one with a Focus to narrow it, or ask IT to raise "
+        "the size allowed."
+    )
 
 
 def _recording(request, recording_id) -> Recording | None:
@@ -121,6 +140,10 @@ def _summary_json(summary: Summary, transcript) -> dict:
         "text": summary.text,
         "citations": summary.citations,
         "cut_short": summary.cut_short,
+        # Said where the text stops, with the way out (v1.294.0): the next
+        # length up while there is one.
+        "cut_line": cut_line(summary),
+        "longer": LONGER.get(summary.length, "") if summary.cut_short else "",
         "notice": assistant.notice(summary.model, summary.written_at)
         if summary.text
         else "",
@@ -502,6 +525,10 @@ def regenerate_summary(request: HttpRequest, summary_id) -> JsonResponse:
     summary.template = template
     summary.template_name = template.name
     summary.template_version = template.version
+    # "Write it again, longer" on one that was cut short (v1.294.0): the
+    # same choices at the next length up.
+    if _body(request).get("longer") and summary.cut_short:
+        summary.length = LONGER.get(summary.length, summary.length)
     summary.state = assistant.QUEUED
     summary.reason_class = ""
     summary.text = ""
