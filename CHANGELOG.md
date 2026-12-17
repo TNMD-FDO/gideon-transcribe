@@ -17,6 +17,45 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.292.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Three more settings pages say what each setting does, in plain words. Only
+Admins see these pages, and no setting, range or default changes.
+
+- **Transcription defaults, Speakers and Notices are reworded**, twenty
+  settings, to the rules the Limits page was written to in v1.289.0: what the
+  setting does for the users, and what is kept, hidden or deleted.
+- **No words about how the app is built.** "A JSON list of moves", "the
+  diarizer container's voice model" and "filled from the Provenance" stood
+  on these pages and are gone.
+- **"When changed" only where it tells you something.** Twelve lines that
+  only said when ("The next check.", "The next export.") are no longer
+  printed, all seven on Notices among them. Under a switch the line stays,
+  and where Off deletes something it now says that first: "Off deletes every
+  voice print the office holds, at once".
+- **A notice's gaps are explained.** "For {model} the app puts the model
+  that wrote the words", where it said "filled from the Provenance".
+- **Office Vocabulary says what it is for**: names and terms your office's
+  recordings often hold, so they are more likely to be spelt right, and to
+  keep the list short.
+- **Staff are "users" on these pages.** "A person" stays where it means
+  someone in a case, whose voice or name it is.
+- **Three settings are left exactly as they were**, because the app does
+  not read them today: Diarization ticked by default, "Translate to English"
+  ticked by default and Preprocessing profile. The Upload page's two ticks
+  always start unticked, and every recording is cleaned up as Standard.
+  Nothing about that changes in this release; what becomes of the three is
+  still to be decided, and the settings catalogue says so at its head.
+- **The other six settings pages are untouched** and keep every line.
+- The drawing is
+  `docs/spec/mockups/phase-1-panel-help-text-transcription.html` (finding 14
+  of the Admin Panel review of 2026-12-14).
+
 ## v1.291.0, 2026-12-17
 
 ```

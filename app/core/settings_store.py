@@ -1476,16 +1476,17 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=True,
             what_it_does=(
-                "A Recording holding more than one language is put into "
-                "English without anyone ticking Translate to English. An "
-                "upload: the AI assistant's engine writes the English line by "
-                "line, and the words as spoken are kept. A recording made in "
-                "the app: Whisper translates the whole of it."
+                "A Recording with more than one language spoken is put into "
+                "English without anyone ticking Translate to English. For an "
+                "upload the AI assistant writes the English line by line, and "
+                "the words as spoken are kept. A recording made in the app is "
+                "translated whole by Whisper, and the words as spoken are not "
+                "kept."
             ),
             when_changed=(
                 "Off: an upload stays in the languages spoken, and a recording "
-                "made in the app is transcribed in its winning language with "
-                "a warning. The next Run."
+                "made in the app is transcribed in its main language alone, "
+                "with a warning."
             ),
         ),
         Definition(
@@ -1498,13 +1499,15 @@ def _rows() -> list[Definition]:
             lines=8,
             content=True,
             what_it_does=(
-                "One name or term per line, sent with every Run ahead of the "
-                "Batch's own Vocabulary. The service's prompt is short, so a "
-                "long list is cut from the end and the Batch's list wins."
+                "Names and terms your office's recordings often hold (staff, "
+                "places, agencies), one per line, so they are more likely to be "
+                "spelt right. They are added to every recording without the "
+                "user doing anything. Keep the list short: when it and the "
+                "user's own Vocabulary together run too long, the office's list "
+                "gives way first."
             ),
             when_changed=(
-                "The next Run. The audit row says only that it changed, "
-                "because a Vocabulary is content."
+                "The audit log records only that the list changed, not its words."
             ),
         ),
         Definition(
@@ -1527,14 +1530,14 @@ def _rows() -> list[Definition]:
             default="large-v3-turbo",
             choices=("large-v3-turbo", "large-v3"),
             what_it_does=(
-                "A recording made in the app is written by Whisper while the "
-                "person is still speaking. large-v3-turbo is faster and uses "
-                "less of the card; large-v3 is slower and a little more "
+                "A recording made in the app is written by Whisper while it is "
+                "still being recorded. large-v3-turbo is faster and uses less "
+                "of the graphics card; large-v3 is slower and a little more "
                 "careful. Uploads are not affected."
             ),
             when_changed=(
-                "The next live recording. The service swaps models once, in "
-                "under a minute."
+                "The next recording made in the app waits once, under a minute, "
+                "while the model is swapped."
             ),
             # Nothing asks Whisper for words while Live recording is off
             # (ADR 0032): greyed then, and the value is kept.
@@ -2511,17 +2514,16 @@ def _rows() -> list[Definition]:
             default=False,
             needs="assistant_available",
             what_it_does=(
-                "After a transcript lands with its speakers told apart, the "
-                "engine reads it in windows and proposes the lines whose words "
-                "show they belong to another speaker. Nothing moves until a "
-                "person accepts a correction on the Speakers page. With "
-                "Speaker suggestions on, the same run suggests the speakers' "
-                "names (v1.140.0). Off by default: an office tries it and "
-                "judges before leaving it on."
+                "After a Transcript's speakers are told apart, the AI assistant "
+                "reads it and proposes corrections: lines whose words show they "
+                "belong to another speaker. Nothing moves until a user accepts "
+                "one on the Speakers page. With Speaker suggestions on, the "
+                "same reading suggests the speakers' names. Try it on your own "
+                "recordings before leaving it on."
             ),
             when_changed=(
-                "Off runs no check and hides the corrections; what was found "
-                "stays and is hidden, not deleted."
+                "Off runs no check and hides the corrections already found; "
+                "they are kept, not deleted."
             ),
         ),
         Definition(
@@ -2534,12 +2536,11 @@ def _rows() -> list[Definition]:
             choices=("lands", "overnight"),
             needs="speaker_check_available",
             what_it_does=(
-                '"lands": the check runs the moment each transcript lands. '
-                '"overnight": a check queued by day waits for the Vision '
-                "window to open. Check the speakers on the Speakers page runs "
+                '"lands": the check runs as soon as each Transcript is ready. '
+                '"overnight": it waits for the overnight window set on the '
+                "Vision page. Check the speakers on the Speakers page runs it "
                 "at once either way."
             ),
-            when_changed="The next transcript.",
         ),
         Definition(
             key="speaker_check_window_seconds",
@@ -2553,10 +2554,10 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="speaker_check_available",
             what_it_does=(
-                "How much talk one engine call reads at a time. A shorter "
-                "window means more calls, each with less to hold in view."
+                "A long recording is read a stretch at a time, and this is the "
+                "length of one: 600 seconds is ten minutes. Shorter stretches "
+                "mean more readings, each with less talk in view."
             ),
-            when_changed="The next check.",
         ),
         Definition(
             key="speaker_check_answer_tokens",
@@ -2570,11 +2571,10 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="speaker_check_available",
             what_it_does=(
-                "The most one window's answer, a JSON list of moves, may run "
-                "to. An answer cut off at the cap keeps the moves that were "
-                "finished."
+                "The longest answer the AI assistant may give for one stretch: "
+                "its list of corrections. An answer cut off at the cap keeps "
+                "the corrections it had finished."
             ),
-            when_changed="The next check.",
         ),
         Definition(
             key="speaker_check_time_seconds",
@@ -2588,10 +2588,9 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="speaker_check_available",
             what_it_does=(
-                "How long one window's call may take. Doubled while the model "
-                "may think."
+                "How long the AI assistant may take over one stretch. Doubled "
+                "while the model may think."
             ),
-            when_changed="The next check.",
         ),
         # The voice step (ADR 0021, the voice plan's second release, v1.139.0).
         Definition(
@@ -2604,17 +2603,16 @@ def _rows() -> list[Definition]:
             lines=4,
             needs="speaker_check_available",
             what_it_does=(
-                "The Recording types, one per line, on which the check also "
-                "listens: each line's own words are read by the diarizer "
-                "container's voice model, each speaker gets a voice print "
-                "from the recording itself, and the voice says of every "
-                "proposed move whether it agrees, is against or cannot tell, "
-                "proposes moves of its own, and finds a second voice under "
-                "one label. A type not listed, or a recording with no type, "
-                "is checked on words alone. Shipped for jail calls, which the "
-                "office's measurement passed; add a type after judging it."
+                "The Recording types, one per line, on which the check listens "
+                "as well as reads. It compares the voices on the recording "
+                "itself and says of each proposed correction whether the voice "
+                "agrees, is against or cannot tell; it can propose corrections "
+                "of its own and find a second person speaking under one label. "
+                "A type not listed, or a recording with no type, is checked on "
+                "words alone. Shipped with Jail call, the one type it has been "
+                "measured on; add a type after judging the results."
             ),
-            when_changed="The next check. Nothing already checked changes.",
+            when_changed=("Nothing already checked changes."),
         ),
         # Voice prints (Phase 5 chapter 2 in force, ADR 0021 decision 6, the
         # voice plan's fourth release, v1.144.0).
@@ -2627,18 +2625,18 @@ def _rows() -> list[Definition]:
             default=False,
             needs="folder_management",
             what_it_does=(
-                "Whether a person's voice print is kept inside a case, learnt "
-                "from the names and matches people accept, so a later "
-                'recording in the case can say "sounds like" that person on '
-                "its Speakers page, with the person's voice to play beside it. "
-                "Nothing is named by the voice alone. Content: never logged, "
-                "exported or shared across cases. Works on the recording "
-                "types listed above, where the check listens."
+                "A case keeps a voice print for each person in it, learnt from "
+                "the names and matches users accept. A later recording in the "
+                'case can then say an unnamed speaker "sounds like" that person '
+                "on its Speakers page, with the person's voice to play beside "
+                "it. Nothing is named by the voice alone. Voice prints are "
+                "never logged, exported or used in another case. Works on the "
+                "Recording types listed under Voices help the check."
             ),
             when_changed=(
-                "On: prints are learnt from the next names and matches people "
-                "accept. Off: every voice print the office holds is deleted at "
-                "once and each case says so; the names stay."
+                "Off deletes every voice print the office holds, at once, and "
+                "each case says so; the names stay. On: prints are learnt from "
+                "the next names and matches users accept."
             ),
         ),
         # The unit's voice book (Phase 5 chapter 2, the drawing
@@ -2652,18 +2650,18 @@ def _rows() -> list[Definition]:
             default=False,
             needs="remember_voices",
             what_it_does=(
-                "Whether a case may keep a person's voice print in their unit's "
-                "voice book, by a person's choice on the case's Speakers tab, in "
-                "any role, so an unnamed speaker on any recording in that unit can "
-                "be checked against it by a press on its card. Needs "
-                "Units on the Sign-in page. Nothing is named by the book on its "
-                "own; a book is read and written by its unit only; an Admin reads "
-                "every unit's book."
+                "A unit can keep a voice book: voices its users choose to keep "
+                "from a case, on the case's Speakers tab, whatever the person's "
+                "role. An unnamed speaker on any recording in that unit can "
+                "then be checked against the book by a press on the speaker's "
+                "card. The book names nobody on its own. A unit reads and "
+                "writes only its own book; an Admin reads every unit's. Needs "
+                "Units, on the Sign-in and directory page."
             ),
             when_changed=(
-                "On: the Voices place appears for people in a unit. Off: every "
-                "voice book is deleted at once; the cases' own prints and names "
-                "stay; the place leaves the rail."
+                "Off deletes every voice book at once; the cases' own voice "
+                "prints and names stay, and Voices leaves the menu. On: Voices "
+                "appears in the menu for users in a unit."
             ),
         ),
         # Roles kept for the unit (key unit_voice_roles, v1.146.0) was retired
@@ -2678,22 +2676,21 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=False,
             what_it_does=(
-                "On a jail call (the Recording type, or a two-channel call the "
-                "app found), the lines that carry one of the phrases below, or "
-                "that both sides heard, become the Call system's: a speaker of "
-                "its own for the phone system's recorded announcements, never "
-                "a person. The Speaker check and the name suggestions leave "
-                "those lines alone, and the memo says the call system "
-                "announced them. A recording with no type is a jail call for "
-                "this pass when three of its lines carry the phrases; the type "
-                "itself stays for a person to set, offered in the no-type "
-                "line. Off by default."
+                "On a jail call, the phone system's recorded announcements "
+                '("this call is from", "you have one minute remaining") get a '
+                "speaker of their own, the Call system, never a person. A line "
+                "is the Call system's when it carries one of the phrases below, "
+                "or when both sides of a two-channel call heard it. The Speaker "
+                "check and the name suggestions leave those lines alone, and a "
+                "memo says the call system announced them. A jail call is a "
+                "recording of that Recording type, a two-channel call the app "
+                "found, or a recording with no type in which three lines carry "
+                "the phrases; its type is still for a user to set."
             ),
             when_changed=(
-                "The next transcript. Nothing already transcribed changes; "
-                "Process again applies the setting as it stands. A recording "
-                "typed Jail call later gets the pass then, and a Speaker "
-                "check's run gives it to a transcript that never had it."
+                "Transcripts already made do not change until one is processed "
+                "again, is given the type Jail call, or has a Speaker check run "
+                "on it."
             ),
         ),
         Definition(
@@ -2706,13 +2703,12 @@ def _rows() -> list[Definition]:
             lines=12,
             needs="call_system_available",
             what_it_does=(
-                "One phrase per line, as the phone system says it; a line of "
-                "the call whose words carry one of them is the Call system's. "
-                "The shipped list is a prepaid-call system's wording in generic "
-                "form; edit it for the office's vendor. Capitals and "
-                "punctuation do not matter."
+                "One phrase per line, as the phone system says it. A line of a "
+                "call that carries one of them is the Call system's. The "
+                "shipped list is a prepaid-call system's wording in general "
+                "form; change it to match what your jail's phone system says. "
+                "Capitals and punctuation do not matter."
             ),
-            when_changed="The next transcript.",
         ),
         Definition(
             key="vision_runs",
@@ -3207,10 +3203,9 @@ def _rows() -> list[Definition]:
             what_it_does=(
                 "Printed on every export of a Transcript that was not "
                 "translated and whose speakers were not told apart, and shown "
-                "above it on its page. {model} is the model that wrote the "
-                "words, filled from the Provenance."
+                "above the Transcript on its page. Where you write {model}, the "
+                "app puts the name of the model that wrote the words."
             ),
-            when_changed="The next export, and the next page opened.",
         ),
         Definition(
             key="transcription_notice_speakers",
@@ -3224,13 +3219,12 @@ def _rows() -> list[Definition]:
                 "transcript."
             ),
             what_it_does=(
-                "Printed in the Transcription notice's place when the "
-                "speakers were told apart. {model} is the model that wrote the "
-                "words and {voices} the one that told the speakers apart, "
-                "filled from the Provenance. Empty prints the Transcription "
-                "notice."
+                "Printed in the Transcription notice's place when the speakers "
+                "were told apart. For {model} the app puts the model that wrote "
+                "the words, and for {voices} the model that told the speakers "
+                "apart. Leave it empty and the Transcription notice is printed "
+                "instead."
             ),
-            when_changed="The next export, and the next page opened.",
         ),
         Definition(
             key="speaker_notice",
@@ -3243,10 +3237,10 @@ def _rows() -> list[Definition]:
             ),
             what_it_does=(
                 "Added to the end of either Translation notice when the "
-                "speakers of a translated Transcript were told apart. {voices} "
-                "is filled from the Provenance. Empty adds nothing."
+                "speakers of a translated Transcript were told apart. For "
+                "{voices} the app puts the model that told them apart. Leave it "
+                "empty to add nothing."
             ),
-            when_changed="The next export, and the next page opened.",
         ),
         Definition(
             key="translation_notice",
@@ -3259,11 +3253,10 @@ def _rows() -> list[Definition]:
                 "not a certified translation."
             ),
             what_it_does=(
-                "Printed on every export of a translated Transcript, and "
-                "never on Captions. {language} and {model} are filled from "
-                "the Provenance."
+                "Printed on every export of a Transcript that Whisper put into "
+                "English; never on Captions. For {language} the app puts the "
+                "language spoken, and for {model} the Whisper model."
             ),
-            when_changed="The next export.",
         ),
         Definition(
             key="translation_notice_engine",
@@ -3276,12 +3269,11 @@ def _rows() -> list[Definition]:
                 "kept and can be shown. This is not a certified translation."
             ),
             what_it_does=(
-                "Printed on every export of a Transcript whose English the chat "
-                "engine wrote from the words as spoken (ADR 0026), and never on "
-                "Captions. {language} and {model} are filled from the "
-                "Provenance; {model} names the recogniser."
+                "Printed on every export of a Transcript whose English the AI "
+                "assistant wrote from the words as spoken; never on Captions. "
+                "For {language} the app puts the language spoken, and for "
+                "{model} the model that wrote the words as spoken."
             ),
-            when_changed="The next export.",
         ),
         Definition(
             key="ai_notice",
@@ -3293,10 +3285,10 @@ def _rows() -> list[Definition]:
                 "before relying on it. Written by {model} on {date}."
             ),
             what_it_does=(
-                "Shown at the top of every Summary and Chat and printed on "
-                "their exports."
+                "Shown at the top of every Summary and Chat, and printed on "
+                "their exports. For {model} the app puts the model that wrote "
+                "it, and for {date} the day."
             ),
-            when_changed="The next Summary or Chat shown or exported.",
         ),
         Definition(
             key="sign_in_notice",
@@ -3307,9 +3299,9 @@ def _rows() -> list[Definition]:
             lines=2,
             what_it_does=(
                 "A short text under the sign-in form, for an authorised-use "
-                "line or a support line. Empty hides it."
+                "line or a line saying whom to call for help. Leave it empty to "
+                "show nothing."
             ),
-            when_changed="The next sign-in page shown.",
         ),
         # Sign-in and directory ------------------------------------------------
         Definition(

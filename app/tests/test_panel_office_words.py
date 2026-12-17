@@ -172,8 +172,14 @@ def test_each_page_prints_the_lines_it_keeps(admin, client):
 
 @pytest.mark.django_db
 def test_the_pages_not_yet_reworded_keep_every_line(admin, client):
+    # Reworded in v1.292.0, and checked in test_panel_transcription_words.py.
+    later = {
+        settings_store.TRANSCRIPTION,
+        settings_store.SPEAKERS,
+        settings_store.NOTICES,
+    }
     for page_key, _name in settings_store.PAGES:
-        if page_key in LINES:
+        if page_key in LINES or page_key in later:
             continue
         rows = settings_store.page_settings(page_key)
         assert all(one.when_changed for one in rows), page_key
@@ -190,6 +196,7 @@ def test_the_documents_say_the_same():
     assert "- **2026-12-16, v1.290.0, at the maintainer's word**" in spec
     assert "## How a settings page words a setting" in catalogue
     assert "Features, Sign-in and directory, Appearance and Audit settings" in catalogue
-    assert "**The words under a setting** (v1.289.0 and v1.290.0)" in guide
+    # The heading gained v1.292.0 when three more pages were reworded.
+    assert "**The words under a setting** (v1.289.0, v1.290.0" in guide
     assert "## v1.290.0, 2026-12-16" in log
     assert (ROOT / "docs/spec/mockups/phase-1-panel-help-text-office.html").exists()
