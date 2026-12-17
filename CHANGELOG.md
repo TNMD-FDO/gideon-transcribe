@@ -17,6 +17,42 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.293.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Case settings and Documents say what each setting does, in plain words. Only
+Admins see these pages, and no setting, range or default changes.
+
+- **Case settings and Documents are reworded**, twenty-one settings, to the
+  rules the Limits page was written to in v1.289.0: what the setting does
+  for the users, and what is kept, hidden, moved or deleted.
+- **One fact put right.** Compare with the report said a finding is marked
+  "agrees, differs, not on camera or not in the report". Since v1.253.0 the
+  marks are Agrees, Differs, Officer says so, Not found and Not in the
+  report, and the help now names them.
+- **Three things the pages did not say.** Sharing: recordings a shared
+  colleague adds count against the owner's space. Recycle bin: the owner or
+  an Admin can restore a Case from it, and a Case a user deletes does not go
+  there. Preservation copy at deletion: the copy is one zip of the case's
+  work as Word documents, with uploaded recordings and documents listed in
+  it, not included.
+- **No words about how the app is built.** "Read in windows of pages", "one
+  window's call" and "Tesseract" stood on Documents and are gone.
+- **"When changed" only where it tells you something.** Nine lines that only
+  said when ("The next upload.", "The next comparison.") are no longer
+  printed. On Case settings nearly every line stays, because it says what is
+  moved to the Recycle bin, wiped or deleted that night.
+- **Staff are "users" on these pages.** "A Person" and "People" stay where
+  they mean someone in a case.
+- **Four settings pages are untouched** and keep every line: Email,
+  Incidents, AI assistant and Vision.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-cases.html`
+  (finding 14 of the Admin Panel review of 2026-12-14).
+
 ## v1.292.0, 2026-12-17
 
 ```

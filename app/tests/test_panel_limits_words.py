@@ -139,8 +139,9 @@ def test_the_other_pages_keep_every_line(admin, client):
     signed_in(client, admin)
     # The pages reworded since (v1.290.0: Features, Sign-in and directory,
     # Appearance, Audit settings) are checked in test_panel_office_words.py,
-    # and those of v1.292.0 (Transcription defaults, Speakers, Notices) in
-    # test_panel_transcription_words.py.
+    # those of v1.292.0 (Transcription defaults, Speakers, Notices) in
+    # test_panel_transcription_words.py, and those of v1.293.0 (Case
+    # settings, Documents) in test_panel_cases_words.py.
     done = {
         settings_store.LIMITS,
         settings_store.FEATURES,
@@ -150,14 +151,16 @@ def test_the_other_pages_keep_every_line(admin, client):
         settings_store.TRANSCRIPTION,
         settings_store.SPEAKERS,
         settings_store.NOTICES,
+        settings_store.CASES,
+        settings_store.DOCUMENTS,
     }
     for page_key, _name in settings_store.PAGES:
         if page_key in done:
             continue
         rows = settings_store.page_settings(page_key)
         assert all(one.when_changed for one in rows), page_key
-    page = client.get(reverse("panel-settings", args=["documents"])).content.decode()
-    rows = settings_store.page_settings(settings_store.DOCUMENTS)
+    page = client.get(reverse("panel-settings", args=["email"])).content.decode()
+    rows = settings_store.page_settings(settings_store.EMAIL)
     assert len(re.findall(r'<div class="effect">', page)) == len(rows)
 
 

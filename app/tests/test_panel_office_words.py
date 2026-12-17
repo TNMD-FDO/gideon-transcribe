@@ -172,11 +172,14 @@ def test_each_page_prints_the_lines_it_keeps(admin, client):
 
 @pytest.mark.django_db
 def test_the_pages_not_yet_reworded_keep_every_line(admin, client):
-    # Reworded in v1.292.0, and checked in test_panel_transcription_words.py.
+    # Reworded in v1.292.0 and v1.293.0, and checked in
+    # test_panel_transcription_words.py and test_panel_cases_words.py.
     later = {
         settings_store.TRANSCRIPTION,
         settings_store.SPEAKERS,
         settings_store.NOTICES,
+        settings_store.CASES,
+        settings_store.DOCUMENTS,
     }
     for page_key, _name in settings_store.PAGES:
         if page_key in LINES or page_key in later:

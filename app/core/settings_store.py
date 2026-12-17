@@ -297,14 +297,14 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=True,
             what_it_does=(
-                "Users may add a PDF to a case as a police report (Add a "
-                "document on the Documents tab) and read it against the case, "
-                "an incident or a camera."
+                "Users can add a PDF to a case as a police report (Add a "
+                "document on the Documents tab) and have it read against the "
+                "case, an incident or a camera."
             ),
             when_changed=(
-                "At once. Off hides the Documents tab, Add a document and the "
-                "Reports line on Details; documents already there stay and are "
-                "read by nothing."
+                "Off hides the Documents tab, Add a document and the Reports "
+                "line on Details. Documents already added are kept, and nothing "
+                "reads them."
             ),
         ),
         Definition(
@@ -317,8 +317,10 @@ def _rows() -> list[Definition]:
             most=500,
             unit="pages",
             needs="documents",
-            what_it_does="A PDF over it is refused at upload with the reason.",
-            when_changed="The next upload.",
+            what_it_does=(
+                "The most pages a PDF may have. A longer one is refused when it "
+                "is added, with the reason."
+            ),
         ),
         Definition(
             # Documents per case (v1.213.0, Phase 12 chapter 11), in place of
@@ -334,11 +336,10 @@ def _rows() -> list[Definition]:
             unit="documents",
             needs="documents",
             what_it_does=(
-                "The most documents a case holds, reports and pictures of the map "
-                "together; Add a document and Save a picture are refused with the "
-                "reason at the count."
+                "The most documents a case can hold, counting reports and saved "
+                "pictures of the Map together. At the limit, Add a document and "
+                "Save a picture are refused, with the reason."
             ),
-            when_changed="The next upload.",
         ),
         Definition(
             key="documents_ocr",
@@ -348,12 +349,11 @@ def _rows() -> list[Definition]:
             default=True,
             needs="documents",
             what_it_does=(
-                "A page without words of its own is read from its picture "
-                "(Tesseract, English), and marked read by OCR."
+                "A scanned page, which has no words of its own, is read from "
+                "its picture and marked as read by OCR. English only."
             ),
             when_changed=(
-                "The next upload. Off keeps and shows a scan and says its words "
-                "were not read."
+                "Off keeps and shows a scan and says its words were not read."
             ),
         ),
         Definition(
@@ -367,11 +367,10 @@ def _rows() -> list[Definition]:
             unit="paragraphs",
             needs="documents",
             what_it_does=(
-                "The most paragraphs of documents a question reads whole; past "
-                "it, only the paragraphs matching the question are read, and "
-                "the answer says so."
+                "The most paragraphs of documents a question can read in full. "
+                "Past that, only the paragraphs that match the question are "
+                "read, and the answer says so."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="documents_compare",
@@ -381,10 +380,11 @@ def _rows() -> list[Definition]:
             default=True,
             needs="documents",
             what_it_does=(
-                "The comparison: the report read in windows of pages against the "
-                "incident record and the chronology (or a recording's transcript), "
-                "every finding cited on both sides and marked agrees, differs, not "
-                "on camera or not in the report. Needs the assistant."
+                "Users can have the AI assistant compare a report with the "
+                "recordings of a whole case, an incident or one camera. Each "
+                "finding cites the report's paragraph and the moment on the "
+                "recording, and is marked Agrees, Differs, Officer says so, Not "
+                "found or Not in the report. Needs the AI assistant."
             ),
             when_changed=(
                 "Off hides Compare with the report; comparisons already made stay."
@@ -401,10 +401,11 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="documents_compare",
             what_it_does=(
-                "The most one window's findings may run to; a cap hit is counted "
-                "on the comparison's state line."
+                "A long report is compared a few pages at a time. This is the "
+                "longest list of findings the AI assistant may give for one "
+                "stretch; the comparison's status line counts each answer cut "
+                "short."
             ),
-            when_changed="The next comparison.",
         ),
         Definition(
             key="documents_compare_left_out_most",
@@ -417,10 +418,9 @@ def _rows() -> list[Definition]:
             unit="findings",
             needs="documents_compare",
             what_it_does=(
-                "How many events the report leaves out one comparison may list, "
-                "the ones that matter most first (v1.91.0)."
+                "The most events one comparison may list as left out of the "
+                "report, the ones that matter most first."
             ),
-            when_changed="The next comparison.",
         ),
         Definition(
             key="documents_compare_time_seconds",
@@ -433,10 +433,9 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="documents_compare",
             what_it_does=(
-                "How long one window's call may take. Doubled while Let the model "
-                "think is On."
+                "How long the AI assistant may take over one stretch. Doubled "
+                "while Let the model think before answering is on."
             ),
-            when_changed="The next comparison.",
         ),
         Definition(
             key="documents_compare_stills",
@@ -447,11 +446,10 @@ def _rows() -> list[Definition]:
             needs="documents_compare",
             what_it_does=(
                 "In Comparison to Word for a whole case, a still from the "
-                "recording at the moment beside each reading that says otherwise, "
-                "and one beside each claim the recordings agree on. Off prints "
-                "the words alone (v1.250.0)."
+                "recording is printed beside each reading that says otherwise, "
+                "and beside each claim the recordings agree on. Off prints the "
+                "words alone."
             ),
-            when_changed="The next Comparison to Word.",
         ),
         Definition(
             key="documents_compare_stills_most",
@@ -464,11 +462,10 @@ def _rows() -> list[Definition]:
             unit="stills",
             needs="documents_compare_stills",
             what_it_does=(
-                "The document is made while you wait and each still is cut from "
-                "its video, so past this many readings the rest print without "
-                "one, and the document says how many."
+                "The document is made while the user waits, and each still is "
+                "cut from its video. Past this many, the remaining readings "
+                "print without a still, and the document says how many."
             ),
-            when_changed="The next Comparison to Word.",
         ),
         Definition(
             key="reports",
@@ -493,14 +490,15 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=False,
             what_it_does=(
-                "Users may keep Recordings in Cases past sign-out. The app "
-                "says cases to users, never folders."
+                "Users can keep Recordings in Cases, which stay after they sign "
+                "out. With it off, uploads live only in a user's Workspace, "
+                "which ends with their session. Users see the word cases, never "
+                "folders."
             ),
             when_changed=(
-                "At once. On: the Cases pages appear and paused Retention "
-                "clocks resume. Off: every Case is hidden from everyone, "
-                "Admins included, and kept; its Retention clock pauses; "
-                "nothing is deleted."
+                "Off hides every Case from everyone, Admins included, and keeps "
+                "it: nothing is deleted, and each Retention clock pauses. On "
+                "brings the Cases pages back and the clocks resume."
             ),
         ),
         # Maps (Phase 12 chapter 1): a camera's path from the file beside its
@@ -578,11 +576,15 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=False,
             needs="folder_management",
-            what_it_does="Owners may share Cases with named colleagues.",
+            what_it_does=(
+                "A Case's owner can share it with named colleagues, who can "
+                "then open it and work in it. Recordings they add count against "
+                "the owner's space."
+            ),
             when_changed=(
-                "At once. Off hides the Share button, the Shared with panel, "
-                "and shared Cases from Collaborators' lists while keeping "
-                "every Share; On restores them."
+                "Off hides the Share button, the Shared with panel, and shared "
+                "Cases from the lists of those they were shared with. Every "
+                "Share is kept, and On restores them."
             ),
         ),
         # The Retention policy's three, greyed while Folder management is off.
@@ -598,13 +600,13 @@ def _rows() -> list[Definition]:
             unit="days",
             needs="folder_management",
             what_it_does=(
-                "The days without activity after which the Retention policy "
-                "moves a Case to the Recycle bin. Any use of a Case starts its "
-                "clock over; days while Folder management is off do not count."
+                "A Case nobody uses for this many days is moved to the Recycle "
+                "bin by the nightly sweep. Any use of the Case starts its clock "
+                "over, and days while Folder management is off do not count."
             ),
             when_changed=(
-                "The next sweep, at half past three. A Case already past the "
-                "new number goes to the Recycle bin that night."
+                "A Case already past the new number goes to the Recycle bin "
+                "that night, at half past three."
             ),
         ),
         # Recorded here's own number (v1.266.0): a recording kept on its own
@@ -621,17 +623,16 @@ def _rows() -> list[Definition]:
             unit="days",
             needs="dictation",
             what_it_does=(
-                "The days without use after which a recording kept under "
-                "Recorded here on My recordings (made from Record now, in no "
-                "case) is deleted. Opening it, writing its memo or summary, or "
+                "A recording kept under Recorded here on My recordings (made "
+                "from Record now, in no case) is deleted after this many days "
+                "without use. Opening it, writing its memo or summary, or "
                 "sending it starts its clock over. There is no Recycle bin for "
                 "these. A recording added to a case follows the Retention "
                 "period from then on."
             ),
             when_changed=(
-                "The next sweep, at half past three. A recording already past "
-                "the new number is deleted that night, for good; the tray says "
-                "how many before you apply."
+                "A recording already past the new number is deleted that night, "
+                "for good; the tray says how many before you apply."
             ),
         ),
         Definition(
@@ -645,13 +646,10 @@ def _rows() -> list[Definition]:
             unit="days",
             needs="folder_management",
             what_it_does=(
-                "The days before deletion during which a Case carries the "
-                "amber Retention warning and its Keep button. Always shorter "
-                "than the Retention period."
-            ),
-            when_changed=(
-                "The next page load for the amber mark; the next sweep for the "
-                "Retention digest."
+                "For this many days before the Retention policy deletes a Case, "
+                "the Case carries an amber warning with a Keep button, and the "
+                "nightly Retention digest lists it for its owner and those it "
+                "is shared with. Always shorter than the Retention period."
             ),
         ),
         Definition(
@@ -665,12 +663,13 @@ def _rows() -> list[Definition]:
             unit="days",
             needs="folder_management",
             what_it_does=(
-                "The days a Case the clock deleted waits in the Recycle bin, "
-                "restorable, before it is wiped for good."
+                "How many days a Case the Retention policy deleted waits in the "
+                "Recycle bin, where its owner or an Admin can restore it, "
+                "before it is wiped for good. A Case a user deletes does not go "
+                "there."
             ),
             when_changed=(
-                "The next sweep. Anything in the bin longer than the new "
-                "number is wiped that night."
+                "Anything in the bin longer than the new number is wiped that night."
             ),
         ),
         # The Preservation copy at deletion (Phase 14 chapter 2, ADR 0030).
@@ -684,11 +683,13 @@ def _rows() -> list[Definition]:
             what_it_does=(
                 "When a Case is deleted, by its owner, by an Admin or by the "
                 "Retention policy, its Preservation copy is made first and kept "
-                "in Archived."
+                "in Archived: one zip of the case's work as Word documents. "
+                "Recordings and documents that were uploaded are listed in it, "
+                "not included."
             ),
             when_changed=(
-                "The next deletion. Off: nothing is made or kept when a Case "
-                "is deleted; copies already in Archived stay their days."
+                "Off: nothing is made or kept when a Case is deleted; copies "
+                "already in Archived stay their days."
             ),
         ),
         Definition(
@@ -702,13 +703,10 @@ def _rows() -> list[Definition]:
             unit="days",
             needs="folder_management",
             what_it_does=(
-                "The days a deleted Case's Preservation copy is kept in "
+                "How many days a deleted Case's Preservation copy is kept in "
                 "Archived, counted from the day the Case was gone for good."
             ),
-            when_changed=(
-                "The next sweep. A copy already past the new number is "
-                "removed that night."
-            ),
+            when_changed=("A copy already past the new number is removed that night."),
         ),
         Definition(
             key="recording_types",
@@ -718,8 +716,8 @@ def _rows() -> list[Definition]:
             default=SHIPPED_RECORDING_TYPES,
             lines=8,
             what_it_does=(
-                "The labels a user may pick for a Recording at upload or "
-                "later, one per line."
+                "The types a user can pick for a Recording, at upload or later, "
+                "one per line."
             ),
             when_changed=(
                 "A type removed from the list stays on the Recordings that hold it."
@@ -1234,12 +1232,12 @@ def _rows() -> list[Definition]:
             lines=8,
             needs="folder_management",
             what_it_does=(
-                "The Roles a Person in a case may be given, one per line. Suggest "
-                "names offers roles from this list when nobody is named."
+                "The Roles a Person in a case can be given, one per line. "
+                "Suggest names offers roles from this list when nobody is "
+                "named."
             ),
             when_changed=(
-                "The next Role pick; a Role removed from the list stays on the "
-                "People that hold it."
+                "A Role removed from the list stays on the People that hold it."
             ),
         ),
         # Limits ---------------------------------------------------------------
