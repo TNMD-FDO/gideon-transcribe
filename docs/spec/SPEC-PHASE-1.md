@@ -1537,7 +1537,7 @@ The sweeper runs daily at 03:30, after the Directory check. It removes upload pi
 #### Quotas and the storage warning
 
 - Everything on disk for a user's Recordings (uploaded bytes, ASR audio, Playback copy, waveform, Clips) counts toward that user's quota, shown on the users list of the admin panel. The Default Workspace quota per user setting (50 GB) fixes the default, and the users list allows a per-person override.
-- The pre-create hook refuses an upload that would exceed the quota (`quota_exceeded`, the message in the refusals table).
+- The pre-create hook refuses an upload that would exceed the quota (`quota_exceeded`, the message in the refusals table). From v1.291.0 the Upload page and Bulk transcription count the chosen files first and the app refuses the whole Batch before it is made, so the hook's refusal is the last word and seldom the first (Phase 2, "Room: the per-user quota", Room before upload).
 - Users see no storage meter and no figure while there is room. A warning appears only near the limit: on the Upload page when the Batch would take the user past 80% of their space (`You are close to your storage space: 42 of 50 GB after this batch`), turning into the refusal when it would pass it; on the Recordings page the same warning once past 80%. The 80% is a build constant, not a setting.
 
 #### Limits
@@ -1817,6 +1817,8 @@ The Upload page and the Batch page are one page. After Submit the Upload page sh
 
 No storage meter and no figure while there is room. On the Upload page, when the Batch would take the user past 80% of their space: `You are close to your storage space: 42 of 50 GB after this batch`. When it would pass their space, the refusal: `This batch would go over your storage space (52 of 50 GB). Remove some files, or delete recordings you no longer need. IT can raise your space.` On the Recordings page the same warning once past 80%. The figures are the user's own; the 80% is a build constant, not a setting.
 
+From v1.291.0 (the drawing `docs/spec/mockups/phase-2-room-before-upload.html`; Phase 2, "Room: the per-user quota", Room before upload) neither line stands alone. The page counts the chosen files as they are chosen, and when they would pass the space nothing is sent: a card at the head of Choose files gives the figures and the choices (a Raise of the person's own while the server has room to spare, Send only what fits, See what is using your space), the files that are over are marked `Does not fit yet`, and the start button is held. The 80% line carries the Raise and the fold as well. The refusal's own words are still what the app answers if the figures moved between the count and the sending.
+
 ### The Process again form
 
 Process again opens from a Done Recording (the Batch page row, the Recordings page, the Details panel) as a one-Recording Batch: the same settings pre-filled for that Recording (Spoken language, Translate to English, Diarize and its hint, Vocabulary, Context), with the warning of what is lost and what is kept (the rules are in the chapter "Queue and Jobs"). It is refused while a Batch is in progress (`batch_in_progress`) or the service is down (`service_unreachable`). Its Batch page is headed "Processing again".
@@ -1892,6 +1894,7 @@ Upload page and Batch settings prototype; Media handling from browser to ASR to 
 
 ### Amendments applied
 
+- **2026-12-17, v1.291.0, at the maintainer's word**, to The storage warning: the chosen files are counted against the space before anything is sent, and where they do not fit the page gives choices in place of Refused rows (the drawing `docs/spec/mockups/phase-2-room-before-upload.html`; Phase 2, "Room: the per-user quota").
 - **2026-12-14, v1.271.0, at the maintainer's word** (drawn first as `docs/spec/mockups/phase-1-upload-page-without-the-speaker-hint.html`; "Yes, build it"). The speaker-count hint leaves the app's pages: the Speakers field under the ticks is gone from the Settings card, on the Upload page and on Bulk transcription alike, and nothing takes its place but one sentence in the help behind Diarize's question mark; on a narrow window the table of single files says "told apart" or "not separated" in its Speakers column; a hint sent by a page still open from before is not kept; the setting Speaker-count hint default, specified and never built, leaves the catalogue. It was a hint for pyannote, which the app stopped asking for in v1.270.0 (ADR 0032); Nemotron counts the voices itself, up to eight.
 - From Email notifications, to the settings step: the Phase 2 "Email me when this batch finishes" tick (carried, nothing in the Phase 1 build).
 - Within Upload page and Batch settings prototype, the Answer over the prototype: the prototype's Diarize-off rule for a Two-channel call, its storage meter, and its IT-administrators line withdrawn; "Diarize" for "Separate speakers".

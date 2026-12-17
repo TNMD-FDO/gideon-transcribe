@@ -52,7 +52,37 @@
         refused: refused
       });
     });
+    room.added();
     draw();
+  }
+
+  // Room before upload (v1.291.0, room.js): the chosen files are counted
+  // against the space before anything is sent. While they do not fit, the
+  // card with the choices stands above the drop, the files that are over are
+  // marked, and Next and Upload and transcribe are held.
+  var roomHeld = false;
+  var room = !window.Room ? { check: function () { return false; }, added: function () {}, refused: function () { return false; } } : window.Room.attach({
+    list: list,
+    files: function () {
+      return chosen.map(function (one) {
+        return {
+          usable: !one.refused,
+          size: one.file.size || 0,
+          into: one.refused ? "" : (settingsFor(one).case || "")
+        };
+      });
+    },
+    remove: function (indexes) {
+      chosen = chosen.filter(function (one, index) { return indexes.indexOf(index) === -1; });
+      railFor = null;
+      draw();
+      showBatch();
+    },
+    redraw: function () { draw(); }
+  });
+  function weighRoom() {
+    roomHeld = room.check();
+    document.getElementById("to-settings").disabled = !usable().length || roomHeld;
   }
 
   function draw() {
@@ -107,7 +137,6 @@
       list.appendChild(card);
     });
 
-    document.getElementById("to-settings").disabled = !usable().length;
     drawExceptions();
   }
 
@@ -328,6 +357,9 @@
   }
 
   function drawExceptions() {
+    // A file's case decides whose space it counts against, so the count is
+    // taken again whenever the settings are drawn again.
+    weighRoom();
     var body = document.querySelector("#exceptions tbody");
     if (!body) { return; }
     body.innerHTML = "";
@@ -391,7 +423,7 @@
       body.appendChild(row);
     });
     var start = document.getElementById("start");
-    start.disabled = !usable().length;
+    start.disabled = !usable().length || roomHeld;
     start.textContent = usable().length
       ? "Upload and transcribe " + usable().length +
         (usable().length === 1 ? " file" : " files")
@@ -403,7 +435,9 @@
       var total = usable().reduce(function (sum, one) { return sum + (one.file.size || 0); }, 0);
       words.textContent = (usable().length
         ? usable().length + (usable().length === 1 ? " file" : " files") + " · " + bytes(total) + " · "
-        : "") + "Uploads start when you press the button, three at a time; keep this page open until they finish.";
+        : "") + (roomHeld
+        ? "These files do not fit yet. Choose what to do under Choose files."
+        : "Uploads start when you press the button, three at a time; keep this page open until they finish.");
     }
   }
 
@@ -490,15 +524,22 @@
       })
     }).then(function (answer) {
       return answer.json().then(function (body) {
-        if (!answer.ok) { throw new Error(body.error || "That did not work."); }
+        if (!answer.ok) {
+          var trouble = new Error(body.error || "That did not work.");
+          trouble.room = body.room;
+          throw trouble;
+        }
         return body;
       });
     }).then(function (body) {
       startUploads(files, body.recordings, body.batch);
     }).catch(function (trouble) {
+      button.disabled = false;
+      // Refused for space after all (v1.291.0): the figures had moved since
+      // the page counted. The card says it, with the choices.
+      if (room.refused(trouble.room)) { return; }
       problem.textContent = trouble.message;
       problem.hidden = false;
-      button.disabled = false;
     });
   });
 

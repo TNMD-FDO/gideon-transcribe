@@ -30,7 +30,8 @@ def test_the_upload_page_keeps_its_three_steps_and_gains_the_wide_shape():
     assert f'window.matchMedia("{WIDE}")' in js
     # Every step is shown at once on the wide shape, and the review follows.
     assert "element.hidden = allAtOnce() ? false : each !== number;" in js
-    assert "start.disabled = !usable().length;" in js
+    # Held too while the files do not fit in the space (v1.291.0).
+    assert "start.disabled = !usable().length || roomHeld;" in js
 
 
 def test_the_recordings_page_is_a_table_with_one_details_block_per_row():

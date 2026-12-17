@@ -30,6 +30,7 @@ from core import (
     pieces,
     pipeline,
     quota_raises,
+    room,
     settings_store,
     summaries_tonight,
     tasks,
@@ -379,6 +380,14 @@ def upload(request: HttpRequest) -> HttpResponse:
             "recording_types": cases.recording_types() if to_a_case else [],
             "storage_warning": uploads.storage_warning(request.user),
             "quota_notice": quota_raises.notice(request.user),
+            # Room before upload (v1.291.0): the lines at the head of the
+            # page with their choices, and the figures the page's script
+            # counts the chosen files with before anything is sent.
+            "room": room.lines(request.user),
+            "room_data": room.page_data(
+                request.user,
+                cases.cases_for(request.user) if cases.folder_management_on() else (),
+            ),
             "service_is_up": whisperx.alive_lately(),
             "transcription_installed": pieces.transcription_installed(),
             # Under Qwen3-ASR the English is the chat engine's (ADR 0026):
@@ -454,6 +463,14 @@ def submit(request: HttpRequest) -> JsonResponse:
             status=400,
         )
 
+    # Counted before the Batch is made (v1.291.0): files that would go over
+    # somebody's space are refused here, whole, with the fresh figures, so the
+    # page shows the choices and no Recording is made only to come back
+    # Refused from the hook. The hook still asks, file by file.
+    refused = _over_space(request.user, files, wanted.get("batch") or {})
+    if refused is not None:
+        return refused
+
     from core import mail
 
     offered = vision.tick(request.user)["offered"]
@@ -512,6 +529,57 @@ def submit(request: HttpRequest) -> JsonResponse:
     )
 
     return JsonResponse({"batch": str(batch.pk), "recordings": made})
+
+
+def _over_space(user, files: list, batch_settings: dict) -> JsonResponse | None:
+    """The refusal when these files would go over a space, or None.
+
+    A file going into somebody else's Case counts against that owner, as the
+    hook counts it. The answer carries the page's figures as they now stand,
+    which may have moved since the page counted.
+    """
+    adding: dict = {}
+    for one in files:
+        into, _its_type = _case_for(user, one, batch_settings)
+        whose = into.owner if into is not None and into.owner_id != user.pk else user
+        adding[whose] = adding.get(whose, 0) + max(0, int(one.get("size") or 0))
+    found = room.over(user, adding)
+    if found is None:
+        return None
+    whose, after, space = found
+    if whose.pk != user.pk:
+        message = Refusal.MESSAGES[Refusal.QUOTA_EXCEEDED_THEIRS].format(
+            owner=whose.shown_name,
+            used=uploads.as_gb(after),
+            quota=uploads.as_gb(space),
+        )
+    else:
+        message = Refusal.MESSAGES[Refusal.QUOTA_EXCEEDED].format(
+            used=uploads.as_gb(after), quota=uploads.as_gb(space)
+        )
+    audit.write(
+        audit.Category.SYSTEM,
+        "quota refused an upload",
+        system="uploads",
+        outcome=audit.Outcome.FAILURE,
+        reason_class=Refusal.QUOTA_EXCEEDED,
+        affected_user=whose,
+        before_the_batch=True,
+        files=len(files),
+        size_bytes=adding[whose],
+        used_bytes=uploads.used_bytes(whose),
+        quota_bytes=space,
+    )
+    return JsonResponse(
+        {
+            "error": message,
+            "reason_class": Refusal.QUOTA_EXCEEDED,
+            "room": room.page_data(
+                user, cases.cases_for(user) if cases.folder_management_on() else ()
+            ),
+        },
+        status=409,
+    )
 
 
 def _case_for(user, one: dict, batch_settings: dict):

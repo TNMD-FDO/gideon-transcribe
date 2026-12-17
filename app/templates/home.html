@@ -19,8 +19,8 @@
     {% elif not service_is_up %}
       <p class="notice danger">Transcription is not available right now. Uploading is paused until it is back; anything already in the line waits there.</p>
     {% endif %}
-    {% if storage_warning %}<p class="notice warn">{{ storage_warning }}</p>{% endif %}
-    {% if quota_notice %}<p class="notice">{{ quota_notice }}</p>{% endif %}
+    {% comment %}A person's space, with its choices (v1.291.0).{% endcomment %}
+    {% include "room-lines.html" %}
     {% comment %}A recording that was to be sent by itself once finished, and was not (v1.264.0).{% endcomment %}
     {% for one in not_sent %}
       <p class="notice warn not-sent">The recording <b>{{ one.title }}</b> was not sent to {{ one.name }}. {{ one.why }} It is on <a href="{% url 'recordings' %}">My recordings</a>.</p>
@@ -181,6 +181,7 @@
     </div>
   </div>
 
+  <script src="{% static 'room.js' %}"></script>
   <script src="{% static 'clearing.js' %}"></script>
   {% if cases_on %}<script src="{% static 'cases.js' %}"></script>{% endif %}
 {% endblock %}

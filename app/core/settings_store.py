@@ -1379,6 +1379,54 @@ def _rows() -> list[Definition]:
             ),
             when_changed="Raises already made keep their dates.",
         ),
+        # A Raise of one's own (v1.291.0; the drawing
+        # docs/spec/mockups/phase-2-room-before-upload.html).
+        Definition(
+            key="own_raise_on",
+            page=LIMITS,
+            name="Users may raise their own space",
+            kind=TOGGLE,
+            default=True,
+            what_it_does=(
+                "When a user's files do not fit in their space, the Upload page "
+                "offers them one raise of their own, with a reminder to remove "
+                "what they no longer need. Offered only while the server has "
+                "room to spare, and not again until they are back under their "
+                "usual quota. Off, only an Admin raises a space."
+            ),
+        ),
+        Definition(
+            key="own_raise_gb",
+            page=LIMITS,
+            name="Space after a user's own raise",
+            kind=NUMBER,
+            default=100,
+            least=1,
+            most=5000,
+            unit="GB",
+            needs="own_raise_on",
+            what_it_does=(
+                "The space a user has while their own raise runs. A user whose "
+                "usual quota is already this much is not offered one."
+            ),
+        ),
+        Definition(
+            key="own_raise_days",
+            page=LIMITS,
+            name="Length of a user's own raise",
+            kind=NUMBER,
+            default=30,
+            least=1,
+            most=365,
+            unit="days",
+            needs="own_raise_on",
+            what_it_does=(
+                "How many days a user's own raise lasts. It ends as any raise "
+                "does: nothing of theirs is removed, and nothing new uploads "
+                "until they are back under their usual quota."
+            ),
+            when_changed="Raises already made keep their dates.",
+        ),
         Definition(
             key="minimum_free_disk_gb",
             page=LIMITS,
@@ -3469,7 +3517,14 @@ LAYOUTS = {
         (
             "Space",
             "",
-            ("default_quota_gb", "temporary_quota_days", "minimum_free_disk_gb"),
+            (
+                "default_quota_gb",
+                "temporary_quota_days",
+                "own_raise_on",
+                "own_raise_gb",
+                "own_raise_days",
+                "minimum_free_disk_gb",
+            ),
         ),
     ),
     CASES: (

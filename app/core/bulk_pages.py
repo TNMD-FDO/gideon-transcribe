@@ -19,6 +19,7 @@ from core import (
     home,
     pieces,
     quota_raises,
+    room,
     settings_store,
     translation,
     uploads,
@@ -59,6 +60,10 @@ def page(request: HttpRequest) -> HttpResponse:
             "standing_line": standing_line(),
             "storage_warning": uploads.storage_warning(request.user),
             "quota_notice": quota_raises.notice(request.user),
+            # Room before upload (v1.291.0, core.room): a bulk batch is the
+            # person's own, so no case's owner comes into it.
+            "room": room.lines(request.user),
+            "room_data": room.page_data(request.user),
             "service_is_up": service_is_up,
             "transcription_installed": installed,
             # The drop is not offered while uploading is paused, as the upload

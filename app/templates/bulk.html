@@ -25,7 +25,7 @@
       </p>
     </header>
 
-    {% if quota_notice %}<p class="notice">{{ quota_notice }}</p>{% endif %}
+    {% include "room-lines.html" with part="raise" %}
     {% if disk_is_low %}
       <p class="notice danger">
         Uploading is paused because the server is low on space. Ask IT.{% if user.is_admin %} The data drive has {{ disk_free_gb }} free and the floor is {{ disk_floor_gb }} GB, set on the panel's <a href="{% url 'panel-settings' 'limits' %}">Limits</a> page.{% endif %}
@@ -39,11 +39,13 @@
         Transcription is not installed on this server yet. Recordings you upload are kept and transcribed when the card arrives.
       </p>
     {% endif %}
-    {% if storage_warning %}<p class="notice warn">{{ storage_warning }}</p>{% endif %}
+    {% include "room-lines.html" with part="warning" %}
 
     {# The drop: not offered while uploading is paused; hidden while a batch is shown, and Transcribe more shows it again. A batch already running is shown whatever the service is doing. #}
     {% if not paused %}
       <section id="bulk-drop" class="card"{% if shown %} hidden{% endif %}>
+        {% comment %}Room before upload (v1.291.0): as on the Upload page.{% endcomment %}
+        <div id="room" class="room-mount" aria-live="polite"></div>
         <div id="drop" class="drop hero">
           <p class="big"><b>Drop recordings here</b></p>
           <p class="or">or <label class="link" for="picker">choose files</label></p>
@@ -121,7 +123,9 @@
       {% endif %}
   </div>
 
+  {{ room_data|json_script:"room-data" }}
   <script src="{% static 'vendor/tus.min.js' %}"></script>
+  <script src="{% static 'room.js' %}"></script>
   <script src="{% static 'clearing.js' %}"></script>
   <script src="{% static 'upload-settings.js' %}"></script>
   <script src="{% static 'bulk.js' %}"></script>

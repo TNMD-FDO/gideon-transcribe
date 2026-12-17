@@ -1,0 +1,39 @@
+{% comment %}
+  A person's space, at the head of Home, the Upload page and Bulk
+  transcription (v1.291.0; the drawing phase-2-room-before-upload.html).
+  Two parts, so a page may stand them apart: "raise" is the line of a Raise
+  (the quiet line while it runs or comes back down, or the amber line of its
+  last week with what has to go), "warning" is the amber line from 80 per
+  cent, which now carries the choices: a Raise of the person's own, greyed
+  with its reason when it cannot be pressed, and what is using the space.
+  With no part named, both. The fold's list is fetched by room.js.
+{% endcomment %}
+{% if part != "warning" %}
+  {% if room.ending %}
+    <div class="notice warn room-line" id="room-ending">
+      <p>{{ room.ending }}</p>
+      <details class="room-using" data-room-using="{% url 'room-using' %}"><summary>See what is using your space</summary><div class="room-using-body"><p class="muted small m0">Counting...</p></div></details>
+    </div>
+  {% endif %}
+  <p class="notice" id="room-notice"{% if not room.notice %} hidden{% endif %}>{{ room.notice|default:"" }}</p>
+{% endif %}
+{% if part != "raise" and room.warning %}
+  <div class="notice warn room-line" id="room-top">
+    <p>{{ room.warning }}</p>
+    {% if room.offer.shown %}
+      <div class="room-buttons">
+        {% if room.offer.offered %}
+          <form method="post" action="{% url 'room-raise' %}" data-confirm-title="{{ room.offer.label }}?" data-confirm="{{ room.offer.words }}" data-confirm-ok="Raise my space">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="btn small">{{ room.offer.label }}</button>
+          </form>
+        {% else %}
+          <button type="button" class="btn small" disabled>{{ room.offer.label }}</button>
+          <span class="muted small">{{ room.offer.why }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+    <details class="room-using" data-room-using="{% url 'room-using' %}"><summary>See what is using your space</summary><div class="room-using-body"><p class="muted small m0">Counting...</p></div></details>
+  </div>
+{% endif %}

@@ -17,6 +17,47 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.291.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Files that do not fit in your space are no longer sent and refused one by
+one. The page says so before anything is sent, and gives you choices.
+
+- **The Upload page and Bulk transcription count first.** As you choose
+  files they are counted against your space. If they do not fit, a card at
+  the top of Choose files says how far over you are ("The 8 files you chose
+  are 62.3 GB. You have 39.6 GB of your 50 GB left, so they are 22.7 GB
+  over. Nothing has been sent and nothing is lost."), the files that are
+  over are marked "Does not fit yet", and the start button waits.
+- **Raise my space to 100 GB for 30 days.** A user may raise their own
+  space, once, while the server has plenty of room. The page asks them to
+  remove the cases and recordings they no longer need before it ends;
+  nothing is ever deleted for them, but if more than their usual space is
+  still stored that day, nothing new uploads until they are back under it.
+  Not offered again until they are back under their usual quota, and shown
+  greyed with the reason while the server itself is short of room.
+- **Send only what fits** takes the files that fit and leaves the rest on
+  the user's computer.
+- **See what is using your space** lists their cases and recordings,
+  largest first, with a link to each.
+- **The amber line carries the same choices.** From four fifths of a
+  user's space, the line on Home, the Upload page and Bulk transcription
+  offers the raise and the list.
+- **A reminder in a raise's last week**, on the same pages, says how much
+  has to go and by when. No mail is sent.
+- **Three new settings on the Limits page**, under Space: Users may raise
+  their own space (On), Space after a user's own raise (100 GB), Length of
+  a user's own raise (30 days). The Users page says "raised by themselves".
+- A file going into a case somebody else owns counts against the owner's
+  space, as before; there the choice is to send what fits.
+- Asking IT for more space from the page was drawn and left out. The
+  Record page has no card of its own; Home's line is what tells a user
+  about to record.
+
 ## v1.290.0, 2026-12-16
 
 ```

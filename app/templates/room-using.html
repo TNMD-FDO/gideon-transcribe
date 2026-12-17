@@ -1,0 +1,32 @@
+{% comment %}
+  What is using a person's space, largest first (v1.291.0): the list alone,
+  drawn into the fold "See what is using your space" by room.js. A case the
+  Retention policy put in the Recycle bin still counts, so it is listed with
+  where to go; a person's own Delete of a case frees its space at once.
+{% endcomment %}
+{% if using.rows %}
+  <table class="tbl">
+    <thead><tr><th>Where</th><th class="num">Size</th><th>Last used</th><th></th></tr></thead>
+    <tbody>
+      {% for one in using.rows %}
+        <tr>
+          <td><b>{{ one.name }}</b>{% if one.what %} <span class="muted small">{{ one.what }}</span>{% endif %}</td>
+          <td class="num">{{ one.size }}</td>
+          <td class="muted">{{ one.last }}</td>
+          <td><a href="{{ one.url }}">{{ one.link }}</a></td>
+        </tr>
+      {% endfor %}
+      {% if using.rest %}
+        <tr>
+          <td class="muted">{{ using.rest }} smaller case{{ using.rest|pluralize }}</td>
+          <td class="num">{{ using.rest_size }}</td>
+          <td></td>
+          <td><a href="{% url 'cases' %}">Cases</a></td>
+        </tr>
+      {% endif %}
+    </tbody>
+  </table>
+  <p class="muted small m0 mt8">Largest first, {{ using.total }} in all. Deleting a case or a recording frees its space at once.{% if using.binned %} A case in the Recycle bin still counts until it is restored or deleted permanently there.{% endif %}</p>
+{% else %}
+  <p class="muted small m0">Nothing of yours is stored yet.</p>
+{% endif %}

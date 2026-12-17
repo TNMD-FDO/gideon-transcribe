@@ -5878,3 +5878,30 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 @media (max-width: 599px) {
   .picker .opt .files { grid-column: 2 / -1; }
 }
+
+/* Room before upload (v1.291.0, the drawing phase-2-room-before-upload.html):
+   the amber line with its choices, the card the Upload page and Bulk
+   transcription draw when the chosen files do not fit, and the list of what
+   is using a person's space. */
+.room-line p { margin: 0; }
+.room-line .room-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.room-line .room-buttons form { margin: 0; }
+.room-line .room-using, .room-line .room-opts { margin-top: 10px; }
+.room-mount:empty { display: none; }
+.room-mount { margin: 0 0 12px; }
+.room-mount .notice { margin: 0; }
+.room-card { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; }
+.room-card h3 { margin: 0 0 4px; font-size: var(--t-body); }
+.room-card > p { margin: 0 0 10px; }
+.room-opts { display: grid; gap: 8px; }
+.room-opt { display: grid; gap: 6px; justify-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.room-opt.best { border-color: var(--accent); background: var(--accent-soft); }
+.room-opt p { margin: 0; font-size: var(--t-small); }
+.room-opt .room-off { color: var(--muted); }
+.room-using { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; background: var(--surface); }
+.room-using summary { cursor: pointer; font-weight: 600; }
+.room-using .room-using-body { margin-top: 8px; }
+.room-using .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.room-fits { margin: 0; }
+.room-fits + .notice { margin-top: 10px; }
+#chosen .card .room-pill { margin-right: 6px; }

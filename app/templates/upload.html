@@ -20,8 +20,8 @@
       </p>
     </header>
 
-    {% comment %}A quota raised for a while (v1.155.0): the person's one line, whatever else the page says.{% endcomment %}
-    {% if quota_notice %}<p class="notice">{{ quota_notice }}</p>{% endif %}
+    {% comment %}A quota raised for a while (v1.155.0): the person's one line, whatever else the page says; its last week in amber (v1.291.0).{% endcomment %}
+    {% include "room-lines.html" with part="raise" %}
 
     {% if disk_is_low %}
       <p class="notice danger">
@@ -38,7 +38,8 @@
       </p>
     {% endif %}
 
-    {% if storage_warning %}<p class="notice warn">{{ storage_warning }}</p>{% endif %}
+    {% comment %}The amber line from 80 per cent, with its choices (v1.291.0).{% endcomment %}
+    {% include "room-lines.html" with part="warning" %}
 
     {% comment %}
       Which case (v1.174.0, at the maintainer's word): every batch from this
@@ -81,6 +82,14 @@
     <ol class="steps">
       <li id="step-1" class="card here">
         <h2>1. Choose files</h2>
+        {% comment %}
+          Room before upload (v1.291.0, the drawing
+          phase-2-room-before-upload.html): room.js counts the chosen files
+          against the space and draws here, above the drop so it is seen
+          without scrolling, the card with the choices when they do not fit,
+          or the amber line when they take the person past 80 per cent.
+        {% endcomment %}
+        <div id="room" class="room-mount" aria-live="polite"></div>
         <div id="drop" class="drop hero">
           <p class="big"><b>Drop recordings here</b></p>
           <p class="or">or <label class="link" for="picker">choose files</label></p>
@@ -161,7 +170,9 @@
 
   </div>
 
+  {{ room_data|json_script:"room-data" }}
   <script src="{% static 'vendor/tus.min.js' %}"></script>
+  <script src="{% static 'room.js' %}"></script>
   <script src="{% static 'upload-settings.js' %}"></script>
   <script src="{% static 'upload.js' %}"></script>
 {% endblock %}

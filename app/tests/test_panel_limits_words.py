@@ -19,6 +19,7 @@ import pytest
 from core import panel, settings_store
 from core.models import User
 from django.urls import reverse
+from django.utils.html import escape
 from tests.helpers import signed_in
 
 APP = Path(panel.__file__).resolve().parent.parent
@@ -36,8 +37,15 @@ NAMES = {
     "case_chat_readings_after": "Case chat: Readings in a bigger case",
     "default_quota_gb": "Default Workspace quota per user",
     "temporary_quota_days": "Temporary quota length",
+    "own_raise_on": "Users may raise their own space",
+    "own_raise_gb": "Space after a user's own raise",
+    "own_raise_days": "Length of a user's own raise",
     "minimum_free_disk_gb": "Minimum free disk space",
 }
+# The three settings of a Raise of one's own came in v1.291.0, after the
+# page's rewording; they are checked in test_room_before_upload.py.
+SINCE = ("own_raise_on", "own_raise_gb", "own_raise_days")
+KEEP_DATES = "Raises already made keep their dates."
 OLD_NAMES = (
     "hours of talk read whole per question",
     "most recordings the overviews may point to",
@@ -58,7 +66,7 @@ def limits():
     return settings_store.page_settings(settings_store.LIMITS)
 
 
-def test_the_eleven_settings_and_their_names():
+def test_the_fourteen_settings_and_their_names():
     assert {one.key: one.name for one in limits()} == NAMES
 
 
@@ -80,8 +88,10 @@ def test_the_help_carries_no_chapter_number_and_no_longer_runs_on():
         assert text.endswith(".")
     # The page was 342 words of help and "When changed" lines before v1.289.0;
     # the rewording is for the voice, and it may not make the page longer.
-    words = sum(len(one.what_it_does.split()) for one in limits())
-    words += sum(len(one.when_changed.split()) for one in limits())
+    # The three settings added since are new lines, so they are not counted.
+    then = [one for one in limits() if one.key not in SINCE]
+    words = sum(len(one.what_it_does.split()) for one in then)
+    words += sum(len(one.when_changed.split()) for one in then)
     assert words <= 342, words
 
 
@@ -103,20 +113,21 @@ def test_the_help_says_what_happens_at_the_limit():
 
 def test_when_changed_is_kept_only_where_it_says_more():
     kept = {one.key: one.when_changed for one in limits() if one.when_changed}
-    assert kept == {"temporary_quota_days": "Raises already made keep their dates."}
+    assert kept == {"temporary_quota_days": KEEP_DATES, "own_raise_days": KEEP_DATES}
 
 
 @pytest.mark.django_db
-def test_the_page_prints_one_when_changed_line(admin, client):
+def test_the_page_prints_a_when_changed_line_only_where_kept(admin, client):
     signed_in(client, admin)
     page = client.get(reverse("panel-settings", args=["limits"])).content.decode()
     for key, name in NAMES.items():
         row = page.split(f'id="row-{key}"', 1)[1].split('<div class="arow', 1)[0]
-        assert f"<b>{name}</b>" in row, key
+        assert f"<b>{escape(name)}</b>" in row, key
         assert '<div class="help">' in row and "Default: " in row, key
-        assert ('class="effect"' in row) == (key == "temporary_quota_days"), key
-    assert page.count('class="effect"') == 1
-    assert '<div class="effect">Raises already made keep their dates.</div>' in page
+        kept = key in ("temporary_quota_days", "own_raise_days")
+        assert ('class="effect"' in row) == kept, key
+    assert page.count('class="effect"') == 2
+    assert page.count(f'<div class="effect">{KEEP_DATES}</div>') == 2
     assert '<div class="effect"></div>' not in page
     for old in OLD_NAMES:
         assert old not in page, old

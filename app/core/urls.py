@@ -29,6 +29,7 @@ from core import (
     preservation_pages,
     proposed_pages,
     reports,
+    room,
     speakers_page,
     system_voices_pages,
     template_pages,
@@ -53,6 +54,10 @@ urlpatterns = [
     # The user guide, rendered from docs/user-guide.md (ADR 0012).
     path("help/", pages.user_guide, name="help"),
     path("upload/submit", pages.submit, name="submit"),
+    # Room before upload (v1.291.0): a Raise of one's own, and the list of
+    # what is using a person's space.
+    path("space/raise", room.raise_own, name="room-raise"),
+    path("space/using", room.using_page, name="room-using"),
     path("batch/<uuid:batch_id>", pages.batch, name="batch"),
     path("batch/<uuid:batch_id>/state", pages.batch_state, name="batch-state"),
     path("batch/<uuid:batch_id>/cancel", pages.cancel_batch, name="cancel-batch"),

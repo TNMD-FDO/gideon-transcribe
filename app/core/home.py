@@ -34,6 +34,7 @@ from core import (
     lifecycle,
     pieces,
     quota_raises,
+    room,
     settings_store,
     uploads,
     vision,
@@ -552,6 +553,8 @@ def home(request: HttpRequest) -> HttpResponse:
             "transcription_installed": pieces.transcription_installed(),
             "storage_warning": uploads.storage_warning(user),
             "quota_notice": quota_raises.notice(user),
+            # The same lines with their choices (v1.291.0, core.room).
+            "room": room.lines(user),
             "ready": ready_batches(user),
             "work": your_work(user),
             "running": running_now(user),

@@ -159,8 +159,30 @@
       }
       chosen.push({ own: null, file: file, title: withoutExtension(file.name), refused: refused });
     });
+    room.added();
     draw();
   }
+
+  // Room before upload (v1.291.0, room.js), as on the Upload page: the files
+  // are counted against the person's space before anything is sent, and
+  // while they do not fit the card with the choices stands above the drop
+  // and Start is held. A bulk batch is the person's own, so no case's owner
+  // comes into it.
+  var roomHeld = false;
+  var room = !window.Room ? { check: function () { return false; }, added: function () {}, refused: function () { return false; } } : window.Room.attach({
+    list: list,
+    files: function () {
+      return chosen.map(function (one) {
+        return { usable: !one.refused, size: one.file.size || 0, into: "" };
+      });
+    },
+    remove: function (indexes) {
+      chosen = chosen.filter(function (one, index) { return indexes.indexOf(index) === -1; });
+      showBatch();
+      draw();
+    },
+    redraw: function () { draw(); }
+  });
 
   function usable() { return chosen.filter(function (one) { return !one.refused; }); }
 
@@ -217,9 +239,13 @@
       list.appendChild(card);
     });
     var count = usable().length;
-    start.disabled = !count;
+    roomHeld = room.check();
+    start.disabled = !count || roomHeld;
     start.textContent = count ? "Start: transcribe " + plural(count, "file") : "Start";
-    hint.hidden = !!count;
+    hint.hidden = !!count && !roomHeld;
+    hint.textContent = roomHeld
+      ? "These files do not fit yet. Choose what to do above."
+      : "Lights when a file is in.";
     sayLine();
   }
 
@@ -260,15 +286,21 @@
       })
     }).then(function (answer) {
       return answer.json().then(function (body) {
-        if (!answer.ok) { throw new Error(body.error || "That did not work."); }
+        if (!answer.ok) {
+          var trouble = new Error(body.error || "That did not work.");
+          trouble.room = body.room;
+          throw trouble;
+        }
         return body;
       });
     }).then(function (body) {
       startUploads(files, body.recordings, body.batch);
     }).catch(function (trouble) {
+      start.disabled = false;
+      // Refused for space after all (v1.291.0): the card says it.
+      if (room.refused(trouble.room)) { return; }
       problem.textContent = trouble.message;
       problem.hidden = false;
-      start.disabled = false;
     });
   });
 

@@ -31,7 +31,9 @@ LINES = {
     settings_store.SIGN_IN: 3,
     settings_store.APPEARANCE: 1,
     settings_store.AUDIT: 1,
-    settings_store.LIMITS: 1,
+    # Two from v1.291.0: Length of a user's own raise keeps the same words
+    # as Temporary quota length.
+    settings_store.LIMITS: 2,
 }
 NAMES = {
     settings_store.FEATURES: [
