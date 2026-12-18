@@ -22,7 +22,20 @@
       <span class="eyebrow">
         {% if chosen_case %}<a href="{% url 'case' chosen_case %}">{{ case_name }}</a>{% else %}<a href="{% url 'recordings' %}">My recordings</a>{% endif %}
       </span>
-      <div class="line"><h1>New recording</h1></div>
+      <div class="line">
+        <h1>New recording</h1>
+        {% comment %}
+          Beside the title since v1.296.0: from Record now, Default Dictation
+          preferences (v1.265.0), in the maintainer's words, the person's own
+          starting point for this page (changing the page changes only this
+          one recording); from a case, where the recording goes.
+        {% endcomment %}
+        {% if chosen_case %}
+          <p class="muted small m0 record-head-line">Into the case <b>{{ case_name }}</b>. It is kept there under the case's clock.</p>
+        {% else %}
+          <p class="muted small m0 record-head-line" id="preferences-line"><button type="button" class="link" id="open-preferences">Set default Dictation preferences</button>. Changing anything below only affects this recording.</p>
+        {% endif %}
+      </div>
     </header>
 
     {% comment %}
@@ -32,170 +45,122 @@
       follow the rules on consent. The app still asks nothing and refuses
       nothing. record.js takes it away once the recording has stopped.
     {% endcomment %}
-    <p class="notice warn max44" id="record-notice"><b>Record Responsibly:</b> This application does NOT notify users that a recording is in progress. Please follow local policies and specific laws that govern consent to record.</p>
+    <p class="notice warn" id="record-notice"><b>Record Responsibly:</b> This application does NOT notify users that a recording is in progress. Please follow local policies and specific laws that govern consent to record.</p>
 
-    <section id="before" class="stack max44">
-      {% comment %}
-        Default Dictation preferences (v1.265.0), in the maintainer's words:
-        the person's own starting point for this page, from Record now. The
-        page below opens with them filled in; changing it changes only this
-        one recording.
-      {% endcomment %}
-      {% if not chosen_case %}
-        <p class="muted small m0 mb6" id="preferences-line"><button type="button" class="link" id="open-preferences">Set default Dictation preferences</button>. Changing anything below only affects this recording.</p>
-        {% if prefs.lost %}
-          <p class="notice warn" id="preferences-lost">Your default colleague, {{ prefs.lost }}, can no longer be sent recordings, so nothing will be sent by itself. Choose somebody else under Set default Dictation preferences.</p>
-        {% endif %}
-      {% endif %}
-      <p class="muted m0">What are you recording?</p>
-      <div class="styles" role="radiogroup" aria-label="What are you recording">
-        {% for key, style in styles %}
-          <label class="style card{% if key == start_style %} on{% endif %}">
-            <input type="radio" name="style" value="{{ key }}" data-product="{{ style.product }}"{% if key == start_style %} checked{% endif %}>
-            <b>{{ style.name }}</b>
-            <span class="muted small">{{ style.line }}</span>
-          </label>
-        {% endfor %}
-      </div>
-
-      {% comment %}
-        The kind, chosen before Record (v1.295.0; the drawing
-        docs/spec/mockups/phase-3-record-now-kind-of-meeting.html): one more
-        question under the styles. Each kind is a Summary template the office
-        ticked for it on the Templates page, with the line under its name
-        from there; the memo or summary is laid out by the one chosen. A
-        meeting's kind is chosen every time, nothing preselected; a
-        dictation's may be the person's usual one. Not asked while the
-        assistant's summaries are off or the office offers none. record.js
-        shows the one for the style chosen and holds Record until one is
-        chosen.
-      {% endcomment %}
-      {% if kinds_meeting %}
-        <div class="card stack kind-pick" id="kind-meeting" data-for="meeting" hidden>
-          <div class="row">
-            <b class="grow" id="kind-meeting-title">What kind of meeting is it?</b>
-            <span class="pill warn kind-pill">Choose one</span>
-          </div>
-          <div class="kinds" role="radiogroup" aria-labelledby="kind-meeting-title">
-            {% for kind in kinds_meeting %}
-              <label class="kind-card">
-                <input type="radio" name="kind_meeting" value="{{ kind.id }}">
-                <b>{{ kind.name }}</b>
-                <span class="muted small">{{ kind.line }}</span>
-              </label>
-            {% endfor %}
-          </div>
-          <p class="muted small m0">The summary is laid out for the kind you choose. To have it written another way later, open the recording and use its Summary tab.</p>
+    {% comment %}
+      The page on one screen (v1.296.0; the drawing
+      docs/spec/mockups/phase-3-new-recording-one-screen.html, at the
+      maintainer's word): the two questions at the left, and at the right one
+      box with Record and every option on a line of its own, nothing folded
+      away. Until then the page was one column two and a half laptop screens
+      long, with Record at its foot.
+    {% endcomment %}
+    <section id="before" class="record-sides">
+      <div class="record-ask">
+        <b class="record-question">What are you recording?</b>
+        <div class="styles" role="radiogroup" aria-label="What are you recording">
+          {% for key, style in styles %}
+            <label class="style card{% if key == start_style %} on{% endif %}">
+              <input type="radio" name="style" value="{{ key }}" data-product="{{ style.product }}"{% if key == start_style %} checked{% endif %}>
+              <b>{{ style.name }}</b>
+              <span class="muted small">{{ style.line }}</span>
+            </label>
+          {% endfor %}
         </div>
-      {% endif %}
-      {% if kinds_dictation %}
-        <div class="card stack kind-pick" id="kind-dictation" data-for="dictation" hidden>
-          <div class="row">
-            <b class="grow" id="kind-dictation-title">What kind of dictation is it?</b>
-            <span class="pill warn kind-pill">Choose one</span>
-          </div>
-          <div class="kinds" role="radiogroup" aria-labelledby="kind-dictation-title">
-            {% for kind in kinds_dictation %}
-              <label class="kind-card{% if kind.id == prefs.kind %} on{% endif %}">
-                <input type="radio" name="kind_dictation" value="{{ kind.id }}"{% if kind.id == prefs.kind %} checked{% endif %}>
-                <b>{{ kind.name }}</b>
-                <span class="muted small">{{ kind.line }}</span>
-              </label>
-            {% endfor %}
-          </div>
-          {% for kind in kinds_dictation %}{% if kind.id == prefs.kind %}
-            <p class="muted small m0">{{ kind.name }} is your usual kind, from your Default Dictation preferences. Choosing another here only affects this recording.</p>
-          {% endif %}{% endfor %}
-          {% if not prefs.kind %}
-            <p class="muted small m0">The memo is laid out for the kind you choose.{% if not chosen_case %} To be asked no more, save your usual kind under Set default Dictation preferences.{% endif %}</p>
-          {% endif %}
-        </div>
-      {% endif %}
-
-      {% if chosen_case %}
-        <p class="muted small">Into the case <b>{{ case_name }}</b>. It is kept there under the case's clock.</p>
-      {% endif %}
-
-      <div class="card stack">
-        <div class="field">
-          <label for="record-title">Title (optional)</label>
-          <input type="text" id="record-title" maxlength="300" placeholder="The style and the date, unless you give one">
-        </div>
-
-        <div class="field" id="people-field" hidden>
-          <label for="record-person">People expected</label>
-          <p class="muted small m0 mb6">
-            {% if chosen_case %}The case's people, and anyone else who will speak.{% else %}Anyone who will speak.{% endif %} While recording, tap a person as they start talking and the transcript names its speakers from that.
-          </p>
-          <div class="people-buttons" id="people-expected"></div>
-          <div class="row gap6 mt6">
-            <input type="text" id="record-person" maxlength="60" class="grow" placeholder="Add a person">
-            <button type="button" class="btn small" id="add-person">Add</button>
-          </div>
-        </div>
-
-        <p class="muted small" id="computer-help" hidden>
+        <p class="muted small m0" id="computer-help" hidden>
           The browser will ask which screen to share; choose the whole screen and tick <b>Share system audio</b> (Edge) or <b>Share audio</b> (Chrome). Only the sound is recorded, never the picture.
         </p>
 
-        <details id="more-options">
-          <summary>More options</summary>
-          <div class="stack mt10">
-            <div class="row" style="gap: 18px; flex-wrap: wrap">
-              <div class="field">
-                <label for="record-language">Spoken language</label>
-                <select id="record-language">
-                  {% for code, name in languages %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
-                </select>
-              </div>
-              <label class="row" style="align-self: end; padding-bottom: 6px">
-                <input type="checkbox" id="record-translate"> <b>Translate to English</b>
-              </label>
+        {% comment %}
+          The kind, chosen before Record (v1.295.0; the drawing
+          docs/spec/mockups/phase-3-record-now-kind-of-meeting.html): one more
+          question under the styles. Each kind is a Summary template the office
+          ticked for it on the Templates page, with the line under its name
+          from there; the memo or summary is laid out by the one chosen. A
+          meeting's kind is chosen every time, nothing preselected; a
+          dictation's may be the person's usual one. Not asked while the
+          assistant's summaries are off or the office offers none. record.js
+          shows the one for the style chosen and holds Record until one is
+          chosen.
+        {% endcomment %}
+        {% if kinds_meeting %}
+          <div class="stack kind-pick" id="kind-meeting" data-for="meeting" hidden>
+            <div class="row">
+              <b class="grow record-question" id="kind-meeting-title">What kind of meeting is it?</b>
+              <span class="pill warn kind-pill">Choose one</span>
             </div>
-            <div class="field">
-              <label for="record-type">Recording type</label>
-              <select id="record-type">
-                <option value="">The style's own</option>
-                {% for one in types %}<option value="{{ one }}">{{ one }}</option>{% endfor %}
-              </select>
-              <p class="muted small m0 mt4">{% if kinds_meeting or kinds_dictation %}The type the recording is listed under: a jail call played on this computer, for instance. Its summary is laid out by the kind chosen above; any other template can be chosen afterwards on its Summary tab.{% else %}Choose one to get its summary instead: a jail call played on this computer, for instance.{% endif %}</p>
+            <div class="kinds" role="radiogroup" aria-labelledby="kind-meeting-title">
+              {% for kind in kinds_meeting %}
+                <label class="kind-card">
+                  <input type="radio" name="kind_meeting" value="{{ kind.id }}">
+                  <b>{{ kind.name }}</b>
+                  <span class="muted small">{{ kind.line }}</span>
+                </label>
+              {% endfor %}
             </div>
-            <label class="row">
-              <input type="checkbox" id="record-computer"> <b>Also record what this computer plays</b>
-            </label>
-            <label class="row">
-              <input type="checkbox" id="record-diarize"> <b>Tell the speakers apart</b>
-            </label>
-            <p class="muted small under-tick" id="record-diarize-help">
-              Off for a call: its two sides are its two speakers. On for a meeting in the room, where the people buttons name them. Speaker separation is not always right; it can split one person in two.
-            </p>
+            <p class="muted small m0">The summary is laid out for the kind you choose. To have it written another way later, open the recording and use its Summary tab.</p>
           </div>
-        </details>
+        {% endif %}
+        {% if kinds_dictation %}
+          <div class="stack kind-pick" id="kind-dictation" data-for="dictation" hidden>
+            <div class="row">
+              <b class="grow record-question" id="kind-dictation-title">What kind of dictation is it?</b>
+              <span class="pill warn kind-pill">Choose one</span>
+            </div>
+            <div class="kinds" role="radiogroup" aria-labelledby="kind-dictation-title">
+              {% for kind in kinds_dictation %}
+                <label class="kind-card{% if kind.id == prefs.kind %} on{% endif %}">
+                  <input type="radio" name="kind_dictation" value="{{ kind.id }}"{% if kind.id == prefs.kind %} checked{% endif %}>
+                  <b>{{ kind.name }}</b>
+                  <span class="muted small">{{ kind.line }}</span>
+                </label>
+              {% endfor %}
+            </div>
+            {% for kind in kinds_dictation %}{% if kind.id == prefs.kind %}
+              <p class="muted small m0">{{ kind.name }} is your usual kind, from your Default Dictation preferences. Choosing another here only affects this recording.</p>
+            {% endif %}{% endfor %}
+            {% if not prefs.kind %}
+              <p class="muted small m0">The memo is laid out for the kind you choose.{% if not chosen_case %} To be asked no more, save your usual kind under Set default Dictation preferences.{% endif %}</p>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card record-box">
+        {% if not chosen_case and prefs.lost %}
+          <p class="notice warn" id="preferences-lost">Your default colleague, {{ prefs.lost }}, can no longer be sent recordings, so nothing will be sent by itself. Choose somebody else under Set default Dictation preferences.</p>
+        {% endif %}
+
+        {% comment %}
+          Record, with the microphone's level moving across the button
+          (v1.296.0, the maintainer's ask): the bar that stood in a box of its
+          own is a lighter band over Record, so the button itself shows the
+          app hears the person before they press it.
+        {% endcomment %}
+        <div class="row record-go">
+          <button type="button" class="btn primary big" id="start">{% icon "mic" %} Record</button>
+          <span class="record-level" aria-hidden="true"><span class="meter-bar" id="meter-before"></span></span>
+        </div>
+        <p class="problem" id="before-problem" hidden></p>
 
         {% comment %}
           The microphone, checked before Record: which one, and whether sound
           is reaching the app from it. A Remote Desktop session can leave
           Windows recording from "Remote Audio", which carries nothing once
-          somebody sits at the machine; the bar not moving says so before a
-          recording is made, and the chooser is the way round it.
+          somebody sits at the machine; the band not moving says so before a
+          recording is made, the warning says why, and the chooser is the way
+          round it.
         {% endcomment %}
-        <div class="field mic-check" id="mic-field">
-          <label for="mic-choice">Microphone</label>
+        <div class="record-mic" id="mic-field">
           <div class="row gap8">
             <select id="mic-choice" class="grow" aria-label="Which microphone">
               <option value="">The computer's default microphone</option>
             </select>
             <button type="button" class="btn small" id="mic-check">Check</button>
           </div>
-          <div class="row small muted" style="gap: 8px; margin-top: 6px">
-            <span class="w7">Level</span>
-            <div class="meter grow" aria-hidden="true"><div class="meter-bar" id="meter-before"></div></div>
-          </div>
-          <p class="muted small m0 mt4" id="mic-line">
-            Say a few words: the bar should move. If it does not, choose another microphone here, or in Windows Sound settings. After a Remote Desktop session Windows can be left on "Remote Audio", which carries no sound at the machine itself.
-          </p>
-          <p class="notice warn" id="mic-silent" hidden>No sound is reaching the app from this microphone. Choose another, or check it in Windows Sound settings.</p>
+          <p class="muted small m0" id="mic-line">Say a few words: Record lights up as it hears you.</p>
         </div>
+        <p class="notice warn" id="mic-silent" hidden>No sound is reaching the app from this microphone. Choose another here, or in Windows Sound settings. After a Remote Desktop session Windows can be left on "Remote Audio", which carries no sound at the machine itself.</p>
 
         {% comment %}
           What happens by itself once the recording has stopped (v1.263.0):
@@ -205,8 +170,7 @@
           has the assistant's summaries off.
         {% endcomment %}
         {% if not chosen_case %}
-          <div id="when-finished" data-mail="{{ mail_on|yesno:'1,' }}" data-by-email="{{ by_email|yesno:'1,' }}" data-attach-mb="{{ attach_mb }}">
-            <p class="muted small m0 mb6">When the recording is finished:</p>
+          <div class="record-group" id="when-finished" data-mail="{{ mail_on|yesno:'1,' }}" data-by-email="{{ by_email|yesno:'1,' }}" data-attach-mb="{{ attach_mb }}">
             <label class="row">
               <input type="checkbox" id="record-memo"{% if not memo_offered %} disabled{% endif %}{% if prefs.memo %} checked{% endif %}>
               <b>Automatically write and include the <span class="product-word">memo</span></b>
@@ -218,14 +182,14 @@
             {% comment %}
               Then send it to (v1.264.0): a colleague named before Record.
               The words under it are what Send to says before a person
-              confirms, read here instead, and they follow what the office's
-              mail will carry. The name is checked when Record is pressed,
-              before the microphone is asked for.
+              confirms, read here instead, once the tick is on; they follow
+              what the office's mail will carry. The name is checked when
+              Record is pressed, before the microphone is asked for.
             {% endcomment %}
-            <label class="row wrap gap8 mt6">
+            <label class="row record-send">
               <input type="checkbox" id="record-send"{% if not colleagues %} disabled{% endif %}{% if prefs.send_to %} checked{% endif %}>
               <b>Then send it to</b>
-              <input type="text" id="record-send-who" maxlength="80" list="record-colleagues" class="w15" value="{{ prefs.send_to }}" placeholder="A colleague's name" aria-label="A colleague's name or username"{% if not colleagues %} disabled{% endif %}>
+              <input type="text" id="record-send-who" maxlength="80" list="record-colleagues" value="{{ prefs.send_to }}" placeholder="A colleague's name" aria-label="A colleague's name or username"{% if not colleagues %} disabled{% endif %}>
             </label>
             <datalist id="record-colleagues">
               {% for one in colleagues %}<option value="{{ one.username }}" label="{{ one.label }}"></option>{% endfor %}
@@ -238,9 +202,9 @@
             {% comment %}
               Save it in folder (v1.266.0): one of the person's own Folders
               under Recorded here, or a new one made here. Sorting only, and
-              the line under it says so.
+              the line under it says so once a folder is chosen.
             {% endcomment %}
-            <label class="row wrap gap8 mt6">
+            <label class="row record-field">
               <b>Save it in folder</b>
               <select id="record-folder" class="folder-pick" aria-label="Save it in folder">
                 <option value="">No folder</option>
@@ -248,14 +212,46 @@
                 <option value="new">New folder...</option>
               </select>
             </label>
-            <p class="muted small m0">A folder only sorts it on My recordings. It is kept for {{ keep_days }} days either way.</p>
+            <p class="muted small m0" id="record-folder-line" hidden>A folder only sorts it on My recordings. It is kept for {{ keep_days }} days either way.</p>
           </div>
         {% endif %}
 
-        <p class="problem" id="before-problem" hidden></p>
-        <div class="row">
-          <button type="button" class="btn primary big" id="start">{% icon "mic" %} Record</button>
-          <span class="muted small" id="stop-says" hidden></span>
+        {% comment %}
+          The settings that stood folded under More options until v1.296.0,
+          each on a line of its own. No Recording type: the recording takes
+          the type of the style chosen. Nothing under Tell the speakers
+          apart: its warning is the box at the foot of this page.
+        {% endcomment %}
+        <div class="record-group">
+          <div class="record-pair">
+            <label class="row">
+              <input type="checkbox" id="record-translate"> <b>Translate to English</b>
+            </label>
+            <label class="row">
+              <input type="checkbox" id="record-diarize"> <b>Tell the speakers apart</b>
+            </label>
+          </div>
+          <label class="row">
+            <input type="checkbox" id="record-computer"> <b>Also record what this computer plays</b>
+          </label>
+          <div class="record-field">
+            <label for="record-language">Spoken language</label>
+            <select id="record-language">
+              {% for code, name in languages %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="record-field">
+            <label for="record-title">Title</label>
+            <input type="text" id="record-title" maxlength="300" placeholder="Named for you if left empty">
+          </div>
+          <div class="record-field" id="people-field" hidden>
+            <label for="record-person">People expected</label>
+            <div class="row gap6">
+              <input type="text" id="record-person" maxlength="60" class="grow" placeholder="Anyone who will speak" title="{% if chosen_case %}The case's people, and anyone else who will speak.{% else %}Anyone who will speak.{% endif %} While recording, tap a person as they start talking and the transcript names its speakers from that.">
+              <button type="button" class="btn small" id="add-person">Add</button>
+            </div>
+            <div class="people-buttons" id="people-expected"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -370,6 +366,21 @@
       </form>
     </dialog>
   {% endif %}
+  {% comment %}
+    Tell the speakers apart (v1.296.0, the maintainer's ask): the warning the
+    Upload and Bulk transcription pages show under their tick, the same
+    words from the same file, here as a box in front of the page that only
+    OK closes. record.js opens it when the tick is turned on, and once at
+    Record where the style turned it on.
+  {% endcomment %}
+  <dialog class="ui-dialog" id="speakers-warning" aria-label="Tell the speakers apart">
+    <form class="ui-dialog-form" method="dialog">
+      <p class="notice warn m0">{% include "speakers-warning.html" %}</p>
+      <div class="ui-dialog-buttons mt12">
+        <button type="submit" class="primary ui-ok" id="speakers-warning-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
   <script src="{% static 'vendor/tus.min.js' %}"></script>
   <script src="{% static 'record.js' %}"></script>
 {% endblock %}

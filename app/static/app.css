@@ -1858,8 +1858,6 @@ body.window main { display: flex; flex-direction: column; height: 100%; }
 .tbl tr.pick.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .tbl tr.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* The New recording page's microphone check. */
-.record .mic-check { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
-.record .mic-check #mic-silent { margin: 8px 0 0; }
 /* The Record page: the level meter, and the clock in the recording's row. */
 .record .meter { height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
 .record .meter-bar { height: 100%; width: 0; background: var(--accent); transition: width 80ms linear; }
@@ -1878,15 +1876,62 @@ body.window main { display: flex; flex-direction: column; height: 100%; }
 .style:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The kind, chosen before Record (v1.295.0): the question under the styles,
    two cards to a row, each a kind the office offers. */
-.kind-pick { gap: 10px; }
+.kind-pick { gap: 8px; margin: 14px -13px -10px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--radius); }
 .kind-pick.missing { border-color: var(--danger); }
-.kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 720px) { .kinds { grid-template-columns: 1fr; } }
-.kind-card { display: grid; gap: 2px; align-content: start; cursor: pointer; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; position: relative; }
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .kinds { grid-template-columns: 1fr; } }
+.kind-card { display: grid; gap: 2px; align-content: start; cursor: pointer; border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 13px; position: relative; background: var(--surface); }
 .kind-card input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
 .kind-card.on { border-color: var(--accent); background: var(--accent-soft); }
 .kind-card:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .style select { font: inherit; width: 100%; max-width: 100%; min-width: 0; }
+
+/* The New recording page on one screen (v1.296.0; the drawing
+   docs/spec/mockups/phase-3-new-recording-one-screen.html): the two
+   questions at the left, and at the right one box with Record and every
+   option on a line of its own, so nothing is under the foot of a laptop
+   screen and nothing is folded away. */
+.record .page-head { margin-bottom: 8px; }
+.record .page-head .line { align-items: baseline; gap: 16px; }
+.record .page-head .record-head-line { margin-left: auto !important; }
+.record #record-notice { margin: 0 0 14px; padding-top: 7px; padding-bottom: 7px; }
+.record-sides:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(372px, 35%, 430px); gap: 24px; align-items: start; }
+.record-ask { display: grid; gap: 8px; min-width: 0; }
+.record-question { display: block; font-size: var(--t-reading); }
+.record-ask .styles { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.25fr) minmax(0, 1.3fr); }
+.record-ask .style { padding: 9px 13px; gap: 2px; border-width: 1px; align-content: start; }
+.record-ask #computer-help { margin-top: 2px !important; }
+/* Record, with the microphone's level moving across the button. */
+.record-box { display: grid; gap: 9px; padding: 12px 16px; min-width: 0; }
+.record-box > .problem, .record-box > .notice { margin: 0; }
+.record-go { position: relative; }
+.record-go .btn { flex: 1; justify-content: center; min-height: 48px; font-size: var(--t-reading); }
+.record-level { position: absolute; inset: 0; border-radius: var(--radius); overflow: hidden; pointer-events: none; }
+.record .record-level .meter-bar { background: rgba(255, 255, 255, 0.26); transition: width 90ms linear; }
+/* Every option on one line: a narrow column of names, the controls beside. */
+.record-box select, .record-box input[type="text"] { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; }
+.record-box .btn.small { min-height: 30px; height: 30px; }
+.record-mic { display: grid; gap: 4px; }
+.record-mic .row { flex-wrap: nowrap; }
+.record-mic #mic-choice { min-width: 0; width: 0; flex: 1 1 0; }
+.record-group { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
+.record-group b, .record-group label { font-weight: 400; }
+.record-group label.row { margin: 0; min-height: 22px; flex-wrap: nowrap; gap: 8px; }
+.record-group .under-tick { margin-top: -3px !important; }
+.record-pair { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.record-field { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 5px 8px; }
+.record-field[hidden] { display: none; }
+.record-field > label, .record-field > b { margin: 0; white-space: nowrap; }
+.record-field select, .record-field input[type="text"] { width: 100%; min-width: 0; max-width: none; }
+.record-group label.record-send { display: grid; grid-template-columns: auto 1fr minmax(0, calc(100% - 140px)); align-items: center; gap: 8px; }
+.record-send #record-send-who { width: 100%; min-width: 0; max-width: none; }
+#when-finished:not(:has(#record-send:checked)) #record-send-words { display: none; }
+.record-field > .row { margin: 0; flex-wrap: nowrap; min-width: 0; }
+.record-field #record-person { min-width: 0; width: 0; flex: 1 1 0; }
+.record-field > .people-buttons { grid-column: 1 / -1; }
+.record-field > .people-buttons:empty { display: none; }
+@media (max-width: 1040px) { .record-sides:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .record-ask .styles { grid-template-columns: minmax(0, 1fr); } }
 /* The Upload page's questions sit above the steps; the kinds wrap to as many
    columns as fit. */
 .upload .asks { display: grid; gap: 16px; margin-bottom: 18px; }

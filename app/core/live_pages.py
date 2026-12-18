@@ -88,7 +88,6 @@ def record(request: HttpRequest) -> HttpResponse:
             "folders": (list(dictation.folders(request.user)) if case is None else []),
             "keep_days": dictation.keep_days(),
             "start_style": (prefs or {}).get("style") or next(iter(live.STYLES)),
-            "types": cases.recording_types(),
             "languages": LANGUAGES,
             "longest_seconds": live.longest_seconds(),
             # "Automatically write and include the memo" (v1.263.0): offered

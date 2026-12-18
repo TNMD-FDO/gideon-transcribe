@@ -206,11 +206,11 @@ def test_record_is_refused_until_a_kind_is_chosen(ana, client):
         answer = post(client, style=style)
         assert answer.status_code == 400
         assert answer.json()["why"] == (
-            f"Choose what kind of {word} this is, above. Nothing has been recorded."
+            f"Choose what kind of {word} this is. Nothing has been recorded."
         )
     answer = post(client, style="dictation")
     assert answer.json()["why"] == (
-        "Choose what kind of dictation this is, above. Nothing has been recorded."
+        "Choose what kind of dictation this is. Nothing has been recorded."
     )
     # A dictation's kind is not a meeting's, and the other way about.
     assert post(client, style="meeting", kind=str(kind("letter").pk)).status_code == 400

@@ -152,7 +152,7 @@
   folderPicks.forEach(function (pick) {
     pick.dataset.was = pick.value;
     pick.addEventListener("change", function () {
-      if (pick.value !== "new") { pick.dataset.was = pick.value; return; }
+      if (pick.value !== "new") { pick.dataset.was = pick.value; sayFolder(); return; }
       pick.value = pick.dataset.was || "";
       window.UI.prompt({
         title: "New folder",
@@ -176,6 +176,7 @@
         });
         pick.value = answer.said.id;
         pick.dataset.was = pick.value;
+        sayFolder();
       }).catch(function () {
         window.UI.alert({ title: "The folder was not added", body: "Try again." });
       });
@@ -185,6 +186,13 @@
     var pick = document.getElementById("record-folder");
     return pick && pick.value !== "new" ? pick.value : "";
   }
+  // The line that says a folder only sorts stands once one is chosen
+  // (v1.296.0): with No folder there is nothing for it to be about.
+  function sayFolder() {
+    var line = document.getElementById("record-folder-line");
+    if (line) { line.hidden = !folderChosen(); }
+  }
+  sayFolder();
 
   // Default Dictation preferences (v1.265.0): the dialog behind the line at
   // the top. It opens on what is saved, Save checks the colleague on the
@@ -259,8 +267,28 @@
       return { username: answer.said.username, name: answer.said.name };
     });
   }
+  // Tell the speakers apart (v1.296.0, the maintainer's ask): the warning
+  // the Upload page shows under its tick, here as a box in front of the page
+  // that only OK closes. It opens when the person turns the tick on; where
+  // the style turned it on (a meeting in the room) it opens once, when
+  // Record is pressed. Answered once, it is not asked again on this page.
   var apartTick = document.getElementById("record-diarize");
-  if (apartTick) { apartTick.addEventListener("change", function () { apartTick.dataset.touched = "1"; }); }
+  var apartBox = document.getElementById("speakers-warning");
+  var apartAnswered = false;
+  function warnOfSpeakers() {
+    return new Promise(function (done) {
+      if (apartAnswered || !apartBox || !apartBox.showModal) { apartAnswered = true; done(); return; }
+      apartBox.addEventListener("close", function () { apartAnswered = true; done(); }, { once: true });
+      if (!apartBox.open) { apartBox.showModal(); }
+    });
+  }
+  if (apartBox) { apartBox.addEventListener("cancel", function (event) { event.preventDefault(); }); }
+  if (apartTick) {
+    apartTick.addEventListener("change", function () {
+      apartTick.dataset.touched = "1";
+      if (apartTick.checked) { warnOfSpeakers(); }
+    });
+  }
   document.querySelectorAll("input[name='style']").forEach(function (radio) {
     radio.addEventListener("change", applyStyle);
   });
@@ -391,7 +419,7 @@
     expected.innerHTML = people.map(function (name) {
       return "<span class='btn small' data-name='" + name.replace(/'/g, "&#39;") + "'>" + name.replace(/</g, "&lt;") +
         " <button type='button' class='ghost tiny drop' aria-label='Remove'>&times;</button></span>";
-    }).join("") || "<span class='muted small'>Nobody yet.</span>";
+    }).join("");
   }
 
   function loadPeople() {
@@ -553,11 +581,17 @@
     var asked = kindBox();
     if (asked && !kindChosen()) {
       asked.classList.add("missing");
-      problem("before-problem", "Choose what kind of " + asked.dataset["for"] + " this is, above. Nothing has been recorded.");
+      problem("before-problem", "Choose what kind of " + asked.dataset["for"] + " this is. Nothing has been recorded.");
       asked.scrollIntoView({ block: "nearest" });
       return;
     }
     var button = this;
+    // Speakers told apart by the style, and the warning not yet answered:
+    // the box first, and Record goes on from its OK.
+    if (apartTick && apartTick.checked && !apartAnswered && apartBox) {
+      warnOfSpeakers().then(function () { button.click(); });
+      return;
+    }
     button.disabled = true;
     stopTest();
 
@@ -592,7 +626,6 @@
           dictation: !caseId,
           style: style(),
           kind: kindChosen(),
-          recording_type: document.getElementById("record-type").value,
           title: document.getElementById("record-title").value,
           language: document.getElementById("record-language").value,
           translate: document.getElementById("record-translate").checked,

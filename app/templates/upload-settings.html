@@ -166,12 +166,8 @@
     {% endif %}
   </div>
 
-  <p class="notice warn" id="diarize-warning" hidden>
-    Speaker separation is not always right. It can run two people
-    together or split one person in two, and the labels are guesses
-    until somebody checks them against the audio. Use it when you
-    need who said what, and read the result with that in mind.
-  </p>
+  {% comment %}The words are the one file the New recording page's box reads too (v1.296.0), so the two cannot differ.{% endcomment %}
+  <p class="notice warn" id="diarize-warning" hidden>{% include "speakers-warning.html" %}</p>
 
   {% comment %}The speaker-count hint stood here until v1.271.0: it was pyannote's alone, and the app tells voices apart with Nemotron, always (ADR 0032; the drawing phase-1-upload-page-without-the-speaker-hint.html).{% endcomment %}
 

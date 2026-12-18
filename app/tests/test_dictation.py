@@ -199,7 +199,8 @@ def test_the_new_recording_page_asks_one_question(ana, client):
     signed_in(client, ana)
     page = client.get(reverse("record-new")).content.decode()
     assert "<h1>New recording</h1>" in page
-    assert "What are you recording?" in page and "More options" in page
+    # Nothing is folded away since v1.296.0: every option stands on the page.
+    assert "What are you recording?" in page and "More options" not in page
     # The microphone check: a chooser, a level bar, and the Remote Desktop line.
     assert 'id="mic-choice"' in page and 'id="meter-before"' in page
     assert "Remote Audio" in page
@@ -286,7 +287,8 @@ def test_the_memo_is_written_automatically_when_ticked_before_record(
     signed_in(client, ana)
     # The tick is on the New recording page from Record now, not ticked.
     page = client.get(reverse("record-new")).content.decode()
-    assert "When the recording is finished:" in page
+    # With the other options in the box beside the questions (v1.296.0).
+    assert 'id="when-finished"' in page
     assert '<input type="checkbox" id="record-memo">' in page
     assert (
         "<b>Automatically write and include the "
@@ -778,7 +780,7 @@ def test_default_dictation_preferences_are_each_persons_own(ana, ben, client):
     assert 'value="dictation" data-product="memo">' in page
     assert '<input type="checkbox" id="record-memo" checked>' in page
     assert '<input type="checkbox" id="record-send" checked>' in page
-    assert 'class="w15" value="Ben Cole" placeholder' in page
+    assert 'list="record-colleagues" value="Ben Cole" placeholder' in page
     assert 'data-style="meeting" data-memo="1" data-send="Ben Cole"' in page
     # They are a starting point and nothing more: what Record sends decides.
     plain = started(client)
@@ -814,7 +816,7 @@ def test_preferences_that_can_no_longer_be_honoured_are_left_out_and_said(
     page = client.get(reverse("record-new")).content.decode()
     assert "Your default colleague, Ben Cole, can no longer be sent recordings" in page
     assert 'id="record-send" disabled>' in page  # nobody else to send to here
-    assert 'class="w15" value="" placeholder' in page
+    assert 'list="record-colleagues" value="" placeholder' in page
     # The office turns the assistant off: the tick is greyed, not ticked,
     # and what was saved is kept for when it is back.
     settings_store.set_to("assistant_available", False)

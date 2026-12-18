@@ -105,10 +105,8 @@ class Refused(Exception):
 NO_KIND_NAME = "Transcript only"
 NO_KIND_LINE = "Just the transcript. Nothing is written up."
 KIND_MISSING = {
-    "meeting": "Choose what kind of meeting this is, above. Nothing has been recorded.",
-    "dictation": (
-        "Choose what kind of dictation this is, above. Nothing has been recorded."
-    ),
+    "meeting": "Choose what kind of meeting this is. Nothing has been recorded.",
+    "dictation": "Choose what kind of dictation this is. Nothing has been recorded.",
 }
 
 
@@ -209,8 +207,9 @@ def start(
         raise Refused(f"{whose} storage space is full, so nothing can be recorded.")
 
     when = timezone.localtime(timezone.now())
-    # The style presets the type, the diarization, and the computer's sound;
-    # a type chosen under More options wins over the style's.
+    # The style presets the type, the diarization, and the computer's sound.
+    # The New recording page offered a type of its own under More options
+    # until v1.296.0; a caller that still gives one is heard.
     chosen = STYLES.get(style) or (STYLES["dictation"] if dictation else None)
     if chosen is not None:
         recording_type = (recording_type or "").strip() or chosen["type"]
@@ -218,8 +217,16 @@ def start(
     if diarize is None:
         diarize = chosen["diarize"] if chosen is not None else True
     diarize = bool(diarize)
+    # With no title given the recording is named for its kind and the moment
+    # (v1.296.0): "Client meeting 17 Dec 2026 14:05", "Letter ...". With no
+    # kind, or Transcript only, for its type as before; and so is the shipped
+    # As dictated, which says how the words are written up, not what they are.
+    named_for = ""
+    if kind is not None and not transcript_only:
+        as_dictated = kind.built_in and kind.key == "dictation"
+        named_for = "" if as_dictated else kind.name
     title = (title or "").strip()[:300] or (
-        f"{recording_type or 'Recording'} {when:%d %b %Y %H:%M}"
+        f"{named_for or recording_type or 'Recording'} {when:%d %b %Y %H:%M}"
     )
     sources = ["microphone", "computer"] if with_computer else ["microphone"]
     # The memo written automatically (v1.263.0): only for a recording kept

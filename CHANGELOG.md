@@ -17,6 +17,51 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.296.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The New recording page fits one screen. At the maintainer's word ("Right now
+a user has to scroll down to see everything"), drawn first, three times
+(`docs/spec/mockups/phase-3-new-recording-one-screen.html`).
+
+- **Two sides, nothing to scroll for.** On a laptop the page was two and a
+  half screens long, in one narrow column, with Record at its foot. Now the
+  two questions (what are you recording, and what kind) are on the left, and
+  on the right one box holds Record at its top and every option under it,
+  each on a line of its own. More options is gone: nothing is folded away.
+- **The microphone's level moves across the Record button.** Say a few words
+  and a lighter band crosses the button as the app hears you. The box with a
+  bar of its own is gone; the chooser and Check stand under Record.
+- **No Recording type to choose.** A recording takes the type of the card
+  chosen (Dictation, Interview, Meeting), as it did unless somebody changed
+  the list. A jail call played on the computer is given its type afterwards,
+  in its case.
+- **A recording is named for its kind.** With no title typed, a recording is
+  named "Client meeting 17 Dec 2026 14:05" or "Letter ..." where it was
+  "Interview ..." or "Dictation ...". As dictated and Transcript only are
+  still named "Dictation ...".
+- **Tell the speakers apart asks for OK.** Ticking it brings up the same
+  warning the Upload page shows, and only OK closes it. For a meeting in the
+  room, where it is ticked already, the box comes once when Record is
+  pressed. The words under the tick are gone.
+- **The warning says speakers can be set by hand.** On the Upload page, on
+  Bulk transcription and in the new box, the warning ends: "You can set the
+  speakers yourself afterwards: on the recording's transcript, press a
+  speaker to say who it is, or use Manage speakers to go through them all."
+  The three read one file, so they cannot differ.
+- **Shorter help.** The microphone's help is one line, with the Remote
+  Desktop advice in the warning shown when no sound arrives; the line beside
+  Record that said what Stop will do is gone; the folder's line shows once a
+  folder is chosen; "Choose what kind of meeting this is" no longer says
+  "above".
+
+Nothing changes in how a recording is transcribed, summarised or sent, and
+the cards shown while recording and afterwards are as they were.
+
 ## v1.295.0, 2026-12-17
 
 ```

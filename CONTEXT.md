@@ -225,7 +225,7 @@ A Recording made on the Record page in the browser, on an office computer, rathe
 _Avoid_: live transcription (nothing is transcribed while it records: the finished Transcript follows), streaming, session recording
 
 **Record page**:
-The page a Live recording is made on: the Case and Recording type it will join, what to record, the language, the people expected, and Record, Pause, and Stop. Phase 3.
+The page a Live recording is made on: the Case it will join, what to record, the language, the people expected, and Record, Pause, and Stop. Phase 3. Since v1.296.0 it asks for no Recording type (the style sets it) and stands on one screen: the two questions at the left, and at the right one box with Record and every option.
 _Avoid_: recorder, capture page
 
 **Mark**:
