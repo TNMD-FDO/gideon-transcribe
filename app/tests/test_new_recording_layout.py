@@ -179,10 +179,15 @@ def test_the_speakers_warning_is_one_file_for_every_page(ana, client):
     assert words(theirs) == shared
     # No page keeps a copy of its own, nor does the script of the box on a
     # transcript (v1.297.0), which reads the words the page carries.
-    for name in ("record.html", "upload-settings.html", "viewer.html"):
+    for name in ("speakers-warning-box.html", "upload-settings.html", "viewer.html"):
         text = (TEMPLATES / name).read_text(encoding="utf-8")
         assert '{% include "speakers-warning.html" %}' in text, name
         assert "Speaker labels can be inaccurate" not in text, name
+    # The box itself is one file too (v1.298.0), for the three pages with a tick.
+    for name in ("record.html", "upload.html", "bulk.html"):
+        text = (TEMPLATES / name).read_text(encoding="utf-8")
+        assert text.count('{% include "speakers-warning-box.html" %}') == 1, name
+        assert "<dialog" not in text.split("speakers-warning-box.html")[1][:200], name
     viewer = (TEMPLATES / "viewer.html").read_text(encoding="utf-8")
     assert (
         '<template id="speakers-warning-words">'
@@ -192,6 +197,45 @@ def test_the_speakers_warning_is_one_file_for_every_page(ana, client):
     assert 'document.getElementById("speakers-warning-words")' in script
     assert "Speaker separation is not always right" not in script
     assert "Speaker labels can be inaccurate" not in script
+
+
+def test_upload_and_bulk_open_the_same_box_at_the_tick(ana, client):
+    """v1.298.0: the maintainer ticked Tell the speakers apart on the Upload
+    page and on Bulk transcription and "the disclaimer pop up didn't happen":
+    there it was only a line under the tick."""
+    signed_in(client, ana)
+    Case.objects.create(owner=ana, name="Harbour Street stop")
+    shared = words((TEMPLATES / "speakers-warning.html").read_text(encoding="utf-8"))
+    record = client.get(reverse("record-new")).content.decode()
+    theirs = record.split('<dialog class="ui-dialog" id="speakers-warning"')[1]
+    theirs = theirs.split("</dialog>")[0]
+    for address in ("/upload", reverse("bulk")):
+        page = client.get(address).content.decode()
+        assert page.count('id="speakers-warning"') == 1, address
+        box = page.split('<dialog class="ui-dialog" id="speakers-warning"')[1]
+        box = box.split("</dialog>")[0]
+        # The very box the New recording page opens: the words, and only OK.
+        assert box == theirs, address
+        said = box.split('<p class="notice warn m0">')[1].split("</p>")[0]
+        assert words(said) == shared, address
+        assert box.count("<button") == 1 and ">OK</button>" in box
+        # Before the script that opens it.
+        assert page.index('id="speakers-warning"') < page.index("upload-settings.js")
+        # The help behind the question mark is short too (v1.298.0).
+        help_text = page.split('<p class="muted small help">')[1].split("</p>")[0]
+        assert words(help_text) == (
+            "Off unless you turn it on. The labels can be inaccurate, so check "
+            "them against the audio. The app counts the voices itself, up to eight."
+        ), address
+    script = (STATIC / "upload-settings.js").read_text(encoding="utf-8")
+    assert 'document.getElementById("speakers-warning")' in script
+    # At the person's own tick, never when the page fills the card in, and
+    # only OK closes it.
+    assert (
+        "if (diarizeBox.checked && !warned && !warningBox.open) "
+        "{ warningBox.showModal(); }" in script
+    )
+    assert 'warningBox.addEventListener("cancel"' in script
 
 
 def test_the_script_opens_the_box_at_the_tick_and_at_record():

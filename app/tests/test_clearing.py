@@ -232,7 +232,9 @@ def test_the_upload_page_asks_where_and_chooses_nothing_else(client, monkeypatch
     assert 'name="kind"' not in page and "What are these?" not in page
     assert '<input type="checkbox" id="diarize">' in page
     assert 'id="diarize-warning" hidden' in page
-    assert "not always right" in page
+    # Its words since v1.297.0 (shorter), and the help's since v1.298.0.
+    assert "Speaker labels can be inaccurate" in page
+    assert "not always right" not in page
     # Without Cases there is nowhere else for them to go, so no question at all.
     settings_store.set_to("folder_management", False)
     page = client.get(reverse("upload")).content.decode()

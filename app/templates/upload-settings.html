@@ -73,10 +73,8 @@
       </label>
       <p class="muted small cap">Labels each line with who is speaking.</p>
       <p class="muted small help">
-        Off unless you turn it on. Speaker separation is not always right:
-        it can run two people together or split one person in two, and the
-        labels are guesses until somebody checks them against the audio.
-        The app counts the voices itself, up to eight.
+        Off unless you turn it on. The labels can be inaccurate, so check
+        them against the audio. The app counts the voices itself, up to eight.
       </p>
     </div>
 
@@ -166,7 +164,7 @@
     {% endif %}
   </div>
 
-  {% comment %}The words are the one file the New recording page's box reads too (v1.296.0), so the two cannot differ.{% endcomment %}
+  {% comment %}The words are the one file the New recording page's box reads too (v1.296.0), so the two cannot differ. Since v1.298.0 the same box opens here when the tick is turned on (upload-settings.js; the box is in upload.html and bulk.html); this line stays under the tick while it is on.{% endcomment %}
   <p class="notice warn" id="diarize-warning" hidden>{% include "speakers-warning.html" %}</p>
 
   {% comment %}The speaker-count hint stood here until v1.271.0: it was pyannote's alone, and the app tells voices apart with Nemotron, always (ADR 0032; the drawing phase-1-upload-page-without-the-speaker-hint.html).{% endcomment %}

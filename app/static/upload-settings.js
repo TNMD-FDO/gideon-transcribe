@@ -101,6 +101,22 @@
 
   diarizeBox.addEventListener("change", showDiarizeWarning);
 
+  // The same warning as a box in front of the page that only OK closes
+  // (v1.298.0), as the New recording page has had it since v1.296.0: the
+  // maintainer ticked the box here and "the disclaimer pop up didn't
+  // happen". It opens when the person turns the tick on, for the batch or
+  // for one file, never when the page itself fills the card in, and once
+  // answered it is not asked again on that page.
+  var warningBox = document.getElementById("speakers-warning");
+  var warned = false;
+  if (warningBox && warningBox.showModal) {
+    warningBox.addEventListener("cancel", function (event) { event.preventDefault(); });
+    warningBox.addEventListener("close", function () { warned = true; });
+    diarizeBox.addEventListener("change", function () {
+      if (diarizeBox.checked && !warned && !warningBox.open) { warningBox.showModal(); }
+    });
+  }
+
   // The help behind the question mark (v1.182.0, the drawing
   // phase-8-upload-page.html): a mark opens its own setting's help; Show
   // the help opens every one and is remembered in the browser.

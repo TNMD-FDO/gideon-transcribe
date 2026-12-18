@@ -123,6 +123,7 @@
       {% endif %}
   </div>
 
+  {% include "speakers-warning-box.html" %}
   {{ room_data|json_script:"room-data" }}
   <script src="{% static 'vendor/tus.min.js' %}"></script>
   <script src="{% static 'room.js' %}"></script>

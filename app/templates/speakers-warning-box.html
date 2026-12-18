@@ -1,0 +1,16 @@
+{% comment %}
+  Tell the speakers apart, the warning as a box in front of the page that
+  only OK closes (v1.296.0 on the New recording page; v1.298.0 on the Upload
+  page and Bulk transcription too, where the maintainer ticked it and "the
+  disclaimer pop up didn't happen"). One box, so the three pages cannot
+  differ; its words are the one file every place reads. The page's own
+  script opens it: record.js, and upload-settings.js for the other two.
+{% endcomment %}
+<dialog class="ui-dialog" id="speakers-warning" aria-label="Tell the speakers apart">
+  <form class="ui-dialog-form" method="dialog">
+    <p class="notice warn m0">{% include "speakers-warning.html" %}</p>
+    <div class="ui-dialog-buttons mt12">
+      <button type="submit" class="primary ui-ok" id="speakers-warning-ok">OK</button>
+    </div>
+  </form>
+</dialog>

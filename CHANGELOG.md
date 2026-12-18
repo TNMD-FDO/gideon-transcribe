@@ -17,6 +17,27 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.298.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Tell the speakers apart asks for OK on the Upload page and on Bulk
+transcription too. At the maintainer's word ("the disclaimer pop up didn't
+happen").
+
+- **The warning comes up as a box.** On the Upload page and on Bulk
+  transcription the warning was only a line under the settings, easy to
+  miss. Turning the tick on, for the batch or for one file, now opens the
+  same box the New recording page opens, and only OK closes it. Once
+  answered it is not asked again on that page. The line under the settings
+  still shows while the tick is on.
+- **Shorter help behind the question mark** beside the tick: "Off unless you
+  turn it on. The labels can be inaccurate, so check them against the audio.
+  The app counts the voices itself, up to eight."
+
 ## v1.297.0, 2026-12-17
 
 ```

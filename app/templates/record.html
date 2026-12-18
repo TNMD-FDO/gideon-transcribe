@@ -367,20 +367,13 @@
     </dialog>
   {% endif %}
   {% comment %}
-    Tell the speakers apart (v1.296.0, the maintainer's ask): the warning the
-    Upload and Bulk transcription pages show under their tick, the same
-    words from the same file, here as a box in front of the page that only
-    OK closes. record.js opens it when the tick is turned on, and once at
-    Record where the style turned it on.
+    Tell the speakers apart (v1.296.0, the maintainer's ask): the warning as
+    a box in front of the page that only OK closes, the same box the Upload
+    and Bulk transcription pages open since v1.298.0. record.js opens it
+    when the tick is turned on, and once at Record where the style turned
+    it on.
   {% endcomment %}
-  <dialog class="ui-dialog" id="speakers-warning" aria-label="Tell the speakers apart">
-    <form class="ui-dialog-form" method="dialog">
-      <p class="notice warn m0">{% include "speakers-warning.html" %}</p>
-      <div class="ui-dialog-buttons mt12">
-        <button type="submit" class="primary ui-ok" id="speakers-warning-ok">OK</button>
-      </div>
-    </form>
-  </dialog>
+  {% include "speakers-warning-box.html" %}
   <script src="{% static 'vendor/tus.min.js' %}"></script>
   <script src="{% static 'record.js' %}"></script>
 {% endblock %}
