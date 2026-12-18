@@ -525,70 +525,115 @@ def failing_lines(failing: list[ModelFile]) -> list[str]:
 # The Status page's line ---------------------------------------------------------------
 
 
+# What a card with something wrong adds under its lines.
+SEE_THE_MESSAGE = (
+    "The message sent to IT lists the files. The admin guide's section The "
+    "Model scan says what to do."
+)
+RUN_IT_TO_SEE = "On the server, ./transcribe model-scan shows why."
+NO_CARD = {
+    "colour": "plain",
+    "shown": False,
+    "headline": "",
+    "when": "",
+    "more": "",
+    "short": "",
+}
+
+
 def status_for_the_panel() -> dict:
-    """The Model files line: red, amber or plain, with its words. `short` is
-    what the page's top line says when the colour is not plain. Nothing at
-    all on an installation that keeps no models."""
+    """The Model files card (v1.302.0; a line in the service's card in
+    v1.301.0, which the maintainer looked for and did not see).
+
+    `headline` is the card's boxed line, `when` the small line under it,
+    `more` what to do when something is wrong, and `short` what the page's
+    top line says when the colour is not plain. Not `shown` on an
+    installation that keeps no models."""
     status = ModelScanStatus.the_one()
     if not has_models() and status.last_scan_at is None:
-        return {"colour": "plain", "says": "", "short": ""}
+        return dict(NO_CARD)
     now = timezone.now()
     local = timezone.localtime
     if status.last_scan_at is None:
         if status.watched_since is not None and now - status.watched_since > OVERDUE:
             return {
                 "colour": "red",
-                "says": (
-                    "never scanned, though three days have passed; the timer on "
-                    "the server is not on. Tell IT: sudo ./transcribe install-timers"
+                "shown": True,
+                "headline": "Not scanned in three days",
+                "when": "The nightly scan has never run on this server.",
+                "more": (
+                    "On the server, sudo ./transcribe install-timers turns the "
+                    "nightly scan on."
                 ),
                 "short": "the model files have never been scanned",
             }
         return {
             "colour": "plain",
-            "says": f"not scanned yet; the first scan runs {next_run()}",
+            "shown": True,
+            "headline": "Not scanned yet",
+            "when": f"The first scan runs {next_run()}.",
+            "more": "",
             "short": "",
         }
     count = status.files
     files = f"{count} file{'' if count == 1 else 's'}"
-    says = f"scanned {local(status.last_scan_at):%a %H:%M}, {files}"
     colour = "plain"
-    short: list[str] = []
-    if status.last_changes and status.last_changes_expected:
-        says += f", {status.last_changes} new or changed with an update that was run"
-    elif not status.last_changes:
-        says += ", none changed"
-    if status.to_read:
-        says += f"; {status.to_read} for a person to read"
+    wrong: list[str] = []
+    more: list[str] = []
     if status.unread:
         colour = "amber"
         where = " and ".join(ROOTS.get(one, one) for one in status.unread.split(","))
-        says += f"; the last scan could not read {where}"
-        short.append(f"the last model scan could not read {where}")
+        wrong.append(f"the last model scan could not read {where}")
+        more.append(RUN_IT_TO_SEE)
     if status.unexpected_at is not None and now - status.unexpected_at <= SAID_FOR:
         colour = "red"
-        count = status.unexpected_files
-        what = (
-            f"{count} model file{'' if count == 1 else 's'} changed on "
+        changed = status.unexpected_files
+        wrong.append(
+            f"{changed} model file{'' if changed == 1 else 's'} changed on "
             f"{local(status.unexpected_at):%a} {local(status.unexpected_at).day} "
             f"{local(status.unexpected_at):%b} and no update was run"
         )
-        says += f"; {what}"
-        short.append(what)
+        more.append(SEE_THE_MESSAGE)
     if status.failing:
         colour = "red"
-        count = status.failing
-        what = f"{count} model file{'' if count == 1 else 's'} failed the scan"
-        says += f"; {what}"
-        short.append(what)
+        failing = status.failing
+        wrong.append(
+            f"{failing} model file{'' if failing == 1 else 's'} failed the scan"
+        )
+        if SEE_THE_MESSAGE not in more:
+            more.append(SEE_THE_MESSAGE)
     since = status.last_complete_at or status.watched_since
     if since is not None and now - since > OVERDUE:
         colour = "red"
-        what = "no complete model scan in three days"
-        says += f"; {what}"
-        short.append(what)
-    says += f"; next scan {next_run()}"
-    return {"colour": colour, "says": says, "short": "; ".join(short)}
+        wrong.append("no complete model scan in three days")
+        if RUN_IT_TO_SEE not in more:
+            more.append(RUN_IT_TO_SEE)
+    last = f"Last scan {local(status.last_scan_at):%a %H:%M}"
+    if wrong:
+        headline = "; ".join(wrong)
+        headline = headline[0].upper() + headline[1:]
+        when = f"{last}, {files}. Next scan {next_run()}."
+    else:
+        headline = files + (
+            f", {status.last_changes} new or changed with an update that was run"
+            if status.last_changes
+            else ", none changed"
+        )
+        when = f"{last}. Next scan {next_run()}."
+    if status.to_read:
+        read = status.to_read
+        when += (
+            f" {read} file{' is' if read == 1 else 's are'} for a person to "
+            "read: ./transcribe model-scan lists them."
+        )
+    return {
+        "colour": colour,
+        "shown": True,
+        "headline": headline,
+        "when": when,
+        "more": " ".join(more),
+        "short": "; ".join(wrong),
+    }
 
 
 def watch() -> list[str]:

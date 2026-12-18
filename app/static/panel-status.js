@@ -73,7 +73,7 @@
   // from the same lines the cards are drawn from; this only prints them.
   // The top line is written again only when its words change, so a jump
   // being pressed is never pulled from under the pointer.
-  var MARKED = ["service", "fast", "assistant", "directory", "email", "backup"];
+  var MARKED = ["service", "fast", "assistant", "directory", "email", "backup", "models"];
   var topDrawn = "";
   function jump(one) {
     return "<a href='#st-" + escape(one.card) + "'>" + escape(one.title) + "</a>";
@@ -360,14 +360,6 @@
 
     // The Backup line: red when off, failed or overdue; amber while the
     // first Snapshot is still to come or a drill is late; plain otherwise.
-    var modelFiles = document.getElementById("model-files");
-    if (modelFiles && state.model_scan) {
-      modelFiles.hidden = !state.model_scan.says;
-      modelFiles.textContent = "Model files: " + state.model_scan.says + ".";
-      modelFiles.className = state.model_scan.colour === "red" ? "notice danger"
-        : state.model_scan.colour === "amber" ? "notice warn" : "muted small";
-    }
-
     var backup = document.getElementById("backup");
     if (backup && state.backup) {
       backup.textContent = sentence(state.backup.says);
@@ -375,6 +367,23 @@
         : state.backup.colour === "amber" ? "notice warn" : "notice";
       var drillLine = document.getElementById("backup-drill");
       drillLine.textContent = state.backup.drill ? "Restore drill: " + state.backup.drill : "";
+    }
+
+    // The Model files card (v1.302.0): the last Model scan in a box as the
+    // Backup's is, when it ran and runs next, and what to do when something
+    // is wrong. The whole card is hidden where no models are kept.
+    var modelsCard = document.getElementById("st-models");
+    if (modelsCard && state.model_scan) {
+      var scan = state.model_scan;
+      modelsCard.hidden = !scan.shown;
+      var models = document.getElementById("models");
+      models.textContent = scan.headline;
+      models.className = scan.colour === "red" ? "notice danger"
+        : scan.colour === "amber" ? "notice warn" : "notice";
+      document.getElementById("models-when").textContent = scan.when;
+      var modelsMore = document.getElementById("models-more");
+      modelsMore.textContent = scan.more;
+      modelsMore.hidden = !scan.more;
     }
 
     // The Email line: not configured, or last sent and last failure; red

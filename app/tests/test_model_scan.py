@@ -323,7 +323,9 @@ def test_a_scan_that_finds_nothing_changed_says_nothing(sent):
     assert not said["first"] and said["changes"] == [] and sent == []
     line = model_scan.status_for_the_panel()
     assert line["colour"] == "plain" and line["short"] == ""
-    assert ", 2 files, none changed; next scan " in line["says"]
+    assert line["shown"] and line["headline"] == "2 files, none changed"
+    assert line["when"].startswith("Last scan ") and ". Next scan " in line["when"]
+    assert line["more"] == ""
     assert Row.objects.filter(event="Model scan ran").count() == 2
 
 
@@ -351,6 +353,12 @@ def test_a_change_nobody_ran_an_update_for_is_the_alarm(sent):
     assert line["colour"] == "red"
     assert "2 model files changed on " in line["short"]
     assert line["short"].endswith("and no update was run")
+    # The card's box says it as a sentence; the files' count moves to the
+    # small line under it, and a last line says where to look.
+    assert line["headline"] == line["short"]
+    assert ", 3 files. Next scan " in line["when"]
+    assert line["more"] == model_scan.SEE_THE_MESSAGE
+    assert "The admin guide's section The Model scan" in line["more"]
     status = ModelScanStatus.the_one()
     status.unexpected_at = timezone.now() - timedelta(days=8)
     status.save()
@@ -372,7 +380,7 @@ def test_a_change_that_follows_a_download_is_a_receipt(sent):
     assert changed.outcome == "success" and changed.details["update_run"] is True
     line = model_scan.status_for_the_panel()
     assert line["colour"] == "plain"
-    assert "2 new or changed with an update that was run" in line["says"]
+    assert line["headline"] == ("1 file, 2 new or changed with an update that was run")
     assert not ModelFile.objects.filter(path__endswith="voices.nemo").exists()
 
 
@@ -467,6 +475,8 @@ def test_a_file_that_fails_is_mailed_after_every_scan_and_stops_nothing(sent):
     assert [about for about, _, _ in sent] == ["model_file_failed"]
     line = model_scan.status_for_the_panel()
     assert line["colour"] == "red" and "1 model file failed the scan" in line["short"]
+    assert line["headline"] == "1 model file failed the scan"
+    assert line["more"] == model_scan.SEE_THE_MESSAGE
 
 
 @pytest.mark.django_db
@@ -490,6 +500,8 @@ def test_a_folder_that_could_not_be_read_concludes_nothing_about_its_files(sent)
     line = model_scan.status_for_the_panel()
     assert line["colour"] == "amber"
     assert "could not read the transcription models' folder" in line["short"]
+    assert line["headline"].startswith("The last model scan could not read ")
+    assert line["more"] == model_scan.RUN_IT_TO_SEE
     # A folder inside that would not open: what was read is kept, nothing is
     # called gone, and the scan is not a complete one.
     before = ModelScanStatus.the_one().last_complete_at
@@ -533,14 +545,15 @@ def test_no_scan_in_three_days_is_overdue_once_a_day(sent, monkeypatch):
     status = ModelScanStatus.the_one()
     assert status.watched_since is not None
     line = model_scan.status_for_the_panel()
-    assert (
-        line["colour"] == "plain"
-        and "not scanned yet; the first scan runs" in (line["says"])
-    )
+    assert line["colour"] == "plain" and line["shown"]
+    assert line["headline"] == "Not scanned yet"
+    assert line["when"].startswith("The first scan runs ")
     status.watched_since = timezone.now() - timedelta(days=4)
     status.save()
     line = model_scan.status_for_the_panel()
-    assert line["colour"] == "red" and "install-timers" in line["says"]
+    assert line["colour"] == "red" and "install-timers" in line["more"]
+    assert line["headline"] == "Not scanned in three days"
+    assert line["short"] == "the model files have never been scanned"
     assert model_scan.watch() == ["scan"]
     assert model_scan.watch() == []
     row = Row.objects.get(event="Model scan overdue")
@@ -560,18 +573,22 @@ def test_no_scan_in_three_days_is_overdue_once_a_day(sent, monkeypatch):
     line = model_scan.status_for_the_panel()
     assert line["colour"] == "red"
     assert "no complete model scan in three days" in line["short"]
+    assert line["headline"] == "No complete model scan in three days"
     assert model_scan.watch() == ["scan"]
 
 
 @pytest.mark.django_db
-def test_an_installation_that_keeps_no_models_has_no_line_and_no_watch(
+def test_an_installation_that_keeps_no_models_has_no_card_and_no_watch(
     sent, monkeypatch
 ):
     monkeypatch.setenv("COMPOSE_PROFILES", "")
     assert not model_scan.has_models()
     assert model_scan.status_for_the_panel() == {
         "colour": "plain",
-        "says": "",
+        "shown": False,
+        "headline": "",
+        "when": "",
+        "more": "",
         "short": "",
     }
     assert model_scan.watch() == [] and sent == []
@@ -642,46 +659,81 @@ def told(scan_line: dict) -> dict:
     }
 
 
-def test_a_red_scan_is_a_fault_on_the_services_card():
-    well = status_summary.of(told({"colour": "plain", "says": "x", "short": ""}))
+def test_a_red_scan_is_a_fault_on_the_model_files_card_and_no_other():
+    """v1.302.0: the scan has a card of its own. In v1.301.0 its fault was
+    the Transcription service's, whose mark then said "needs attention"
+    while the service was answering."""
+    plain = {"colour": "plain", "shown": True, "headline": "x", "short": ""}
+    well = status_summary.of(told(plain))
     assert well["heading"] == "All is well"
-    assert well["marks"]["service"] == {"word": "on", "tone": "ok"}
+    assert well["marks"]["models"] == {"word": "on", "tone": "ok"}
     said = status_summary.of(
-        told({"colour": "red", "says": "x", "short": "1 model file failed the scan"})
+        told({**plain, "colour": "red", "short": "1 model file failed the scan"})
     )
     assert said["heading"] == "1 thing needs attention" and said["tone"] == "danger"
     assert said["faults"] == [
         {
-            "card": "service",
-            "title": "Transcription service",
+            "card": "models",
+            "title": "Model files",
             "says": "1 model file failed the scan",
             "tone": "red",
         }
     ]
-    assert said["marks"]["service"] == {"word": "needs attention", "tone": "danger"}
+    assert said["marks"]["models"] == {"word": "needs attention", "tone": "danger"}
+    assert said["marks"]["service"] == {"word": "on", "tone": "ok"}
     amber = status_summary.of(
-        told({"colour": "amber", "says": "x", "short": "could not read a folder"})
+        told({**plain, "colour": "amber", "short": "could not read a folder"})
     )
     assert amber["tone"] == "warn"
-    assert amber["marks"]["service"] == {"word": "needs attention", "tone": "warn"}
-    # A page told nothing of the scan (an older worker) says nothing of it.
+    assert amber["marks"]["models"] == {"word": "needs attention", "tone": "warn"}
+    assert amber["marks"]["service"] == {"word": "on", "tone": "ok"}
+    # An office that keeps no models has no card, so no mark and no fault;
+    # and a page told nothing of the scan (an older worker) says nothing.
+    none = status_summary.of(told(dict(model_scan.NO_CARD)))
+    assert none["heading"] == "All is well" and "models" not in none["marks"]
     without = told({})
     del without["model_scan"]
     assert status_summary.of(without)["heading"] == "All is well"
+    assert "models" not in status_summary.of(without)["marks"]
 
 
 @pytest.mark.django_db
-def test_the_status_page_is_told_the_line_and_has_a_place_for_it(sent, client):
+def test_the_status_page_is_told_the_card_and_has_a_place_for_it(sent, client):
     scan(a_file(), weights())
     admin = User.objects.create_local_admin("the-admin", "a-long-enough-password")
     signed_in(client, admin)
     lines = client.get(reverse("panel-status-lines")).json()
-    assert lines["model_scan"]["colour"] == "plain"
-    assert "2 files, none changed" in lines["model_scan"]["says"]
+    assert lines["model_scan"]["colour"] == "plain" and lines["model_scan"]["shown"]
+    assert lines["model_scan"]["headline"] == "2 files, none changed"
+    assert lines["summary"]["marks"]["models"] == {"word": "on", "tone": "ok"}
     page = (APP / "templates" / "panel" / "status.html").read_text(encoding="utf-8")
-    assert '<p id="model-files" class="muted small" hidden></p>' in page
+    # A card of its own after Backup's, in the group "Set up for this
+    # office", hidden until the page is told the office keeps models.
+    assert '<div class="card" id="st-models" hidden>' in page
+    assert page.index('id="st-backup"') < page.index('id="st-models"')
+    assert page.index('id="st-models"') < page.index("For reference")
+    assert '<h2>Model files</h2><span id="mark-models" class="pill" hidden>' in page
+    words = " ".join(page.split())
+    assert (
+        "Every night the app reads each model file without loading it, and "
+        "tells IT by email when one is new, changed or gone, or fails."
+    ) in words
+    for one in ('id="models"', 'id="models-when"', 'id="models-more"'):
+        assert one in page
+    # The line v1.301.0 kept at the foot of the service's card is gone.
+    assert 'id="model-files"' not in page
     script = (APP / "static" / "panel-status.js").read_text(encoding="utf-8")
-    assert '"Model files: " + state.model_scan.says' in script
+    assert "modelsCard.hidden = !scan.shown;" in script
+    assert '"backup", "models"];' in script
+    assert "state.model_scan.says" not in script
+
+
+def test_the_card_was_drawn_first_and_the_specification_names_the_drawing():
+    drawing = "phase-1-status-page-model-files.html"
+    assert (HERE / "docs" / "spec" / "mockups" / drawing).is_file()
+    spec = (HERE / "docs" / "spec" / "SPEC-PHASE-1.md").read_text(encoding="utf-8")
+    assert drawing in spec
+    assert "a card of its own, **Model files**" in " ".join(spec.split())
 
 
 # The tool, the timer and the files ----------------------------------------------------
@@ -811,7 +863,8 @@ def test_the_word_the_specification_and_the_guides_say_the_same():
     assert "### The Model scan\n" in spec
     assert "- **2026-12-18, v1.301.0, at the maintainer's word**" in spec
     assert "| `MODEL_SCAN_TIME` | when the nightly Model scan runs" in spec
-    assert "| Model files | From v1.301.0, a line at the foot of" in spec
+    assert "| Model files | From v1.302.0 a card of its own, **Model files**" in spec
+    assert "- **2026-12-18, v1.302.0, at the maintainer's word**" in spec
     guide = read("docs/admin-guide.md")
     assert "## The Model scan\n" in guide
     assert "| `MODEL_SCAN_TIME` |" in read("docs/install.md")
@@ -819,6 +872,9 @@ def test_the_word_the_specification_and_the_guides_say_the_same():
     section = log.split("## v1.301.0, 2026-12-18\n")[1].split("\n## v1.300.0")[0]
     assert section.startswith("\n```\nModels: unchanged\nDatabase: migrates\n```\n")
     assert "sudo ./transcribe install-timers" in section
+    card = log.split("## v1.302.0, 2026-12-18\n")[1].split("\n## v1.301.0")[0]
+    assert card.startswith("\n```\nModels: unchanged\nDatabase: unchanged\n```\n")
+    assert "**The card on the Status page.** **Model files**, beside Backup" in guide
     # Every subject a message carries is in the specification and the guide,
     # word for word, and each reason class and audit row in its appendix.
     for subject in (

@@ -415,6 +415,8 @@ def test_the_page_has_one_line_three_groups_and_no_pieces_card():
         "st-directory",
         "st-email",
         "st-backup",
+        # The Model scan's card (v1.302.0), hidden where no models are kept.
+        "st-models",
         "st-services",
     ]
     assert [

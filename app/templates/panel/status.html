@@ -51,13 +51,6 @@
           <dl id="service-more" class="kv kv-long"></dl>
         </details>
       </div>
-      {% comment %}
-        The Model scan's line (v1.301.0): when the model files were last
-        read, how many, and whether any changed or failed. Outside the live
-        part, since an office with the Local engine and no Transcription
-        piece keeps models too. Empty, and so hidden, where none are kept.
-      {% endcomment %}
-      <p id="model-files" class="muted small" hidden></p>
     </div>
 
     <div class="card" id="st-fast">
@@ -143,6 +136,25 @@
         <p id="backup" class="muted small">Reading...</p>
         <p id="backup-drill" class="muted small"></p>
       </div>
+    </div>
+
+    <div class="card" id="st-models" hidden>
+      {% comment %}
+        The Model scan's card (v1.302.0, the drawing
+        phase-1-status-page-model-files.html): v1.301.0 said this in one
+        small grey line at the foot of the Transcription service card, and
+        the maintainer looked for it and did not see it. A card beside
+        Backup, the other thing that runs each night and reports. Hidden
+        where no models are kept.
+      {% endcomment %}
+      <div class="card-head"><h2>Model files</h2><span id="mark-models" class="pill" hidden></span></div>
+      <p class="muted small m0 mb8">
+        Every night the app reads each model file without loading it, and
+        tells IT by email when one is new, changed or gone, or fails.
+      </p>
+      <p id="models" class="notice">Reading...</p>
+      <p id="models-when" class="muted small"></p>
+      <p id="models-more" class="muted small" hidden></p>
     </div>
   </div>
 

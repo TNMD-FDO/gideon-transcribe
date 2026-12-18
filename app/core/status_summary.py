@@ -26,7 +26,7 @@ from __future__ import annotations
 from core import pieces
 
 # The cards that carry a mark, by the Piece each stands for, in the order of
-# the page; and the two cards a fault may point at that are no Piece.
+# the page; and the three cards a fault may point at that are no Piece.
 PIECE_OF = {
     "service": "transcription",
     "fast": "fast-lane",
@@ -43,6 +43,7 @@ TITLES = {
     "directory": "Directory",
     "email": "Email",
     "backup": "Backup",
+    "models": "Model files",
     "services": "Services",
 }
 
@@ -110,17 +111,6 @@ def of(told: dict) -> dict:
         marks["service"] = (
             _mark(NEEDS_ATTENTION, "danger") if silent else _mark(pieces.ON, "ok")
         )
-
-    # The Model files line, in the service's card (v1.301.0): a file that
-    # failed the Model scan, a change nobody ran an update for, or no scan in
-    # three days. It is a fault whatever the service itself says.
-    scan = told.get("model_scan") or {}
-    if scan.get("colour") in (RED, AMBER) and scan.get("short"):
-        fault("service", scan["short"], scan["colour"])
-        if marks["service"]["word"] == pieces.ON:
-            marks["service"] = _mark(
-                NEEDS_ATTENTION, "danger" if scan["colour"] == RED else "warn"
-            )
 
     # The Fast lane.
     lane = told["fast_lane"]
@@ -222,6 +212,22 @@ def of(told: dict) -> dict:
         fault("backup", backup.get("short") or backup.get("says", ""), AMBER)
     else:
         marks["backup"] = _mark(pieces.ON, "ok")
+
+    # The Model files card (v1.302.0; a line in the service's card in
+    # v1.301.0): no Piece, but a card with a mark of its own wherever models
+    # are kept. A file that failed the Model scan, a change nobody ran an
+    # update for, or no scan in three days is its fault and not the
+    # Transcription service's, which may be answering all the while.
+    scan = told.get("model_scan") or {}
+    if scan.get("shown"):
+        if scan.get("colour") == RED:
+            marks["models"] = _mark(NEEDS_ATTENTION, "danger")
+            fault("models", scan.get("short") or scan.get("headline", ""))
+        elif scan.get("colour") == AMBER:
+            marks["models"] = _mark(NEEDS_ATTENTION, "warn")
+            fault("models", scan.get("short") or scan.get("headline", ""), AMBER)
+        else:
+            marks["models"] = _mark(pieces.ON, "ok")
 
     # The programs the app is made of. The service's own row is left out
     # while its card has already said the whole service is silent.

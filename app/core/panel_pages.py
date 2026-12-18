@@ -220,8 +220,9 @@ def status_lines(request: HttpRequest) -> JsonResponse:
         # The Backup line: the last Snapshot and the last drill, from the
         # row the nightly job's record commands write.
         "backup": backups.status_for_the_panel(),
-        # The Model files line (v1.301.0): the last Model scan, from the
-        # row the scan's record command writes. Empty where no models are kept.
+        # The Model files card (v1.302.0): the last Model scan, from the
+        # row the scan's record command writes. Not shown where no models
+        # are kept.
         "model_scan": model_scan.status_for_the_panel(),
         # The Email line: not configured, or last sent and last failure,
         # with the count of people who get no mail.

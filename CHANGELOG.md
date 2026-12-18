@@ -17,6 +17,42 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.302.0, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+**The Model scan has a card of its own on the Status page.** v1.301.0 put the
+nightly scan's result on the Status page as one small grey line at the foot of
+the Transcription service card. It was easy to miss: the maintainer looked for
+it on the day it shipped and did not see it. Now it is a card named **Model
+files**, beside Backup, with a mark like every other card.
+
+- **What the card says.** One sentence of what the scan is ("Every night the
+  app reads each model file without loading it, and tells IT by email when one
+  is new, changed or gone, or fails."), the result in a box ("81 files, none
+  changed"), and when the scan last ran and runs next.
+- **When something is wrong.** The box turns red and the mark reads "needs
+  attention": while a file fails, for a week after a file changed and no
+  update was run, and when no scan has completed in three days. One more line
+  says where to look. The top line of the page names Model files and jumps to
+  the card.
+- **The Transcription service keeps its own mark.** In v1.301.0 a changed
+  model file marked the Transcription service as needing attention even while
+  it was answering. The fault now sits on the Model files card alone.
+- **Every kind of server.** The card shows wherever models are kept, so a
+  server with the Local engine and no Transcription piece sees it too. An
+  office that keeps no models sees no card.
+
+Nothing else about the scan changes: the timer, the mail, the audit rows and
+`./transcribe model-scan` are as they were. Drawn first as
+`docs/spec/mockups/phase-1-status-page-model-files.html`.
+
+**To upgrade:** `./transcribe upgrade v1.302.0`. Nothing to run afterwards.
+If the Status page is open in a browser, reload it once.
+
 ## v1.301.0, 2026-12-18
 
 ```

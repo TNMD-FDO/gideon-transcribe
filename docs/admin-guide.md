@@ -502,7 +502,7 @@ The models that write the words, tell the voices apart and answer the assistant 
 
 **Where it runs.** In a container that has no network and can read the model folder and nothing else, for some minutes, at 05:30. It uses no graphics card. The list it keeps is in the app's database, where no model program can reach it.
 
-**The line on the Status page.** At the foot of the Transcription service card: "Model files: scanned Fri 05:30, 81 files, none changed; next scan Sat 05:30." It turns red while a file fails, for a week after a change nobody ran an update for, and when no scan has completed in three days.
+**The card on the Status page.** **Model files**, beside Backup (from v1.302.0; in v1.301.0 it was one small line at the foot of the Transcription service card). In its box: "81 files, none changed", and under it "Last scan Fri 05:30. Next scan Sat 05:30." The box turns red, and the card's mark reads "needs attention", while a file fails, for a week after a change nobody ran an update for, and when no scan has completed in three days; it is amber when a folder could not be read. The top line of the page names it then, and pressing the name jumps to the card. A server that keeps no models has no such card.
 
 **The mail, and what to do with each.**
 

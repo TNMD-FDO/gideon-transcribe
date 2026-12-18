@@ -277,6 +277,8 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.281.0 (one release since the v1.280.0 entry" in ours
     assert "taken on 2026-12-15 at this release, at 2026-12-15.3" in ours
     assert "at v1.282.0 (one release since the v1.281.0 entry" in ours
+    assert "at v1.302.0 (one release since the v1.301.0 entry" in ours
+    assert "found GIDEON's copy at 2026-12-18.1 yet" in ours
     assert "at v1.301.0 (one release since the v1.300.0 entry" in ours
     assert "at 2026-12-18.1 as it was" in ours
     # The Model scan's timer took a row of §7 with a free hour before it landed.
