@@ -17,6 +17,20 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.298.1, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+- **The level on the Record button moves.** Since v1.296.0 the microphone's
+  level was meant to show as a lighter band moving across **Record** on the
+  New recording page, and it never moved. The app was hearing the
+  microphone all along; the band itself was drawn with no width. It now
+  moves as you speak. Where a browser holds the listening still until the
+  page is first pressed, the band starts at your first press or key.
+
 ## v1.298.0, 2026-12-17
 
 ```

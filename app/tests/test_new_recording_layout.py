@@ -145,6 +145,8 @@ def test_the_level_moves_across_record(ana, client):
     assert "Remote Audio" in silent
     css = (STATIC / "app.css").read_text(encoding="utf-8")
     assert ".record-level { position: absolute; inset: 0;" in css
+    # The band is a span: only as a block does its width show (v1.298.1).
+    assert ".record .record-level .meter-bar { display: block;" in css
     assert ".record-sides:not([hidden]) { display: grid;" in css
     # The script still listens by itself where the microphone is allowed.
     script = (STATIC / "record.js").read_text(encoding="utf-8")

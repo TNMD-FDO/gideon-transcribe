@@ -1907,7 +1907,9 @@ body.window main { display: flex; flex-direction: column; height: 100%; }
 .record-go { position: relative; }
 .record-go .btn { flex: 1; justify-content: center; min-height: 48px; font-size: var(--t-reading); }
 .record-level { position: absolute; inset: 0; border-radius: var(--radius); overflow: hidden; pointer-events: none; }
-.record .record-level .meter-bar { background: rgba(255, 255, 255, 0.26); transition: width 90ms linear; }
+/* The band is a span, and a span in a line of text takes no width or height:
+   as a block it does, so the level shows (v1.298.1; before, it never moved). */
+.record .record-level .meter-bar { display: block; background: rgba(255, 255, 255, 0.26); transition: width 90ms linear; }
 /* Every option on one line: a narrow column of names, the controls beside. */
 .record-box select, .record-box input[type="text"] { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; }
 .record-box .btn.small { min-height: 30px; height: 30px; }

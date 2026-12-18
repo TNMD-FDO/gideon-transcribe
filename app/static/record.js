@@ -539,10 +539,20 @@
       });
   }
 
+  // A browser can hold the listening still on a page nobody has pressed yet,
+  // and the level then reads flat: it is asked to run, and asked again at
+  // the first press or key on the page.
+  function wake() {
+    if (audio && audio.state === "suspended" && audio.resume) { audio.resume().catch(function () {}); }
+  }
+  document.addEventListener("pointerdown", wake, true);
+  document.addEventListener("keydown", wake, true);
+
   // The level of a stream drawn on a bar, and a word when it stays flat.
   function levelOf(of, bar, whenSilent) {
     try {
       if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); }
+      wake();
       var analyser = audio.createAnalyser();
       analyser.fftSize = 512;
       audio.createMediaStreamSource(of).connect(analyser);
