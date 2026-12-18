@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-18.4" in ledger
+    assert "**Rules version:** 2026-12-18.5" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -279,11 +279,14 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.282.0 (one release since the v1.281.0 entry" in ours
     assert "at v1.303.0 (one release since the v1.302.0 entry" in ours
     assert "at v1.303.1 (one release since the v1.303.0 entry" in ours
-    # The reserve our speech containers count on, at the operator's word of
-    # 2026-12-18; GIDEON's own figure is GIDEON's to move (open item 7).
+    # The reserve our speech containers hold, by the operator's decision of
+    # 2026-12-18: held and not on loan, and not a request. The first wording
+    # asked GIDEON for it and was withdrawn the same day.
     assert "all inside a reserve of 30 GB for the three from v1.303.1" in ledger
     assert "| 7 | GPU 1 reserve for Transcribe's speech containers" in ledger
-    assert "raise the co-tenant reserve on GPU 1" in ours
+    assert "held by the decision of the office's operator on 2026-12-18" in ledger
+    assert "we will use what we want, write the 30gb hold on the ledger" in ours
+    assert "It is held, not on loan, and it does not wait on an answer." in ours
     # The Second reading puts both recognisers on GPU 1 for a short while,
     # behind a switch that ships off: the cell changed before the release.
     assert "from v1.303.0 and only where its Second reading is switched on" in ledger
