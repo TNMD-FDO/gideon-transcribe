@@ -58,6 +58,8 @@ PyTorch stable is 2.13.0 with a CUDA 13 default on PyPI [S24]; do not use it: wh
 - Co-residency: weights total under 4 GB (large-v3 3.09 GB, community-1 32.6 MB) against 96 GB per card [S19][S22][S1]; the old image already held both in one process. Pyannote VRAM figure: not found.
 - Quality: large-v3 1550M params, 10-20% fewer errors than v2, Open ASR WER 7.44, RTFx 145.51 [S53]. large-v3-turbo 809M, 4 decoder layers, WER 7.83, RTFx 200.19, supports translate [S54]. distil-large-v3.5 756M, English only, no translate, WER 7.08 short and 11.39 long form, 1.46x turbo's RTFx [S20]. WhisperX claims 70x realtime with large-v2 batched [S47]. int8 numbers do not apply on Blackwell (see above).
 
+- Late loading (read on 2026-12-18 from the installed whisperx 3.8.6 itself, `whisperx/__init__.py`, not from a page): the package loads five parts through `_lazy_import` the first time one of its functions is called, `alignment`, `asr`, `audio`, `diarize` and `log_utils`. Something those parts import keeps hold of the functions running at that first call, for the life of the process, and with them whatever they name: on the office's server that was a Whisper model, 3.8 GB of the card, after the service had let it go. The service's model process loads the five parts as it starts (service 0.11.1; the list is `WHISPERX_PARTS` in `model_process.py`). **When the whisperx pin moves, read its `__init__.py` again and bring the list up to date.** The measurements are in `docs/research/second-reading.md`.
+
 ## Known Blackwell pitfalls
 
 1. No sm_120 (or sm_90/100) SASS in CT2 wheels; PTX JIT on first load [S15][S27].

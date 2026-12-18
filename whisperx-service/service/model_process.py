@@ -14,6 +14,7 @@ is too big to be worth passing through a pipe.
 from __future__ import annotations
 
 import dataclasses
+import importlib
 import json
 import threading
 import time
@@ -86,6 +87,7 @@ class Engine:
         The next Whisper job pays one reload."""
         if self.pipeline is None and not self.aligners:
             return
+        _off_the_card(self.pipeline)
         self.pipeline = None
         self.model_name = None
         self.aligners = {}
@@ -152,6 +154,55 @@ class Engine:
         return windows
 
 
+def _off_the_card(pipeline) -> None:
+    """Have CTranslate2 take a Whisper model's weights off the card itself
+    (service 0.11.1), before the service drops its own hold on the pipeline.
+
+    Dropping the hold frees the card only when nothing else holds the
+    pipeline, and on 2026-12-18 something did (`_import_ahead` has the
+    story): 3.8 GB stayed on the card after a model was "let go". The
+    library's own unloading freed it even then, so it is asked every time,
+    and what happens to the Python object afterwards no longer decides what
+    the card holds. A pipeline that has no such call is left to the old way.
+    """
+    if pipeline is None:
+        return
+    try:
+        pipeline.model.model.unload_model()
+    except AttributeError:
+        pass
+    except Exception:  # noqa: BLE001 - letting go must never fail a job
+        traceback.print_exc()
+
+
+# The parts whisperx loads only when they are first used: its `__init__`
+# reaches each through `_lazy_import`. Read from whisperx 3.8.6, the pinned
+# version; read it again when the pin moves.
+WHISPERX_PARTS = ("alignment", "asr", "audio", "diarize", "log_utils")
+
+
+def _import_ahead() -> None:
+    """Load whisperx's late parts before any job (service 0.11.1).
+
+    whisperx loads these the first time one of its functions is called, and
+    something in what they import keeps hold of the functions that were
+    running at that moment, for the life of the process. Until this was
+    done here, that was the first job to load a Whisper model: the job's
+    own function stayed alive after it ended, and with it the model on the
+    card (3.8 GB, measured on 2026-12-18) and the job's audio in memory,
+    whatever `unload_whisper` let go of afterwards. Loaded from here, what
+    is kept is this function and `run`, which hold nothing and never end.
+
+    It takes about two seconds and no memory on the card. A part that will
+    not load is left for the job that needs it to report.
+    """
+    for part in WHISPERX_PARTS:
+        try:
+            importlib.import_module(f"whisperx.{part}")
+        except Exception:  # noqa: BLE001 - the job that needs it says so
+            traceback.print_exc()
+
+
 def _vram() -> tuple[float, float]:
     """Video memory used and free, in gigabytes, as the driver sees it.
 
@@ -193,6 +244,9 @@ def run(inbox, outbox, settings: dict[str, Any]) -> None:
     threading.Thread(target=_heartbeat, args=(outbox, stop), daemon=True).start()
 
     outbox.put(_message("ready", card=_card()))
+    # After "ready", so the service is not kept waiting for it, and before
+    # the first job is taken, so no job's function is what gets kept.
+    _import_ahead()
 
     while True:
         job = inbox.get()

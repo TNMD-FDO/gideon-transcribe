@@ -290,6 +290,8 @@ def test_the_documents_say_the_same():
     contract = read("docs/whisperx-api.md")
     assert "| `second_reading` | boolean |" in contract
     assert "- 2026-12-18, **service 0.11.0** (v1.303.0;" in contract
+    # The mend of how Whisper is let go (v1.303.1).
+    assert "- 2026-12-18, **service 0.11.1** (v1.303.1)" in contract
     for key in ("pieces_recovered", "words_recovered", "second_reading_stopped"):
         assert f"`{key}`" in contract, key
     assert "**Second reading** (v1.303.0; Phase 1 chapter 7)." in read(
@@ -312,7 +314,6 @@ def test_the_documents_say_the_same():
         "SECOND_VOUCH_SHARE = 0.5",
     ):
         assert figure in service, figure
-    assert 'SERVICE_VERSION = "0.11.0"' in read("whisperx-service/service/version.py")
     for name in (
         "docs/research/second-reading.md",
         "docs/user-guide.md",

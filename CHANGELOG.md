@@ -17,6 +17,44 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.303.1, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+**The transcription service now hands the graphics card's memory back when
+it lets go of Whisper.** Nothing on any page changes.
+
+v1.303.0's second reading was checked on a server after the upgrade and
+worked as the trial said it would. But the transcription service still held
+about 4.5 GB of the graphics card afterwards, though it had let its Whisper
+model go.
+
+- **The cause** is in the transcription library, not in the second reading.
+  The library loads some of its own parts the first time they are used, and
+  that first loading keeps hold of whichever job triggered it for as long as
+  the service runs. The first job to load Whisper after a start was never
+  fully let go: its model stayed on the card and its audio in memory.
+- **It is older than v1.303.0.** The service has let go of Whisper before
+  every upload since Qwen3-ASR arrived; where a Whisper job had run first,
+  that will not have freed the card. It did not grow from job to job, and a
+  restart cleared it.
+- **The mend.** The service loads those parts itself as it starts, before
+  any job (about two seconds, nothing on the card). And when it lets go of
+  Whisper it now tells the library to take the model off the card, so the
+  card is freed whatever else is still holding on.
+- **Measured** on a server, in a throwaway copy of the service's own code:
+  3,844 MiB left on the card before the mend, 38 MiB after.
+
+If you turned Second reading on under v1.303.0, nothing was wrong with the
+transcripts; the service only held more of the card than it should. The
+upgrade restarts the service, which also frees what it holds now.
+
+The transcription service is 0.11.1; the upgrade rebuilds its image for its
+own code alone. No package and no pin changes, and no model is fetched.
+
 ## v1.303.0, 2026-12-18
 
 ```

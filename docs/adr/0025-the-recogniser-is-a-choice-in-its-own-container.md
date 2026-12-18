@@ -123,3 +123,11 @@ Three things made the shape a decision rather than a swap:
   scratch folder, through the Dockerfile's import check, before it is
   tagged: the Release workflow builds no images while the packages are
   private, so nothing else proves a build.
+- (v1.303.1, service 0.11.1) "A job under Qwen3-ASR lets go of the Whisper
+  model the service held" was true of the model and, as measured on
+  2026-12-18, not of the card: the pinned whisperx loads some of its parts
+  on first use, and what they import keeps hold of the function that first
+  loaded a Whisper model, so that model's memory was never handed back
+  until the process ended. The model process now loads those parts as it
+  starts, and letting go asks CTranslate2 to unload the weights itself.
+  The contract's amendment for 0.11.1 has the measurements.

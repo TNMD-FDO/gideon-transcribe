@@ -158,6 +158,39 @@ the recogniser 7.9, the diarizer 1.3, the Fast lane's copy 0.6), inside
 the 24 GB the app reserves. Until this build the two recognisers were never
 loaded together; the box ledger was changed first.
 
+## The card after the release: memory that stayed
+
+After the upgrade to v1.303.0 one job was sent straight to the service with
+the second reading on: the prepared audio of a five-minute recording the
+trial had counted. It came back as the trial said it would (8 pieces, 5
+thin, 2 checked, 2 recovered, 117 words added, 15 seconds in all), and the
+WhisperX container then held 4,520 MiB of the card where about 500 was
+expected: the model had been let go and its memory had not come back.
+
+Six short runs in a throwaway process inside that container found why.
+
+- The service's own way of letting go works: load, work, let go, and the
+  card is back within 38 MiB of where it started.
+- The real job does not: 3,844 MiB stayed. The job's own function for
+  reading a piece with Whisper was still alive after it had returned.
+- It does not add up. A second job in the same process left the same one
+  function and 3,814 MiB.
+- What kept it: whisperx 3.8.6 loads five of its parts (`alignment`, `asr`,
+  `audio`, `diarize`, `log_utils`) the first time they are used, and
+  something in what they import keeps the whole chain of functions that
+  were running at that moment. The first function to load a Whisper model
+  in a process is therefore kept, with the model it named.
+- With the five parts loaded before any job (2.5 seconds, no memory on the
+  card), the same job left 38 MiB and nothing alive, twice running.
+- CTranslate2's own `unload_model` took a model that was still held from
+  3,844 MiB to 68.
+
+Both are in service 0.11.1. The fault is older than the second reading:
+the same keeping will have happened to the first Whisper job of any model
+process, so the service's letting go of Whisper before an upload may not
+have freed the card since the pinned whisperx began loading its parts
+late. That path was not measured.
+
 ## A fault found on the way
 
 The trial's first cut in two left a sliver of a few milliseconds, which the

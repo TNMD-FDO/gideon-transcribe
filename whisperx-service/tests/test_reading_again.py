@@ -236,3 +236,87 @@ def test_a_file_of_a_few_milliseconds_is_not_sent_to_the_recogniser(run, monkeyp
     result, _ = run.go(second_reading=True)
     assert run.sent == [] and result["segments"] == []
     assert result["settings_used"]["pieces"] == 1
+
+
+# Letting go of Whisper (service 0.11.1) ---------------------------------------
+#
+# On 2026-12-18 the WhisperX container still held 3.8 GB of the card after a
+# Second reading had let its model go. whisperx loads some of its parts the
+# first time they are used, and what they import keeps hold of the functions
+# running at that moment: the first job to load Whisper never ended, as far
+# as the card was concerned. Two guards, and each is tested here.
+
+
+def test_whisperxs_late_parts_are_loaded_before_the_first_job_is_taken(monkeypatch):
+    happened: list[str] = []
+    monkeypatch.setattr(model_process, "_vram", lambda: (0.0, 0.0))
+    monkeypatch.setattr(model_process, "_card", lambda: {"uuid": None, "name": None})
+    monkeypatch.setattr(
+        model_process, "_import_ahead", lambda: happened.append("parts loaded")
+    )
+
+    class Inbox:
+        def get(self):
+            happened.append("a job is taken")
+            return None
+
+    class Outbox:
+        def put(self, message):
+            happened.append(message["type"])
+
+    model_process.run(Inbox(), Outbox(), {})
+    # After "ready", so the service is not kept waiting; before any job, so
+    # no job's own function is the one that is kept.
+    assert happened == ["ready", "parts loaded", "a job is taken"]
+
+
+def test_every_late_part_is_asked_for_and_one_that_fails_stops_nothing(monkeypatch):
+    asked: list[str] = []
+
+    def import_module(name):
+        asked.append(name)
+        if name == "whisperx.asr":
+            raise ImportError("no such part")
+        return types.ModuleType(name)
+
+    monkeypatch.setattr(
+        model_process,
+        "importlib",
+        types.SimpleNamespace(import_module=import_module),
+    )
+    model_process._import_ahead()
+    assert asked == [
+        "whisperx.alignment",
+        "whisperx.asr",
+        "whisperx.audio",
+        "whisperx.diarize",
+        "whisperx.log_utils",
+    ]
+
+
+def test_letting_go_asks_the_library_to_take_the_model_off_the_card():
+    unloaded: list[str] = []
+
+    def a_pipeline(unload):
+        inner = types.SimpleNamespace(unload_model=unload)
+        return types.SimpleNamespace(model=types.SimpleNamespace(model=inner))
+
+    engine = model_process.Engine({})
+    engine.pipeline = a_pipeline(lambda: unloaded.append("asked"))
+    engine.model_name = "large-v3"
+    engine.unload_whisper()
+    assert unloaded == ["asked"]
+    assert engine.pipeline is None and engine.model_name is None
+
+    # Nothing held: nothing to ask, and nothing asked twice.
+    engine.unload_whisper()
+    assert unloaded == ["asked"]
+
+    # A library that cannot, or will not, never fails the job that lets go.
+    def refuses():
+        raise RuntimeError("the card is busy")
+
+    for held in (a_pipeline(refuses), types.SimpleNamespace(), Whisper("words")):
+        engine.pipeline = held
+        engine.unload_whisper()
+        assert engine.pipeline is None
