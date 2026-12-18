@@ -3033,6 +3033,8 @@ def details(request: HttpRequest, recording_id) -> JsonResponse:
             # Only on a Recording whose audio is not clear (v1.279.0,
             # v1.299.0); a row with nothing to say is not shown.
             ("Doubtful words", doubt.details(transcript)),
+            # Only where a Second reading recovered a place (v1.303.0).
+            ("Second reading", doubt.second_reading(transcript)),
         ]
 
     # The Moments described so far, as a count; their words are content and

@@ -32,7 +32,8 @@ PASSWORD = "a-long-enough-password"
 
 # How many "When changed" lines each of the three pages prints.
 LINES = {
-    settings_store.TRANSCRIPTION: 6,
+    # Seven from v1.303.0, which added Second reading and its line.
+    settings_store.TRANSCRIPTION: 7,
     settings_store.SPEAKERS: 5,
     settings_store.NOTICES: 0,
 }
@@ -43,6 +44,7 @@ NAMES = {
         "Translate mixed-language Recordings to English automatically",
         "Office Vocabulary",
         "Preprocessing profile",
+        "Second reading",
         "Whisper model for live recordings",
     ],
     settings_store.SPEAKERS: [
@@ -106,7 +108,8 @@ def test_no_setting_is_added_removed_or_renamed():
     for page, names in NAMES.items():
         found = [one.name for one in settings_store.page_settings(page)]
         assert sorted(found) == sorted(names), page
-    assert len(reworded()) == 20
+    # Twenty as reworded in v1.292.0, and Second reading from v1.303.0.
+    assert len(reworded()) == 21
 
 
 def test_the_three_the_app_does_not_read_are_left_alone():
@@ -216,7 +219,8 @@ def test_the_words_are_about_as_many():
     words = sum(
         len(one.what_it_does.split()) + len(one.when_changed.split()) for one in three
     )
-    assert words <= 1180, words
+    # v1.303.0 added one setting, Second reading, and its 84 words.
+    assert words <= 1180 + 84, words
 
 
 @pytest.mark.django_db

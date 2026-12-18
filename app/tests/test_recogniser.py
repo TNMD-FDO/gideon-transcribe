@@ -164,7 +164,7 @@ def test_the_page_opens_with_what_is_fixed_and_offers_only_what_can_change(
         ("Translation to English", "The AI assistant&#x27;s engine"),
     ):
         assert f"<dt>{what}</dt> <dd><b>{who}</b>" in page, what
-    # The two choices are gone, and the rest stand in two groups, in order.
+    # The two choices are gone, and the rest stand in groups, in order.
     assert 'id="row-recogniser"' not in page and 'id="row-diarizer"' not in page
     order = [
         page.index(marker)
@@ -175,6 +175,9 @@ def test_the_page_opens_with_what_is_fixed_and_offers_only_what_can_change(
             'id="row-translate_mixed"',
             'id="row-office_vocabulary"',
             'id="row-preprocessing"',
+            # Second reading (v1.303.0), under a heading of its own.
+            "What can be changed: uploads only</h2>",
+            'id="row-second_reading"',
             "What can be changed: recordings made in the app only</h2>",
             'id="row-model"',
         )

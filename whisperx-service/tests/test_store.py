@@ -189,6 +189,34 @@ def test_an_unknown_reason_class_is_refused(store):
         store.fail(job.id, "it_broke", "something")
 
 
+def test_a_job_whose_recogniser_stopped_answering_can_be_failed(store):
+    # Service 0.11.0. The model process has given a job this class since
+    # 0.8.0, and the line did not know it: the job could not be marked
+    # failed, stayed "running", and nothing behind it started.
+    job = add(store)
+    store.take_next()
+    store.fail(job.id, errors.RECOGNISER_UNAVAILABLE, "RecogniserDown")
+    assert store.job(job.id).state == FAILED
+    assert store.job(job.id).failure_class == "recogniser_unavailable"
+    assert store.take_next() is None and store.running() is None
+
+
+def test_the_runner_never_leaves_a_job_running_over_a_class_it_does_not_know(
+    store, settings
+):
+    from service.runner import Runner
+
+    runner = Runner(settings, store, models=None)
+    first = add(store, reference="first")
+    behind = add(store, reference="behind")
+    store.take_next()
+    runner._failed(first.id, "it_broke", "SomethingNew")
+    assert store.job(first.id).state == FAILED
+    assert store.job(first.id).failure_class == errors.INTERNAL
+    # The line moves on.
+    assert store.take_next().id == behind.id
+
+
 def test_a_job_that_has_ended_does_not_end_again(store):
     job = add(store)
     store.take_next()

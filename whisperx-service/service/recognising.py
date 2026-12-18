@@ -9,9 +9,12 @@ the recognising and the word timing.
 
 from __future__ import annotations
 
+import difflib
 import io
 import re
+import traceback
 import wave
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -28,6 +31,10 @@ QUIET_WINDOW_MS = 100.0
 # A tail shorter than this is left on the piece before it rather than sent
 # as a piece of its own.
 SHORTEST_TAIL_SECONDS = 1.0
+# A piece shorter than this holds no word and is not sent (service 0.11.0):
+# the recogniser's own front end cannot read a few milliseconds, and answers
+# with a fault instead of with nothing.
+SHORTEST_PIECE_SECONDS = 0.1
 
 # The lines: a new one at a pause this long between words, after a sentence
 # end, or when the line would run past either cap. Whisper's lines ran to
@@ -116,6 +123,41 @@ BADLY_HIT_LEAST_WORDS = 100
 UNCLEAR_LEAST_WORDS = 10
 UNCLEAR_SHARE = 0.5
 
+# Second reading (service 0.11.0; Phase 1 chapter 7, "Second reading"). On
+# a long piece the recogniser sometimes stops writing while people are still
+# speaking, and reads the same sound in full when it is given in shorter
+# cuts. So a piece with plenty of sound and few words is read again in
+# three cuts, and the new words are kept only where a second model, Whisper,
+# hears enough of them too. Every figure below is the one the trial of
+# 2026-12-18 was counted with (docs/research/second-reading.md), fixed and
+# not a setting: a figure moves in a Release, with that trial run again
+# first.
+#
+# A thin piece: at least this long, with at least this much sound above the
+# background, and fewer words than seconds of that sound.
+THIN_LEAST_SECONDS = 20.0
+THIN_LEAST_SOUND_SECONDS = 15.0
+# The sound above the background, by loudness alone: the level of each
+# 20 ms, set against the recording's own quiet (the tenth part of its
+# levels) and loud (the ninety-fifth). It is a gauge of sound and not of
+# speech; music counts.
+SOUND_FRAME_SAMPLES = 320
+SOUND_QUIET_PART = 10
+SOUND_LOUD_PART = 95
+SOUND_LEAST_DB = 6.0
+SOUND_RANGE_SHARE = 0.4
+# The cuts: three, each at the quietest point within two seconds of its
+# target, and a last cut under five seconds joined to the one before it.
+SECOND_CUTS = 3
+SECOND_CUT_SEARCH_SECONDS = 2.0
+SECOND_CUT_LEAST_SECONDS = 5.0
+# Worth checking: the cuts wrote at least this many words more.
+SECOND_LEAST_GAIN = 10
+# Kept: the second model has at least this share of the cuts' words, in the
+# same order (the line the maintainer set after listening to 26 places:
+# "A half to start is fine").
+SECOND_VOUCH_SHARE = 0.5
+
 
 @dataclass(frozen=True)
 class Word:
@@ -170,6 +212,13 @@ def cut_points(
             inside = int(np.argmin(loud[at : at + window]))
             boundary = low + at + inside
         boundary = max(start + 1, min(boundary, total))
+        if total - boundary < tail:
+            # The quietest point is at the very end of the file (service
+            # 0.11.0): a cut there would leave a sliver of a few
+            # milliseconds as a piece of its own, which the recogniser
+            # cannot read. The tail stays on this piece, as the rule above
+            # says.
+            break
         pieces.append((start, boundary))
         start = boundary
     pieces.append((start, total))
@@ -365,6 +414,182 @@ def catch(words: list[Word]) -> tuple[list[Word], dict[str, Any]]:
         if index not in left_out
     ]
     return kept, counts
+
+
+# Second reading ---------------------------------------------------------------
+
+
+def spoken(text: str) -> list[str]:
+    """The words of a reading as the second reading counts and compares
+    them: lower case, split at anything that is not a letter, a digit or an
+    apostrophe."""
+    return re.sub(r"[^\w\s']", " ", (text or "").lower()).split()
+
+
+def sound_frames(audio, frame: int = SOUND_FRAME_SAMPLES):
+    """For each 20 ms of the audio, whether it is sound above the
+    recording's own background: louder than its quiet level by 6 dB or by
+    two fifths of the way to its loud level, whichever is more."""
+    import numpy as np
+
+    count = len(audio) // frame
+    if count == 0:
+        return np.zeros(0, dtype=bool)
+    level = np.empty(count, dtype="float32")
+    # A few thousand frames at a time, so a recording of many hours is never
+    # squared whole.
+    step = 3000
+    for at in range(0, count, step):
+        block = np.asarray(
+            audio[at * frame : min(count, at + step) * frame], dtype="float32"
+        ).reshape(-1, frame)
+        level[at : at + len(block)] = 10 * np.log10(
+            np.mean(block * block, axis=1) + 1e-12
+        )
+    quiet = float(np.percentile(level, SOUND_QUIET_PART))
+    loud = float(np.percentile(level, SOUND_LOUD_PART))
+    return level > quiet + max(SOUND_LEAST_DB, SOUND_RANGE_SHARE * (loud - quiet))
+
+
+def thin_pieces(
+    pieces: list[tuple[int, int]],
+    active,
+    written: dict[int, int],
+    rate: int = SAMPLE_RATE,
+    frame: int = SOUND_FRAME_SAMPLES,
+) -> list[int]:
+    """Which pieces are thin: long enough, with enough sound above the
+    background, and fewer words written than seconds of that sound.
+    `written` is how many words each piece holds after the catch."""
+    thin: list[int] = []
+    for index, (a, b) in enumerate(pieces):
+        if (b - a) / rate < THIN_LEAST_SECONDS:
+            continue
+        sound = float(active[a // frame : b // frame].sum()) * frame / rate
+        if sound >= THIN_LEAST_SOUND_SECONDS and written.get(index, 0) < sound:
+            thin.append(index)
+    return thin
+
+
+def cuts_of(
+    samples, rate: int = SAMPLE_RATE, many: int = SECOND_CUTS
+) -> list[tuple[int, int]]:
+    """One piece cut for its second reading: into `many` at the quietest
+    point near each target, a last cut under five seconds joined to the one
+    before it."""
+    cuts = cut_points(
+        samples,
+        rate=rate,
+        piece_seconds=len(samples) / rate / many,
+        search_seconds=SECOND_CUT_SEARCH_SECONDS,
+    )
+    least = int(SECOND_CUT_LEAST_SECONDS * rate)
+    while len(cuts) > 1 and cuts[-1][1] - cuts[-1][0] < least:
+        cuts[-2:] = [(cuts[-2][0], cuts[-1][1])]
+    return cuts
+
+
+def shared_in_order(a: list[str], b: list[str]) -> int:
+    """How many words two readings have in common, in the same order."""
+    matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    return sum(block.size for block in matcher.get_matching_blocks())
+
+
+def vouched(cuts: list[str], other: list[str]) -> bool:
+    """Whether the second model has enough of the cuts' words, in order,
+    for them to be kept."""
+    return bool(cuts) and shared_in_order(cuts, other) / len(cuts) >= SECOND_VOUCH_SHARE
+
+
+def second_reading(
+    audio,
+    pieces: list[tuple[int, int]],
+    words: list[Word],
+    rows: list[dict[str, Any]],
+    read_cut: Callable[[Any], dict[str, Any]],
+    read_other: Callable[[Any, int], str],
+    rate: int = SAMPLE_RATE,
+    progress: Callable[[int, int], None] | None = None,
+) -> tuple[list[Word], dict[str, Any]]:
+    """The Second reading, over the words of the first (before the catch
+    and before any word is spanned).
+
+    Each thin piece is read again in three cuts by `read_cut`, which takes
+    the samples of one cut and gives the recogniser container's answer.
+    Where the cuts wrote ten words more than the first reading kept, the
+    piece is read once by `read_other`, which takes the piece's samples and
+    its index and gives the second model's words as text. Where that model
+    has half the cuts' words in order, the cuts' words take the place of
+    the piece's first reading, and the piece's row takes the language the
+    cuts were heard in when it had none. Every other piece is left exactly
+    as it was.
+
+    A reading that fails ends the Second reading where it stands: the
+    pieces already settled keep what they were given, the rest keep their
+    first reading, and the job goes on. Returns the words and the counts
+    `settings_used` carries."""
+    counts: dict[str, Any] = {
+        "second_reading": True,
+        "pieces_thin": 0,
+        "pieces_read_again": 0,
+        "pieces_checked": 0,
+        "pieces_recovered": 0,
+        "words_recovered": 0,
+        "second_reading_stopped": False,
+    }
+    # What the first reading would keep: the catch leaves a Repeat's later
+    # writings out, and a piece that is all one phrase over and over is thin
+    # once they are gone. Nothing of this catch is kept; the job's own catch
+    # runs afterwards, over the words as the Second reading leaves them.
+    kept, _ = catch(words)
+    written: dict[int, int] = {}
+    for word in kept:
+        written[word.piece] = written.get(word.piece, 0) + len(spoken(word.text))
+    thin = thin_pieces(pieces, sound_frames(audio), written, rate)
+    counts["pieces_thin"] = len(thin)
+    if not thin:
+        return words, counts
+
+    by_piece: dict[int, list[Word]] = {}
+    for word in words:
+        by_piece.setdefault(word.piece, []).append(word)
+
+    for done, index in enumerate(thin):
+        a, b = pieces[index]
+        samples = audio[a:b]
+        try:
+            again: list[Word] = []
+            heard_in = ""
+            for c, d in cuts_of(samples, rate):
+                answer = read_cut(samples[c:d])
+                again += words_of(answer.get("words") or [], (a + c) / rate, index)
+                heard_in = heard_in or code_of(answer.get("language"))
+            counts["pieces_read_again"] += 1
+            cuts = [one for word in again for one in spoken(word.text)]
+            gain = len(cuts) - written.get(index, 0)
+            if gain >= SECOND_LEAST_GAIN:
+                counts["pieces_checked"] += 1
+                if vouched(cuts, spoken(read_other(samples, index))):
+                    by_piece[index] = again
+                    counts["pieces_recovered"] += 1
+                    counts["words_recovered"] += gain
+                    if not rows[index].get("language"):
+                        rows[index]["language"] = heard_in
+        except Exception:  # noqa: BLE001 - the first reading stands
+            # The journal gets the fault: a traceback carries code, never
+            # content.
+            traceback.print_exc()
+            counts["second_reading_stopped"] = True
+            break
+        if progress is not None:
+            progress(done + 1, len(thin))
+
+    if not counts["pieces_recovered"]:
+        return words, counts
+    out: list[Word] = []
+    for index in range(len(pieces)):
+        out += by_piece.get(index, [])
+    return out, counts
 
 
 # The lines --------------------------------------------------------------------

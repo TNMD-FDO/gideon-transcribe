@@ -978,6 +978,7 @@ def _provenance(recording, transcript, segments, corrections, exported_by):
         ("Recogniser", recogniser_words(used) if used else ""),
         ("Pieces", pieces_words(used)),
         ("Doubtful words", doubt.details(transcript)),
+        ("Second reading", doubt.second_reading(transcript)),
         (
             "Task",
             f"{used.get('task_run', '')} ({used.get('task_reason', '')})"

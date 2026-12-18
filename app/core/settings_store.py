@@ -1526,6 +1526,29 @@ def _rows() -> list[Definition]:
             what_it_does="The audio clean-up before recognition.",
             when_changed=("The next media job. It is recorded in every Provenance."),
         ),
+        # Second reading (Phase 1 chapter 7, v1.303.0): off as shipped, and
+        # the words under it are the maintainer's own yes of 2026-12-18.
+        Definition(
+            key="second_reading",
+            page=TRANSCRIPTION,
+            group="What can be changed: uploads only",
+            name="Second reading",
+            kind=TOGGLE,
+            default=False,
+            what_it_does=(
+                "When an upload has a stretch with plenty of sound but few "
+                "words, the app reads that stretch again in shorter cuts. The "
+                "new words are kept only where a second model, Whisper, hears "
+                "at least half of them too, and the transcript shows the Audio "
+                "not clear banner. This adds a few seconds to most uploads and "
+                "several minutes to a recording of many hours."
+            ),
+            when_changed=(
+                "Applies to recordings transcribed from now on. A recording "
+                "already transcribed gains its recovered places on Process "
+                "again."
+            ),
+        ),
         Definition(
             key="model",
             page=TRANSCRIPTION,

@@ -157,6 +157,14 @@ def request_for(run: Run) -> dict:
             "translate_mixed"
         ) and settings_store.get("translation_available")
 
+    if recogniser == "qwen3-asr" and settings_store.get("second_reading"):
+        # Second reading (Phase 1 chapter 7, v1.303.0): the service reads the
+        # thin pieces again in shorter cuts and keeps the new words where
+        # Whisper hears half of them too. Sent only when the Panel's switch
+        # is on, so with it off the request is the one it always was; never
+        # for a recording made in the app, which Whisper writes.
+        request["second_reading"] = True
+
     return request
 
 

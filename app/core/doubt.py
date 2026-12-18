@@ -18,6 +18,17 @@ at the head of its Transcript:
   the app's own rule, on figures already recorded, so the service does not
   change and a Transcript made before the rule is judged like any other.
 
+From v1.303.0 a third thing puts the same banner there, with the same
+words: a **Second reading** recovered a place. With the Panel's switch on,
+the service reads again, in shorter cuts, each piece that holds plenty of
+sound and few words, and keeps the new words where Whisper hears half of
+them too (its `recognising.second_reading`, service 0.11.0). A Run says how
+many pieces were recovered and how many words that added. A place the
+first reading missed is a sign the audio there was not clear, so the reader
+is told as for the other two; no line is marked, and the banner gains no
+sentence (the maintainer, 2026-12-18: "I only want the banner at the top,
+which signifies to users the audio isn't clear enough").
+
 On every other Recording nothing here shows: no banner, no mark, no row.
 
 The only mark a line carries is a Repeat's, `Segment.doubt`:
@@ -160,6 +171,24 @@ def counts(transcript) -> dict | None:
     }
 
 
+def recovered(transcript) -> dict | None:
+    """What a Second reading recovered in this Transcript, summed over its
+    Runs, or None where none recovered anything: the places (pieces of
+    about 45 seconds) whose words were taken from the second reading, and
+    how many words that added."""
+    if transcript is None:
+        return None
+    places = words = 0
+    for used in _runs(transcript):
+        found = _whole(used.get("pieces_recovered"))
+        if found:
+            places += found
+            words += _whole(used.get("words_recovered"))
+    if not places:
+        return None
+    return {"places": places, "words": words}
+
+
 def _repeats_said(repeats: int) -> str:
     if not repeats:
         return ""
@@ -175,9 +204,10 @@ def banner(transcript) -> dict | None:
     the page draws it (the head in bold, then the rest); None on every
     other Transcript."""
     found = counts(transcript)
-    if found is None:
+    if found is None and recovered(transcript) is None:
         return None
-    rest = [BANNER_WORDS, _repeats_said(found["repeats"]), BANNER_LISTEN]
+    repeats = found["repeats"] if found is not None else 0
+    rest = [BANNER_WORDS, _repeats_said(repeats), BANNER_LISTEN]
     return {"head": BANNER_HEAD, "rest": " ".join(one for one in rest if one)}
 
 
@@ -214,6 +244,20 @@ def details(transcript) -> str:
         said.append("audio not clear")
     joined = "; ".join(said)
     return joined[0].upper() + joined[1:]
+
+
+def second_reading(transcript) -> str:
+    """The Second reading row of Details and of the Processing record; ""
+    where no place was recovered, and a row with nothing to say is not
+    printed."""
+    found = recovered(transcript)
+    if found is None:
+        return ""
+    places, words = found["places"], found["words"]
+    return (
+        f"{places:,} place{'' if places == 1 else 's'} read again, "
+        f"{words:,} word{'' if words == 1 else 's'} added"
+    )
 
 
 def marks(segments) -> dict:

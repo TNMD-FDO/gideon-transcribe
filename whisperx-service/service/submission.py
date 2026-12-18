@@ -144,6 +144,7 @@ FIELDS = {
     "diarizer",
     "fit_words_over_whole",
     "recogniser",
+    "second_reading",
 }
 
 # Which model writes the words (Phase 1 chapter 7, ADR 0025; service 0.8.0):
@@ -192,6 +193,9 @@ class Submission:
     # whisper or qwen3-asr (service 0.8.0); under qwen3-asr nothing that
     # asks for English, and no fitting, which is Whisper's path.
     recogniser: str = WHISPER
+    # The thin pieces read again and checked (service 0.11.0), under
+    # qwen3-asr only; off unless asked.
+    second_reading: bool = False
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -211,6 +215,7 @@ class Submission:
             "diarizer": self.diarizer,
             "fit_words_over_whole": self.fit_words_over_whole,
             "recogniser": self.recogniser,
+            "second_reading": self.second_reading,
         }
 
 
@@ -331,6 +336,13 @@ def read(body: Any, models: tuple[str, ...]) -> Submission:
                 "whose aligner times every word; the fitting is the whisper "
                 "recogniser's"
             )
+    second_reading = _boolean(body, "second_reading", False)
+    if second_reading and (recogniser != QWEN3_ASR or task == DIARIZE):
+        raise errors.invalid(
+            "second_reading was asked for without recogniser qwen3-asr. It "
+            "reads again the pieces that recogniser wrote little of; the "
+            "whisper recogniser and task diarize have none"
+        )
     reference = body.get("client_reference")
     if reference is not None and not isinstance(reference, str):
         raise errors.invalid("client_reference must be text")
@@ -355,4 +367,5 @@ def read(body: Any, models: tuple[str, ...]) -> Submission:
         diarizer=diarizer,
         fit_words_over_whole=fit_whole,
         recogniser=recogniser,
+        second_reading=second_reading,
     )

@@ -498,14 +498,26 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
     pieces = recognising.cut_points(audio)
     words: list[recognising.Word] = []
     rows: list[dict[str, Any]] = []
+    # With a Second reading to come, the first takes the bar to nine tenths.
+    second = bool(request.get("second_reading"))
+    whole = 90.0 if second else 100.0
+
+    def read(samples) -> dict[str, Any]:
+        """One piece, or one cut of a piece, read by the recogniser
+        container. A piece too short to hold a word is not sent (service
+        0.11.0): the container cannot read a few milliseconds."""
+        if len(samples) < recognising.SHORTEST_PIECE_SECONDS * SAMPLE_RATE:
+            return {"words": [], "language": ""}
+        return recogniser_client.recognise(
+            recognising.wav_bytes(samples),
+            prompt.text or "",
+            timeout=_recogniser_timeout(len(samples) / SAMPLE_RATE),
+            language=named,
+        )
+
     for index, (a, b) in enumerate(pieces):
         try:
-            answer = recogniser_client.recognise(
-                recognising.wav_bytes(audio[a:b]),
-                prompt.text or "",
-                timeout=_recogniser_timeout((b - a) / SAMPLE_RATE),
-                language=named,
-            )
+            answer = read(audio[a:b])
         except (OSError, ValueError) as exc:
             raise RecogniserDown("the recogniser container failed on a piece") from exc
         offset = a / SAMPLE_RATE
@@ -518,7 +530,17 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
                 or recognising.code_of(answer.get("language")),
             }
         )
-        stage("transcribing", round((index + 1) / len(pieces) * 100, 1))
+        stage("transcribing", round((index + 1) / len(pieces) * whole, 1))
+
+    # Second reading (service 0.11.0), only when the job asks: the thin
+    # pieces read again in three cuts, and the new words kept where Whisper
+    # hears half of them too. Its time is part of the transcribing.
+    reread: dict[str, Any] = {"second_reading": False}
+    if second:
+        words, reread, peak = _second_reading(
+            engine, request, audio, pieces, words, rows, read, stage
+        )
+        peak_used = max(peak_used, peak)
     timings["transcribe"] = round(time.monotonic() - at, 3)
     peak_used = max(peak_used, _vram()[0])
 
@@ -575,6 +597,7 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
         "words_unlengthed": unlengthed,
         "speakers_filled": speakers_filled,
         **doubt,
+        **reread,
         "compute_type": "bfloat16",
         "diarize": bool(request.get("diarize")),
         "diarizer": used.get("name") if used else None,
@@ -613,6 +636,90 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
         )
     )
     del duration
+
+
+# The model that checks a Second reading: the one the trial of 2026-12-18
+# drew its line with. Both Whisper models are on every server (models.yaml);
+# the job's own model stands in on a copy of the service that lacks this one.
+SECOND_READING_MODEL = "large-v3"
+
+
+def _second_reading(
+    engine: Engine,
+    request: dict[str, Any],
+    audio,
+    pieces: list[tuple[int, int]],
+    words: list,
+    rows: list[dict[str, Any]],
+    read,
+    stage,
+) -> tuple[list, dict[str, Any], float]:
+    """The Second reading's two models, for `recognising.second_reading`,
+    which holds the rule: the recogniser container reads each cut, and
+    Whisper, loaded here only when a piece is worth checking, reads that
+    piece once. Whisper is let go again before the diarizer runs, so the
+    two recognisers share the card only while the few pieces are checked
+    (the ledger's GPU 1 row). Returns the words, the counts and the most
+    video memory seen."""
+    from service import recognising, submission
+
+    at = time.monotonic()
+    # Only a model that is on disk: the service never fetches at run time.
+    on_disk = engine.settings.get("model_folders") or {}
+    model = SECOND_READING_MODEL
+    if model not in on_disk:
+        model = request["model"]
+    # One language for the checking model: the one asked for, else the one
+    # most of the first reading was heard in; left to Whisper to hear where
+    # it knows neither.
+    heard = recognising.language_part(rows, request.get("language"))["detected"]
+    language = heard if heard in submission.WHISPER_LANGUAGES else None
+    peak = 0.0
+    loaded: list[str] = []
+
+    def read_other(samples, index: int) -> str:
+        nonlocal peak
+        pipeline = engine.pipeline_for(model)
+        if not loaded:
+            # The same vocabulary and context the first reading was given,
+            # fitted to this model's own prompt.
+            given = build_prompt(
+                request.get("context") or "",
+                list(request.get("vocabulary") or []),
+                _counter(pipeline),
+            )
+            pipeline.options = with_prompt(pipeline.options, given.text or None)
+            loaded.append(model)
+        transcribed = pipeline.transcribe(
+            samples,
+            batch_size=engine.settings["batch_size"],
+            language=language,
+            task="transcribe",
+        )
+        peak = max(peak, _vram()[0])
+        return " ".join(
+            str(segment.get("text") or "") for segment in transcribed["segments"]
+        )
+
+    def progress(done: int, of: int) -> None:
+        stage("transcribing", round(90.0 + done / of * 10.0, 1))
+
+    try:
+        words, counts = recognising.second_reading(
+            audio, pieces, words, rows, read, read_other, progress=progress
+        )
+    finally:
+        # Never held across the diarizer, nor into the next job.
+        engine.unload_whisper()
+    # Which model checked, and its pin; nothing where no piece was worth
+    # checking and Whisper was never loaded.
+    counts["second_reading_model"] = loaded[0] if loaded else None
+    counts["second_reading_model_revision"] = (
+        (engine.settings.get("model_revisions") or {}).get(model) if loaded else None
+    )
+    counts["second_reading_seconds"] = round(time.monotonic() - at, 3)
+    stage("transcribing", 100.0)
+    return words, counts, peak
 
 
 def _recogniser_timeout(piece_seconds: float) -> float:

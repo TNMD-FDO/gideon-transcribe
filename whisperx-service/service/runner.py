@@ -196,6 +196,11 @@ class Runner:
                 )
                 return
         log.warning("job %s failed: %s (%s)", job_id, reason_class, message)
+        if reason_class not in errors.REASON_CLASSES:
+            # A class the line does not know must never leave a job
+            # "running" (service 0.11.0): the job ends as internal, and the
+            # journal has the class it came with, above.
+            reason_class = errors.INTERNAL
         self.store.fail(job_id, reason_class, message)
 
     def _after_death(self, job_id: str) -> None:

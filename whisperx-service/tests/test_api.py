@@ -546,3 +546,26 @@ def test_a_qwen_job_needs_the_recogniser_container(client, runner):
     runner.recogniser_is_up = True
     told = client.get("/v1/status", headers=headers()).json()
     assert told["recognisers"] == {"whisper": True, "qwen3-asr": True}
+
+
+# Second reading (Phase 1 chapter 7; service 0.11.0) ---------------------------
+
+
+def test_a_second_reading_is_asked_for_under_qwen_alone(client, store):
+    answer = submit(client, client_reference="plain", recogniser="qwen3-asr")
+    assert answer.status_code == 202, answer.text
+    assert store.job(answer.json()["id"]).request["second_reading"] is False
+    answer = submit(
+        client, client_reference="again", recogniser="qwen3-asr", second_reading=True
+    )
+    assert answer.status_code == 202, answer.text
+    assert store.job(answer.json()["id"]).request["second_reading"] is True
+    # Whisper's path has no pieces to read again, and a speakers pass no words.
+    for asked in ({}, {"task": "diarize"}):
+        answer = submit(client, second_reading=True, **asked)
+        assert answer.status_code == 400, asked
+        assert "second_reading" in answer.json()["error"]
+        assert "reason_class" not in answer.json()
+    answer = submit(client, recogniser="qwen3-asr", second_reading="yes")
+    assert answer.status_code == 400
+    assert "second_reading must be true or false" in answer.json()["error"]

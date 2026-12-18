@@ -17,6 +17,58 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.303.0, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+**An upload's thin stretches can be read a second time, behind a switch that
+ships off.** Nothing changes at the upgrade until an Admin turns the switch on.
+
+An office asked whether recordings that are hard to hear could be cleaned
+before they are transcribed. Looking at its own transcripts by counts alone
+showed the words were being lost somewhere else: on a long stretch the
+recogniser sometimes stops writing while people are still speaking, and
+writes the same stretch in full when it is given in shorter cuts.
+
+- **The switch.** Panel, Transcription defaults, **Second reading**, under a
+  new heading "What can be changed: uploads only". Off as shipped.
+- **What it does when on.** After an upload's first reading, each stretch of
+  about 45 seconds with plenty of sound and few words is read again in three
+  cuts. Where that finds at least ten words more, a second model, Whisper,
+  reads the stretch once, and the new words are kept only where Whisper hears
+  at least half of them in the same order. Otherwise the first reading stays
+  exactly as it was. Every word is still Qwen3-ASR's; Whisper only vouches.
+- **What people see.** A transcript with a recovered place shows the amber
+  **Audio not clear** banner, worded as it is today, and no line is marked.
+  The Details tab and the Word export's Processing record gain a row,
+  **Second reading**, for example "2 places read again, 61 words added".
+  Expect the banner on more recordings than before.
+- **What it costs.** A few seconds on most uploads and several minutes on a
+  recording of many hours. While stretches are checked, Whisper sits on the
+  graphics card beside the recogniser, inside the app's reserve, and is let
+  go before the speakers are told apart. The box ledger's GPU 1 row was
+  changed first.
+- **Recordings already transcribed** change only on **Process again**.
+  Recordings made in the app are never read a second time.
+- **The line was set by ear.** The half was chosen after the maintainer
+  listened, blind, to 26 places: where Whisper had half the words, the second
+  reading was the closer in all 8. The counts are in
+  `docs/research/second-reading.md`; the figures are fixed, not settings.
+
+**A fault that could hold the whole transcription line is mended** (with or
+without the switch). If the recogniser stopped answering in the middle of an
+upload, the service could not mark that job failed: it stayed "running" and
+no job behind it started until the service was restarted. Such a job now
+fails with its reason and the line moves on. One way to cause it is closed
+too: a cut between two pieces could land at the very end of a file and leave
+a piece of a few milliseconds, which the recogniser could not read.
+
+The transcription service is 0.11.0; the upgrade rebuilds its image for its
+own code alone. No package and no pin changes, and no model is fetched.
+
 ## v1.302.0, 2026-12-18
 
 ```

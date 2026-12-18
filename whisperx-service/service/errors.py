@@ -1,4 +1,4 @@
-"""The nine reason classes, and the refusals that carry them.
+"""The ten reason classes, and the refusals that carry them.
 
 A failed job carries one of these in `failure.reason_class`, and a refused
 submission carries one in the body of its 400 or 413. They are fixed words and
@@ -60,6 +60,11 @@ REASON_CLASSES = (
     TOO_LARGE,
     TOO_LONG,
     MODEL_UNAVAILABLE,
+    # A job under qwen3-asr whose recogniser container stopped answering
+    # part way (the contract has said so since 0.8.0). Until service 0.11.0
+    # the class was missing from this list, so such a job could not be
+    # marked failed: it stayed "running" and nothing behind it started.
+    RECOGNISER_UNAVAILABLE,
     GPU_ERROR,
     TIMEOUT,
     CANCELLED,

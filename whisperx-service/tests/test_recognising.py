@@ -51,6 +51,18 @@ def test_a_tail_under_a_second_stays_on_the_last_piece():
     assert len(recognising.cut_points(audio)) == 1
 
 
+def test_a_cut_never_leaves_a_sliver_at_the_end_of_the_file():
+    # Service 0.11.0. A file of 49 seconds whose only quiet is its last
+    # 300 ms: the quietest point near the 45-second target is at the very
+    # end, and a cut there left a piece of a few milliseconds, which the
+    # recogniser cannot read. The tail stays on the piece before it.
+    audio = quiet_at(49.0, [48.7])
+    pieces = recognising.cut_points(audio)
+    assert pieces == [(0, len(audio))]
+    for a, b in recognising.cut_points(quiet_at(140.0, [139.75])):
+        assert (b - a) / RATE >= 1.0
+
+
 def test_the_piece_is_a_prepared_wav():
     data = recognising.wav_bytes(np.zeros(RATE, dtype="float32"))
     with wave.open(BytesIO(data), "rb") as handle:
@@ -440,3 +452,233 @@ def test_a_marked_line_split_at_a_speaker_keeps_its_mark_on_both_parts():
     }
     out = recognising.split_at_speakers([segment])
     assert [one["doubt"] for one in out] == [{"unclear": True, "piece": 3}] * 2
+
+
+# Second reading (service 0.11.0) ----------------------------------------------
+
+
+def speech_then_hush(loud_seconds: float, quiet_seconds: float) -> np.ndarray:
+    """Loud noise, then a quiet hiss: sound above the background, and the
+    background."""
+    rng = np.random.default_rng(2)
+    loud = rng.standard_normal(int(loud_seconds * RATE)) * 0.3
+    quiet = rng.standard_normal(int(quiet_seconds * RATE)) * 0.001
+    return np.concatenate([loud, quiet]).astype("float32")
+
+
+def heard_at(text: str, start: float, piece: int) -> list[Word]:
+    """Words a second apart from `start`, in one piece."""
+    return [
+        Word(one, start + at, start + at + 0.4, piece)
+        for at, one in enumerate(text.split())
+    ]
+
+
+def answer_of(text: str, language: str = "English") -> dict:
+    return {
+        "language": language,
+        "words": [
+            {"text": one, "start": at * 0.5, "end": at * 0.5 + 0.3}
+            for at, one in enumerate(text.split())
+        ],
+    }
+
+
+LONG = (
+    "we stopped the car at the corner and he asked for my licence and I "
+    "gave it to him then he told me to step out and wait by the wall"
+)
+
+
+def test_sound_is_what_stands_above_the_recordings_own_background():
+    audio = speech_then_hush(30.0, 60.0)
+    active = recognising.sound_frames(audio)
+    frame = recognising.SOUND_FRAME_SAMPLES
+    assert len(active) == len(audio) // frame
+    loud = active[: 30 * RATE // frame]
+    quiet = active[30 * RATE // frame :]
+    assert loud.mean() > 0.99 and quiet.mean() < 0.01
+    assert len(recognising.sound_frames(np.zeros(10, dtype="float32"))) == 0
+
+
+def test_a_thin_piece_is_long_full_of_sound_and_short_of_words():
+    # Three pieces of 30 seconds of sound and one of hush.
+    audio = np.concatenate([speech_then_hush(90.0, 0.0), speech_then_hush(0.0, 30.0)])
+    pieces = [(0, 30 * RATE), (30 * RATE, 60 * RATE), (60 * RATE, 90 * RATE)]
+    pieces.append((90 * RATE, 120 * RATE))
+    active = recognising.sound_frames(audio)
+    # 5 words over 30 s of sound: thin. 30 words: one a second, not thin.
+    # No word at all in the hush: no sound there, so not thin either.
+    assert recognising.thin_pieces(pieces, active, {0: 5, 1: 30, 2: 29}) == [0, 2]
+    # A piece under twenty seconds is never thin, whatever it holds.
+    short = [(0, 19 * RATE)]
+    assert recognising.thin_pieces(short, active, {}) == []
+
+
+def test_a_piece_is_cut_in_three_and_never_into_a_sliver():
+    samples = quiet_at(45.0, [14.2, 31.0])
+    cuts = recognising.cuts_of(samples)
+    assert len(cuts) == 3
+    assert cuts[0][0] == 0 and cuts[-1][1] == len(samples)
+    assert 14.2 <= cuts[0][1] / RATE <= 14.5 and 31.0 <= cuts[1][1] / RATE <= 31.3
+    # Early cuts leave a fourth part of under five seconds: it is joined on,
+    # so the last cut is never a sliver. No cut is far under a third.
+    for seconds in (20.0, 27.3, 38.9, 45.0, 49.9):
+        for gaps in ([], [seconds / 3 - 1.9, 2 * seconds / 3 - 3.8, seconds - 0.4]):
+            cuts = recognising.cuts_of(quiet_at(seconds, gaps))
+            assert (cuts[-1][1] - cuts[-1][0]) / RATE >= 5.0, (seconds, gaps)
+            assert all((b - a) / RATE >= 4.0 for a, b in cuts), (seconds, gaps)
+            assert len(cuts) in (2, 3, 4), (seconds, gaps)
+            assert cuts[0][0] == 0 and cuts[-1][1] == int(seconds * RATE)
+            for (_, end), (start, _) in zip(cuts, cuts[1:], strict=False):
+                assert end == start
+
+
+def test_words_shared_in_order_are_counted_and_half_is_the_line():
+    spoken = recognising.spoken
+    assert spoken("Stop! Don't move, OK?") == ["stop", "don't", "move", "ok"]
+    a = spoken("he asked for my licence and I gave it to him")
+    assert recognising.shared_in_order(a, a) == len(a)
+    assert recognising.shared_in_order(a, spoken("gave him my licence")) == 2
+    assert recognising.shared_in_order(a, []) == 0
+    ten = spoken("one two three four five six seven eight nine ten")
+    assert recognising.vouched(ten, spoken("one two three four five"))
+    assert not recognising.vouched(ten, spoken("one two three four"))
+    assert not recognising.vouched(ten, spoken("ten nine eight seven six five"))
+    assert not recognising.vouched([], [])
+
+
+def second(words, read_cut, read_other, rows=None, audio=None):
+    audio = speech_then_hush(90.0, 30.0) if audio is None else audio
+    pieces = [(0, 45 * RATE), (45 * RATE, 90 * RATE), (90 * RATE, 120 * RATE)]
+    rows = rows if rows is not None else [{"language": "en"} for _ in pieces]
+    return recognising.second_reading(audio, pieces, words, rows, read_cut, read_other)
+
+
+def test_a_thin_piece_whisper_vouches_for_takes_the_cuts_words():
+    first = (
+        heard_at(LONG, 0.0, 0) + heard_at("yes sir", 50.0, 1) + heard_at("ok", 100.0, 2)
+    )
+    cuts: list[int] = []
+    checked: list[int] = []
+
+    def read_cut(samples):
+        cuts.append(len(samples))
+        return answer_of("he said step out of the car and keep your hands up")
+
+    def read_other(samples, index):
+        checked.append(index)
+        assert len(samples) == 45 * RATE
+        # Whisper hears most of each cut, in its own spelling.
+        return " ".join(["He said, step out of the car and keep your hands."] * 3)
+
+    rows = [{"language": "en"}, {"language": ""}, {"language": "en"}]
+    words, counts = second(first, read_cut, read_other, rows)
+    # Piece 0 has 30 words over 45 s of sound and piece 1 has 2: both thin.
+    # The first reading of piece 0 is not bettered by ten words, so only
+    # piece 1 is checked; piece 2 is hush and is never read again.
+    assert counts == {
+        "second_reading": True,
+        "pieces_thin": 2,
+        "pieces_read_again": 2,
+        "pieces_checked": 1,
+        "pieces_recovered": 1,
+        "words_recovered": 34,
+        "second_reading_stopped": False,
+    }
+    assert len(cuts) == 6 and checked == [1]
+    assert [w for w in words if w.piece == 0] == [w for w in first if w.piece == 0]
+    assert [w for w in words if w.piece == 2] == [w for w in first if w.piece == 2]
+    recovered = [w for w in words if w.piece == 1]
+    assert len(recovered) == 36 and recovered[0].text == "he"
+    # On the whole file's clock, inside the piece, and in order.
+    assert all(45.0 <= w.start < 90.0 for w in recovered)
+    assert [w.start for w in recovered] == sorted(w.start for w in recovered)
+    assert [w.piece for w in words] == sorted(w.piece for w in words)
+    # A piece the first reading heard no language in takes the cuts'.
+    assert rows[1]["language"] == "en"
+
+
+def test_words_whisper_does_not_hear_are_not_kept():
+    first = heard_at("yes sir", 50.0, 1)
+
+    def read_cut(samples):
+        return answer_of("thank you for watching thank you so much for watching")
+
+    words, counts = second(first, read_cut, lambda samples, index: "music playing")
+    assert words == first
+    assert counts["pieces_checked"] == 2 and counts["pieces_recovered"] == 0
+    assert counts["words_recovered"] == 0
+
+
+def test_a_piece_the_cuts_do_not_better_by_ten_words_never_reaches_whisper():
+    first = heard_at("yes sir I understand", 50.0, 1)
+
+    def read_other(samples, index):
+        raise AssertionError("Whisper was asked")
+
+    # Piece 0 held nothing: 3 words in each of three cuts is 9 more, under
+    # ten. Piece 1 held 4: 13 would be the least.
+    words, counts = second(first, lambda s: answer_of("yes I do"), read_other)
+    assert words == first
+    assert counts["pieces_read_again"] == 2 and counts["pieces_checked"] == 0
+
+
+def test_a_recording_with_no_thin_piece_asks_nothing():
+    def never(*told):
+        raise AssertionError("a reading was asked for")
+
+    full = " ".join(["word"] * 50)
+    first = heard_at(full, 0.0, 0) + heard_at(full, 45.0, 1)
+    words, counts = second(first, never, never)
+    assert words == first and counts["pieces_thin"] == 0
+    assert counts["second_reading"] is True
+
+
+def test_a_repeat_the_catch_would_drop_does_not_hide_a_thin_piece():
+    # Piece 0 is one phrase 60 times: 180 words, but a Repeat kept once is
+    # 3, so the piece is thin once the catch has had its say. The words the
+    # Second reading hands back are the first reading's own where nothing
+    # is recovered; the job's catch runs afterwards.
+    first = heard_at(" ".join(["thank you everyone"] * 60), 0.0, 0)
+    asked: list[int] = []
+
+    def read_cut(samples):
+        asked.append(1)
+        return answer_of("")
+
+    words, counts = second(first, read_cut, lambda samples, index: "")
+    assert asked and counts["pieces_thin"] == 2 and words == first
+
+
+def test_a_reading_that_fails_ends_it_and_the_first_reading_stands(capsys):
+    first = heard_at("yes sir", 50.0, 1)
+    calls: list[int] = []
+
+    def read_cut(samples):
+        calls.append(1)
+        if len(calls) > 3:
+            raise OSError("the recogniser container stopped answering")
+        return answer_of("he said step out of the car and keep your hands up")
+
+    def read_other(samples, index):
+        return " ".join(["he said step out of the car and keep your hands up"] * 3)
+
+    words, counts = second(first, read_cut, read_other)
+    # Piece 0 was settled before the fault and keeps its recovered words;
+    # piece 1 keeps its first reading.
+    assert counts["second_reading_stopped"] is True
+    assert counts["pieces_recovered"] == 1 and counts["pieces_read_again"] == 1
+    assert [w.text for w in words if w.piece == 1] == ["yes", "sir"]
+    assert len([w for w in words if w.piece == 0]) == 36
+    # The journal has the fault's kind and no word of any reading.
+    told = capsys.readouterr().err
+    assert "OSError" in told and "hands" not in told
+
+    def broken(samples, index):
+        raise RuntimeError("CUDA out of memory")
+
+    calls.clear()
+    words, counts = second(first, lambda s: answer_of(LONG), broken)
+    assert words == first and counts["second_reading_stopped"] is True
+    assert counts["pieces_recovered"] == 0
