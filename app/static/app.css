@@ -4113,12 +4113,13 @@ body.gideon-open .preview-card.window { right: calc(var(--gideon, 420px) + 28px)
 .seg.unsure { box-shadow: inset 3px 0 0 0 transparent; border-left-style: dotted !important; }
 .seg.unsure .t { color: var(--warn); }
 .clock-pill { margin: 0 6px 2px 0; }
-/* Doubtful words (v1.279.0): a stretch of Unclear audio takes the clock verdict's look, a dotted rule and the times in the warning colour; its mark and a Repeat's sit with the line's other pills. */
-.seg.unclear { box-shadow: inset 3px 0 0 0 transparent; border-left-style: dotted !important; }
-.seg.unclear .t { color: var(--warn); }
+/* Doubtful words (v1.279.0): a Repeat's mark sits with the line's other pills. No line is marked for unclear audio from v1.299.0. */
 .doubt-pill { margin: 0 6px 2px 0; }
-/* The notice over a badly hit Recording: the transcript's own width, under the accuracy notice. */
-.read .doubt-notice { max-width: calc(var(--reading, 1040px) - 20px); width: calc(100% - 20px); margin: 8px auto 6px; }
+/* Audio not clear (v1.299.0): one banner at the head of the transcript's window, above the speakers. It stays while the lines scroll under it, and the speakers stay beneath it by its measured height (viewer.js sets --doubt-banner). */
+.read .doubt-banner { position: sticky; top: 0; z-index: 4; flex: none; display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 9px 20px; background: var(--warn-soft); border-bottom: 1px solid var(--warn); border-left: 4px solid var(--warn); color: var(--text); }
+.doubt-banner .i { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--warn); }
+.doubt-banner p { margin: 0; }
+.read .doubt-banner ~ .cast { top: var(--doubt-banner, 0px); }
 .sg-ctx-line.unsure { border-left: 3px dotted var(--warn); margin-left: -3px; }
 .sg-about { color: var(--warn); }
 .sg-strip { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; font-size: var(--t-label); color: var(--muted); }

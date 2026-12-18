@@ -120,3 +120,60 @@ it by accident. From service 0.10.0 every Qwen3-ASR job records its own
 share (`settings_used.repeat_share`), whether or not the catch acted, so
 the second table can be made again from the Provenance without reading a
 line. Make it again before moving the line.
+
+## The second line: a recording that is unclear and does not repeat (2026-12-17, v1.299.0)
+
+**What was reported.** A staff upload with poor sound came back with a
+transcript that "misses a lot", and the page showed nothing. The file was an
+MP3 kept at 16 kbit/s. Its share of repeats was 2%, far under the quarter,
+so the catch had left it alone, as it was built to. But the aligner had
+given no length to 91% of its words, against an office middle of 14%.
+
+**The counts** (read on the office's own server on 2026-12-17 from each
+Run's `settings_used.words_unlengthed` and the number of words its lines
+hold; no word, name or title was read). Of the 99 Qwen3-ASR Transcripts of
+fifty words or more, by the share of words given no length:
+
+| Share of the words with no length | Transcripts |
+|---|---|
+| under 10% | 17 |
+| 10 to 20% | 54 |
+| 20 to 30% | 16 |
+| 30 to 50% | 4 |
+| 50 to 70% | 4 |
+| 70% and over | 4 |
+
+The middle is 14%, three quarters sit under 22%, nine in ten under 40%, and
+the highest is 97%. Three of the four at 70% and over are the car cameras
+the catch already acted on.
+
+| A line at | Transcripts at or over it | Of those, not already acted on |
+|---|---|---|
+| 30% | 12 | 9 |
+| 40% | 10 | 7 |
+| 50% | 8 | 5 |
+| 60% | 5 | 2 |
+
+**The line.** Half, on a Recording of at least a hundred words: the
+maintainer's choice from the table. It is the same figure the service uses
+for one piece, applied to the whole Recording, and it sits well clear of
+the body of the office's recordings (nine in ten under 40%).
+
+**Why the whole Recording and not each piece.** The first draft of
+v1.279.0 marked any unclear piece and touched 48 of 102 Transcripts, which
+is what "not pervasive" ruled out. A count for each piece also cannot be
+made again from what is stored: the service spans the words it could not
+place, so afterwards they look like their neighbours (an attempt to rebuild
+it ran four times over the service's own figure). The figure for the whole
+Run is exact, and is on every Qwen3-ASR Run since that recogniser arrived.
+
+**Where it lives.** `NOT_CLEAR_SHARE` and `NOT_CLEAR_LEAST_WORDS` in
+`app/core/doubt.py`: fixed figures, not settings. The app sums
+`words_unlengthed` over a Transcript's Runs and sets it against the words in
+its lines' own word lists, which a Correction does not change. Make the two
+tables again before moving the line.
+
+**What shows.** One banner at the head of the Transcript, and no mark on
+any line (the maintainer's shape, after the marks were drawn). The marks of
+v1.279.0 for unclear pieces left the page and the exports at the same time;
+the Repeat's mark stayed.

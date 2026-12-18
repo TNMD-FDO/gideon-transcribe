@@ -456,9 +456,10 @@ def _page_context(request: HttpRequest, recording: Recording) -> dict:
         "transcript_notice": (
             exports.notice_for(transcript) if transcript is not None else ""
         ),
-        # Over a Recording whose audio the recogniser could not follow, and
-        # only there (Doubtful words, v1.279.0): what was done about it.
-        "doubt_notice": doubt.notice(transcript),
+        # Over a Recording whose audio is not clear, and only there
+        # (Doubtful words, v1.279.0): one banner at the head of the
+        # Transcript's window, which stays there (v1.299.0).
+        "doubt_banner": doubt.banner(transcript),
         # The speakers pass over a Live recording still to land (v1.94.0).
         "speakers_pass_running": _speakers_pass_running(recording),
         "speakers": speakers,
@@ -551,8 +552,9 @@ def segments(request: HttpRequest, recording_id) -> JsonResponse:
     shown = list(
         transcript.segments.filter(same_as_other_side=False).select_related("note_by")
     )
-    # Doubtful words (v1.279.0): the marks of a badly hit Recording's lines;
-    # empty for every other.
+    # Doubtful words (v1.279.0): the Repeats among a badly hit Recording's
+    # lines; empty for every other. Unclear audio marks no line from
+    # v1.299.0, when the banner took its place.
     doubted = doubt.marks(shown)
 
     return JsonResponse(
@@ -3028,8 +3030,8 @@ def details(request: HttpRequest, recording_id) -> JsonResponse:
             ),
             ("Processed", f"{timezone.localtime(transcript.created):%d %B %Y %H:%M}"),
             ("Segments", str(transcript.segments.count())),
-            # Only on a Recording the catch acted on (v1.279.0); a row with
-            # nothing to say is not shown.
+            # Only on a Recording whose audio is not clear (v1.279.0,
+            # v1.299.0); a row with nothing to say is not shown.
             ("Doubtful words", doubt.details(transcript)),
         ]
 

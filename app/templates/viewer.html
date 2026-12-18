@@ -390,6 +390,8 @@
         <div id="panels" class="panels">
           <div class="panel read" data-panel="transcript">
         {% if transcript %}
+          {% comment %}Audio not clear (Doubtful words, v1.279.0; this banner from v1.299.0): only on a Recording whose audio is not clear. The first thing in the transcript's window, above the speakers; it stays while the lines scroll under it and has no button to close it. No line carries a mark for it.{% endcomment %}
+          {% if doubt_banner %}<div id="doubt-notice" class="doubt-banner" role="note">{% icon "warning" %}<p><b>{{ doubt_banner.head }}</b> {{ doubt_banner.rest }}</p></div>{% endif %}
           {% comment %}
             The cast: the speakers at the head of the transcript, at its
             width, scrolling with it, where a printed transcript names them.
@@ -538,8 +540,6 @@
           <div id="find-more" class="find-more small" hidden></div>
           {% comment %}The notice the exports print (v1.248.0): above the first line, scrolling away with it, so it costs the reading no height.{% endcomment %}
           {% if transcript_notice %}<p id="transcript-notice" class="transcript-notice">{{ transcript_notice }}</p>{% endif %}
-          {% comment %}Doubtful words (v1.279.0): only over a Recording whose audio the recogniser could not follow, what was done about it.{% endcomment %}
-          {% if doubt_notice %}<p id="doubt-notice" class="notice warn small doubt-notice">{{ doubt_notice }}</p>{% endif %}
           {% comment %}Twelve grey rows in the lines' own shape until the script draws the transcript (v1.176.0, the motion walk): the column is never blank, then full.{% endcomment %}
           <ol id="transcript" class="transcript">{% if transcript %}{% for _ in "123456789012" %}<li class="seg skeleton" aria-hidden="true"><span class="bar t"></span><span class="bar w"></span></li>{% endfor %}{% endif %}</ol>
         {% else %}

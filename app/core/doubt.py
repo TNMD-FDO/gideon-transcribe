@@ -1,50 +1,64 @@
-"""Doubtful words (Phase 1 chapter 7, v1.279.0): what the pages and the
-exports say of a Transcript whose audio the recogniser could not follow.
+"""Doubtful words (Phase 1 chapter 7, v1.279.0; the banner from v1.299.0):
+what the pages and the exports say of a Transcript whose audio the
+recogniser could not follow.
 
-Over music or steady noise Qwen3-ASR writes a run of words again and again
-with nothing between, and writes words the aligner finds no place for in
-the sound. The transcription service catches both (its `recognising.catch`,
-service 0.10.0), and only on a Run that is badly hit: over a quarter of its
-words, and at least a hundred words, are a Repeat's second and later
-writings. On every other Run the
-service changes nothing and nothing here shows: no mark, no notice, no row.
+Two things make a Recording's audio not clear, and either puts one banner
+at the head of its Transcript:
 
-The service does the catching; this module only reads what it left. On a
-marked line that is `Segment.doubt`:
+- A Run of it was **badly hit**. Over music or steady noise Qwen3-ASR
+  writes a run of words again and again with nothing between. The
+  transcription service catches that (its `recognising.catch`, service
+  0.10.0) on a Run where over a quarter of the words, and at least a
+  hundred words, are a Repeat's second and later writings: it keeps each
+  Repeat once and says so in the Run's `settings_used`.
+- **Half or more of its words found no place in the sound**, on a Recording
+  of at least a hundred words (v1.299.0). Every Qwen3-ASR Run records how
+  many of its words the aligner gave no length (`words_unlengthed`); the
+  app sets their sum against the words the Transcript's lines hold. This is
+  the app's own rule, on figures already recorded, so the service does not
+  change and a Transcript made before the rule is judged like any other.
+
+On every other Recording nothing here shows: no banner, no mark, no row.
+
+The only mark a line carries is a Repeat's, `Segment.doubt`:
 
     {"repeated": 9, "piece": 12}       a Repeat, written 9 times, kept once
-    {"unclear": true, "piece": 12}     a line of a piece that is Unclear audio
 
-and both keys on a Repeat inside Unclear audio. `piece` is the number of the
-piece of audio the line came from, which is what lets the page put one mark
-at the head of each unclear piece and a dotted rule down the rest of it.
-The counts are the Run's own, in its `settings_used`.
+The service also marks the lines of an unclear piece on a badly hit Run
+(`"unclear": true`); the app keeps that on the line and, from v1.299.0,
+draws nothing from it. The banner speaks for the whole Transcript (the
+maintainer's shape: "I don't want to necessarily tag each line with the
+issue, but I want a clear banner that stays on top of the transcript
+window").
 
-No word of a marked line is changed here, and a mark is never taken as a
-reason to leave a line out of a search, a Summary or a Chat: the Repeats are
-gone from the Transcript before any of them reads it, and what is left is
-left for a person to listen to.
+No word of a line is changed here, and neither the banner nor a mark is
+ever taken as a reason to leave a line out of a search, a Summary or a
+Chat: the Repeats are gone from the Transcript before any of them reads it,
+and what is left is left for a person to listen to.
 """
 
 from __future__ import annotations
 
-# The words on a line's mark. The reason comes first and what it means for
-# the reader second (the maintainer's ask of 2026-12-15); never "music",
-# which the app cannot know.
-UNCLEAR_WORDS = "audio not clear, words uncertain"
-REPEAT_WORDS = "repeated {times} times, shown once"
-# The shorter mark an export prints on every line of an unclear piece, where
-# there is no dotted rule to run down them.
-UNCLEAR_MARK = "(audio not clear)"
+# The line for a Recording that is hard to hear without repeating itself:
+# half its words unplaced, on at least a hundred words. Fixed figures and
+# not settings; the counts they were drawn from are in
+# `docs/research/doubtful-words.md`, and the tables there are made again
+# before either moves.
+NOT_CLEAR_SHARE = 0.5
+NOT_CLEAR_LEAST_WORDS = 100
 
-NOTICE = (
-    "The audio was not clear for much of this recording, and the recogniser "
-    "repeated itself. {counted} Listen before relying on a marked line."
+# The banner. Its first two words are the bold ones on the page; the app
+# never says "music", which it cannot know.
+BANNER_HEAD = "Audio not clear."
+BANNER_WORDS = "Words in this transcript may be wrong or missing."
+BANNER_REPEATS = "The recogniser also repeated itself in {places}; {each} shown once."
+BANNER_LISTEN = (
+    "Listen to the recording before relying on any line. If a clearer copy "
+    "of the recording exists, upload that one."
 )
-UNCLEAR_LEGEND = (
-    "Lines marked (audio not clear) are in a stretch where the recogniser "
-    "could not place most of the words in the sound; the words are uncertain."
-)
+
+# The words on a Repeat's line.
+REPEAT_WORDS = "repeated {times} times, shown once"
 REPEAT_LEGEND = (
     "A line marked (repeated N times, shown once) was written by the "
     "recogniser N times in a row and is printed once."
@@ -75,28 +89,6 @@ def of_result(segment: dict) -> dict | None:
     return kept
 
 
-def counts(transcript) -> dict | None:
-    """What the catch did to this Transcript, summed over the Runs it acted
-    on, or None when it acted on none: the Repeats shown once, the words
-    left out with them, and the pieces marked Unclear audio."""
-    repeats = left_out = unclear = 0
-    acted = False
-    provenance = getattr(transcript, "provenance", None) or {}
-    for run in provenance.values():
-        if not isinstance(run, dict):
-            continue
-        used = run.get("settings_used") or {}
-        if used.get("repeats_caught") is not True:
-            continue
-        acted = True
-        repeats += _whole(used.get("repeats_shown_once"))
-        left_out += _whole(used.get("words_left_out"))
-        unclear += _whole(used.get("pieces_unclear"))
-    if not acted:
-        return None
-    return {"repeats": repeats, "left_out": left_out, "unclear": unclear}
-
-
 def _whole(value) -> int:
     try:
         return max(0, int(value or 0))
@@ -104,100 +96,153 @@ def _whole(value) -> int:
         return 0
 
 
-def _counted(found: dict) -> str:
-    said = []
-    if found["repeats"]:
-        one = found["repeats"] == 1
-        said.append(
-            f"{found['repeats']:,} repeat{'' if one else 's'} "
-            f"{'is' if one else 'are'} shown once"
-        )
-    if found["unclear"]:
-        one = found["unclear"] == 1
-        said.append(
-            f"{found['unclear']:,} stretch{'' if one else 'es'} "
-            f"{'is' if one else 'are'} marked"
-        )
-    if not said:
+def _runs(transcript) -> list[dict]:
+    """What each Run of the Transcript says it used, as the Provenance
+    keeps it."""
+    provenance = getattr(transcript, "provenance", None) or {}
+    return [
+        run.get("settings_used") or {}
+        for run in provenance.values()
+        if isinstance(run, dict)
+    ]
+
+
+def _words_written(transcript) -> int:
+    """How many words the Transcript's lines hold, counted in the database
+    from each line's own word list. A Correction leaves that list as it
+    was and a split shares it between the two halves, so the count does not
+    move as people work on the Transcript."""
+    lines = getattr(transcript, "segments", None)
+    if lines is None:
+        return 0
+    from django.db.models import CharField, F, Func, IntegerField, Sum
+
+    kind = Func(F("words"), function="jsonb_typeof", output_field=CharField())
+    length = Func(
+        F("words"), function="jsonb_array_length", output_field=IntegerField()
+    )
+    counted = lines.annotate(words_kind=kind).filter(words_kind="array")
+    return _whole(counted.aggregate(written=Sum(length))["written"])
+
+
+def counts(transcript) -> dict | None:
+    """What makes this Transcript's audio not clear, or None when nothing
+    does: the Repeats shown once and the words left out with them, summed
+    over the Runs the catch acted on; and the words that found no place in
+    the sound beside the words the lines hold (both 0 where the lines could
+    not be counted)."""
+    if transcript is None:
+        return None
+    repeats = left_out = unplaced = 0
+    caught = False
+    for used in _runs(transcript):
+        unplaced += _whole(used.get("words_unlengthed"))
+        if used.get("repeats_caught") is True:
+            caught = True
+            repeats += _whole(used.get("repeats_shown_once"))
+            left_out += _whole(used.get("words_left_out"))
+    # The lines are counted only where the answer could matter: half of a
+    # hundred words is fifty, so under fifty unplaced words nothing is
+    # asked of the database unless the catch acted.
+    words = 0
+    if caught or unplaced * 2 >= NOT_CLEAR_LEAST_WORDS:
+        words = _words_written(transcript)
+    hard_to_hear = (
+        words >= NOT_CLEAR_LEAST_WORDS and unplaced / words >= NOT_CLEAR_SHARE
+    )
+    if not caught and not hard_to_hear:
+        return None
+    return {
+        "repeats": repeats,
+        "left_out": left_out,
+        "unplaced": min(unplaced, words),
+        "words": words,
+    }
+
+
+def _repeats_said(repeats: int) -> str:
+    if not repeats:
         return ""
-    joined = " and ".join(said)
-    return joined[0].upper() + joined[1:] + "."
+    one = repeats == 1
+    return BANNER_REPEATS.format(
+        places=f"{repeats:,} place{'' if one else 's'}",
+        each="it is" if one else "each is",
+    )
+
+
+def banner(transcript) -> dict | None:
+    """The banner at the head of a Transcript whose audio is not clear, as
+    the page draws it (the head in bold, then the rest); None on every
+    other Transcript."""
+    found = counts(transcript)
+    if found is None:
+        return None
+    rest = [BANNER_WORDS, _repeats_said(found["repeats"]), BANNER_LISTEN]
+    return {"head": BANNER_HEAD, "rest": " ".join(one for one in rest if one)}
 
 
 def notice(transcript) -> str:
-    """The notice over a badly hit Transcript, on the page and in an
-    export's notices; "" on every other Transcript."""
-    found = counts(transcript) if transcript is not None else None
-    if found is None:
+    """The banner's sentences as one line, for an export's notices; "" on
+    every other Transcript."""
+    told = banner(transcript)
+    if told is None:
         return ""
-    return " ".join(NOTICE.format(counted=_counted(found)).split())
+    return f"{told['head']} {told['rest']}"
 
 
 def details(transcript) -> str:
     """The Doubtful words row of Details and of the Processing record; ""
-    where the catch did not act, and a row with nothing to say is not
-    printed."""
-    found = counts(transcript) if transcript is not None else None
+    where the audio is not said to be unclear, and a row with nothing to
+    say is not printed."""
+    found = counts(transcript)
     if found is None:
         return ""
-    one = found["repeats"] == 1
-    words = found["left_out"]
-    said = (
-        f"{found['repeats']:,} repeat{'' if one else 's'} shown once "
-        f"({words:,} word{'' if words == 1 else 's'} left out)"
-    )
-    one = found["unclear"] == 1
-    return (
-        f"{said}; {found['unclear']:,} stretch{'' if one else 'es'} "
-        "marked audio not clear"
-    )
+    said = []
+    if found["repeats"]:
+        one = found["repeats"] == 1
+        words = found["left_out"]
+        said.append(
+            f"{found['repeats']:,} repeat{'' if one else 's'} shown once "
+            f"({words:,} word{'' if words == 1 else 's'} left out)"
+        )
+    if found["words"]:
+        said.append(
+            f"audio not clear: {found['unplaced']:,} of {found['words']:,} "
+            "words could not be matched to the sound"
+        )
+    else:
+        said.append("audio not clear")
+    joined = "; ".join(said)
+    return joined[0].upper() + joined[1:]
 
 
 def marks(segments) -> dict:
-    """The marks of the lines given, in the order given, by line id: how
-    many times a Repeat was written, whether the line is Unclear audio, and
-    whether it is the first line of its unclear piece, which is where the
-    page puts the words."""
+    """The Repeats among the lines given, by line id: how many times each
+    was written. Empty for almost every Transcript. A line of an unclear
+    piece has no mark of its own from v1.299.0."""
     out: dict = {}
-    seen: set = set()
     for segment in segments:
-        doubt = getattr(segment, "doubt", None)
-        if not doubt:
-            continue
-        one = {
-            "repeated": _whole(doubt.get("repeated")),
-            "unclear": bool(doubt.get("unclear")),
-            "head": False,
-        }
-        if one["unclear"]:
-            piece = (segment.side_id, doubt.get("piece"))
-            if piece not in seen:
-                seen.add(piece)
-                one["head"] = True
-        out[segment.pk] = one
+        times = _whole((getattr(segment, "doubt", None) or {}).get("repeated"))
+        if times >= 2:
+            out[segment.pk] = {"repeated": times}
     return out
 
 
-def export_marks(segment) -> tuple[str, str]:
-    """The marks an export prints on one line: before the speaker's name,
-    and after the words. Two empty strings on almost every line."""
-    doubt = getattr(segment, "doubt", None) or {}
-    before = UNCLEAR_MARK + " " if doubt.get("unclear") else ""
-    times = _whole(doubt.get("repeated"))
-    after = f" ({REPEAT_WORDS.format(times=times)})" if times >= 2 else ""
-    return before, after
+def export_mark(segment) -> str:
+    """What an export prints after the words of a Repeat's line; "" on
+    every other line."""
+    times = _whole((getattr(segment, "doubt", None) or {}).get("repeated"))
+    return f" ({REPEAT_WORDS.format(times=times)})" if times >= 2 else ""
 
 
 def export_legends(transcript, segments) -> list[str]:
-    """The sentences an export adds to its notices on a badly hit
-    Transcript: the notice, then a legend for each mark its lines carry."""
+    """The sentences an export adds to its notices where the audio is not
+    clear: the banner's, then the legend of the Repeat's mark where a line
+    carries one."""
     told = notice(transcript)
     if not told:
         return []
     out = [told]
-    carried = [getattr(one, "doubt", None) or {} for one in segments]
-    if any(one.get("unclear") for one in carried):
-        out.append(UNCLEAR_LEGEND)
-    if any(_whole(one.get("repeated")) >= 2 for one in carried):
+    if any(export_mark(one) for one in segments):
         out.append(REPEAT_LEGEND)
     return out

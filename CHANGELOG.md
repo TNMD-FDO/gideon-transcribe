@@ -17,6 +17,40 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.299.0, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A recording that is hard to hear says so in one banner that stays at the
+top of its transcript. At the maintainer's word ("I want a clear banner
+that stays on top of the transcript window with a disclaimer on the
+issues").
+
+- **The banner.** Where half or more of a recording's words could not be
+  matched to the sound, on a recording of a hundred words or more, an amber
+  banner sits above the speakers and stays there as the transcript scrolls:
+  "Audio not clear. Words in this transcript may be wrong or missing. Listen
+  to the recording before relying on any line. If a clearer copy of the
+  recording exists, upload that one." It cannot be closed. Until now such a
+  recording showed nothing unless the recogniser had also repeated itself.
+- **Recordings already on the server show it straight away.** The app works
+  it out from a count every upload already records, so nothing needs
+  **Process again**, and the transcription service is not changed.
+- **No more marks on the lines for unclear audio.** The dotted rule, the
+  amber times and the mark "audio not clear, words uncertain" are gone, from
+  the few recordings that had them too. The banner speaks for the whole
+  transcript.
+- **Repeats keep their mark.** A line the recogniser wrote many times over
+  still says "repeated 9 times, shown once", and the banner on such a
+  recording adds how many places that happened in.
+- **Exports and Details.** The text and Word exports print the banner's
+  words once at the top, and no longer print "(audio not clear)" on each
+  line. The Details row **Doubtful words** reads, for example, "Audio not
+  clear: 1,473 of 1,617 words could not be matched to the sound".
+
 ## v1.298.1, 2026-12-18
 
 ```

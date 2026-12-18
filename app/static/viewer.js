@@ -379,24 +379,9 @@
         }
       }
 
-      // Doubtful words (v1.279.0), only on a Recording whose audio the
-      // recogniser could not follow. Unclear audio: a dotted rule down the
-      // piece and the words on its first line. A Repeat: the line says how
-      // many times its words were written. The reason first, then what it
-      // means for the reader; the rest in the hover.
-      if (segment.doubt && segment.doubt.unclear) {
-        row.classList.add("unclear");
-        if (!segment.clock) {
-          when.title = "Play from here; the audio was not clear and these words are uncertain";
-        }
-        if (segment.doubt.head) {
-          var unclearPill = document.createElement("span");
-          unclearPill.className = "pill small warn doubt-pill";
-          unclearPill.title = "The audio here was not clear enough for the recogniser to be sure of these words. This happens over music or noise. Listen before relying on them.";
-          unclearPill.textContent = "audio not clear, words uncertain";
-          tags.appendChild(unclearPill);
-        }
-      }
+      // Doubtful words (v1.279.0): a Repeat's line says how many times its
+      // words were written. No line is marked for unclear audio from
+      // v1.299.0: the banner at the head of the transcript says it once.
       if (segment.doubt && segment.doubt.repeated >= 2) {
         var repeatPill = document.createElement("span");
         repeatPill.className = "pill small warn doubt-pill";
@@ -1808,6 +1793,19 @@
       var hidden = document.body.classList.toggle("no-speakers");
       this.textContent = hidden ? "show" : "hide";
     });
+  }
+
+  // Audio not clear (v1.299.0): the banner stays at the head of the
+  // transcript's window, and the speakers stay beneath it, whatever height
+  // its words take at this width.
+  var doubtBanner = document.getElementById("doubt-notice");
+  if (doubtBanner && doubtBanner.parentElement) {
+    var underDoubtBanner = function () {
+      doubtBanner.parentElement.style.setProperty("--doubt-banner", doubtBanner.offsetHeight + "px");
+    };
+    underDoubtBanner();
+    window.addEventListener("resize", underDoubtBanner);
+    if (window.ResizeObserver) { new ResizeObserver(underDoubtBanner).observe(doubtBanner); }
   }
 
   // Fold the speakers away to one line, and remember it: somebody reading

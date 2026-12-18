@@ -577,8 +577,9 @@ def plain_text(
     waiting = moment_notes_of(recording, with_notes)
     if with_notes and (waiting or any(segment.note for segment in segments)):
         notice += " " + NOTES_LEGEND_TEXT
-    # Doubtful words (v1.279.0): on a Recording the catch acted on, what it
-    # did and what the marks on the lines mean; nothing on any other.
+    # Doubtful words (v1.279.0; the banner's sentences from v1.299.0):
+    # where the audio is not clear, said once here, with the legend of a
+    # Repeat's mark where a line carries one; nothing on any other.
     for legend in doubt.export_legends(transcript, segments):
         notice += " " + legend
     head.append(notice)
@@ -601,13 +602,10 @@ def plain_text(
             name = "corrected"
         start = f"[{clock(segment.start)}]"
         said = translation.reading(segment)
-        # "(audio not clear)" before the name and "(repeated N times, shown
-        # once)" after the words, on a marked line only (v1.279.0).
-        unclear, repeated = doubt.export_marks(segment)
-        said = f"{said}{repeated}"
-        lines.append(
-            f"{start} {unclear}{name}: {said}" if name else f"{start} {unclear}{said}"
-        )
+        # "(repeated N times, shown once)" after a Repeat's words
+        # (v1.279.0); no line is marked for unclear audio from v1.299.0.
+        said = f"{said}{doubt.export_mark(segment)}"
+        lines.append(f"{start} {name}: {said}" if name else f"{start} {said}")
         if with_spoken and segment.english:
             lines.append("    (as spoken) " + segment.text.replace("\n", " "))
         if with_notes and segment.note:
@@ -781,7 +779,7 @@ def word(
     if shared:
         both = document.add_paragraph(shared)
         both.runs[0].italic = True
-    # Doubtful words (v1.279.0), on a Recording the catch acted on.
+    # Doubtful words (v1.279.0, v1.299.0), where the audio is not clear.
     for told in doubt.export_legends(transcript, segments):
         legend = document.add_paragraph(told)
         legend.runs[0].italic = True
@@ -820,10 +818,8 @@ def word(
         mark = "*" if segment.corrected else " "
         name = f"{segment.speaker.upper()}: " if segment.speaker else ""
         said = translation.reading(segment)
-        unclear, repeated = doubt.export_marks(segment)
-        run = line.add_run(
-            f"[{clock(segment.start)}]{mark} {unclear}{name}{said}{repeated}"
-        )
+        repeated = doubt.export_mark(segment)
+        run = line.add_run(f"[{clock(segment.start)}]{mark} {name}{said}{repeated}")
         run.font.name = "Consolas"
         run.font.size = Pt(10)
         if with_spoken and segment.english:

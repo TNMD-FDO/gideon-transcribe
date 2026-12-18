@@ -277,6 +277,8 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.281.0 (one release since the v1.280.0 entry" in ours
     assert "taken on 2026-12-15 at this release, at 2026-12-15.3" in ours
     assert "at v1.282.0 (one release since the v1.281.0 entry" in ours
+    assert "at v1.299.0 (one release since the v1.298.1 entry" in ours
+    assert "at 2026-12-18.1 unchanged" in ours
     assert "at v1.298.1 (one release since the v1.298.0 entry" in ours
     assert "found GIDEON's copy at rules version 2026-12-18.1" in ours
     assert "Your line 2 (take sections 1 to 11 at our next fetch): done" in ours
