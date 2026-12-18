@@ -17,6 +17,28 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.297.0, 2026-12-17
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The warning about telling speakers apart is short enough to read. At the
+maintainer's word ("It's just too long, nobody is going to read it").
+
+- **Two sentences where there were four.** On the Upload page, on Bulk
+  transcription and in the box on the New recording page, the warning now
+  reads: "Speaker labels can be inaccurate: two people can be run together,
+  or one person split in two. Best practice after choosing Tell the speakers
+  apart: check the labels against the audio, and use Manage speakers on the
+  transcript to label the speakers manually."
+- **The box on a transcript says the same.** Where a transcript's speakers
+  were not told apart, the button that offers it opened a box with an older
+  wording of its own. It now reads the same one file as the other places, so
+  the wording cannot drift apart again. What the box says is lost and kept,
+  and its two buttons, are unchanged.
+
 ## v1.296.0, 2026-12-17
 
 ```

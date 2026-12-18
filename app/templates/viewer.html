@@ -432,11 +432,12 @@
               {% else %}
                 <span class="pill">Not diarized</span>
                 {% if transcript and not being_replaced %}
-                  {# The offer where the lack is said (v1.54.1): a Process again with the speakers told apart, after the upload page's own warning. #}
+                  {# The offer where the lack is said (v1.54.1): a Process again with the speakers told apart, after the upload page's own warning. Since v1.297.0 its words are the one shared file's, read here by again.js. #}
                   <button type="button" class="ghost tiny tell-speakers"
                           data-recording="{{ recording.pk }}"
                           data-title="{{ recording.title }}"
                           title="Transcribe this recording again with the speakers told apart">Tell the speakers apart</button>
+                  <template id="speakers-warning-words">{% include "speakers-warning.html" %}</template>
                 {% endif %}
               {% endif %}
             </div>

@@ -80,6 +80,9 @@ def test_the_box_offers_the_speakers_tick_and_the_request_honours_it(
     assert 'class="process-again"' in page and 'data-diarize="no"' in page
     # Where the transcript says the speakers were not told apart, the offer.
     assert 'class="ghost tiny tell-speakers"' in page
+    # Its box says the shared warning first (v1.297.0), carried by the page.
+    carried = page.split('<template id="speakers-warning-words">')[1]
+    assert carried.startswith("Speaker labels can be inaccurate:")
     answer = client.post(
         f"/recording/{done.pk}/process-again", '{"diarize": true}', "application/json"
     )

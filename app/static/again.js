@@ -56,16 +56,19 @@
 
     // Tell the speakers apart, offered where the transcript says the speakers
     // were not told apart (v1.54.1): the same second transcription, with the
-    // upload page's own warning about speaker separation first.
+    // upload page's own warning about speaker separation first. Its words
+    // are the one shared file's (v1.297.0), which the page carries beside
+    // the button, so this box cannot differ from the other two.
     var tell = event.target.closest(".tell-speakers");
     if (tell) {
+      var words = document.getElementById("speakers-warning-words");
+      var warning = words ? words.content.textContent.replace(/\s+/g, " ").trim() : "";
       UI.confirm({
         title: "Tell the speakers apart in " + tell.dataset.title + "?",
-        body: [
-          "Speaker separation is not always right. It can run two people together or split one person in two, and the labels are guesses until somebody checks them against the audio.",
+        body: (warning ? [warning] : []).concat([
           "The recording is transcribed again with the speakers told apart. Lost: this transcript and every correction made to it. Kept: the recording, its clips and their spans, and the record of both processings.",
           "The old transcript stays readable, and locked, until the new one lands."
-        ],
+        ]),
         ok: "Tell the speakers apart",
         cancel: "Keep this transcript",
         danger: true

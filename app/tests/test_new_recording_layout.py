@@ -9,6 +9,10 @@ button. The Recording type is no longer asked for. Tell the speakers apart
 carries no words under it: its warning is the Upload page's, from one
 shared file, as a box that only OK closes, and both pages gain a sentence
 saying the speakers can be set by hand afterwards.
+
+v1.297.0, at the maintainer's word ("It's just to[o] long, nobody is gonna
+rea[d] it"): the warning is two sentences, and the box on a transcript that
+offers Tell the speakers apart reads the same file.
 """
 
 from __future__ import annotations
@@ -31,10 +35,11 @@ PASSWORD = "a-long-enough-password"
 APP = Path(__file__).resolve().parents[1]
 STATIC = APP / "static"
 TEMPLATES = APP / "templates"
-ADDED = (
-    "You can set the speakers yourself afterwards: on the recording's "
-    "transcript, press a speaker to say who it is, or use Manage speakers to go "
-    "through them all."
+WARNING = (
+    "Speaker labels can be inaccurate: two people can be run together, or one "
+    "person split in two. Best practice after choosing Tell the speakers apart: "
+    "check the labels against the audio, and use Manage speakers on the "
+    "transcript to label the speakers manually."
 )
 
 
@@ -158,10 +163,10 @@ def test_from_a_case_the_heading_says_where_it_goes(ana, client):
     assert 'id="when-finished"' not in page and 'id="record-diarize"' in page
 
 
-def test_the_speakers_warning_is_one_file_for_both_pages(ana, client):
+def test_the_speakers_warning_is_one_file_for_every_page(ana, client):
     shared = words((TEMPLATES / "speakers-warning.html").read_text(encoding="utf-8"))
-    assert shared.startswith("Speaker separation is not always right.")
-    assert shared.endswith(ADDED)
+    # Two sentences since v1.297.0: short enough to be read.
+    assert shared == WARNING and len(shared.split()) < 45
     signed_in(client, ana)
     Case.objects.create(owner=ana, name="Harbour Street stop")
     record = client.get(reverse("record-new")).content.decode()
@@ -172,11 +177,21 @@ def test_the_speakers_warning_is_one_file_for_both_pages(ana, client):
     upload = client.get("/upload").content.decode()
     theirs = upload.split('id="diarize-warning" hidden>')[1].split("</p>")[0]
     assert words(theirs) == shared
-    # Neither page keeps a copy of its own.
-    for name in ("record.html", "upload-settings.html"):
+    # No page keeps a copy of its own, nor does the script of the box on a
+    # transcript (v1.297.0), which reads the words the page carries.
+    for name in ("record.html", "upload-settings.html", "viewer.html"):
         text = (TEMPLATES / name).read_text(encoding="utf-8")
         assert '{% include "speakers-warning.html" %}' in text, name
-        assert "read the result with that in mind" not in text, name
+        assert "Speaker labels can be inaccurate" not in text, name
+    viewer = (TEMPLATES / "viewer.html").read_text(encoding="utf-8")
+    assert (
+        '<template id="speakers-warning-words">'
+        '{% include "speakers-warning.html" %}</template>' in viewer
+    )
+    script = (STATIC / "again.js").read_text(encoding="utf-8")
+    assert 'document.getElementById("speakers-warning-words")' in script
+    assert "Speaker separation is not always right" not in script
+    assert "Speaker labels can be inaccurate" not in script
 
 
 def test_the_script_opens_the_box_at_the_tick_and_at_record():
