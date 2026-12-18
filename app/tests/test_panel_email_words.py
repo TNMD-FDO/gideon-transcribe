@@ -215,6 +215,7 @@ def test_the_documents_say_the_same():
     assert drawing in spec
     assert "- **2026-12-18, v1.300.0, at the maintainer's word**" in spec
     assert "the Email page (v1.300.0" in catalogue
-    assert "(v1.289.0, v1.290.0, v1.292.0, v1.293.0 and v1.300.0)" in guide
+    # The heading gained v1.304.0 when the Incidents page was reworded.
+    assert "(v1.289.0, v1.290.0, v1.292.0, v1.293.0, v1.300.0" in guide
     assert "## v1.300.0, 2026-12-18" in log
     assert (ROOT / drawing).exists()

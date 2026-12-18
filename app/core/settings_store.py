@@ -2060,13 +2060,13 @@ def _rows() -> list[Definition]:
             needs="folder_management",
             what_it_does=(
                 "A case's videos that ran at the same time become an incident "
-                "and play in step on a page of their own, each camera placed "
-                "on the clock its picture carries."
+                "and play in step on a page of their own, each camera placed on "
+                "the clock its picture carries."
             ),
             when_changed=(
                 "Off hides the Incidents tab on every case page, the Incident "
-                "column, every incident page and every All cameras button; "
-                "keeps every incident and placement."
+                "column, every incident page and every All cameras button. "
+                "Every incident, and every camera's place in it, is kept."
             ),
         ),
         Definition(
@@ -2078,13 +2078,11 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "The case page offers the videos whose clocks overlap as an "
-                "incident in one line with one button, and a later video to "
-                "the incident it ran during."
+                "The app offers the videos whose clocks overlap as an incident, "
+                "made with one press, and offers a later video to the incident "
+                "it ran during."
             ),
-            when_changed=(
-                "The next case page drawn. Off makes no offer; New incident stays."
-            ),
+            when_changed=("Off makes no offer; New incident stays."),
         ),
         Definition(
             key="incidents_wall",
@@ -2097,14 +2095,12 @@ def _rows() -> list[Definition]:
             most=9,
             needs="incidents",
             what_it_does=(
-                "How many of an incident's cameras play at once; eight, the "
-                "most an incident holds, so every camera of an incident plays. "
-                "Set below Most cameras in an incident, some cameras of a full "
-                "incident wait as parked tiles to swap in. A workstation "
-                "decodes this many videos at once, so the figure is the "
-                "office's to judge."
+                "How many of an incident's cameras play at once. At eight, the "
+                "most an incident holds, every camera plays. Set lower, the "
+                "rest of a full incident's cameras wait in the strip to swap "
+                "in. A PC plays this many videos at once, so judge it by the "
+                "office's own."
             ),
-            when_changed="The next incident page opened.",
         ),
         Definition(
             key="incidents_most_cameras",
@@ -2116,11 +2112,11 @@ def _rows() -> list[Definition]:
             least=2,
             most=8,
             needs="incidents",
-            what_it_does="New incident and the offer refuse more than this.",
-            when_changed=(
-                "The next incident made; an incident already over the figure "
-                "keeps its cameras."
+            what_it_does=(
+                "The most cameras one incident can hold. New incident and the "
+                "app's offer refuse more."
             ),
+            when_changed=("An incident already over the new number keeps its cameras."),
         ),
         Definition(
             key="incidents_layout",
@@ -2132,15 +2128,12 @@ def _rows() -> list[Definition]:
             choices=("focus", "side", "grid2", "grid3", "grid4"),
             needs="incidents",
             what_it_does=(
-                '"focus": one camera large with the others in a filmstrip under '
-                'it. "side": the cameras in a grid beside the panel, the strip '
-                'at the bottom. "grid2", "grid3", "grid4": the cameras alone '
-                "across the width at that count. The layout a person starts "
-                "with; the browser remembers each person's own choice from the "
-                "Layout menu."
-            ),
-            when_changed=(
-                "The next incident page opened by a person who has not chosen."
+                "The layout a user starts with on an incident page; after that "
+                "the browser remembers each user's own choice from the Layout "
+                'menu. "focus": one camera large with the others in a filmstrip '
+                'under it. "side": the cameras in a grid beside the panel, the '
+                'strip at the bottom. "grid2", "grid3", "grid4": the cameras '
+                "that many across."
             ),
         ),
         Definition(
@@ -2152,12 +2145,13 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "Read the camera's stamp as each playback copy lands, for every "
-                "video in a case, so its cameras can be placed at once: two "
-                "small engine calls per video, by day. Needs Vision's Read the "
-                "camera's stamp. Off leaves the stamp to the vision work."
+                "The camera's stamp, the clock in its picture, is read as soon "
+                "as a video is ready to play, for every video in a case, so its "
+                "cameras can be placed at once. It costs two or three short "
+                "readings by the vision model for each video, by day. Needs "
+                "Read the camera's stamp on the Vision page."
             ),
-            when_changed="The next playback copy.",
+            when_changed=("Off leaves the stamp to the vision work."),
         ),
         Definition(
             key="incidents_sound_match",
@@ -2168,12 +2162,12 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "Offer to place a camera that has no clock by comparing its "
-                "sound with a placed camera's, on the media worker, with no "
-                "engine call: on an incident's Cameras tab, and on the "
-                "Incidents tab's panel for what is not on the clock."
+                "For a camera with no clock, the app offers a place found by "
+                "comparing its sound with a placed camera's, and says how sure "
+                "the match is: on an incident's Cameras tab, and on the "
+                "Incidents tab's panel for what is not on the clock. The AI "
+                "assistant is not used."
             ),
-            when_changed="The next Cameras tab or Incidents tab drawn.",
         ),
         # The assistant on the Incident (Phase 6 chapter 3) --------------
         Definition(
@@ -2185,13 +2179,13 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "The case chat is told each synced camera's start by the "
-                "incident clock, so it answers with the time of day and reads "
+                "The case chat is told where each synced camera sits on its "
+                "incident's clock, so it answers with the time of day and reads "
                 "every camera at the same moment."
             ),
             when_changed=(
-                "The next case chat question. Off reads the transcripts as "
-                "before, with no incident block."
+                "Off: the case chat reads the transcripts as before, without "
+                "the incidents."
             ),
         ),
         Definition(
@@ -2203,13 +2197,15 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "Propose events on the Chronology tab: the assistant reads each "
-                "synced camera's record and proposes events, which join the "
-                "chronology only when a person accepts them."
+                "Propose events, on an incident's Chronology tab and on a "
+                "case's Proposed events tab: the AI assistant reads each "
+                "recording and proposes events, each with why it matters. "
+                "Nothing joins a chronology until a user accepts it."
             ),
             when_changed=(
-                "The next incident page drawn. Off hides Propose events and "
-                "keeps the proposals that wait."
+                "Off hides Propose events and keeps the proposals that wait. "
+                "While Watch phrases are listed, the button stays and finds "
+                "those alone."
             ),
         ),
         Definition(
@@ -2224,11 +2220,10 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="incidents_propose",
             what_it_does=(
-                "The most one camera's answer, a JSON list of proposals, may "
-                "run to; an answer cut off at the cap keeps the proposals that "
-                "were finished."
+                "The longest answer the AI assistant may give for one stretch "
+                "of a recording. An answer cut off at the cap keeps the "
+                "proposals it had finished."
             ),
-            when_changed="The next run.",
         ),
         Definition(
             key="incidents_events_time_seconds",
@@ -2241,8 +2236,10 @@ def _rows() -> list[Definition]:
             most=3600,
             unit="seconds",
             needs="incidents_propose",
-            what_it_does="How long one camera's call may take.",
-            when_changed="The next run.",
+            what_it_does=(
+                "How long the AI assistant may take over one stretch. Doubled "
+                "while Let the model think before answering is on."
+            ),
         ),
         # Phase 7 chapter 2 (v1.64.0): the judgement sharpened, the room to
         # think, and the watch phrases under it.
@@ -2256,13 +2253,11 @@ def _rows() -> list[Definition]:
             lines=5,
             needs="incidents_propose",
             what_it_does=(
-                "What the office tells the proposer about itself and its "
-                "cases, given after the Proposed events template on every run "
-                "so the engine's judgement is sharpened without editing the "
-                "template. Context, not rules: whom the office defends, what "
-                "tends to matter."
+                "What the office tells the AI assistant about itself and its "
+                "cases, given with every Propose events run so its judgement "
+                "fits the office: whom the office defends, what tends to "
+                "matter. Background, not rules."
             ),
-            when_changed="The next run.",
         ),
         Definition(
             key="incidents_events_window",
@@ -2276,12 +2271,10 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="incidents_propose",
             what_it_does=(
-                "How much of a camera's record one engine call reads. A camera "
-                "is read in windows of this length, one call each, so an "
-                "answer has room to finish; up to twelve proposals are kept a "
-                "window."
+                "A recording is read a stretch at a time, one call each, so "
+                "every answer has room to finish. This is how long a stretch "
+                "is; up to twelve proposals are kept from each."
             ),
-            when_changed="The next run.",
         ),
         Definition(
             key="incidents_second_look",
@@ -2292,11 +2285,10 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents_propose",
             what_it_does=(
-                "After each window's answer, one more call reads the window "
-                "again against what was proposed and adds what was left out. "
-                "Doubles the calls of a run."
+                "After each stretch's answer, the AI assistant reads the "
+                "stretch once more against what it proposed and adds what it "
+                "left out. A run then takes twice the calls."
             ),
-            when_changed="The next run.",
         ),
         Definition(
             key="incidents_watch_phrases",
@@ -2309,18 +2301,15 @@ def _rows() -> list[Definition]:
             needs="incidents",
             what_it_does=(
                 "Words and phrases the office always wants an event for, one "
-                "per line. On every Propose events run, before the engine is "
-                "asked and whether or not it is, the app itself looks for each "
-                "phrase in two places on every synced camera: in the words "
-                "spoken (the transcript) and in what the camera showed (the "
-                "lines of the video's Digest that the vision model wrote from "
-                "the picture). Whole words, any case. Every line that carries "
-                'one becomes a proposal marked Watch phrase, so "gun" catches '
-                'both "I got gun" and a handgun seen on the ground. The floor '
-                "under the assistant's judgement; an empty list loses nothing "
-                "of the finder."
+                "per line. On every Propose events run the app itself looks for "
+                "each one, whether or not the AI assistant is asked, in two "
+                "places: the words spoken (the transcript) and what the camera "
+                "showed (the lines the vision model wrote from the picture). "
+                "Whole words, any case. Every line that carries one becomes a "
+                'proposal marked Watch phrase, so "gun" catches both "I got '
+                'gun" and a handgun seen on the ground. An empty list takes '
+                "nothing from the assistant's own proposals."
             ),
-            when_changed="The next run.",
         ),
         # Phase 7 chapter 5 (v1.67.0): Gideon on the incident page.
         Definition(
@@ -2332,14 +2321,12 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "Ask Gideon on the incident page: a chat grounded in the "
-                "incident record and the Chronology, every time a citation "
-                "that plays every camera, a cited line one press from an event."
+                "The Ask button on the incident page: a chat that answers from "
+                "the incident's record and its chronology. Every time it gives "
+                "is a citation that plays every camera, and a cited line is one "
+                "press from becoming an event."
             ),
-            when_changed=(
-                "The next incident page drawn. Off hides the button and keeps "
-                "every conversation."
-            ),
+            when_changed=("Off hides the button and keeps every conversation."),
         ),
         Definition(
             key="incidents_chat_answer_tokens",
@@ -2352,8 +2339,7 @@ def _rows() -> list[Definition]:
             most=16000,
             unit="tokens",
             needs="incidents_chat",
-            what_it_does="The most one answer may run to.",
-            when_changed="The next question.",
+            what_it_does=("The most one answer may run to."),
         ),
         Definition(
             key="incidents_chat_time_seconds",
@@ -2367,10 +2353,9 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="incidents_chat",
             what_it_does=(
-                "How long one answer's call may take. Doubled while Let the "
-                "model think is On."
+                "How long the AI assistant may take over one answer. Doubled "
+                "while Let the model think before answering is on."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="incidents_memo",
@@ -2381,13 +2366,11 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "The Memo tab on the incident page: a memo written across every "
-                "synced camera on the chronology's events, exported to Word "
-                "with the chronology."
+                "The Memo tab on the incident page: a memo the AI assistant "
+                "writes across every synced camera from the chronology's "
+                "events, exported to Word with the chronology."
             ),
-            when_changed=(
-                "The next incident page drawn. Off hides the tab and keeps every memo."
-            ),
+            when_changed=("Off hides the tab and keeps every memo."),
         ),
         Definition(
             key="incidents_memo_answer_tokens",
@@ -2401,11 +2384,10 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="incidents_memo",
             what_it_does=(
-                "The most one call of the memo may run to; a memo cut at the cap "
-                "goes on from where it stopped, three calls at most, and one "
+                "The most one call of the memo may run to. A memo cut at the "
+                "cap goes on from where it stopped, three calls at most; one "
                 'still cut after that shows "The memo was cut short."'
             ),
-            when_changed="The next memo.",
         ),
         Definition(
             key="incidents_memo_sheet_answer_tokens",
@@ -2419,11 +2401,10 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="incidents_memo",
             what_it_does=(
-                "The most the memo's facts sheet may run to: the data the "
-                "assistant draws from the record before the memo is written "
-                "from it (v1.91.0). A sheet cut at the cap is said on the Memo tab."
+                "The most the memo's facts sheet may run to: the facts the AI "
+                "assistant draws from the record before it writes the memo from "
+                "them. A sheet cut at the cap says so on the Memo tab."
             ),
-            when_changed="The next memo.",
         ),
         Definition(
             key="incidents_memo_time_seconds",
@@ -2437,11 +2418,10 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="incidents_memo",
             what_it_does=(
-                "How long each of the memo's calls may take, the facts sheet, the "
-                "memo and a continuation each. Doubled while Let the model think "
-                "is On."
+                "How long each of the memo's calls may take: the facts sheet, "
+                "the memo, and each continuation. Doubled while Let the model "
+                "think before answering is on."
             ),
-            when_changed="The next memo.",
         ),
         # Phase 8 chapter 14: the Timeline report.
         Definition(
@@ -2453,12 +2433,13 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents",
             what_it_does=(
-                "Timeline report (Word) on the incident page's Export menu: the "
-                "chronology as a document, the events down the pages in spells, "
-                "each with a still from its camera at its moment, the words heard "
-                "on that camera around it, and what the camera showed."
+                "Timeline report (Word), on the incident page's Export menu: "
+                "the chronology as a document to hand over, the events down the "
+                "pages in spells, each with a still from its camera at its "
+                "moment, the words heard on that camera around it, and what the "
+                "camera showed."
             ),
-            when_changed="The next incident page drawn.",
+            when_changed=("Off takes it off the Export menu."),
         ),
         Definition(
             key="incidents_report_stills",
@@ -2469,10 +2450,11 @@ def _rows() -> list[Definition]:
             default=True,
             needs="incidents_report",
             what_it_does=(
-                "A still from the event's camera at its moment beside each entry. "
-                "Off prints the words alone."
+                "A still from the event's camera at its moment beside each "
+                "entry. Off prints the words alone. Chronology to Word, for a "
+                "case's own chronology, follows this and the three settings "
+                "below."
             ),
-            when_changed="The next report.",
         ),
         Definition(
             key="incidents_report_still_height",
@@ -2487,10 +2469,9 @@ def _rows() -> list[Definition]:
             needs="incidents_report_stills",
             what_it_does=(
                 "The height each still is cut at, never above the camera's own; "
-                "on the page it prints at one width. Larger is sharper and a "
-                "bigger file."
+                "on the page every still prints at one width. Larger is sharper "
+                "and makes a bigger file."
             ),
-            when_changed="The next report.",
         ),
         Definition(
             key="incidents_report_stills_most",
@@ -2504,11 +2485,10 @@ def _rows() -> list[Definition]:
             unit="stills",
             needs="incidents_report_stills",
             what_it_does=(
-                "The report is made while you wait and each still is cut from its "
-                "video, so past this many events the rest print without one, and "
-                "the report says how many."
+                "The report is made while the user waits, and each still is cut "
+                "from its video. Past this many events the rest print without a "
+                "still, and the report says how many."
             ),
-            when_changed="The next report.",
         ),
         Definition(
             key="incidents_report_words_seconds",
@@ -2523,10 +2503,9 @@ def _rows() -> list[Definition]:
             needs="incidents_report",
             what_it_does=(
                 "How far either side of an event's moment the report quotes the "
-                "words heard on its camera, at most eight lines, and what the "
-                "camera showed; 0 quotes none."
+                "words heard on its camera, eight lines at most, and what the "
+                "camera showed. 0 quotes none."
             ),
-            when_changed="The next report.",
         ),
         # Phase 7 chapter 1: the clip across cameras.
         Definition(
@@ -2539,16 +2518,14 @@ def _rows() -> list[Definition]:
             needs="incidents",
             needs_value=("clips_available", True),
             what_it_does=(
-                "Clip this event on the Chronology tab: one file cut from an "
-                "event's cameras over its span, the focus camera large or a "
-                "grid, the incident clock and the camera ids burned in, the "
-                "sound from one camera, listed with the case's other clips. "
-                "The Clips page's own limits apply."
+                "Clip this event, on the Chronology tab: one file cut from an "
+                "event's cameras over its span, with the focus camera large or "
+                "the cameras in a grid, the incident clock and the camera ids "
+                "burned in, and the sound from one camera. It is listed with "
+                "the case's other clips, and the clip limits on the Limits page "
+                "apply."
             ),
-            when_changed=(
-                "The next incident page drawn. Off hides Clip this event and "
-                "keeps every clip made."
-            ),
+            when_changed=("Off hides Clip this event and keeps every clip made."),
         ),
         Definition(
             key="speaker_check_available",

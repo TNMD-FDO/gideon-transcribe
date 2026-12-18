@@ -182,6 +182,8 @@ def test_the_pages_not_yet_reworded_keep_every_line(admin, client):
         settings_store.DOCUMENTS,
         # Reworded in v1.300.0, and checked in test_panel_email_words.py.
         settings_store.EMAIL,
+        # Reworded in v1.304.0, and checked in test_panel_incidents_words.py.
+        settings_store.INCIDENTS,
     }
     for page_key, _name in settings_store.PAGES:
         if page_key in LINES or page_key in later:

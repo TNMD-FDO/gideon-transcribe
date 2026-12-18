@@ -17,6 +17,52 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.304.0, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Incidents page of the Admin Panel says what each setting does, in plain
+words. Only Admins see this page. No setting, range or default changes, and
+nothing about incidents themselves changes.
+
+- **The Incidents page is reworded**, twenty-eight settings, to the rules
+  the Limits page was written to in v1.289.0.
+- **No words about how the app is built.** "A JSON list of proposals", "on
+  the media worker, with no engine call", "read in windows", "a workstation
+  decodes" and a version number are gone. A stretch of a recording is called
+  a stretch, as on Documents.
+- **Six things put right**, where the app had moved on since the help was
+  written:
+  - Cameras below the wall's number wait in the strip, not as "parked
+    tiles".
+  - Propose events is also on a case's Proposed events tab, and the same
+    settings govern it there.
+  - With Assistant proposes events off, the button stays while Watch
+    phrases are listed, and finds those alone.
+  - The chat's button is "the Ask button", because the office names the
+    chat on the Appearance page.
+  - The setting is "Let the model think before answering", and it doubles
+    the Proposed events time limit too.
+  - The clip limits are on the Limits page; there is no Clips settings
+    page.
+- **One thing the page did not say.** Chronology to Word, a case's own
+  chronology as a document, follows the four settings about stills and
+  quoted words.
+- **"When changed" only where it tells you something.** Eighteen lines that
+  only said when ("The next run.", "The next report.") are no longer
+  printed. Ten stay, each saying what Off does or what is kept.
+- **Staff are "users" on this page.**
+- **The admin guide's paragraph on this page** is brought up to the six, and
+  to two defaults it still gave from long ago: Cameras on the wall and Most
+  cameras in an incident are both eight.
+- **Two settings pages are untouched** and keep every line: AI assistant
+  and Vision.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-incidents.html`
+  (finding 14 of the Admin Panel review of 2026-12-14).
+
 ## v1.303.1, 2026-12-18
 
 ```
