@@ -360,6 +360,14 @@
 
     // The Backup line: red when off, failed or overdue; amber while the
     // first Snapshot is still to come or a drill is late; plain otherwise.
+    var modelFiles = document.getElementById("model-files");
+    if (modelFiles && state.model_scan) {
+      modelFiles.hidden = !state.model_scan.says;
+      modelFiles.textContent = "Model files: " + state.model_scan.says + ".";
+      modelFiles.className = state.model_scan.colour === "red" ? "notice danger"
+        : state.model_scan.colour === "amber" ? "notice warn" : "muted small";
+    }
+
     var backup = document.getElementById("backup");
     if (backup && state.backup) {
       backup.textContent = sentence(state.backup.says);

@@ -43,7 +43,9 @@
 #                             the backup questions, keys, repository and timers again
 #   ./transcribe install-mail the mail questions again: relay, sender, Operator address
 #   ./transcribe install-timers
-#                             write the backup timers again (after a change to .env)
+#                             write the timers again (after a change to .env)
+#   ./transcribe model-scan   the Model scan: read every model file without loading it,
+#                             and tell the app what is new, changed, gone or failing
 #   ./transcribe restore-dump FILE
 #                             put one database dump back, for a rollback
 #   ./transcribe upgrade TAG  fetch a release, take a dump, and bring it up
@@ -648,7 +650,12 @@ check_the_timers() {
   # host's zone until the command is run once (v1.137.2).
   local zone unit calendar seen=0
   zone="$(env_value TZ)"; zone="${zone:-UTC}"
-  for unit in transcribe-backup transcribe-backup-weekly transcribe-backup-drill; do
+  # The Model scan's timer came with v1.301.0, and an upgrade cannot write
+  # it: say so until the one command with sudo has been run.
+  if [ ! -f /etc/systemd/system/transcribe-model-scan.timer ]; then
+    note "the Model scan's nightly timer is not on this server yet: sudo ./transcribe install-timers"
+  fi
+  for unit in transcribe-backup transcribe-backup-weekly transcribe-backup-drill transcribe-model-scan; do
     [ -f "/etc/systemd/system/$unit.timer" ] || continue
     seen=1
     calendar="$(grep -m1 '^OnCalendar=' "/etc/systemd/system/$unit.timer" 2>/dev/null)"
@@ -1056,6 +1063,11 @@ cmd_bring_up() {
     compose run --rm app create-local-admin || { red "The Local admin was not made. Make it with: docker compose run --rm app create-local-admin"; exit 1; }
   fi
   n=$((n + 1))
+  if transcription_is_on; then
+    # The models fetched above, read once and recorded as the list every
+    # later scan is compared with (v1.301.0).
+    model_scan_after_a_download
+  fi
   echo
   echo "$n. The checks."
   echo
@@ -1709,6 +1721,7 @@ raise SystemExit(0 if whisperx.is_alive() else 1)
   else
     amber "Transcription is on; the service is still starting (./transcribe logs whisperx)."
   fi
+  model_scan_after_a_download
   echo "  Recordings that waited for the card are picked up within a minute."
   echo "  The Panel's Status page shows the piece; ./transcribe check asks it."
 }
@@ -2942,6 +2955,7 @@ WORDS
   echo
   echo "Starting the engine (the first start downloads the model)..."
   compose up -d
+  expect_the_engine_download
   # The panel's two provider settings, so the app talks to what was started.
   # The command's own line is what matters; the worker's start-up chatter and
   # the static-files warning around it are not.
@@ -4508,11 +4522,136 @@ check_the_mail() {
   esac
 }
 
+# The Model scan (v1.301.0) ---------------------------------------------------------
+#
+# Every downloaded model file is read without being loaded: its checksum, and,
+# for a file in a format that can carry code, what it would call as the model
+# is loaded. The reading is done by app/core/model_scan_reader.py, fed to a
+# bare python3 in a throwaway container that has no network, a read-only view
+# of one model folder, no capabilities, and the folder's own account. Nothing
+# of the checkout is mounted: the reader goes in on standard input.
+#
+# What it found goes to the app, which keeps the list from scan to scan in the
+# database (out of any model container's reach), writes the audit rows, mails
+# the Operator address and gives the Status page its line. The scan reports
+# and stops nothing.
+#
+# It runs after every model download this tool makes, every night on
+# transcribe-model-scan.timer, and by hand.
+
+model_scan_folders() {
+  # One line for each folder this installation keeps models in: its label,
+  # the folder, and the account its files belong to.
+  local folder
+  if transcription_is_on && [ -f "$SERVICE_ENV" ]; then
+    folder="$(sed -n 's/^WHISPERX_MODELS_DIR=//p' "$SERVICE_ENV" | tail -1)"
+    if [ -n "$folder" ]; then
+      printf '%s\t%s\t%s\n' whisperx "$folder" \
+        "$(sed -n 's/^WHISPERX_UID=//p' "$SERVICE_ENV" | tail -1):$(sed -n 's/^WHISPERX_GID=//p' "$SERVICE_ENV" | tail -1)"
+    fi
+  fi
+  # The Local engine's own models, when the office has ever run it.
+  printf '%s\t%s\t%s\n' engine "$(env_value APP_DATA_DIR)/models/vllm" \
+    "$(env_value APP_UID):$(env_value APP_GID)"
+}
+
+read_one_model_folder() {
+  # label, folder, account. The reader's one line of JSON on standard output;
+  # nothing when the folder could not be read, with docker's words on the
+  # error stream. A folder that is not there is said as that, never made:
+  # --mount refuses a missing source, where -v would create it as root.
+  local label="$1" folder="$2" account="$3" image said tag
+  # The image the app itself runs on, pulled or built here: nothing is fetched.
+  image="$(docker inspect --format '{{.Image}}' "$(compose ps -q app 2>/dev/null | head -1)" 2>/dev/null || true)"
+  if [ -z "$image" ]; then
+    tag="$(env_value RELEASE_TAG)"
+    image="ghcr.io/tnmd-fdo/gideon-transcribe-app:${tag:-dev}"
+  fi
+  if said="$(docker run --rm -i --network none --read-only --cap-drop ALL \
+      --security-opt no-new-privileges --user "$account" --memory 1g \
+      --mount "type=bind,source=$folder,target=/models,readonly" \
+      --entrypoint python3 "$image" - --root "$label" /models \
+      < "$HERE/app/core/model_scan_reader.py" 2>&1)"; then
+    printf '%s\n' "$said" | { grep '^{' || true; } | tail -1
+    return 0
+  fi
+  case "$said" in
+    *"bind source path does not exist"*)
+      printf '{"version": 1, "root": "%s", "absent": true}\n' "$label" ;;
+    *)
+      echo "The folder $folder could not be read, and this is what came back:" >&2
+      printf '%s\n' "$said" | sed 's/^/  /' >&2 ;;
+  esac
+  return 0
+}
+
+cmd_model_scan() {
+  need_env
+  local trigger=hand
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --timer) trigger=timer ;;
+      --after-download) trigger=download ;;
+      *) red "model-scan takes no '$1'. Run it bare: ./transcribe model-scan"; exit 1 ;;
+    esac
+    shift
+  done
+  local lines="" attempted="" label folder account one tab
+  tab="$(printf '\t')"
+  while IFS="$tab" read -r label folder account; do
+    [ -n "$label" ] || continue
+    echo "Reading the model files in $folder (no network, read-only)..."
+    attempted="${attempted:+$attempted,}$label"
+    one="$(read_one_model_folder "$label" "$folder" "$account")" || true
+    if [ -n "$one" ]; then
+      lines="$lines$one
+"
+    fi
+  done < <(model_scan_folders)
+
+  # The app's part: the comparison, the audit rows, the mail, the Status line.
+  local said line failed=0
+  if ! said="$(printf '%s' "$lines" | compose exec -T app python manage.py record_model_scan record \
+      --trigger "$trigger" --attempted "$attempted" 2>/dev/null)"; then
+    red "The files were read, but the app did not take the result, so nothing was recorded. Is the stack up? ./transcribe status"
+    exit 1
+  fi
+  while IFS= read -r line; do
+    case "$line" in
+      OK:*) green "${line#OK: }" ;;
+      NOTE:*) amber "${line#NOTE: }" ;;
+      FAIL:*) red "${line#FAIL: }"; failed=1 ;;
+      "  "*) echo "$line" ;;
+    esac
+  done <<EOF
+$said
+EOF
+  if [ "$failed" = 1 ]; then
+    red "The Model scan did not pass. The Operator address has been told, and the admin guide's section \"The Model scan\" says what to do."
+    exit 1
+  fi
+}
+
+model_scan_after_a_download() {
+  # After this tool fetched models, with the stack up. In a subshell, so a
+  # scan that does not pass says so and never ends the step that called it.
+  echo
+  echo "The Model scan, over what was fetched"
+  ( cmd_model_scan --after-download ) || amber "The Model scan did not pass or could not be recorded; see above. To run it again: ./transcribe model-scan"
+}
+
+expect_the_engine_download() {
+  # The Local engine fetches its own model as it starts, and this tool does
+  # not wait for it: the app is told, so the next nights' scans say the new
+  # files came with an update that was run.
+  compose exec -T app python manage.py record_model_scan expect --root engine </dev/null >/dev/null 2>&1 || true
+}
+
 install_timers() {
-  # The three timers and their services, from the repository's unit files
-  # with the install home and the times filled in. Nothing else is put on the
-  # host: the tool is a container.
-  local backup_time drill_time drill_plus zone
+  # The timers and their services, from the repository's unit files with the
+  # install home and the times filled in. Nothing else is put on the host:
+  # the tool is a container.
+  local backup_time drill_time drill_plus zone scan_time
   # Each timer states the office zone (v1.137.0; the ledger's §7): the host's
   # zone is a box-wide setting another tenant may set, and a timer without
   # one fires in whatever the host holds.
@@ -4520,16 +4659,21 @@ install_timers() {
   backup_time="$(env_value BACKUP_TIME)"; backup_time="${backup_time:-02:00}"
   drill_time="$(env_value DRILL_TIME)"; drill_time="${drill_time:-04:00}"
   drill_plus="$(date -d "today $drill_time 30 minutes" +%H:%M 2>/dev/null || echo "04:30")"
+  scan_time="$(env_value MODEL_SCAN_TIME)"; scan_time="${scan_time:-05:30}"
   local unit
-  for unit in transcribe-backup transcribe-backup-weekly transcribe-backup-drill; do
+  for unit in transcribe-backup transcribe-backup-weekly transcribe-backup-drill transcribe-model-scan; do
     for kind in service timer; do
       sed -e "s|__INSTALL_HOME__|$HERE|g" -e "s|__BACKUP_TIME__|$backup_time|g" \
           -e "s|__DRILL_TIME__|$drill_time|g" -e "s|__DRILL_PLUS_30__|$drill_plus|g" \
+          -e "s|__MODEL_SCAN_TIME__|$scan_time|g" \
           -e "s|__TZ__|$zone|g" \
           "$HERE/systemd/$unit.$kind" | sudo tee "/etc/systemd/system/$unit.$kind" >/dev/null
     done
   done
   sudo systemctl daemon-reload
+  # The Model scan's timer is on whether backups are or not (v1.301.0).
+  sudo systemctl enable --now transcribe-model-scan.timer >/dev/null 2>&1
+  green "Timer on: the Model scan every night at $scan_time."
   if backup_on; then
     sudo systemctl enable --now transcribe-backup.timer transcribe-backup-weekly.timer transcribe-backup-drill.timer >/dev/null 2>&1
     green "Timers on: nightly backup at $backup_time, weekly check Sundays at $drill_time, drill the first Sunday at $drill_plus."
@@ -4997,6 +5141,9 @@ finish_the_upgrade() {
     echo
     amber "This release, or one it steps over, changes the models, so they are fetched now."
     compose run --rm whisperx pull
+    # What was fetched is read and recorded, and the Operator address is
+    # sent the list (v1.301.0).
+    model_scan_after_a_download
   fi
 
   # The dumps of upgrades gone by (v1.268.0): this upgrade's own is kept, and
@@ -5220,6 +5367,7 @@ restore) shift && cmd_restore "$@" ;;
 restore-drill) shift && cmd_restore_drill "$@" ;;
 install-backup) shift && cmd_install_backup "$@" ;;
 install-timers) shift && cmd_install_timers "$@" ;;
+model-scan) shift && cmd_model_scan "$@" ;;
 install-mail) shift && cmd_install_mail "$@" ;;
 upgrade) shift && cmd_upgrade "$@" ;;
 upgrade-finish) shift && cmd_upgrade_finish "$@" ;;

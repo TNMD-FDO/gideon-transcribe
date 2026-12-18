@@ -1067,6 +1067,10 @@ _Avoid_: backup server, the NAS (that is the office's hardware, which holds othe
 The monthly, automatic proof that the newest Snapshot restores, run into a throwaway copy of the app beside the live one and torn down afterwards; its result is recorded in the audit log and shown on the status page.
 _Avoid_: test restore, backup test
 
+**Model scan**:
+The nightly reading of every model file the app's services downloaded, without loading any of them: each file's checksum, and, for a file in a format that can carry code, what it would call as the model is loaded. Run by `./transcribe model-scan` in a container with no network and a read-only view of one model folder; the list it makes is kept in the app's database and compared from scan to scan. A file that is new, changed or gone, and a file that fails, are mailed to the Operator address, written to the audit log, and shown on the Status page's Model files line. It also runs after every model download the tool makes. It reports and stops nothing. A file **passes**, **fails**, or is **for a person to read**.
+_Avoid_: virus scan, malware scan, model audit, integrity check (that is the audit log's), model check
+
 **Operator address**:
 The one IT mailbox, named in the environment file, that receives the app's own mail: backup, drill, and restore reports, the nightly lines about Cases whose owner has left, and the test message. Replies to every message the app sends go there. Never a person's Notification.
 _Avoid_: admin email, alert address, IT address

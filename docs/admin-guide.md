@@ -449,7 +449,7 @@ Both should pass before the app has anything to lose. The store may also keep it
 | Sundays at `DRILL_TIME` (04:00) | the weekly prune and a check of a tenth of the data |
 | The first Sunday of the month, thirty minutes later | `./transcribe restore-drill` |
 
-They are host timers, so they fire when the stack is down. `systemctl list-timers 'transcribe-*'` shows them. Changing the times means editing `.env` and running `./transcribe install-timers`. `./transcribe snapshots` lists what the store holds.
+They are host timers, so they fire when the stack is down. `systemctl list-timers 'transcribe-*'` shows them, and with them the Model scan's timer (nightly at `MODEL_SCAN_TIME`, 05:30; see The Model scan), which is on whether or not Backups are. Changing the times means editing `.env` and running `./transcribe install-timers`. `./transcribe snapshots` lists what the store holds.
 
 **When a backup fails**, the Status line turns red and names the step and the reason: `disk_full` (the server's data folder is under its floor), `dump_failed`, `manifest_failed`, `target_unreachable` (the store did not answer, or a backup secret is missing on the server), `target_refused` (the store answered and said no), `snapshot_failed` (a full folder on the store ends here; raise its quota), `prune_failed` or `check_failed` (the weekly slot). The audit log holds a **Backup failed** row with the same words, and a **Backup overdue** row once a day while there has been no successful copy for 26 hours. The Operator address in `OPERATOR_EMAIL` is told as well, by Operator mail (the Email section below).
 
@@ -493,6 +493,42 @@ Afterwards, two commands the restore names: `docker compose run --rm whisperx pu
 ### The drill
 
 The monthly drill restores the newest Snapshot into a folder beside the app data folder, brings up a throwaway copy of the database and the app on a network of their own (no web server, no GPU, no transcription, no sign-in, no mail), loads the dump, and checks it against the manifest: a row count per table, a checksum per file, every recording in a case has its files, the audit chain unbroken. It records **Restore drill ran**, pass or fail with the failing step, in the live app's audit log and on the Status page, and tears everything down whatever the result. It needs free space for the Snapshot plus the floor, and refuses when there is not. Nobody is made to rehearse a restore by hand: the drill is the rehearsal.
+
+## The Model scan
+
+The models that write the words, tell the voices apart and answer the assistant are files the office downloaded once from public hubs. From v1.301.0 the app reads every one of them each night, without loading any, and tells the Operator address when anything about them moves.
+
+**What it checks.** Two things for every downloaded model file. That its bytes are still the ones that were downloaded, by its checksum. And, for a file in a format that can carry code, that loading it would run nothing a file of weights has no business running. Most of the files are in formats that hold numbers and nothing else; a handful are not, and those are read instruction by instruction, never run.
+
+**Where it runs.** In a container that has no network and can read the model folder and nothing else, for some minutes, at 05:30. It uses no graphics card. The list it keeps is in the app's database, where no model program can reach it.
+
+**The line on the Status page.** At the foot of the Transcription service card: "Model files: scanned Fri 05:30, 81 files, none changed; next scan Sat 05:30." It turns red while a file fails, for a week after a change nobody ran an update for, and when no scan has completed in three days.
+
+**The mail, and what to do with each.**
+
+| Subject | What it means | What to do |
+|---|---|---|
+| the model files were recorded for the first time | The first scan. Every file is listed by model. | Keep it. It is the list every later scan is compared with. |
+| the model files were updated | Somebody ran an upgrade, an install step or `./transcribe engine local on`, models were fetched, and these are the files that came or went. | Nothing, if IT ran one. It is a receipt. If nobody did, treat it as the next row. |
+| a model file changed and no update was run | A file is new, changed or gone, and no download was run through `./transcribe`. | Ask first whether anybody fetched models by hand (`docker compose run --rm whisperx pull`) or put the folder back from a copy; that is the usual cause, and nothing more is needed. If nobody did, find out what changed the file before trusting a transcript made since the scan before. |
+| a model file failed its scan | A file names something that can run a command, open a file or reach the network, or its bytes no longer match the checksum recorded at download. | Do not wait on it. The steps are below. |
+| the model scan is overdue | No scan has completed in three days. | Run `./transcribe model-scan` to see what stops it. If the timer is missing: `sudo ./transcribe install-timers`. |
+
+A night with nothing changed sends nothing.
+
+**When a file fails.** The app keeps running: the scan reports and stops nothing, so the decision is yours.
+
+1. Read the mail. It names the model, the file, and what the file names or that its bytes do not match.
+2. If it is a transcription model, stop the work that uses it while you look: `docker compose stop whisperx diarizer recogniser`. Uploads wait in the queue and nothing is lost.
+3. Move the model's folder aside (do not delete it: it is the evidence), then fetch the pinned files again: `docker compose run --rm whisperx pull`. The pins are in `whisperx-service/models.yaml`, by revision and checksum.
+4. Run `./transcribe model-scan`. The fetched file should pass. The scan will also say the file changed and no update was run; that mail is the record of your own fetch.
+5. Start the services again with `docker compose up -d`, and tell whoever in the office decides such things that a model file on the server was not what was downloaded.
+
+**For a person to read.** A file can name something that is on neither the scan's list of what weights need nor its list of what fails. The name is printed by `./transcribe model-scan` and listed in the mail the file arrives in. It is not a failure. Read the name: a class from the model's own library is ordinary.
+
+**Running it by hand.** `./transcribe model-scan`, at any time, without sudo. **Changing the hour**: the `MODEL_SCAN_TIME` line in `.env`, then `sudo ./transcribe install-timers`.
+
+**What it cannot tell you.** That a model's numbers behave well. The scan shows the files are the ones downloaded and that loading them runs nothing unexpected; whether a model was trained to mislead is a question no reading of a file answers. The caches the model programs write for themselves are counted and not compared.
 
 ## Email
 

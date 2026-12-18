@@ -824,6 +824,7 @@ The directory objects from Section 2 and the certificate are yours to remove or 
 | `BACKUP_SSH_KEY_FILE`, `BACKUP_KEY_FILE`, `BACKUP_KNOWN_HOSTS_FILE` | The store account's private key, the repository password, and the store's host key, each a file under `secrets/`. The first two never ride in a backup: a fresh server gets them from the office's password manager. |
 | `BACKUP_KEEP_DAYS`, `BACKUP_LOCAL_DUMPS` | Nightly copies kept on the store (30) and dumps kept on the server (7). |
 | `BACKUP_TIME`, `DRILL_TIME` | When the nightly backup runs (02:00) and when the weekly check and the monthly drill run (04:00, Sundays). Written into the host's timers; after a change, `./transcribe install-timers`. |
+| `MODEL_SCAN_TIME` | When the nightly Model scan runs (05:30): every model file read without being loaded, and the Operator address told when one is new, changed, gone or fails. Written into the host's timer; after a change, `sudo ./transcribe install-timers`. The admin guide's section The Model scan has the rest. |
 | `OPERATOR_EMAIL` | The Operator address: the backup reports, each night the cases whose owner has left, the test message, and the Reply-To on every message; empty means no Operator mail. |
 | `SMTP_HOST`, `SMTP_PORT` | The office's mail relay and its port (25). An empty host means the app sends no mail at all. |
 | `SMTP_STARTTLS` | `auto` (upgrade to TLS when the relay offers it, require it when a password is set), `always`, or `never`. |

@@ -17,6 +17,44 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.301.0, 2026-12-18
+
+```
+Models: unchanged
+Database: migrates
+```
+
+**The model files are scanned every night, and IT is mailed when one changes.**
+The models are files downloaded once from public hubs. Until now nothing read
+them again. From this Release the app reads every one of them each night,
+without loading any: each file's checksum, and, for the few files in a format
+that can carry code, what loading them would run.
+
+- **One command**, `./transcribe model-scan`. It runs every night at 05:30 on
+  a timer, straight after every model download the tool makes, and by hand.
+- **Where it runs**: a container with no network that can read the model
+  folder and nothing else. The list of files is kept in the app's database,
+  out of any model program's reach.
+- **Mail to the Operator address**: the first scan sends the whole list; a
+  download that was run sends a receipt of what came and went; a file that
+  is new, changed or gone when no download was run sends an alarm; a file
+  that fails sends one after every scan until it passes or is gone; no scan
+  in three days sends one a day. A night with nothing changed sends nothing.
+- **The Status page** gains a Model files line in the Transcription service
+  card, red when a file fails or changes unasked.
+- **It reports and stops nothing.** A failing file never stops transcription
+  or an upgrade; that decision is IT's, with the mail in hand.
+- The admin guide's new section, The Model scan, says what each message means
+  and what to do.
+
+**After upgrading, once, with sudo**: `sudo ./transcribe install-timers`. An
+upgrade runs without sudo and cannot switch a timer on. Until it is run,
+`./transcribe check` says the timer is missing, and after three days the
+Status line says the scan is overdue.
+
+The database gains two small tables and changes no existing row. A new line
+for `.env`, `MODEL_SCAN_TIME` (05:30 when absent), moves the hour.
+
 ## v1.300.0, 2026-12-18
 
 ```

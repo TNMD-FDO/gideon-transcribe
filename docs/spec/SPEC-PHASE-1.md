@@ -317,7 +317,41 @@ Every container uses the Docker daemon's journald log driver. Retention is the h
 
 ### Systemd units
 
-Phase 1 has none. The app's services come back after a reboot through `restart: unless-stopped` under the Docker daemon. The timer and service units that `./transcribe install` writes for the Backup are Phase 2 (see Carried for Phase 2).
+Phase 1 had none until v1.301.0, which adds the Model scan's timer (the next section). The app's services come back after a reboot through `restart: unless-stopped` under the Docker daemon. The timer and service units that `./transcribe install` writes for the Backup are Phase 2 (see Carried for Phase 2).
+
+### The Model scan
+
+From v1.301.0, at the maintainer's word. The models are files the office downloaded from public hubs, pinned by revision and, where the hub gives none, by checksum. Nobody had read them since, and a model file in some formats can carry code that runs as the model is loaded. The Model scan reads every one of them on a schedule and tells IT when anything about them moves.
+
+**What is read.** The two folders this installation keeps models in: the transcription models' folder (`WHISPERX_MODELS_DIR` of the service's `.env`, when the Transcription piece is installed) and the Local engine's folder (`<App data folder>/models/vllm`, when it exists). In each, a downloaded file is one under a hub `snapshots` folder or a `checkpoints` folder. Everything else in the folder (the caches the model programs write for themselves as they start) is counted, and the count of programs among them, and is not compared, because it changes whenever a program starts on a new version.
+
+**How a file is read.** Never by loading it. Every downloaded file has its SHA-256 taken. A file whose name in the hub's cache is its checksum at download is compared with that. A file in a numbers-only format (`.safetensors`, `.gguf`, a CTranslate2 `model.bin`) is not opened further: it cannot carry code. A file in a format that can (`.nemo`, `.pth`, `.pt`, `.ckpt`, `.bin` that is a pickle, `.pkl`) has its instructions read one by one, without running them, for every name it would import or call, and a NeMo archive's configuration for every class it would build. The file:
+
+- **passes** when it names only what a file of weights needs (the tensor rebuilders, `collections.OrderedDict`, the numeric types, NeMo's and pyannote's own model classes);
+- **fails** when it names anything that can run a command, open a file, reach the network or import a module by name, when an archive holds a program file, or when its bytes no longer match the checksum recorded when it was downloaded;
+- is **for a person to read** when it names something on neither list. The name is listed. This is not a failure and is mailed only with the list it arrives in.
+
+**Where it runs.** `./transcribe model-scan` starts, for each folder in turn, one container of the app's own image as it already stands on the server, with no network (`--network none`), a read-only root, every capability dropped, no new privileges, the folder's own account, a memory ceiling of 1 GiB, and that one folder mounted read-only as the only mount. The reader (`app/core/model_scan_reader.py`, the Python standard library and nothing else) goes in on standard input, so nothing of the checkout is mounted. It prints one line of JSON and the container is removed. A folder that is not there is said as that and is never created.
+
+**Where the list is kept.** In the app's database (one row per file: path, size, checksum, kind, verdict, the names listed), which no model container can reach. The tool hands each folder's line to the app command `record_model_scan`, which compares it with the rows, writes the audit rows, sends the mail and updates the Status line. A folder's first reading has nothing to compare with: its files are recorded and none is called new. A folder that could not be read concludes nothing about its files: none is called gone, and the scan is not a complete one.
+
+**When it runs.** Every night at `MODEL_SCAN_TIME` (05:30) on a host timer, `transcribe-model-scan.timer`, which states the office zone and catches up a missed night at the next start; straight after every model download the tool makes (the install, `./transcribe add transcription`, and an upgrade whose notes say the models changed); and by hand. `./transcribe engine local on` starts a download it does not wait for, so it tells the app, and files that arrive in the Local engine's folder in the next two days count as an update that was run. The timer is written by `./transcribe install` and `./transcribe install-timers` (both need sudo), is on whether or not Backups are, and `./transcribe check` notes its absence, since an upgrade cannot write a unit.
+
+**What IT is told.** By mail to the Operator address, each in fixed wording around the scan's list:
+
+| When | Subject |
+|---|---|
+| a folder's first reading, with every file listed by model | Gideon Transcribe: the model files were recorded for the first time |
+| files new, changed or gone after a download the tool ran: a receipt | Gideon Transcribe: the model files were updated |
+| files new, changed or gone and no download had been run | Gideon Transcribe: a model file changed and no update was run |
+| a file fails, after every scan until it passes or is gone | Gideon Transcribe: a model file failed its scan |
+| no complete scan in three days, once a day | Gideon Transcribe: the model scan is overdue |
+
+A scan that finds nothing changed sends nothing. A message lists each file that can carry code by name, with its size, its verdict and, when it changed, the checksum before and after; a model's numbers-only files are one line with their count and size. No message, row or line holds anything of a Recording's or of the office's: model names, file names, sizes and checksums of files anybody can download.
+
+**It reports and stops nothing.** A file that fails does not stop the service, a download, an install or an upgrade. Stopping transcription for the whole office on a reader's verdict is IT's decision to make, with the mail in hand, and not the app's.
+
+**Limits, said plainly.** The scan shows that a file's bytes are the ones downloaded and that loading it runs nothing unexpected. It does not show that a model's numbers behave well: no reading of a file can. The model programs' own caches are counted and not compared.
 
 ### The Shared engine file and the Local engine profile
 
@@ -567,6 +601,7 @@ Deployment topology on the rebuilt server; Relationship to the platform project 
 - From the HuggingFace token task, to the topology's Egress rule: the download hosts are allowed as `*.hf.co`; `whisperx-service/secrets/hf_token` (0400) is all the service needs beside the licence acceptance.
 - From the server-preparation task, to the topology's first-run step 2 and the DNS ticket's "Final home" table: the Install home is created empty because git clones only into an empty folder; the clone at the Release tag is the first thing into it; the certificate, key, and CA root are placed after the clone at first-run step 3, which also deletes the staging folder; the clone goes through the SSH nickname with a read-only deploy key while the repository is private. The directory-objects task's "delete the bind test with the folder" moves with it.
 - From the DNS ticket's second round, to its renewal steps: the `.cer` that certreq returns is already PEM and is copied to the box as is; there is no `certutil -encode` step.
+- **2026-12-18, v1.301.0, at the maintainer's word** ("we should build in a scheduled scan somehow with email reports sent everytime a new model is updated or a current one is updated", then "Build it"), to Systemd units and a new section, The Model scan: the reader, where it runs, where the list is kept, the nightly timer at `MODEL_SCAN_TIME`, the five Operator messages, and that it reports and stops nothing. Left to the build and decided so: the hour 05:30, the first half hour the shared server's ledger showed free; three days for overdue, as the Restore drill's; a week of red after a change nobody ran an update for; two days in which the Local engine's own download is expected; the scan after an upgrade's download never fails the upgrade.
 - From the email notifications ticket, to the topology's `.env` list and egress: the seven mail keys, `secrets/smtp_password`, the relay egress, and the drill override's empty `SMTP_HOST`, all Phase 2.
 - From the maintainer, on the v1.10.0 build, to The Local engine: the default model `Qwen/Qwen3.5-4B` and the memory fraction 0.21, for the reasons the AI assistant chapter's amendment gives; the switch that turns the profile on and off.
 
@@ -4062,6 +4097,7 @@ One page of lines, refreshed every five seconds. Every line the sources name, wi
 |---|---|---|
 | Services | A health row per container from Docker's health state: `caddy`, `app`, `media-worker`, `worker`, `llm-worker`, `tusd`, `postgres`, `whisperx`, and `vllm` when the Local engine profile is on. From v1.275.0 each row is headed by what the program is for (The app, Web server, Upload receiver, Database, Transcription service, Background workers) with the program's own name small beside it, and a network error is said in plain words with the error itself shown when the pointer rests on it. | 1 |
 | Transcription service | The WhisperX service's status endpoint rendered for Admins, under the page name "Transcription service" (v1.274.0), with one line of what the service does. Its rows: **Uploads**, Qwen3-ASR and whether its container answers; **Recordings made in the app**, the Whisper model that writes them (the Panel's Whisper model for live recordings) and whether it does so here or on the Fast lane; **Speakers**, Nemotron and whether it answers; **Waiting**, how many are in the line and their minutes of sound; **Working on now**, the plain-word Step, with the Consumer when more than one may use the service; **Card memory**, used and free; **Last failure**, its class and time. A model that does not answer is red, says what waits and for how long, and gives the one command that shows why. Folded under "More about the service": versions, uptime, the card's name and UUID, the Whisper model held, measured speed per model, and the Consumers' names. | 1 |
+| Model files | From v1.301.0, a line at the foot of the Transcription service card, from the last Model scan (Architecture and deployment): when it ran, how many files, whether any changed and whether an update had been run, and when the next runs. Red while a file fails, for a week after a change nobody ran an update for, and when no scan has completed in three days; amber when a folder could not be read. A red or amber line is a fault on the top line and marks the card as needing attention. Not shown on an installation that keeps no models. | 1 |
 | Storage | Free space on the App data folder. Amber under twice the Minimum free disk space; red under it. | 1 |
 | Workspaces | "Workspaces: N open, M busy, X GB in scratch". | 1 |
 | Media | Media jobs running and upload pieces pending. | 1 |
@@ -4431,6 +4467,7 @@ Two files, both written by `./transcribe install` and shown read-only on the Ins
 | `APP_DATA_DIR` | the App data folder | `<App data folder>`, no default | Architecture and deployment |
 | `APP_UID`, `APP_GID` | the `transcribe` system user's ids; `user:` on every app service | `<uid>`, `<gid>` | Architecture and deployment |
 | `TZ` | every container's time zone; the host stays UTC | `UTC` | Architecture and deployment |
+| `MODEL_SCAN_TIME` | when the nightly Model scan runs; written into its timer unit by the install and by `./transcribe install-timers` (v1.301.0) | `05:30` | Architecture and deployment |
 | `LDAP_ENABLED` | directory sign-in on or off; `false` gives a local-admins-only install | `true` | Sign-in, accounts, and roles |
 | `LDAP_SERVER_URI` | the directory, by domain name, LDAPS on 636 | `ldaps://<domain>:636` | Sign-in, accounts, and roles |
 | `LDAP_CA_FILE` | the office CA root as PEM | `ca/office-root.pem` | Sign-in, accounts, and roles |
@@ -4491,7 +4528,7 @@ Every row uses the fixed field set of the Audit log and logging chapter and hold
 | Clips | Clip created; Clip re-rendered; Clip downloaded (one per Clip inside any zip; an Admin's carries the affected user); Clip deleted; Clip render failed (`clip_render_failed`) | Clips |
 | LLM | AI assistant call (feature `chat_turn`, `summary`, `speaker_suggestions`, or `moment`; model, endpoint host, template versions, token counts, duration, outcome) | AI assistant; Moments (Phase 4) |
 | Admin | setting changed (one per setting per Apply, with the tray's note); Template saved; Template reset; Summary template added; Summary template deleted; Summary template flag changed; Directory tested; Directory check run now; Engine tested; Integrity check run; another user's Workspace opened; another user's item opened (Recording, Transcript, Chat, Summary, Clip); Playback copy served to an Admin for another user's Recording | Admin panel; Audit log and logging; Media handling |
-| System | Workspace discarded (N recordings, X GB); daily sweeper ran; quota refused an upload; audit retention sweep ran; Integrity check ran | Workspace lifecycle; Audit log and logging |
+| System | Workspace discarded (N recordings, X GB); daily sweeper ran; quota refused an upload; audit retention sweep ran; Integrity check ran; from v1.301.0 Model scan ran (how it was started, the counts of files, of files new, changed and gone, of files failing and for a person to read; never a Recording's anything), Model files changed (one per model: its name, its pinned revision, the counts, and whether an update had been run), Model scan overdue | Workspace lifecycle; Audit log and logging; Architecture and deployment |
 
 Never written: a row for viewing the Status, Queue, or Audit log pages; a row for playing, pausing, seeking, or scrolling; a row for a Rename of a Clip; "Queued" and "started" as Job rows.
 
@@ -4509,6 +4546,7 @@ A reason class is the fixed short identifier a row records when something is ref
 | Job failed, the app's own | `media_failed`; `service_unreachable`; `service_refused`; `result_expired`; `merge_failed`; from v1.163.1 `recogniser_unavailable` and `diarizer_unavailable` after a held hand-over | Queue and Jobs |
 | AI assistant | `llm_unreachable`; `llm_timeout`; `llm_refused`; `llm_too_long`; `llm_bad_output`; `llm_error`; `llm_no_vision` (Phase 4) | AI assistant |
 | Clip render failed | `clip_render_failed` | Clips |
+| Model scan ran, Model files changed, Model scan overdue (v1.301.0) | `model_file_failed`; `model_files_changed` (a change and no update had been run); `model_scan_incomplete` (a folder could not be read); `model_scan_overdue` | Architecture and deployment |
 | Directory check refused; Directory tested; Engine tested; Integrity check run | a reason class on failure (identifiers left to the build) | Sign-in, accounts, and roles; Admin panel |
 
 ## Appendix D. Sources

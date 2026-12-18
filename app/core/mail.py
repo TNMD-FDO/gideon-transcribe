@@ -1432,6 +1432,132 @@ def restore_completed(report: dict) -> bool:
     )
 
 
+# The Model scan's five Operator messages (v1.301.0) -------------------------------
+#
+# Each is fixed wording around a list the scan made: model names, file names,
+# sizes and checksums of files anybody can download. Nothing of a Recording's
+# and nothing of the office's is ever in one.
+
+MODEL_SCAN_GUIDE = (
+    'The admin guide\'s section "The Model scan" says what each line means.'
+)
+
+
+def _listed(lines: list) -> str:
+    return "\n".join(lines) + "\n"
+
+
+def model_files_first_recorded(lines: list, count: int, beside: tuple) -> bool:
+    files, programs = beside
+    said_beside = (
+        (
+            f"{files:,} other files sit beside the models, {programs:,} of them "
+            "programs: the caches the model programs write for themselves. They "
+            "are counted and not compared, because they change whenever a "
+            "program starts on a new version.\n\n"
+        )
+        if files
+        else ""
+    )
+    return send_to_operator(
+        OPERATOR,
+        "Gideon Transcribe: the model files were recorded for the first time",
+        (
+            "The Model scan read every model file on the server for the first "
+            f"time and recorded {count} of them. From now on each scan is "
+            "compared with this list, and you are told when a file is new, "
+            "changed or gone.\n"
+            "\n" + _listed(lines) + "\n"
+            "The scan reads a file without loading it. A file in a numbers-only "
+            "format cannot carry code. A file that can carry code passes when it "
+            "names only what a file of weights needs.\n"
+            "\n" + said_beside + "The Status page's Model files line shows the "
+            "last scan. To run one by hand: ./transcribe model-scan\n"
+        ),
+        about="model_files_first_recorded",
+        files=count,
+    )
+
+
+def model_files_updated(lines: list) -> bool:
+    return send_to_operator(
+        OPERATOR,
+        "Gideon Transcribe: the model files were updated",
+        (
+            "A model download was run on the server, and the Model scan that "
+            "followed found these files new, changed or gone:\n"
+            "\n" + _listed(lines) + "\n"
+            "This is the record of an update somebody ran: an upgrade, an "
+            "install step, or ./transcribe engine local on. If nobody in IT ran "
+            "one, treat it as a change nobody asked for. " + MODEL_SCAN_GUIDE + "\n"
+        ),
+        about="model_files_updated",
+    )
+
+
+def model_files_changed_unasked(lines: list) -> bool:
+    return send_to_operator(
+        OPERATOR,
+        "Gideon Transcribe: a model file changed and no update was run",
+        (
+            "The Model scan found these files new, changed or gone since the "
+            "scan before it, and no model download had been run through "
+            "./transcribe:\n"
+            "\n" + _listed(lines) + "\n"
+            "First ask whether anybody in IT fetched models by hand or put the "
+            "model folder back from a copy. If somebody did, this is that, and "
+            "nothing more is needed.\n"
+            "\n"
+            "If nobody did, somebody or something changed a model on the server. "
+            "Find out what before trusting a transcript made since the scan "
+            "before this one. " + MODEL_SCAN_GUIDE + "\n"
+            "\n"
+            "The Status page's Model files line stays red for a week.\n"
+        ),
+        about="model_files_changed_unasked",
+    )
+
+
+def model_file_failed(lines: list) -> bool:
+    return send_to_operator(
+        OPERATOR,
+        "Gideon Transcribe: a model file failed its scan",
+        (
+            "The Model scan found a model file it will not pass:\n"
+            "\n" + _listed(lines) + "\n"
+            "A file fails when it names something that can run a command, open "
+            "a file or reach the network as the model is loaded, or when its "
+            "bytes no longer match the checksum recorded when it was "
+            "downloaded.\n"
+            "\n"
+            "The app is running as before: the scan reports and stops nothing. "
+            "Do not wait on this one. " + MODEL_SCAN_GUIDE + " This message "
+            "comes after every scan until the file passes or is gone.\n"
+        ),
+        about="model_file_failed",
+    )
+
+
+def model_scan_overdue(last_complete) -> bool:
+    when = _when(last_complete) if last_complete else "never"
+    return send_to_operator(
+        OPERATOR,
+        "Gideon Transcribe: the model scan is overdue",
+        (
+            f"The last complete Model scan was at {when}. It runs every night, "
+            "and none has completed in three days.\n"
+            "\n"
+            "Run ./transcribe model-scan on the server to see what stops it, and "
+            "check that its timer is on: systemctl list-timers "
+            "transcribe-model-scan.timer\n"
+            "If the timer is not listed: sudo ./transcribe install-timers\n"
+            "\n"
+            "This message comes once a day until a scan completes.\n"
+        ),
+        about="model_scan_overdue",
+    )
+
+
 # Vision (Phase 4 chapter 5) ------------------------------------------------------
 
 

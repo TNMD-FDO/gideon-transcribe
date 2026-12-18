@@ -111,6 +111,17 @@ def of(told: dict) -> dict:
             _mark(NEEDS_ATTENTION, "danger") if silent else _mark(pieces.ON, "ok")
         )
 
+    # The Model files line, in the service's card (v1.301.0): a file that
+    # failed the Model scan, a change nobody ran an update for, or no scan in
+    # three days. It is a fault whatever the service itself says.
+    scan = told.get("model_scan") or {}
+    if scan.get("colour") in (RED, AMBER) and scan.get("short"):
+        fault("service", scan["short"], scan["colour"])
+        if marks["service"]["word"] == pieces.ON:
+            marks["service"] = _mark(
+                NEEDS_ATTENTION, "danger" if scan["colour"] == RED else "warn"
+            )
+
     # The Fast lane.
     lane = told["fast_lane"]
     if piece["fast-lane"]["state"] == pieces.NOT_INSTALLED:

@@ -217,6 +217,8 @@ services:
       BACKUP_LOCAL_DUMPS: "${BACKUP_LOCAL_DUMPS:-7}"
       BACKUP_TIME: "${BACKUP_TIME:-02:00}"
       DRILL_TIME: "${DRILL_TIME:-04:00}"
+      # When the nightly Model scan runs, for the Status page's "next scan".
+      MODEL_SCAN_TIME: "${MODEL_SCAN_TIME:-05:30}"
       OPERATOR_EMAIL: "${OPERATOR_EMAIL:-}"
       # Mail (Phase 2, Email notifications): the office's relay, the sender,
       # and the Operator address above. An empty SMTP_HOST means no mail at

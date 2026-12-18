@@ -51,6 +51,13 @@
           <dl id="service-more" class="kv kv-long"></dl>
         </details>
       </div>
+      {% comment %}
+        The Model scan's line (v1.301.0): when the model files were last
+        read, how many, and whether any changed or failed. Outside the live
+        part, since an office with the Local engine and no Transcription
+        piece keeps models too. Empty, and so hidden, where none are kept.
+      {% endcomment %}
+      <p id="model-files" class="muted small" hidden></p>
     </div>
 
     <div class="card" id="st-fast">

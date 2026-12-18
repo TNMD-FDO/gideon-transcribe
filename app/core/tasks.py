@@ -1192,10 +1192,14 @@ def watch_the_backups(timestamp: int) -> None:
     """The two overdue tests, once an hour: no Snapshot in 26 hours, a drill
     more than three days late. Each writes one audit row a day while it holds,
     so the log shows the gap without filling with it, and each sends the
-    Operator one message a day."""
-    from core import backups
+    Operator one message a day.
+
+    The Model scan's overdue test rides with them (v1.301.0): no complete
+    scan in three days, said the same way."""
+    from core import backups, model_scan
 
     backups.watch()
+    model_scan.watch()
 
 
 @app.task(queue="default", name="send_email")
