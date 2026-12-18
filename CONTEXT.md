@@ -834,7 +834,7 @@ Where a Case the Retention policy has deleted waits, out of every list and unusa
 _Avoid_: trash, soft delete (an implementation term)
 
 **Notification**:
-An email the app sends to a person about their own Cases, Shares, or Batches: the Retention digest, a Case shared with them, a Case handed to them, or a Batch finished. It names things and quotes nothing, it never carries an attachment, and nothing in the app ever waits for it.
+An email the app sends to a person about their own work: the Retention digest, a Case shared with them, a Case handed to them, a Batch finished, a recording sent to them, a Preservation copy kept, or one of the three about Vision (done, requested, allowed). It names things and quotes nothing, and nothing in the app ever waits for it. It carries no attachment, with two exceptions an office turns on: a recording sent to a colleague (Dictation by email) and a Preservation copy (Attach the Preservation copy).
 _Avoid_: alert (that is mail to the Operator address), notice (that is wording printed on exports)
 
 **Retention digest**:

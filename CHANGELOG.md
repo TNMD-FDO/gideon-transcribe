@@ -17,6 +17,49 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.300.0, 2026-12-18
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Email page says what each setting does, in plain words. Only Admins see
+this page. No setting, range or default changes, and no message the app sends
+changes its wording.
+
+- **The Email page is reworded**, twenty-five settings, to the rules the
+  Limits page was written to in v1.289.0.
+- **Each message says when it is sent and to whom.** Under a message's body
+  is when it goes, who gets it, and what its less obvious words in braces
+  stand for; under its subject, the words that suit a subject. Before, some
+  messages said this under the subject, some under the body, and some not
+  at all.
+- **One new line on the page**, under the Message wording heading, says once
+  what holds for every message: a word in braces the message does not have
+  is refused when you apply, wording left empty goes back to the default,
+  and the app adds a last line to every message.
+- **Two claims put right.** Email notifications named four messages; it
+  stops nine, and now names them. Dictation by email called itself the one
+  message that carries content; a Preservation copy can be attached too, so
+  that claim is gone.
+- **Five things the page did not say.** Who a Preservation copy's owners
+  are (the Case's owner and anyone marked Also an owner). That the Operator
+  address is told when none of them can be mailed. That a vision request
+  goes to the Operator address when no Admin has an email address. That
+  nothing is sent when a request is declined. That a batch already ticked
+  still gets its message after the tick is hidden.
+- **"When changed" only where it tells you something.** Twenty-two lines
+  that only said when, twenty of them "The next message.", are no longer
+  printed. Three switches keep a line that says what Off does.
+- **Staff are "users" on this page.**
+- **The glossary's entry for Notification** names all nine messages, and the
+  two that can carry a file where the office turns that on.
+- **Three settings pages are untouched** and keep every line: Incidents, AI
+  assistant and Vision.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-email.html`
+  (finding 14 of the Admin Panel review of 2026-12-14).
+
 ## v1.299.0, 2026-12-18
 
 ```

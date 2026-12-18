@@ -108,6 +108,7 @@
       {% elif block.heading %}
         <h2 class="settings-group" id="{{ block.anchor }}">{{ block.heading }}</h2>
         {% if block.says %}<p class="muted small m0">{{ block.says }}. Press one to see its subject and body.</p>{% endif %}
+        {% if block.lead %}<p class="muted small m0 mt6">{{ block.lead }}</p>{% endif %}
       {% endif %}
       {% for part in block.parts %}
         {% if part.heading %}<h3 class="settings-sub" id="{{ part.anchor }}">{{ part.heading }}</h3>{% endif %}

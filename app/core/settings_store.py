@@ -777,11 +777,16 @@ def _rows() -> list[Definition]:
             default=True,
             needs_mail=True,
             what_it_does=(
-                "The master switch for mail to people: the Retention digest, "
-                "a case shared or handed over, a batch finished."
+                "The switch for every message the app sends to users: the "
+                "nightly Retention digest, a case shared or handed over, a "
+                "batch finished, a recording sent to a colleague, a "
+                "Preservation copy kept, and the three about vision. A user "
+                "without an email address gets none, and misses nothing the "
+                "app's pages show."
             ),
             when_changed=(
-                "At once. Off stops every mail to people; Operator mail is unaffected."
+                "Off stops every one of them and hides the Email me tick on the "
+                "Upload page. Mail to the Operator address still goes."
             ),
         ),
         Definition(
@@ -792,10 +797,13 @@ def _rows() -> list[Definition]:
             default=True,
             needs_mail=True,
             what_it_does=(
-                "The optional mail when a batch finishes, which users ask for "
-                "with a tick on the Upload page."
+                "Users can ask for one message when their batch is done, with "
+                'the tick "Email me when this batch finishes" on the Upload '
+                "page."
             ),
-            when_changed="At once. Off hides the tick on the Upload page.",
+            when_changed=(
+                "Off hides the tick. A batch already ticked still gets its message."
+            ),
         ),
         Definition(
             key="dictation_by_email",
@@ -805,13 +813,14 @@ def _rows() -> list[Definition]:
             default=False,
             needs_mail=True,
             what_it_does=(
-                "Send to attaches a recording's memo or summary, as a Word file, "
-                "and the recording itself up to the size below, to the mail that "
-                "tells a colleague it is there. The one message the app sends "
-                "that carries content; the recipient is always a colleague the "
-                "directory knows."
+                "When a user sends a recording to a colleague with Send to, the "
+                "message carries the memo or summary as a Word file, when one "
+                "has been written, and the recording itself up to the size "
+                "below. Off: the message carries the link alone. On puts a "
+                "recording's words through the office's mail system. The "
+                "colleague is always a directory user who has signed in to the "
+                "app."
             ),
-            when_changed="The next Send to.",
         ),
         Definition(
             key="attachment_most_mb",
@@ -824,12 +833,11 @@ def _rows() -> list[Definition]:
             unit="MB",
             needs="dictation_by_email",
             what_it_does=(
-                "With Dictation by email on, Send to attaches the recording "
-                "itself as well as the memo or summary, up to this size. A "
-                "larger one is left out and the mail says so; the link opens "
-                "it in the app. Most relays refuse mail above 10 to 25 MB."
+                "With Dictation by email on, the recording itself is attached "
+                "up to this size. A larger one is left out, and the message "
+                "says so; the link still opens it in the app. Many mail systems "
+                "refuse a message above 10 to 25 MB."
             ),
-            when_changed="The next Send to.",
         ),
         Definition(
             key="dictation_subject",
@@ -839,8 +847,7 @@ def _rows() -> list[Definition]:
             lines=1,
             default="Gideon Transcribe: {by} sent you a recording",
             needs_mail=True,
-            what_it_does="Placeholders: {name}, {by}, {title}, {link}.",
-            when_changed="The next message.",
+            what_it_does=("Placeholders: {name}, {by}, {title}, {link}."),
         ),
         Definition(
             key="dictation_body",
@@ -858,12 +865,12 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "Sent at once when a recording made with Record now is sent to "
-                "somebody. Placeholders: {name}, {by}, {title}, {link}. With "
-                "Dictation by email on, the memo or summary is attached as a "
-                "Word file."
+                "Sent at once to the colleague when a recording made with "
+                "Record now is sent with Send to. {by} is the sender and {link} "
+                "the colleague's My recordings page. With Dictation by email "
+                "on, the files ride with it, and the app adds a line when the "
+                "recording is too large to attach."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="digest_subject",
@@ -874,10 +881,9 @@ def _rows() -> list[Definition]:
             default="Gideon Transcribe: cases deleting soon",
             needs_mail=True,
             what_it_does=(
-                "The nightly digest's subject. Placeholders: {name}, {cases}, "
-                "{shared}, {dictations}, {link}."
+                "Placeholders: {name} and {link}. The four lists are best left "
+                "to the body."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="digest_body",
@@ -902,14 +908,14 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "The nightly digest, one per person with a case or a dictation in "
-                "its last days, or a Preservation copy to save. {cases} is the "
-                "list of their own cases, {shared} the cases shared with them, "
-                "{dictations} their dictations, {copies} the Preservation copies "
-                "not yet saved, all built by the app; {name} and {link} as above. "
-                "The footer is added by the app."
+                "Sent each night after the Retention sweep, one message to each "
+                "user with something in its last days. The app writes four "
+                "lists: {cases}, their own cases about to be deleted; {shared}, "
+                "cases shared with them; {dictations}, their recordings under "
+                "Recorded here; and {copies}, Preservation copies not yet "
+                "saved. A list with nothing in it leaves no gap. {link} is the "
+                "Cases page."
             ),
-            when_changed="The next message.",
         ),
         # The Preservation copy's mail (Phase 14 chapter 3).
         Definition(
@@ -921,10 +927,16 @@ def _rows() -> list[Definition]:
             needs="email_notifications",
             what_it_does=(
                 "When a Case is deleted and its Preservation copy kept, the "
-                "copy's owners are mailed, and reminded in each night's digest "
-                "until one of them has downloaded it."
+                "copy's owners are told by a message, and reminded in each "
+                "night's digest until one of them has downloaded it. The owners "
+                "are the Case's owner and anyone marked Also an owner. When "
+                "none of them can be mailed, the Operator address is told "
+                "instead."
             ),
-            when_changed="The next deletion, and the next night's digest.",
+            when_changed=(
+                "Off sends neither the message nor the reminders. The copy is "
+                "kept in Archived all the same."
+            ),
         ),
         Definition(
             key="preservation_attach",
@@ -934,12 +946,11 @@ def _rows() -> list[Definition]:
             default=False,
             needs="preservation_mail",
             what_it_does=(
-                "The zip is attached when the message goes to one person and is "
-                "no larger than the limit below. Off: every message carries the "
-                "link alone. An attachment puts the Case's written work through "
-                "the office's mail system."
+                "The zip is attached when the message goes to one user and is "
+                "no larger than the limit below. Otherwise, and with this off, "
+                "the message carries the link alone. An attachment puts the "
+                "Case's written work through the office's mail system."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="preservation_attach_most_mb",
@@ -952,11 +963,10 @@ def _rows() -> list[Definition]:
             unit="MB",
             needs="preservation_attach",
             what_it_does=(
-                "A larger copy is not attached, and the message says so with the "
-                "link. A mail system that takes 30 MB a message holds a file of "
-                "about 21 MB, since a file grows by a third on its way."
+                "A larger copy is not attached, and the message says so and "
+                "gives the link. A file grows by a third in the mail, so a mail "
+                "system that takes 30 MB a message holds a file of about 21 MB."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="preservation_subject",
@@ -967,9 +977,9 @@ def _rows() -> list[Definition]:
             default='Gideon Transcribe: save the Preservation copy of "{case}"',
             needs_mail=True,
             what_it_does=(
-                "Placeholders: {name}, {case}, {happened}, {copy}, {owners}, {link}."
+                "Placeholders: {name} and {case}. The four blocks the app "
+                "writes are best left to the body."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="preservation_body",
@@ -980,12 +990,12 @@ def _rows() -> list[Definition]:
             default=("Hello {name},\n\n{happened}\n\n{copy}\n\n{owners}\n\n{link}\n"),
             needs_mail=True,
             what_it_does=(
-                "To a deleted Case's owners. {happened} says how the Case went, "
-                "{copy} whether the file is attached, {owners} who else was sent "
-                "it (only when more than one), {link} where to download it and "
-                "until when; all built by the app."
+                "Sent to a deleted Case's owners when its Preservation copy is "
+                "kept. The app writes four blocks: {happened} says how the Case "
+                "came to be deleted, {copy} whether the zip is attached, "
+                "{owners} who else was sent it (only when more than one), and "
+                "{link} where to download it and until when."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="shared_subject",
@@ -995,8 +1005,7 @@ def _rows() -> list[Definition]:
             lines=1,
             default='Gideon Transcribe: {owner} shared the case "{case}" with you',
             needs_mail=True,
-            what_it_does="Placeholders: {name}, {owner}, {case}, {link}.",
-            when_changed="The next message.",
+            what_it_does=("Placeholders: {name}, {owner}, {case}, {link}."),
         ),
         Definition(
             key="shared_body",
@@ -1015,10 +1024,9 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "Sent at once when a case is shared with somebody. Placeholders: "
-                "{name}, {owner}, {case}, {link}."
+                "Sent at once to a colleague when a case is shared with them. "
+                "{owner} is the case's owner and {link} the case itself."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="handed_subject",
@@ -1028,8 +1036,7 @@ def _rows() -> list[Definition]:
             lines=1,
             default='Gideon Transcribe: the case "{case}" is now yours',
             needs_mail=True,
-            what_it_does="Placeholders: {name}, {by}, {case}, {days}, {link}.",
-            when_changed="The next message.",
+            what_it_does=("Placeholders: {name}, {by}, {case}, {days}, {link}."),
         ),
         Definition(
             key="handed_body",
@@ -1047,10 +1054,11 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "Sent at once on Transfer or Reassign, to the new owner. "
-                "Placeholders: {name}, {by}, {case}, {days}, {link}."
+                "Sent at once to the new owner when a case is handed over, by "
+                "its owner (Transfer) or by an Admin (Reassign). {by} is "
+                "whoever handed it over and {days} the days left before the "
+                "Retention policy deletes the case unused."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="batch_subject",
@@ -1064,10 +1072,10 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "Placeholders: {name}, {count}, {done}, {failed}, {failed_list}, "
-                "{prepared}, {where}, {time}, {link}."
+                "Placeholders: {name}, {count}, {done}, {failed}, {where}, "
+                "{time}, {link}. {failed_list} and {prepared} are best left to "
+                "the body."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="batch_body",
@@ -1091,14 +1099,14 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "Sent when the last recording in a batch has ended and its videos "
-                "are prepared for summaries and chat, to a person who ticked the "
-                "box. {failed_list} is one line per failed recording, built by "
-                "the app; {prepared} is a line on how the videos' preparation "
-                "went, or nothing; {where} is where the recordings are; the "
-                "rest as above."
+                "Sent once, to a user who ticked Email me when this batch "
+                "finishes, when the last recording has ended and any vision or "
+                "translation still running for it has finished. The app writes "
+                "{failed_list}, one line for each recording that failed; "
+                "{prepared}, how the vision step went and what is left for "
+                "tonight, or nothing; and {where}, where the recordings are. "
+                "{time} is when it finished."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="vision_done_subject",
@@ -1109,12 +1117,9 @@ def _rows() -> list[Definition]:
             default=("Gideon Transcribe: {count} enriched with vision in {where}"),
             needs_mail=True,
             what_it_does=(
-                "The subject of the message sent when a case batch's videos, or "
-                "the videos a person pressed or asked for, are enriched with "
-                "vision. Placeholders: {name}, {count}, {failed}, {where}, "
-                "{time}, {link}."
+                "Placeholders: {name}, {count}, {where}, {time}, {link}. "
+                "{failed} is best left to the body."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="vision_done_body",
@@ -1134,10 +1139,12 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "The body of the Vision done message. {failed} is the line "
-                "about any video that could not be enriched, or nothing."
+                "Sent when videos have been enriched with vision: to the user "
+                "whose batch they came in, or to the user who asked for vision "
+                "now. {count} is how many videos, {where} where they are, and "
+                "{failed} a line about any that could not be enriched, or "
+                "nothing."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="vision_request_subject",
@@ -1148,11 +1155,9 @@ def _rows() -> list[Definition]:
             default="Gideon Transcribe: {who} asks for vision now on {what}",
             needs_mail=True,
             what_it_does=(
-                "The subject of the message every Admin with an address gets "
-                "when someone asks for vision now. Placeholders: {name}, {who}, "
-                "{what}, {about}, {why}, {link}."
+                "Placeholders: {name}, {who}, {what}, {about}, {link}. {why} is "
+                "best left to the body."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="vision_request_body",
@@ -1172,10 +1177,13 @@ def _rows() -> list[Definition]:
             ),
             needs_mail=True,
             what_it_does=(
-                "The body of the Vision requested message. {why} is the line "
-                "the asker wrote, or nothing."
+                "Sent to every Admin with an email address when a user asks for "
+                "vision now rather than tonight; with no such Admin, to the "
+                "Operator address. {who} is the user asking, {what} the case or "
+                "video, {about} how long the work is expected to take, and "
+                "{why} the line they wrote, or nothing. {link} is the Vision "
+                "settings page, where it is allowed or declined."
             ),
-            when_changed="The next message.",
         ),
         Definition(
             key="vision_allowed_subject",
@@ -1185,12 +1193,7 @@ def _rows() -> list[Definition]:
             lines=1,
             default="Gideon Transcribe: vision is running now on {what}",
             needs_mail=True,
-            what_it_does=(
-                "The subject of the message the asker gets when an Admin allows "
-                "their request. Placeholders: {name}, {what}, {about}, {by}, "
-                "{link}."
-            ),
-            when_changed="The next message.",
+            what_it_does=("Placeholders: {name}, {what}, {about}, {by}, {link}."),
         ),
         Definition(
             key="vision_allowed_body",
@@ -1207,8 +1210,12 @@ def _rows() -> list[Definition]:
                 "Open it: {link}\n"
             ),
             needs_mail=True,
-            what_it_does="The body of the Vision allowed message.",
-            when_changed="The next message.",
+            what_it_does=(
+                "Sent to the user who asked, when an Admin allows their "
+                "request. {by} is the Admin; {what} and {about} are as in the "
+                "request. No message is sent when a request is declined; the "
+                "case page says so."
+            ),
         ),
         Definition(
             key="logo_on_exports",
@@ -3444,6 +3451,15 @@ RARELY_CHANGED_SAYS = (
     "it reads at once. The defaults suit most offices."
 )
 MESSAGE_WORDING = "Message wording"
+# Under that heading on the Email page (v1.300.0): three rules that hold for
+# every message, said once instead of under each subject and body.
+MESSAGE_WORDING_SAYS = (
+    "Words in braces are filled in by the app. One the message does not have "
+    "is refused when you apply; one you leave out is simply not said. Wording "
+    "left empty goes back to the default. The app adds a last line to every "
+    "message: that it was sent automatically, the app's address, and where "
+    "replies go."
+)
 
 LAYOUTS = {
     ASSISTANT: (

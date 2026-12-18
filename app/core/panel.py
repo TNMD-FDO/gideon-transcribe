@@ -429,6 +429,8 @@ def _blocks(page: str, rows: list[dict], mail_off: bool) -> list[dict]:
             block["heading"]
         )
         if page == settings_store.EMAIL and heading == settings_store.MESSAGE_WORDING:
+            # The rules every message keeps, said once under the heading.
+            block["lead"] = settings_store.MESSAGE_WORDING_SAYS
             # Subject then body, as the layout lists them.
             for subject, body in zip(mine[::2], mine[1::2], strict=True):
                 pair = [subject, body]
