@@ -5102,16 +5102,90 @@ body.incident-page:has(.gideon-button) .inc-work { max-height: calc(100vh - 250p
    13rem and cuts a longer one with an ellipsis, the whole name in its title. */
 .sg-ctx-line { grid-template-columns: 44px minmax(0, max-content) minmax(0, 1fr); }
 .sg-ctx-line .s { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 15. The clips table under 1600: Cameras, Options and Size fold into a line
-   under the title; the date keeps one line; the buttons wrap in their cell
-   and never leave the box. */
-.clips-tbl .fold-line { display: none; }
-@media (max-width: 1599px) {
-  .clips-tbl .fold { display: none; }
-  .clips-tbl .fold-line { display: block; }
-}
-.clips-tbl td.saved { white-space: nowrap; }
-.clips-tbl td.acts .row { flex-wrap: wrap; justify-content: flex-end; }
+/* 15. The case's Clips tab (v1.305.0; a table until then): a row for each
+   clip with its picture, the clip chosen playing in a pane beside the list
+   with the words said in it, chips and a find box above, and a bar at the
+   foot of the list while clips are ticked. */
+.ct-lead { margin: 12px 0 10px; display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.ct-lead p { margin: 0; flex: 1 1 26rem; color: var(--muted); max-width: 62rem; }
+.ct-lead .btn { margin-left: auto; }
+.ct-tools { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+.ct-tools .search-kinds { margin: 0; }
+.ct-tools button.pill { cursor: pointer; font: inherit; font-size: var(--t-small); border: 1px solid transparent; min-height: 0; }
+.ct-tools button.pill:hover { border-color: var(--accent); }
+.ct-find { flex: 1 1 15rem; max-width: 30rem; position: relative; }
+.ct-find input { width: 100%; box-sizing: border-box; padding-left: 30px; }
+.ct-find .i { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.ct-showby { white-space: nowrap; color: var(--muted); font-size: var(--t-small); }
+.ct-showby select { margin-left: 4px; }
+
+.ct-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 37%); gap: 16px; align-items: start; }
+@media (min-width: 1900px) { .ct-desk { grid-template-columns: minmax(0, 1fr) minmax(560px, 700px); } }
+.ct-list { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); margin-bottom: 14px; }
+.ct-head { display: flex; gap: 10px; align-items: baseline; padding: 7px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-weight: 600; font-size: var(--t-small); }
+.ct-head:first-child { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.ct-head .muted { font-weight: 400; }
+.ct-head[hidden] { display: none; }
+.ct-row { display: grid; grid-template-columns: 44px 112px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ct-row[hidden] { display: none; }
+.ct-row:hover { background: var(--surface-2); }
+.ct-row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.ct-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* The whole left end of a row ticks it, not only the small box. */
+.ct-tickzone { align-self: stretch; margin: -9px -6px -9px 0; display: grid; place-items: center; cursor: pointer; }
+.ct-tickzone:hover, .ct-row.ticked .ct-tickzone { background: var(--accent-soft); }
+.ct-tickzone input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.ct-tickzone.off, .ct-tickzone.off input { cursor: default; }
+.ct-tickzone.off:hover { background: none; }
+.ct-title { display: block; overflow-wrap: anywhere; }
+.ct-from { margin-top: 1px; overflow-wrap: anywhere; }
+.ct-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ct-marks:empty { display: none; }
+.ct-hit { margin-top: 3px; font-size: var(--t-small); color: var(--muted); font-style: italic; }
+.ct-hit[hidden] { display: none; }
+.ct-hit mark { background: var(--now); color: var(--now-ink); border-radius: 2px; padding: 0 2px; font-style: normal; }
+.ct-when { text-align: right; font-size: var(--t-small); white-space: nowrap; }
+.ct-acts { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; max-width: 11.5rem; }
+.ct-acts .btn.small .i { margin: 0; }
+.ct-none { padding: 18px 12px; color: var(--muted); }
+.ct-none[hidden] { display: none; }
+
+.ct-still { position: relative; display: block; width: 112px; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: var(--well); }
+.ct-still img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.ct-still img[hidden] { display: none; }
+.ct-still.sound { background: var(--surface-2); display: grid; place-items: center; color: var(--clip); }
+.ct-still.sound > .i { width: 26px; height: 26px; }
+.ct-len { position: absolute; right: 3px; bottom: 3px; background: color-mix(in srgb, var(--well) 74%, transparent); color: var(--well-ink); font: 500 11px/1.4 var(--mono); padding: 0 4px; border-radius: 3px; }
+
+/* The bar that comes up while clips are ticked. */
+.ct-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 9px 12px; background: var(--surface); border-top: 2px solid var(--accent); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: 0 -6px 18px color-mix(in srgb, var(--well) 18%, transparent); }
+.ct-bar[hidden] { display: none; }
+.ct-count { font-weight: 600; }
+
+/* The pane beside the list. */
+.ct-pane { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 12px; }
+.ct-player { display: block; width: 100%; border-radius: var(--radius); background: var(--well); margin-bottom: 10px; }
+video.ct-player { aspect-ratio: 16 / 9; }
+.ct-wait { margin: 0 0 10px; padding: 26px 12px; text-align: center; color: var(--muted); background: var(--surface-2); border-radius: var(--radius); }
+.ct-pane h2 { margin: 0; font-size: var(--t-heading); overflow-wrap: anywhere; }
+.ct-pane-head { display: flex; gap: 8px; align-items: flex-start; }
+.ct-pane-head h2 { flex: 1; }
+.ct-sub { margin: 2px 0 8px; color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
+.ct-note { margin: 0 0 10px; padding: 7px 9px; border-left: 3px solid var(--line); background: var(--surface-2); border-radius: 0 var(--radius) var(--radius) 0; font-size: var(--t-small); white-space: pre-line; }
+.ct-rename-form { margin: 0 0 12px; display: grid; gap: 8px; }
+.ct-rename-form[hidden] { display: none; }
+.ct-rename-form label { display: grid; gap: 3px; color: var(--muted); }
+.ct-rename-form input, .ct-rename-form textarea { width: 100%; box-sizing: border-box; font-size: var(--t-body); }
+.ct-said { margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--radius); max-height: 12.5rem; overflow-y: auto; position: relative; }
+.ct-said h3 { margin: 0; padding: 6px 9px; font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.ct-line { display: grid; grid-template-columns: 4.6em 6.2em minmax(0, 1fr); gap: 8px; padding: 5px 9px; font-size: var(--t-small); cursor: pointer; }
+.ct-line:hover { background: var(--surface-2); }
+.ct-line.now { background: var(--now); color: var(--now-ink); }
+.ct-line .t { font-family: var(--mono); font-size: 0.92em; color: var(--muted); }
+.ct-line.now .t { color: inherit; }
+.ct-line .who { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.ct-pane .kv { font-size: var(--t-small); margin: 0 0 12px; }
+.ct-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 /* 16. The strip's incident tags are 16 px tall as drawn (the button base had
    made them 34), so the foot row clears the top row where two share a start. */
 .chron .tags .tag { min-height: 0; height: 16px; line-height: 16px; }

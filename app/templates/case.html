@@ -890,81 +890,8 @@
           {% endif %}
 
         {% elif tab == "clips" %}
-          <div class="row" style="margin: 12px 0 10px">
-            <span class="grow">
-              {{ clips_here|length }} clip{{ clips_here|length|pluralize }} in this case
-            </span>
-            {% if clips_here %}
-              <a href="{% url 'case-clips-download' case.pk %}" class="btn">Download all clips</a>
-            {% endif %}
-          </div>
-
-          {% if clips_here %}
-            <div class="scroll-x">
-              <table class="tbl clips-tbl">
-                <thead>
-                  <tr>
-                    <th>Title</th><th>Recording</th><th class="fold">Cameras</th><th>Span</th><th>Length</th>
-                    <th class="fold">Options</th><th>Status</th><th class="fold">Size</th>
-                    <th>Saved</th><th>Saved by</th><th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for clip in clips_here %}
-                    <tr id="clip-{{ clip.id }}">
-                      <td class="name"><b>{{ clip.title }}</b>{% if clip.from_event %}<div class="muted small">{{ clip.from_event }}</div>{% endif %}<div class="muted small fold-line">{% if clip.cameras %}{{ clip.cameras }} &middot; {% endif %}{% if clip.burn_captions %}captions burned{% if clip.include_excerpt %}, {% endif %}{% endif %}{% if clip.include_excerpt %}excerpt{% endif %}{% if clip.burn_captions or clip.include_excerpt %} &middot; {% endif %}{{ clip.size|filesizeformat }}</div></td>
-                      <td class="muted">{{ clip.recording_title }}</td>
-                      <td class="muted fold">{{ clip.cameras }}</td>
-                      <td class="mono muted">{{ clip.span }}</td>
-                      <td>{{ clip.length }}</td>
-                      <td class="muted fold">{% if clip.burn_captions %}captions burned{% if clip.include_excerpt %}, {% endif %}{% endif %}{% if clip.include_excerpt %}excerpt{% endif %}</td>
-                      <td>
-                        {% if clip.state == "ready" and not clip.stale %}
-                          <span class="pill ok">Ready</span>
-                        {% elif clip.stale %}
-                          <span class="pill warn">Captions out of date</span>
-                        {% elif clip.state == "failed" %}
-                          <span class="pill danger">Failed</span>
-                        {% else %}
-                          <span class="pill translate">Rendering</span>
-                        {% endif %}
-                      </td>
-                      <td class="fold">{{ clip.size|filesizeformat }}</td>
-                      <td class="muted saved">{{ clip.saved }}</td>
-                      <td class="muted">{{ clip.saved_by }}</td>
-                      <td class="acts">
-                        <span class="row">
-                          {% if clip.state == "ready" %}
-                            <a href="/clip/{{ clip.id }}/download" class="btn small">Download</a>
-                          {% endif %}
-                          {% if clip.picture %}
-                            {% if clip.incident_url %}<a href="{{ clip.incident_url }}" class="btn small">Open the incident</a>{% endif %}
-                          {% else %}
-                            <a href="{% url 'viewer' clip.recording %}?t={{ clip.start|floatformat:0 }}&clip={{ clip.id }}"
-                               class="btn small">Open in viewer</a>
-                          {% endif %}
-                          {% if clip.may_change %}
-                            {% if clip.state == "failed" or clip.stale %}
-                              <button type="button" class="small rerender" data-clip="{{ clip.id }}">
-                                {% if clip.state == "failed" %}Retry{% else %}Re-render{% endif %}
-                              </button>
-                            {% endif %}
-                          {% endif %}
-                          {% comment %}Delete is also an Admin's who is not on the case (v1.242.0).{% endcomment %}
-                          {% if clip.may_delete %}
-                            <button type="button" class="small ghost danger delete-clip"
-                                    data-clip="{{ clip.id }}" data-title="{{ clip.title }}">Delete</button>
-                          {% endif %}
-                        </span>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          {% else %}
-            {% include "empty.html" with icon="clip" title="No clips in this case yet" line="Open a recording, mark a start and an end, and save it. A clip made on a recording in a case is listed here and never on the Clips page." %}
-          {% endif %}
+          {% comment %}The Clips tab, redrawn in v1.305.0: its own file.{% endcomment %}
+          {% include "case-clips.html" %}
 
         {% elif recordings %}
           {% comment %}
@@ -1220,7 +1147,7 @@
   {% comment %}The shelf (Phase 12 chapter 11, v1.213.0): the chips, the drop zone, Compare a report with this incident.{% endcomment %}
   {% if tab == "documents" %}<script src="{% static 'documents-shelf.js' %}"></script>{% endif %}
   {% if tab == "details" %}<script src="{% static 'preservation.js' %}"></script>{% endif %}
-  {% if tab == "clips" %}<script src="{% static 'clips.js' %}"></script>{% endif %}
+  {% if tab == "clips" %}<script src="{% static 'clips.js' %}"></script><script src="{% static 'clips-tab.js' %}"></script>{% endif %}
   {% if tab == "speakers" %}<script src="{% static 'people-cards.js' %}"></script>{% endif %}
   {% comment %}The Preview (v1.98.0): a chat's citation and a search's hit play over the page.{% endcomment %}
   <script src="{% static 'preview.js' %}"></script>

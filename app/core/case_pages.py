@@ -33,6 +33,7 @@ from core import (
     case_bar,
     case_search,
     cases,
+    clips_tab,
     dashboard,
     documents,
     engine,
@@ -383,6 +384,7 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
         else {"people_count": case.people.count()}
     )
     clips_count = _clips_count(case)
+    clips_here = _clips_in(case, request.user) if tab == "clips" else []
     notes_count = notes.count(case)
     proposed_count = (
         proposals.Proposal.objects.filter(case=case, state=proposals.WAITING).count()
@@ -437,7 +439,8 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
             if engine.is_reachable()
             else engine.WHAT_TO_SAY[engine.UNREACHABLE],
             "add_recordings_url": reverse("add-recordings", args=[case.pk]),
-            "clips_here": _clips_in(case, request.user) if tab == "clips" else [],
+            "clips_here": clips_here,
+            "clips_counts": clips_tab.counts(clips_here),
             # The tab says how many on every tab, as Recordings and Speakers do
             # (v1.63.2); the rows themselves are built only on the Clips tab.
             "clips_count": clips_count,
@@ -715,23 +718,14 @@ def _clips_count(case: Case) -> int:
 
 
 def _clips_in(case: Case, asker) -> list:
-    """Every Clip of every Recording in the Case, oldest Recording first.
+    """Every Clip of every Recording in the Case, in the order things
+    happened where the Recordings' clocks say so (v1.305.0; oldest Recording
+    first until then).
 
     Colleagues' Clips included: this is the Case's list. My clips in the
     navigation lists the person's own, under the Case's name, and links here.
     """
-    from core.clip_pages import _row
-    from core.clips import Clip
-
-    if not settings_store.get("clips_available"):
-        return []
-
-    return [
-        _row(one, asker=asker)
-        for one in Clip.objects.filter(recording__case=case)
-        .select_related("recording", "user", "event", "incident")
-        .order_by("recording__created", "created")
-    ]
+    return clips_tab.rows(case, asker)
 
 
 def _speakers_tab(case: Case, user=None) -> dict:
@@ -1543,7 +1537,11 @@ def download_case(request: HttpRequest, case_id) -> HttpResponse:
 
 @login_required
 def download_case_clips(request: HttpRequest, case_id) -> HttpResponse:
-    """Every Ready Clip in one Case, flat, as the Clips page's zip is."""
+    """Every Ready Clip in one Case, flat, as the Clips page's zip is.
+
+    Posted with `clips` (ids with commas between, v1.305.0), only the Clips
+    ticked on the Clips tab come down; an id that is not a Clip of this Case
+    is left out without a word, as a Clip that is not Ready always was."""
     _on_or_404()
     case = _their_case(request, case_id)
     if not settings_store.get("clips_available"):
@@ -1553,13 +1551,18 @@ def download_case_clips(request: HttpRequest, case_id) -> HttpResponse:
     from core.clip_pages import _record
     from core.clips import Clip, RenderState
 
+    wanted = Clip.objects.filter(recording__case=case)
+    chosen = None
+    if request.method == "POST":
+        chosen = _clip_ids(request.POST.get("clips", ""))
+        wanted = wanted.filter(pk__in=chosen)
     clips = [
         one
-        for one in Clip.objects.filter(recording__case=case).select_related(
-            "recording", "recording__user"
-        )
+        for one in wanted.select_related("recording", "recording__user")
         if one.state == RenderState.READY and one.path.exists()
     ]
+    if chosen is not None and not clips:
+        raise Http404("none of those clips can be downloaded")
 
     spool = exports.spool()
     taken: set[str] = set()
@@ -1574,6 +1577,19 @@ def download_case_clips(request: HttpRequest, case_id) -> HttpResponse:
         exports.zip_name(f"{case.name} clips"),
         "application/zip",
     )
+
+
+def _clip_ids(typed: str) -> list:
+    """The ids a page posted, the ones that are ids at all."""
+    import uuid
+
+    found = []
+    for one in typed.split(","):
+        try:
+            found.append(uuid.UUID(one.strip()))
+        except ValueError:
+            continue
+    return found
 
 
 # Sharing: who may be shared with, Share, Remove, Transfer ---------------------------

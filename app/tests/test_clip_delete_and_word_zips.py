@@ -176,7 +176,7 @@ def test_every_place_offers_the_admin_delete_and_nothing_else(
     # The Clips tab: Delete, and no Retry on a failed clip that is not theirs.
     tab = client.get(f"/case/{a_case.pk}?tab=clips").content.decode()
     assert f'data-clip="{clip.pk}" data-title="Theirs">Delete</button>' in tab
-    assert 'class="small rerender"' not in tab
+    assert "rerender" not in tab and "ct-rename" not in tab
 
     # The Clips sheet's list: may delete, may not change.
     told = client.get(f"/recording/{recording.pk}/clips").json()["clips"]

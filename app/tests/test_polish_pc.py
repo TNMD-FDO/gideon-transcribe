@@ -23,9 +23,10 @@ def test_the_name_column_is_floored_by_its_own_class():
     assert "#recordings td:first-child { min-width" not in CSS
     case = (TEMPLATES / "case.html").read_text(encoding="utf-8")
     # The Recordings table (whose first cell is the tick when the person may
-    # direct) and the clips; the loose videos table left the Incidents tab in
-    # v1.180.1 and the incidents table in v1.199.0 (the Reader lists them).
-    assert case.count('<td class="name">') == 2
+    # direct); the loose videos table left the Incidents tab in v1.180.1, the
+    # incidents table in v1.199.0 (the Reader lists them), and the clips table
+    # in v1.305.0 (the Clips tab is a list).
+    assert case.count('<td class="name">') == 1
     # The notes column had been the one crushed to 39 px once the name held.
     assert ".tbl td.notes { min-width: 7rem; }" in CSS
     assert ".panes.audit .tbl td.mono { white-space: nowrap; }" in CSS
@@ -147,7 +148,9 @@ def test_the_case_tabs_walk_fixes_hold():
         ".seg .actions .w { display: none; }",
         ".people-toolbar .add-person form.card { position: absolute;",
         ".sg-ctx-line .s { max-width: 13rem; overflow: hidden;",
-        ".clips-tbl .fold { display: none; }",
+        # The Clips tab is a list since v1.305.0: its buttons wrap in their
+        # own corner of the row and never leave the box.
+        "justify-content: flex-end; flex-wrap: wrap; max-width: 11.5rem; }",
         ".chron .tags .tag { min-height: 0; height: 16px; line-height: 16px; }",
         ".inc-cameras th, .inc-cameras td.mono { white-space: nowrap; }",
         "minmax(7rem, 11rem) minmax(7rem, 10rem) minmax(10rem, 1fr) auto; }",
@@ -156,9 +159,11 @@ def test_the_case_tabs_walk_fixes_hold():
     ):
         assert rule in CSS, rule
     case = (TEMPLATES / "case.html").read_text(encoding="utf-8")
-    assert '<table class="tbl clips-tbl">' in case
-    assert case.count('class="fold"') == 4 and case.count('class="muted fold"') == 2
-    assert 'class="muted small fold-line"' in case
+    # The clips table and its folding columns went with v1.305.0: the tab is
+    # a list in its own file, with no table to outgrow a laptop.
+    assert '{% include "case-clips.html" %}' in case and "clips-tbl" not in case
+    clips_tab = (TEMPLATES / "case-clips.html").read_text(encoding="utf-8")
+    assert "<table" not in clips_tab and 'class="ct-acts"' in clips_tab
     assert "{% if holds.has_video %}<th>Vision</th>{% endif %}" in case
     static = APP / "static"
     viewer = (static / "viewer.js").read_text(encoding="utf-8")

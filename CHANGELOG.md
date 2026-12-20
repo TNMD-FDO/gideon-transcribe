@@ -17,6 +17,46 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.305.0, 2026-12-20
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Clips tab of a case is redrawn. It was a table of words, and on a case
+with many clips nobody could tell one from another without opening each in
+the viewer. Nothing about who may download, rename, re-render or delete a
+clip changes, and no clip is changed by the upgrade.
+
+- **A picture of each clip.** Every row shows the frame at the clip's first
+  moment (a sound mark for a clip of sound alone), its length, what it is
+  from, the time of day it happened where the recording's clock is known,
+  and who saved it. A status shows only when a clip is not ready.
+- **It plays beside the list.** Press a clip and it plays in a pane on the
+  right, with **What is said** under it. The line being said lights up, and
+  pressing a line jumps to it. Nothing of a clip's file is fetched until
+  Play is pressed.
+- **Find by the words said.** The find box looks in titles, notes, recording
+  names and the words said inside each clip, and shows the line it matched.
+- **Chips.** One camera, Several cameras, Sound only, Saved by me, Captions
+  out of date and Failed, each drawn only when it stands for a clip.
+- **Show by.** When it happened (under a heading for each day), recording or
+  incident, or newest saved. The browser remembers the choice.
+- **Several at once.** Tick clips and a bar at the foot of the list offers
+  Download, as one zip, and Delete, asked once. Each clip downloaded is one
+  audit row, as before.
+- **Where the buttons went.** Download is on the row. Open in viewer (or
+  Open the incident), Rename, Retry or Re-render, and Delete are under
+  **More**, and in the pane. Rename now happens on the tab. Changing where a
+  clip starts and ends is still done in the viewer.
+- **Quicker on a large case.** The tab asked the database once for every
+  clip; it now asks a fixed handful of times however many clips there are.
+
+The drawing this was judged from, `docs/spec/mockups/phase-2-clips-tab-and-compilation.html`,
+also shows the Compilation, several clips joined into one file. That is not
+in this release.
+
 ## v1.304.0, 2026-12-18
 
 ```
