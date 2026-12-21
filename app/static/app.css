@@ -3161,9 +3161,6 @@ body.picking #transcript li.seg.can-tick.said-no::after { content: ""; position:
    the Cameras and Details tabs, and the strip of lanes. */
 .inc-offer .pill.offer { background: var(--accent-soft); color: var(--accent); }
 .inc-offer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; border-left: 4px solid var(--accent); }
-.inc-checks { border: 1px solid var(--line); border-radius: var(--radius); max-height: 330px; overflow: auto; }
-.inc-check { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 8px; border-top: 1px solid var(--line); font-size: var(--t-small); cursor: pointer; }
-.inc-check:first-child { border-top: 0; }
 .incident-page main.wide { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .inc-head .inc-clock { font-family: var(--mono); font-size: var(--t-display); font-variant-numeric: tabular-nums; line-height: 1; }
 .inc-desk { display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--work, 460px); gap: 0 6px; padding: 12px 16px 0; align-items: start; }
@@ -6321,6 +6318,31 @@ a.mv-card.new .mv-card-line { max-width: 34ch; }
 .mv-tile.moved .mv-read b { color: var(--accent); font-weight: 600; }
 .mv-read button { border: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; padding: 0 0 0 6px; text-decoration: underline; }
 .mv-read button[hidden] { display: none; }
+/* The Incident page's own line-up (Phase 13 chapter 15, v1.310.0): the
+   Multiview's Earlier, ruler and Later under each picture of the Wall, the
+   line saying where the camera stands, and the box that holds a move until
+   Keep. The tray over the pictures is the Multiview's tray. */
+.lu-foot { padding: 6px 8px 7px; border-top: 1px solid var(--line); }
+.lu-foot .mv-move, .lu-foot .lu-kept { max-width: 34rem; margin-left: auto; margin-right: auto; }
+.lu-foot .mv-move button { padding: 2px 9px; font-size: var(--t-small); }
+.lu-read { margin: 4px 0 0; text-align: center; font-size: var(--t-label); line-height: 1.35; color: var(--muted); }
+.lu-read b { color: var(--text); font-weight: 600; }
+.lu-kept { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; justify-content: center; margin-top: 5px; padding: 5px 6px; border: 1px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); font-size: var(--t-small); }
+.lu-kept[hidden], .lu-kept button[hidden] { display: none; }
+.lu-kept span { flex: 1 1 100%; text-align: center; }
+.lu-kept button { padding: 2px 10px; font-size: var(--t-small); }
+.lu-kept.flash { box-shadow: 0 0 0 3px var(--warn); }
+.inc-tile.lu-tried { box-shadow: 0 0 0 2px var(--warn); }
+.inc-tile.lu-tried .lu-read b { color: var(--warn); }
+/* Not on the small pictures of the filmstrip, not while Sync by hand has
+   the two side by side, and at seven or more only under the one in front. */
+.inc-tile.film .lu-foot, .inc-desk.by-hand .lu-foot, .inc-desk.many:not([data-layout="focus"]) .inc-tile:not(.focus) .lu-foot { display: none; }
+.lu-step { display: inline-flex; gap: 6px; align-items: center; }
+.lu-tray { margin: 0 0 8px; }
+.lu-tray .mv-tray-head span:not(.grow) { flex: 1 1 14rem; }
+.lu-tray .mv-tray-head .grow { display: none; }
+.lu-tray-foot { margin: 8px 0 0; font-size: var(--t-small); color: var(--muted); }
+.inc-wall.lu-over { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: var(--radius); }
 .mv-slot { border: 2px dashed var(--line); border-radius: var(--radius); display: grid; place-items: center; text-align: center; color: var(--muted); font-size: var(--t-small); padding: 10px; aspect-ratio: 16 / 13; }
 .mv-stage.over .mv-slot { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 

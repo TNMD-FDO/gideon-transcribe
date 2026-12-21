@@ -294,7 +294,7 @@ def test_the_ledger_answers_the_directions_by_number():
     # v1.309.0: GIDEON's copy had moved to 2026-12-21.4 with four entries;
     # each is answered by number, the request for a transcription endpoint
     # is held for the operator's decision, and nothing shared moves.
-    assert ours.lstrip().startswith("- **2026-12-21, at v1.309.0 (one release")
+    assert "- **2026-12-21, at v1.309.0 (one release" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.4, above ours" in ours
     assert "Received, and not yet answered" in ours
     assert "make no connection as root over SSH" in ours
@@ -302,6 +302,12 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "still awaits your acknowledgement by its number" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.1, above ours" in ours
     assert "Nothing of ours runs on the runner" in ours
+    # v1.310.0: one page of our own app changes and nothing shared moves;
+    # the endpoint request is still the operator's, and our required line
+    # still waits.
+    assert ours.lstrip().startswith("- **2026-12-21, at v1.310.0 (one release")
+    assert "found GIDEON's copy at rules version 2026-12-21.4 as before" in ours
+    assert "is still with the office's operator" in ours
     # The operator's line of 2026-12-21: we never leave a shared secret
     # visible, and GIDEON is required to acknowledge the same.
     assert "Transcribe would never leave a shared secret where it can be seen" in ours

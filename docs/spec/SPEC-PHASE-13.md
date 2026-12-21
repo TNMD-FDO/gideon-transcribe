@@ -26,6 +26,7 @@ Nothing in this document is office-specific. One column on the person's account 
 12. The Clips tab, refined: the cameras' picture, Play these, Start and end, the Rail's page and the Preservation copy
 13. The Clips tab, refined: how far along, Sets, and the title card
 14. The Multiview: several videos side by side, built where it plays
+15. The Incident page: lining a camera up under its picture, and the tray
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -1514,3 +1515,116 @@ On the build PC on 2026-12-21, in the practice case with its real videos, at 136
 Not seen there, and carried by the unit tests or by the server: a hand on a mouse (every drag was made by script, and the browser pane was out of view, so the confirm box's answer was given by script too); the sound of two cameras by ear; a clip made by the real media worker from its queue; an Admin who is not a member; eight videos playing at once on an office laptop; and a slow connection.
 
 Sources: the maintainer's words of 2026-12-21 quoted above, with "1. your recommendation" for the word and "Feels right, build it"; the drawing `docs/spec/mockups/phase-13-multiview.html`; chapters 10 to 13 above; Phase 6 chapter 1 (Incidents, and the cameras in step), Phase 7 chapter 1 (the clip across cameras), ADR 0027 (a Recording's clock is kept on the Recording) and the Admin settings catalogue's Clips available and Cameras on the wall.
+
+## 15. The Incident page: lining a camera up under its picture, and the tray (v1.310.0)
+
+With the go-ahead for the Multiview on 2026-12-21 the maintainer wrote: "Also the visual and adjustment elements, etc. we've just decided on should carry over to incidents." Chapter 14 carried it and drew it on the real Incident page (`docs/spec/mockups/phase-13-incident-line-up.html`). The drawing used Keep without showing it and the maintainer wrote "I'm not seeing what you mean by keep"; shown the two ways side by side (a move saved at each press, as in a Multiview, or a move tried and saved only at Keep, as Sync by hand does), they chose: "Yes, with Keep", and then "Build it".
+
+### Principles
+
+- **The same hand as the Multiview.** Earlier, a ruler to drag, Later and a line saying where the camera stands sit under each picture of the Wall, and the case's other videos sit in a tray over the pictures, so a person who has built a Multiview already knows the Incident page.
+- **Tried, then kept.** An Incident is everybody's and its notes, events and clips hang on where its cameras sit, so chapter 10's rule holds: a move under a picture changes this person's screen alone until Keep, and Put it back undoes it.
+- **Sync by hand stays exactly as it is.** The box, the loop, the sound pictures and the hundredth of a second are the close work by sound; the controls under a picture are the quick work by eye, to a tenth.
+- **Adding is seeing.** A video joins the Incident by being dragged onto the pictures and plays there at once, where it used to be ticked in a box and seen only after Add.
+
+### Words
+
+- Under a picture: **Earlier** ("This camera shows the moment after the others do: bring it earlier"), the ruler ("Drag left for earlier, right for later"), **Later** ("This camera shows the moment before the others do: move it later").
+- The line under them: "As its clock says"; "As its path file says"; "Synced by hand, 3 seconds earlier than its clock" (the clause only where the camera has a clock); "Matched by sound" and "From its file, unchecked" as the pill says them; while a move is tried, "**2 seconds earlier** than where it is kept"; for a camera Not synced yet, "**No clock known.** It starts at 20:26:00 until you move it", or "**Not synced yet.** It starts at ..." where the camera has a clock the app could not place it by.
+- The box under the line: "BWC-2: tried, not kept yet." with **Keep** ("Save where it is now, for everybody who opens this incident") and **Put it back** ("Back to where it is kept; nothing is saved"); for a camera Not synced yet, "BWC-5: not synced until you keep it." with Keep, and Put it back only once it has been moved.
+- After Keep: "BWC-2 kept 2 seconds earlier. It reads Synced by hand, for everybody who opens this incident."; where the move brought it to where its own clock puts it, "It reads From its clock"; for a camera that was Not synced yet, "BWC-5 kept, starting at 20:26:59. It reads Synced by hand, for everybody who opens this incident." After Put it back: "BWC-2 is back where it is kept."
+- Beside the play buttons: **Earlier and Later move by** (a tenth of a second, 1 second, 5 seconds), and **Add videos**, which reads **Hide the videos** while the tray is open.
+- A moved camera's bar on the strip: "Drag sideways to move this camera".
+- The tray: "The videos of this case", "Drag one down onto the pictures. Drag a picture up here to take it out.", **Done adding**; on a card the pill **From its clock**, **From its path file** or **No clock known**, the camera's name, the times it ran by that clock ("20:25:17 to 20:40:17") or how long it is ("15 minutes long"), and **Add**; empty, "Every video in this case is already here."; at its foot "Up to 8 cameras in an incident. How much the assistant can hold at once: 6 of 8 hours' worth."
+- After adding: "BWC-4 added, placed from its clock. It plays in step with the others at once."; "BWC-5 has no clock known, so it starts where the line stands. Drag its bar on the strip, then the ruler under its picture, until it matches the others; then Keep."; where a camera's clock could not place it here, the same with "could not be placed from its clock"; on a full wall, "BWC-9 added. The wall is full, so it waits on the strip: Swap in brings it up."; on a full Incident, "An incident holds 8 cameras at most. Take one out to make room."
+- Taking one out asks what Remove from incident asks: "Remove BWC-5 from this incident?", "The recording stays in the case; only its place here goes.", **Remove**; then "BWC-5 removed. It is back in the tray; the recording stays in the case."
+- A move in the way: "BWC-2 is moved and not kept yet. Press Keep or Put it back under its picture before making an event." (or "making a clip", or "opening Sync by hand"); "Not kept: BWC-2 is where it was."; "BWC-2 has been placed afresh, so the move you were trying is gone."
+
+### Under each picture
+
+Every picture on the Wall has the foot between the picture and its lines: Earlier, the ruler, Later, the line, and the box once a move is tried. In Focus it is under the large picture only, never under the small ones of the filmstrip; at seven or more cameras in a Grid it is under the picture in front only; while Sync by hand has two cameras side by side it is put away, since the box has its own.
+
+A press of Earlier or Later moves that camera by the chosen step. The ruler is fourteen pixels to a second and a drag along it moves the camera in steps of the same size, left for earlier. A move is to the tenth of a second and at most a day either way. While the cameras play, the moved picture goes straight to its new place, so the eye judges the move at once.
+
+A tried move outlines the picture in the working colour, lights the camera's bar on the strip, and opens the box with Keep and Put it back. Several cameras can each have a move tried at once, each with its own box. Brought back to where it is kept, a camera has nothing tried and the box closes.
+
+**Keep** saves the camera's place for everybody with the act a placing by hand always used, so the audit row is the one it always wrote and the camera reads Synced by hand; where the move brought the camera to within a hundredth of where its own clock puts it, it is kept as From its clock, which it is, as Sync by hand's Keep does. **Put it back** saves nothing.
+
+A camera that is Not synced yet (the app's guess) shows the box all the time, with Keep alone until it is moved: Keep there says that where it stands is right, and it reads Synced by hand.
+
+### The step
+
+"Earlier and Later move by" sits beside Layout and Follow: a tenth of a second, 1 second (as shipped) or 5 seconds, the Multiview's three. The browser keeps the person's choice.
+
+### The strip
+
+Chapter 10 let no bar move a camera save the bar of the camera Sync by hand is open on. The bar of a camera with a move tried under its picture is now lit and dragged too, in whole seconds from where the try stands, and it tries and never saves. Every other bar scrubs, as before; a camera with nothing tried is moved from under its picture first.
+
+### The tray
+
+**Add videos**, and **Add cameras** on the Cameras tab, open the tray over the pictures in place of the box of ticks: one card for each video of the case not in this Incident, with a still, the pill saying where Add will place it from (its clock read from its picture, else its path file's own clock, else No clock known), its name and its times. A card is dragged down onto the pictures, or its Add is pressed; dropped on a picture it joins in front of that picture, anywhere else it joins as Add always placed it on the Wall.
+
+A video with a clock is placed as Add always placed it and plays in step at once. A video with none gets the app's guess, as before, and on this screen is then tried where the line stands, lit on the strip, with its box open: the person lines it up and presses Keep. Until then it is Not synced yet where the app guessed it, for everybody else and after a reload.
+
+A picture dragged up onto the tray is taken out of the Incident after the question Remove from incident asks; the menu's Remove from incident and the Cameras tab's Remove stay.
+
+The tray's foot says how many cameras an Incident holds and the One sitting figure as it stands (Phase 8 chapter 9), which changes with each video added.
+
+### A move not kept
+
+- **Making an event or a clip** (Add event here, the E key, + event on a line, the Clip button, a drag on the clip track, Clip this event) is refused while a move is tried, with the line above, and the box under the picture flashes: an event's time and a clip's cut would be taken from a place nobody has saved. Editing an event is not refused.
+- **Sync on the same camera** takes the tried move into Sync by hand as its try. **Sync on another camera** is refused the same way.
+- **Leaving the page** with a move tried makes the browser ask before it goes, in the browser's own words; what was tried goes with the page. Deleting the Incident does not ask twice.
+- **A picture that leaves the Wall** (swapped out, or parked) drops its try and says "Not kept: BWC-2 is where it was."
+- **A camera placed afresh meanwhile** (by somebody else, or from the Sync sheet) drops the try and says so.
+
+### What it changes in the chapters in force
+
+- **Chapter 10.** The bar of a camera with a tried move is dragged, as above. The rule that a move leaving less than two seconds in common is not taken stays Sync by hand's own: it judges a pair, and a move under a picture has no pair. Everything else of chapter 10 stands.
+- **Phase 6 chapter 1 and Phase 8 chapter 2.** Add cameras is no longer a dialog; it is the tray. Videos join one at a time.
+- **Phase 8 chapter 9.** The bar "as it will read with the ticked cameras in" went with the ticks: the tray's foot says the figure as it stands, and the Cameras tab keeps the whole bar. The app still answers the preview the dialog asked for; the page no longer asks.
+- **Chapter 14.** Its first Carried line is built here.
+
+### Settings, audit rows and the database
+
+No setting is added or changed: an Incident holds what **Most cameras in an incident** allows, and the Wall what **Cameras on the wall** allows. No audit row is added: Keep writes the row a placing by hand wrote, adding and removing the rows they wrote. The database is unchanged.
+
+### Left to the build, and decided
+
+- **Several tries at once**, one per camera, since two cameras are often out together.
+- **The working colour for a tried picture**, since the camera that is heard already wears the accent's outline.
+- **The guard is a line and a flash, not a question**: the two answers are the two buttons already under the picture.
+- **Only a tried camera's bar is dragged.** A bar that moved a camera at any touch is what chapter 10 took away.
+- **A video with no clock lands at the line by a try, not by a save**: the app's guess stays what everybody else sees until the person keeps a place.
+- **The tray's card is the Multiview's** (the pill at the foot of the still, Add at its top), so the two trays are one thing to learn.
+- **A full Incident refuses in words** when the tray asks; the older "0 cameras added." stays for any other caller.
+
+### Carried
+
+- **A find box in the tray**, with chapter 14's.
+- **The cameras of another Incident or of a Multiview, added together**, as the Multiview's tray has "the cameras of an incident".
+
+### Where this differs from the drawing
+
+- **"not synced until you keep it"**, where the drawing wrote "not placed until you keep it": the page's own pill on that camera says Not synced yet.
+- **A video with no clock lands where the line stands**, as the drawing's words said; the drawing itself set it a minute before the line.
+- **The tried picture is outlined in the working colour**, not the accent.
+- **The tray's card** has the pill at the foot of the still and Add at its top, as the Multiview's.
+- **The tray's foot line**, the full wall's line and the full Incident's refusal were not drawn.
+- **Keep for a camera that was Not synced yet** ends "for everybody who opens this incident", as the other Keep does.
+- **Put it back is not shown** on a camera Not synced yet until it has been moved.
+
+### Tried before the Release
+
+On the build PC on 2026-12-21, on the practice Incident with its real videos, at 1366 wide in the dark theme and 2560 wide in the light one, by script in the app's own browser pane.
+
+- **Under a picture.** In Grid, 2 across each of three pictures had its foot; BWC-2 read "Synced by hand, 3 seconds earlier than its clock". Earlier twice read "2 seconds earlier than where it is kept", opened "BWC-2: tried, not kept yet.", lit its bar and moved its video from second 106 to 108. Put it back closed the box and said so.
+- **The ruler and Keep.** A drag of 43 pixels to the right read "3 seconds later than where it is kept"; Keep said "BWC-2 kept 3 seconds later. It reads From its clock, for everybody who opens this incident." and the pill read Clock. At a tenth of a second, Earlier and then a drag of the lit bar on the strip read "3.1 seconds earlier"; Keep read Synced by hand.
+- **In the way.** With a move tried, the E key, the Clip button and Sync on another camera each said the line and opened nothing; Sync on BWC-2 itself opened Sync by hand saying "1 s earlier than where it is kept", and Close said "Not kept: BWC-2 is where it was."
+- **The tray.** Three cards, with From its clock and From its path file; Add on one said "BWC-4 added, placed from its clock. It plays in step with the others at once."; a card dragged onto BWC-1's picture joined in front of it. A picture dragged up to the tray asked the question; Cancel left it, Remove took it out and it was back in the tray.
+- **No clock.** A practice video with its clock taken off showed No clock known and "15 minutes long"; added, it said so, read "No clock known. It starts at 20:27:00 until you move it" with "BWC-5: not synced until you keep it." and its bar lit; Earlier and Keep said "BWC-5 kept, starting at 20:26:59. It reads Synced by hand, for everybody who opens this incident."
+- **The layouts and screens.** In Focus the foot was under the large picture only; in Side by side and the Grids under each. No sideways scroll at either width.
+
+Not seen there, and carried by the unit tests or by the server: a hand on a mouse (every press and drag was made by script, and the browser pane was out of view, so the confirm box's answer was given by script too); the browser's own question on leaving the page; a move judged by eye and ear on real footage; seven or more cameras; and two people on one Incident at once.
+
+Sources: the maintainer's words of 2026-12-21 quoted above; the drawing `docs/spec/mockups/phase-13-incident-line-up.html`; chapter 10 (Sync by hand) and chapter 14 (the Multiview) above; Phase 6 chapters 1, 4 and 5 (Incidents, the Wall, Sync); Phase 8 chapter 9 (One sitting); Phase 12 chapter 9 (seven or more cameras).

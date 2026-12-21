@@ -102,6 +102,12 @@
   var earsWanted = false;      // one camera in each ear, for this visit to the page
   var currentEventId = null;
   var draggedTile = null;
+  // The line-up under each picture and the tray (Phase 13 chapter 15, v1.310.0).
+  var tries = {};              // a move tried under a picture and not kept: camera id -> { from, shift, keeping, fresh }
+  var lineStep = 1;            // what Earlier and Later move by: a tenth of a second, 1 second or 5
+  var RULER = 14;              // pixels to a second on the ruler under a picture
+  var trayOpen = false;
+  var heldCard = null;         // a card of the tray being dragged: its recording's id
   var layout = "focus";        // focus, side, grid2, grid3, grid4 (chapter 4)
   var focusCamera = null;      // the large camera in the Focus layout
   var soundPinned = false;     // the sound stays put rather than following the focus
@@ -200,7 +206,7 @@
           window.UI.toast(got.said.error || "That did not work.", { problem: true });
           return got;
         }
-        if (got.said.redirect) { window.location = got.said.redirect; return got; }
+        if (got.said.redirect) { tries = {}; window.location = got.said.redirect; return got; }
         if (got.said.said) { window.UI.toast(got.said.said); }
         if (got.said.state) { take(got.said.state); }
         return got;
@@ -260,6 +266,7 @@
         if (!byHand.keeping) { moving.starts_at = Math.round((byHand.from + byHand.shift) * 100) / 100; }
       }
     }
+    retakeTries();
     S.events = S.events || [];
     decorateEvents();
     S.proposals = S.proposals || {};
@@ -291,6 +298,7 @@
     var readingClock = S.cameras.some(function (cam) { return cam.clock_reading; });
     if (layerOf("sync") && !layerOf("sync").hidden) { drawSync(); }
     if (byHand) { drawHandSaid(); }
+    drawTray();
     drawProposals();
     if (S.proposals.busy || S.memo.busy || rendering || matching || readingClock) { askLater(); }
   }
@@ -351,17 +359,28 @@
         window.UI.confirm({ title: "Remove " + cam.camera_id + " from this incident?", body: "The recording stays in the case; only its place here goes.", ok: "Remove" }).then(function (yes) { if (yes) { post({ action: "remove", camera: cam.id }); } });
       }
     });
+    // Under the picture (Phase 13 chapter 15, v1.310.0): Earlier, the ruler,
+    // Later, where the camera stands, and Keep once a move is tried.
+    tile.querySelector(".inc-well").insertAdjacentElement("afterend", footFor(cam.id));
+    // A press that begins on a control is that control's own: the tile is
+    // dragged by its head or its picture, never by its ruler or a button.
+    tile.addEventListener("pointerdown", function (event) {
+      tile.draggable = !event.target.closest("button, input, select, details, label, .inc-sync, .lu-foot, .player-bar");
+    });
+    tile.addEventListener("pointerup", function () { tile.draggable = true; });
     tile.addEventListener("dragstart", function (event) {
-      if (byHand || event.target.closest("button, input, select, details, label, .inc-sync")) { event.preventDefault(); return; }
+      if (byHand || event.target.closest("button, input, select, details, label, .inc-sync, .lu-foot")) { event.preventDefault(); return; }
       draggedTile = cam.id;
       event.dataTransfer.effectAllowed = "move";
       try { event.dataTransfer.setData("text/plain", cam.id); } catch (ignored) { /* an older browser */ }
     });
-    tile.addEventListener("dragover", function (event) { if (draggedTile && draggedTile !== cam.id) { event.preventDefault(); tile.classList.add("over"); } });
+    tile.addEventListener("dragover", function (event) { if (heldCard || (draggedTile && draggedTile !== cam.id)) { event.preventDefault(); tile.classList.add("over"); } });
     tile.addEventListener("dragleave", function () { tile.classList.remove("over"); });
     tile.addEventListener("drop", function (event) {
       event.preventDefault();
       tile.classList.remove("over");
+      // A card of the tray dropped on a picture: the video joins in front of it.
+      if (heldCard) { event.stopPropagation(); wallBox.classList.remove("lu-over"); addFromTray(heldCard, cam.id); heldCard = null; return; }
       if (!draggedTile || draggedTile === cam.id) { return; }
       var order = wallCameras().map(function (one) { return one.id; });
       var from = order.indexOf(draggedTile), to = order.indexOf(cam.id);
@@ -371,7 +390,7 @@
       draggedTile = null;
       post({ action: "wall", cameras: order.join(",") });
     });
-    tile.addEventListener("dragend", function () { draggedTile = null; });
+    tile.addEventListener("dragend", function () { draggedTile = null; if (trayBox) { trayBox.classList.remove("over"); } });
     var video = tile.querySelector("video");
     if (video) {
       // The picture is where a person takes hold of the tile to drag it, so
@@ -414,6 +433,359 @@
     });
     return tile;
   }
+
+  // Lining a camera up under its own picture (Phase 13 chapter 15, v1.310.0),
+  // as a Multiview does: Earlier, a ruler to drag, Later, and a line saying
+  // where the camera stands. A move is tried on this screen alone; Keep
+  // saves it for everybody, as Sync by hand's Keep does, and Put it back
+  // undoes it. Sync by hand stays the close work by sound.
+  function make(tag, cls, text) {
+    var made = document.createElement(tag);
+    if (cls) { made.className = cls; }
+    if (text !== undefined) { made.textContent = text; }
+    if (tag === "button") { made.type = "button"; }
+    return made;
+  }
+  // An amount of seconds in words, as the Multiview writes it.
+  function amountWords(seconds) {
+    var amount = Math.round(Math.abs(seconds) * 10) / 10;
+    if (amount < 60) { return amount + (amount === 1 ? " second" : " seconds"); }
+    var whole = Math.round(amount), minutes = Math.floor(whole / 60), rest = whole % 60;
+    return minutes + (minutes === 1 ? " minute" : " minutes") + (rest ? " " + rest + (rest === 1 ? " second" : " seconds") : "");
+  }
+  function wayWords(seconds) { return amountWords(seconds) + (seconds < 0 ? " earlier" : " later"); }
+  function hundredth(seconds) { return Math.round(seconds * 100) / 100; }
+  function anyTried() { return Object.keys(tries).length > 0; }
+
+  function footFor(id) {
+    var foot = make("div", "lu-foot"), move = make("div", "mv-move");
+    var earlier = make("button", "small", "Earlier"), later = make("button", "small", "Later"), slide = make("div", "mv-slide");
+    var kept = make("div", "lu-kept"), keep = make("button", "small primary", "Keep"), back = make("button", "small ghost", "Put it back");
+    earlier.title = "This camera shows the moment after the others do: bring it earlier";
+    later.title = "This camera shows the moment before the others do: move it later";
+    slide.title = "Drag left for earlier, right for later";
+    keep.title = "Save where it is now, for everybody who opens this incident";
+    back.title = "Back to where it is kept; nothing is saved";
+    keep.dataset.foot = "keep";
+    back.dataset.foot = "back";
+    earlier.addEventListener("click", function () { tryBy(id, -lineStep); });
+    later.addEventListener("click", function () { tryBy(id, lineStep); });
+    keep.addEventListener("click", function () { keepTry(id); });
+    back.addEventListener("click", function () {
+      var cam = cameraById(id);
+      // A video that landed where the line stood goes back to the app's guess.
+      if (tries[id]) { tries[id].fresh = false; }
+      tryMove(id, 0);
+      if (cam) { window.UI.toast(cam.camera_id + " is back where it is kept."); }
+    });
+    // The ruler: fourteen pixels to a second, in steps of the chosen size.
+    slide.addEventListener("pointerdown", function (event) {
+      var held = tries[id];
+      if (event.button !== 0 || byHand || (held && held.keeping)) { return; }
+      var from = held ? held.shift : 0, startX = event.clientX;
+      function moved(ev) {
+        var across = ev.clientX - startX;
+        tryMove(id, from + Math.round(across / RULER / lineStep) * lineStep);
+        slide.style.backgroundPositionX = (across % RULER) + "px";
+      }
+      function letGo() {
+        slide.removeEventListener("pointermove", moved);
+        slide.removeEventListener("pointerup", letGo);
+        slide.removeEventListener("pointercancel", letGo);
+        slide.classList.remove("held");
+        slide.style.backgroundPositionX = "0";
+      }
+      slide.addEventListener("pointermove", moved);
+      slide.addEventListener("pointerup", letGo);
+      slide.addEventListener("pointercancel", letGo);
+      try { slide.setPointerCapture(event.pointerId); } catch (ignored) { /* the press has already ended */ }
+      slide.classList.add("held");
+      event.preventDefault();
+    });
+    move.appendChild(earlier); move.appendChild(slide); move.appendChild(later);
+    kept.appendChild(make("span")); kept.appendChild(keep); kept.appendChild(back);
+    kept.hidden = true;
+    foot.appendChild(move); foot.appendChild(make("p", "lu-read")); foot.appendChild(kept);
+    return foot;
+  }
+
+  // Where the camera stands, in the words under its picture.
+  function drawReading(line, cam, tried) {
+    line.textContent = "";
+    if (!cam.synced) {
+      line.appendChild(make("b", "", cam.has_clock ? "Not synced yet." : "No clock known."));
+      line.appendChild(document.createTextNode(" It starts at " + timeOfDay(cam.starts_at) + " until you move it"));
+      return;
+    }
+    if (tried && tried.shift) {
+      line.appendChild(make("b", "", wayWords(tried.shift)));
+      line.appendChild(document.createTextNode(" than where it is kept"));
+      return;
+    }
+    var off = cam.clock_at === null || cam.clock_at === undefined ? 0 : cam.starts_at - cam.clock_at;
+    if (cam.placed === "clock" || cam.placed === "clock_unchecked") { line.textContent = "As its clock says"; }
+    else if (cam.placed === "path") { line.textContent = "As its path file says"; }
+    else if (cam.placed === "hand") { line.textContent = "Synced by hand" + (Math.abs(off) >= 0.05 ? ", " + wayWords(off) + " than its clock" : ""); }
+    else { line.textContent = cam.placed_words || ""; }
+  }
+
+  function drawFoot(id) {
+    var entry = players[id], cam = cameraById(id);
+    if (!entry || !cam) { return; }
+    var foot = entry.tile.querySelector(".lu-foot");
+    if (!foot) { return; }
+    var tried = tries[id] || null, open = !!tried || !cam.synced, busy = !!(tried && tried.keeping);
+    entry.tile.classList.toggle("lu-tried", open);
+    drawReading(foot.querySelector(".lu-read"), cam, tried);
+    var kept = foot.querySelector(".lu-kept");
+    kept.hidden = !open;
+    kept.firstChild.textContent = cam.camera_id + (cam.synced ? ": tried, not kept yet." : ": not synced until you keep it.");
+    kept.querySelector("[data-foot='keep']").disabled = busy;
+    var back = kept.querySelector("[data-foot='back']");
+    back.hidden = !tried || !tried.shift;
+    back.disabled = busy;
+  }
+
+  // Every foot, and a try whose picture has left the wall is let go: there
+  // is nowhere left to keep it from.
+  function drawFeet() {
+    if (!byHand) {
+      Object.keys(tries).forEach(function (id) {
+        if (players[id] || tries[id].keeping) { return; }
+        var cam = cameraById(id), was = tries[id];
+        delete tries[id];
+        if (cam) {
+          cam.starts_at = was.from;
+          if (was.shift) { window.UI.toast("Not kept: " + cam.camera_id + " is where it was."); }
+        }
+      });
+    }
+    Object.keys(players).forEach(drawFoot);
+  }
+
+  // Try a move: nothing is saved. The camera's start moves on this screen
+  // only, so its picture and its bar show the try.
+  function tryMove(id, shift) {
+    var cam = cameraById(id), tried = tries[id];
+    if (!cam || cam.starts_at === null || byHand || (tried && tried.keeping)) { return; }
+    shift = Math.round(shift * 10) / 10;
+    if (Math.abs(shift) > 86400 || (!tried && !shift)) { return; }
+    if (!tried) { tried = tries[id] = { from: cam.starts_at, shift: 0, keeping: false, fresh: false }; }
+    tried.shift = shift;
+    cam.starts_at = hundredth(tried.from + shift);
+    // Back where it is kept: nothing is being tried any more.
+    if (!shift && !tried.fresh) { delete tries[id]; }
+    var entry = players[id];
+    if (entry) {
+      entry.cam = cam;
+      // Running, the picture goes straight to its new place, as in Sync by hand.
+      if (playing && entry.video) { entry.video.currentTime = Math.max(0, now() - cam.starts_at); }
+    }
+    drawFoot(id);
+    drawStrip();
+    tick();
+  }
+  function tryBy(id, by) { tryMove(id, (tries[id] ? tries[id].shift : 0) + by); }
+
+  // A fresh state says where each camera is kept; what is being tried stays
+  // on top of it, unless the camera was placed another way meanwhile.
+  function retakeTries() {
+    Object.keys(tries).forEach(function (id) {
+      var tried = tries[id], cam = cameraById(id);
+      if (!cam || cam.starts_at === null) { delete tries[id]; return; }
+      if (!tried.keeping && Math.abs(cam.starts_at - tried.from) > 0.004) {
+        delete tries[id];
+        window.UI.toast(cam.camera_id + " has been placed afresh, so the move you were trying is gone.");
+        return;
+      }
+      tried.from = cam.starts_at;
+      if (!tried.keeping) { cam.starts_at = hundredth(tried.from + tried.shift); }
+    });
+  }
+
+  // Keep: saved for everybody. Where its own clock puts it, it is kept as
+  // From its clock, which it is; anywhere else it reads Synced by hand, and
+  // the audit row is the one a placing by hand always wrote.
+  function keepTry(id) {
+    var cam = cameraById(id), tried = tries[id];
+    if (!cam || cam.starts_at === null || !isFinite(cam.starts_at) || (tried && tried.keeping)) { return; }
+    if (!tried) { tried = tries[id] = { from: cam.starts_at, shift: 0, keeping: false, fresh: false }; }
+    var shift = tried.shift, name = cam.camera_id, wasSynced = cam.synced, at = cam.starts_at;
+    var atClock = cam.clock_at !== null && cam.clock_at !== undefined && Math.abs(at - cam.clock_at) < 0.005;
+    tried.keeping = true;
+    drawFoot(id);
+    post(atClock ? { action: "place", camera: id, how: "clock" } : { action: "place", camera: id, how: "hand", starts_at: at.toFixed(2) }).then(function (got) {
+      if (!got.ok) {
+        if (tries[id]) { tries[id].keeping = false; if (!tries[id].shift && !tries[id].fresh) { delete tries[id]; } }
+        drawFoot(id);
+        return;
+      }
+      delete tries[id];
+      drawFeet();
+      drawStrip();
+      var reads = "It reads " + (atClock ? "From its clock" : "Synced by hand");
+      window.UI.toast(wasSynced && shift
+        ? name + " kept " + wayWords(shift) + ". " + reads + ", for everybody who opens this incident."
+        : name + " kept, starting at " + timeOfDay(at) + ". " + reads + ", for everybody who opens this incident.");
+    });
+  }
+
+  // A move not kept stands in the way of an event or a clip, whose times
+  // would be taken from a place nobody has saved. Says so, shows the box,
+  // and answers true.
+  function notKeptYet(before) {
+    var ids = Object.keys(tries).filter(function (id) { return tries[id].shift; });
+    if (!ids.length) { return false; }
+    var cam = cameraById(ids[0]), entry = players[ids[0]];
+    window.UI.toast((cam ? cam.camera_id : "A camera") + " is moved and not kept yet. Press Keep or Put it back under its picture before " + before + ".", { problem: true, icon: "warning" });
+    if (entry) {
+      var box = entry.tile.querySelector(".lu-kept");
+      entry.tile.scrollIntoView({ block: "nearest" });
+      if (box) { box.classList.add("flash"); window.setTimeout(function () { box.classList.remove("flash"); }, 1600); }
+    }
+    return true;
+  }
+
+  // Leaving the page with a move not kept: the browser asks first, in its
+  // own words, since what was tried goes with the page.
+  window.addEventListener("beforeunload", function (event) {
+    if (!Object.keys(tries).some(function (id) { return tries[id].shift; })) { return; }
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
+  // What Earlier and Later move by, kept in the browser.
+  (function () {
+    var pick = document.getElementById("lu-step");
+    if (!pick) { return; }
+    var kept = "";
+    try { kept = window.localStorage.getItem("incident-step") || ""; } catch (ignored) { /* this page only */ }
+    if (["0.1", "1", "5"].indexOf(kept) !== -1) { pick.value = kept; }
+    lineStep = parseFloat(pick.value) || 1;
+    pick.addEventListener("change", function () {
+      lineStep = parseFloat(pick.value) || 1;
+      try { window.localStorage.setItem("incident-step", pick.value); } catch (ignored) { /* this page only */ }
+      pick.blur();
+    });
+  })();
+
+  // The tray (Phase 13 chapter 15, v1.310.0): the case's other videos over
+  // the pictures, dragged down to join the incident; a picture dragged up
+  // to it leaves. Until v1.310.0 this was a list to tick in a box.
+  var trayBox = document.getElementById("lu-tray");
+  function drawTray() {
+    var row = document.getElementById("lu-tray-row"), toggle = document.getElementById("lu-add");
+    if (!trayBox || !row) { return; }
+    trayBox.hidden = !trayOpen;
+    if (toggle) { toggle.textContent = trayOpen ? "Hide the videos" : "Add videos"; }
+    if (!trayOpen) { return; }
+    var others = S.others || [];
+    row.textContent = "";
+    if (!others.length) { row.appendChild(make("span", "none", "Every video in this case is already here.")); }
+    others.forEach(function (one) {
+      var card = make("div", "mv-shelf"), pic = make("div", "pic"), img = make("img"), add = make("button", "", "Add"), what = make("div", "what");
+      card.draggable = true;
+      card.title = one.title + (one.elsewhere ? ", in " + one.elsewhere : "");
+      img.alt = ""; img.loading = "lazy"; img.draggable = false; img.src = one.still_url + "?t=0.0";
+      add.setAttribute("aria-label", "Add " + one.name);
+      add.addEventListener("click", function () { addFromTray(one.recording, null); });
+      pic.appendChild(img);
+      pic.appendChild(make("span", "pill small" + (one.lands === "none" ? " warn" : " ok"), one.lands_words));
+      pic.appendChild(add);
+      what.appendChild(make("b", "", one.name));
+      what.appendChild(document.createTextNode(one.when));
+      card.appendChild(pic); card.appendChild(what);
+      card.addEventListener("dragstart", function (event) {
+        heldCard = one.recording;
+        event.dataTransfer.effectAllowed = "move";
+        try { event.dataTransfer.setData("text/plain", one.recording); } catch (ignored) { /* an older browser */ }
+      });
+      card.addEventListener("dragend", function () { heldCard = null; wallBox.classList.remove("lu-over"); });
+      row.appendChild(card);
+    });
+    // How many it holds, and what the assistant can hold of them (Phase 8
+    // chapter 9), which the box to tick showed as a bar.
+    var foot = document.getElementById("lu-tray-foot"), T = S.sitting;
+    if (foot) {
+      foot.textContent = "Up to " + S.incident.most + " cameras in an incident." +
+        (T && T.on ? " How much the assistant can hold at once: " + T.figure + "." : "");
+    }
+  }
+  function openTray() {
+    trayOpen = true;
+    drawTray();
+    if (trayBox) { trayBox.scrollIntoView({ block: "nearest" }); }
+  }
+
+  // One video into the incident. With a clock it plays in step at once;
+  // without one it starts where the line stands, as a move not yet kept.
+  function addFromTray(recording, before) {
+    var card = (S.others || []).filter(function (one) { return one.recording === recording; })[0];
+    if (!card || byHand) { return; }
+    var at = now();
+    post({ action: "add", recordings: [recording], tray: "1" }).then(function (got) {
+      if (!got.ok) { return; }
+      var cam = S.cameras.filter(function (one) { return one.recording === recording; })[0];
+      if (!cam) { return; }
+      if (!cam.on_wall) {
+        window.UI.toast(cam.camera_id + " added. The wall is full, so it waits on the strip: Swap in brings it up.");
+        return;
+      }
+      // Dropped on a picture: it takes the place in front of that one.
+      var order = wallCameras().map(function (one) { return one.id; });
+      if (before && before !== cam.id && order.indexOf(before) !== -1) {
+        order.splice(order.indexOf(cam.id), 1);
+        order.splice(order.indexOf(before), 0, cam.id);
+        post({ action: "wall", cameras: order.join(",") });
+      }
+      if (cam.synced) {
+        window.UI.toast(cam.camera_id + " added, placed " + card.lands_words.charAt(0).toLowerCase() + card.lands_words.slice(1) + ". It plays in step with the others at once.");
+        return;
+      }
+      if (cam.starts_at !== null) {
+        tries[cam.id] = { from: cam.starts_at, shift: Math.round((at - cam.starts_at) * 10) / 10, keeping: false, fresh: true };
+        cam.starts_at = hundredth(tries[cam.id].from + tries[cam.id].shift);
+        if (players[cam.id]) { players[cam.id].cam = cam; }
+        drawFeet();
+        drawStrip();
+        tick();
+      }
+      window.UI.toast(cam.camera_id + (card.lands === "none" ? " has no clock known" : " could not be placed from its clock") +
+        ", so it starts where the line stands. Drag its bar on the strip, then the ruler under its picture, until it matches the others; then Keep.");
+    });
+  }
+
+  (function () {
+    var toggle = document.getElementById("lu-add"), done = document.getElementById("lu-tray-done");
+    if (!trayBox) { return; }
+    if (toggle) { toggle.addEventListener("click", function () { if (trayOpen) { trayOpen = false; drawTray(); } else { openTray(); } }); }
+    if (done) { done.addEventListener("click", function () { trayOpen = false; drawTray(); }); }
+    // A picture dragged up to the tray leaves the incident; it asks first,
+    // in the words Remove from incident asks in.
+    trayBox.addEventListener("dragover", function (event) { if (draggedTile) { event.preventDefault(); trayBox.classList.add("over"); } });
+    trayBox.addEventListener("dragleave", function (event) { if (event.target === trayBox) { trayBox.classList.remove("over"); } });
+    trayBox.addEventListener("drop", function (event) {
+      event.preventDefault();
+      trayBox.classList.remove("over");
+      var cam = draggedTile ? cameraById(draggedTile) : null;
+      draggedTile = null;
+      if (!cam) { return; }
+      window.UI.confirm({ title: "Remove " + cam.camera_id + " from this incident?", body: "The recording stays in the case; only its place here goes.", ok: "Remove" }).then(function (yes) {
+        if (yes) { post({ action: "remove", camera: cam.id }).then(function (got) { if (got.ok) { window.UI.toast(cam.camera_id + " removed. It is back in the tray; the recording stays in the case."); } }); }
+      });
+    });
+    // A card dragged down onto the pictures joins at the end; onto one
+    // picture, in front of it (the tile's own drop).
+    wallBox.addEventListener("dragover", function (event) { if (heldCard) { event.preventDefault(); wallBox.classList.add("lu-over"); } });
+    wallBox.addEventListener("dragleave", function (event) { if (event.target === wallBox) { wallBox.classList.remove("lu-over"); } });
+    wallBox.addEventListener("drop", function (event) {
+      if (!heldCard) { return; }
+      event.preventDefault();
+      wallBox.classList.remove("lu-over");
+      addFromTray(heldCard, null);
+      heldCard = null;
+    });
+  })();
 
   // The player bar (Phase 8 chapter 5): the controls a person expects of a
   // video, on the focus camera's picture when the pointer is over it. Each
@@ -619,6 +991,7 @@
   // end, and seeking before the start swaps the two.
   function startMarking(at, way) {
     if (!S.incident.clips) { return; }
+    if (notKeptYet("making a clip")) { return; }
     marking = { from: at, way: way || "button" };
     if (clipTrack) { clipTrack.classList.add("marking"); }
     drawMarking(now());
@@ -883,6 +1256,7 @@
       wallBox.innerHTML = "<p class='muted' style='padding: 20px'>No camera is placed yet. Place one on the Cameras tab, and it plays here.</p>";
     }
     drawFilmParked(focusId !== null);
+    drawFeet();
     placeWork();
     markPaused();
     saidKey = "";
@@ -1356,7 +1730,7 @@
       html += "<div class='lane" + (placed ? "" : " unplaced") + "' data-camera='" + cam.id + "' style='--speaker: " + cam.colour + "'>" +
         "<div class='head' title='" + quoted(cam.title + ", " + cam.placed_words) + "'><span class='dot'></span><span class='name'>" + escape(cam.camera_id) + "</span>" +
         (placed && !cam.on_wall ? "<button type='button' class='tiny swap' data-swap='" + cam.id + "' title='Onto the wall, and to the front'>Swap in</button>" : "") + "</div>" +
-        "<div class='track'><i class='" + (cam.on_wall ? "" : "thin") + (placed ? "" : " ghost") + (byHand && byHand.id === cam.id ? " movable" : "") + "' draggable='false' style='left: " + percent(barFrom, shown) + "; width: " + (width ? Math.max(0.3, width) : 0) + "%" + (width ? "" : "; display: none") + "' title='" + timeOfDay(start) + " to " + timeOfDay(start + cam.length) + "'></i>" +
+        "<div class='track'><i class='" + (cam.on_wall ? "" : "thin") + (placed ? "" : " ghost") + ((byHand && byHand.id === cam.id) || tries[cam.id] ? " movable" : "") + "' draggable='false' style='left: " + percent(barFrom, shown) + "; width: " + (width ? Math.max(0.3, width) : 0) + "%" + (width ? "" : "; display: none") + "' title='" + (tries[cam.id] ? "Drag sideways to move this camera" : timeOfDay(start) + " to " + timeOfDay(start + cam.length)) + "'></i>" +
         (placed ? laneMarks(cam, shown, laneColours) : "") +
         "<span class='playhead'></span></div></div>";
     });
@@ -1500,6 +1874,15 @@
       event.preventDefault();
       return;
     }
+    // A move tried under a picture and not kept yet (Phase 13 chapter 15):
+    // that camera's bar is dragged too, in whole seconds.
+    if (bar && !byHand && lane && tries[lane.dataset.camera] && !tries[lane.dataset.camera].keeping) {
+      var seen = view();
+      dragging = { startX: event.clientX, tried: lane.dataset.camera, shift: tries[lane.dataset.camera].shift, perPixel: (seen[1] - seen[0]) / bar.parentNode.getBoundingClientRect().width };
+      strip.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
     if (!event.target.closest("#lanes .track, #ticks")) { return; }
     var parked = lane && lane.dataset.camera ? cameraById(lane.dataset.camera) : null;
     scrub = {
@@ -1518,6 +1901,10 @@
     restSoon();
   });
   strip.addEventListener("pointermove", function (event) {
+    if (dragging && dragging.tried) {
+      tryMove(dragging.tried, dragging.shift + Math.round((event.clientX - dragging.startX) * dragging.perPixel));
+      return;
+    }
     if (dragging) {
       if (!byHand) { dragging = null; return; }
       byHand.shift = Math.round((dragging.shift + (event.clientX - dragging.startX) * dragging.perPixel) * 10) / 10;
@@ -2058,6 +2445,7 @@
 
   // The event box: one form for a new Event and for Edit.
   function openEventBox(given) {
+    if (!given.id && notKeptYet("making an event")) { return; }
     var at = given.at !== undefined ? given.at : now();
     openLayer("event");
     eventBox.elements.event.value = given.id || "";
@@ -2246,6 +2634,7 @@
   }
 
   function openClipBox(ev) {
+    if (notKeptYet("making a clip")) { return; }
     // From an event: ten seconds either side of it. From the strip (Phase 6
     // chapter 5): the dragged span as it is, no event, every camera that
     // runs inside it, synced or not.
@@ -2672,7 +3061,7 @@
       }
       return;
     }
-    if (event.target.closest("#add-cameras")) { openAddBox(); return; }
+    if (event.target.closest("#add-cameras")) { openTray(); return; }
     if (event.target.closest("#rename-incident")) {
       window.UI.prompt({ title: "Rename this incident", body: "", ok: "Rename", value: S.incident.name }).then(function (name) {
         if (name) { post({ action: "rename", name: name }).then(function () { document.getElementById("inc-title").firstChild.textContent = S.incident.name + " "; }); }
@@ -2682,47 +3071,6 @@
     if (event.target.closest("#delete-incident")) {
       window.UI.confirm({ title: "Delete this incident?", body: "Its placements and events go; no recording is deleted.", ok: "Delete incident", danger: true }).then(function (yes) { if (yes) { post({ action: "delete" }); } });
     }
-  });
-
-  var addBox = document.getElementById("add-box");
-  function openAddBox() {
-    var list = document.getElementById("add-list");
-    var others = S.others || [];
-    list.innerHTML = others.map(function (one) {
-      return "<label class='inc-check'><input type='checkbox' name='recordings' value='" + one.recording + "'>" +
-        "<span><b>" + escape(one.title) + "</b>" + (one.elsewhere ? " <span class='muted'>in " + escape(one.elsewhere) + "</span>" : "") + "</span>" +
-        (one.clock ? "<span class='pill " + escape(one.tone) + " small'>" + escape(one.clock) + "</span>" : "<span></span>") + "</label>";
-    }).join("");
-    document.getElementById("add-none").hidden = others.length > 0;
-    document.getElementById("add-go").disabled = !others.length;
-    addBox.hidden = false;
-    previewSitting();
-  }
-  // One sitting (Phase 8 chapter 9): the bar as it will read with the ticked cameras in.
-  var previewTimer = null;
-  function previewSitting() {
-    var holder = document.getElementById("add-sitting");
-    if (!holder) { return; }
-    var chosen = Array.prototype.map.call(addBox.querySelectorAll("input:checked"), function (one) { return one.value; });
-    if (!chosen.length) { holder.innerHTML = sittingHtml(S.sitting, true); return; }
-    window.clearTimeout(previewTimer);
-    previewTimer = window.setTimeout(function () {
-      var body = new FormData();
-      body.append("action", "sitting_preview");
-      chosen.forEach(function (id) { body.append("recordings", id); });
-      fetch(C.act, { method: "POST", body: body, headers: { "X-CSRFToken": cookie("csrftoken") } })
-        .then(function (answer) { return answer.json(); })
-        .then(function (got) { if (got.sitting) { holder.innerHTML = sittingHtml(got.sitting, true); } })
-        .catch(function () {});
-    }, 250);
-  }
-  addBox.addEventListener("change", function (event) { if (event.target.name === "recordings") { previewSitting(); } });
-  document.getElementById("add-cancel").addEventListener("click", function () { addBox.hidden = true; });
-  document.getElementById("add-form").addEventListener("submit", function (event) {
-    event.preventDefault();
-    var chosen = Array.prototype.map.call(addBox.querySelectorAll("input:checked"), function (one) { return one.value; });
-    addBox.hidden = true;
-    if (chosen.length) { post({ action: "add", recordings: chosen }); }
   });
 
   // The Details tab ----------------------------------------------------------------------
@@ -3069,11 +3417,18 @@
     if (!cam || !handBox) { return; }
     if (byHand && byHand.id === id) { return; }
     if (byHand) { closeHand(false); }
+    // A move tried under another camera's picture is settled first; one
+    // tried under this camera's own comes into the box as its try.
+    var carried = tries[id];
+    delete tries[id];
+    if (notKeptYet("opening Sync by hand")) { if (carried) { tries[id] = carried; } return; }
+    if (carried) { cam.starts_at = carried.from; }
     // Not placed yet, or no picture: the sheet has the ways to sync it.
-    if (cam.starts_at === null || !cam.placed || !cam.media_url) { openSync(id); return; }
+    if (cam.starts_at === null || !cam.placed || !cam.media_url) { if (carried) { drawFeet(); drawStrip(); tick(); } openSync(id); return; }
     var others = besideOf(cam);
     if (!others.length) {
       window.UI.toast("No other camera runs at the same time as " + cam.camera_id + ", so there is nothing to put it beside.", { problem: true });
+      if (carried) { drawFeet(); drawStrip(); tick(); }
       openSync(id);
       return;
     }
@@ -3099,6 +3454,7 @@
     hearBoth();
     sayWhoIsHeard();
     drawHand();
+    if (carried && carried.shift) { byHand.shift = carried.shift; applyHand(); }
     var loop = loopOf();
     if (now() < loop[0] || now() > loop[1]) { seek(loop[0]); }
     drawStrip();
@@ -3565,6 +3921,7 @@
     }
     clipTrack.addEventListener("mousedown", function (event) {
       if (event.button !== 0 || !S.incident.clips || marking) { return; }
+      if (notKeptYet("making a clip")) { return; }
       banding = { startX: event.clientX, from: trackAt(event.clientX), to: null };
       clipTrack.classList.add("dragging");
       event.preventDefault();

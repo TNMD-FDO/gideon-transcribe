@@ -52,6 +52,12 @@
   {% endcomment %}
   <div class="inc-desk">
     <div class="inc-stage">
+      {% comment %}The tray (Phase 13 chapter 15, v1.310.0): the case's other videos, dragged down onto the pictures to join the incident; a picture dragged up to it leaves. incident.js draws the cards from the page's state. Until v1.310.0 this was a box of ticks.{% endcomment %}
+      <div class="mv-tray lu-tray" id="lu-tray" hidden>
+        <div class="mv-tray-head"><b>The videos of this case</b><span>Drag one down onto the pictures. Drag a picture up here to take it out.</span><span class="grow"></span><button type="button" class="small" id="lu-tray-done">Done adding</button></div>
+        <div class="mv-tray-row" id="lu-tray-row"></div>
+        <p class="lu-tray-foot" id="lu-tray-foot"></p>
+      </div>
       <div class="inc-wall" id="wall"></div>
       <div class="inc-film" id="film" hidden></div>
       {% comment %}Sync by hand (Phase 13 chapter 10, v1.255.0): Sync on a camera's tile puts it beside another and the script draws this box under the two: the loop, the sound pictures, Earlier and Later, Keep.{% endcomment %}
@@ -99,6 +105,15 @@
         {% comment %}Seven or more cameras (Phase 12 chapter 9, v1.204.0): which layout shows them all, and the work panel's fold.{% endcomment %}
         <span class="small muted" id="layout-hint"></span>
         <label><input type="checkbox" id="follow" checked> Follow</label>
+        {% comment %}Lining a camera up under its picture (Phase 13 chapter 15, v1.310.0): what Earlier and Later move by, and the tray of the case's other videos.{% endcomment %}
+        <label class="lu-step" title="How far one press of Earlier or Later under a picture moves that camera, and what the ruler there snaps to">Earlier and Later move by
+          <select id="lu-step">
+            <option value="0.1">a tenth of a second</option>
+            <option value="1" selected>1 second</option>
+            <option value="5">5 seconds</option>
+          </select>
+        </label>
+        <button type="button" class="small" id="lu-add" title="The case's other videos, to drag onto the pictures">Add videos</button>
         <button type="button" class="small" id="work-toggle" title="Fold the work panel to its rail, so the cameras take the width">‹ Fold the panel</button>
         <p id="player-trouble" class="problem" hidden></p>
       </div>
@@ -238,25 +253,6 @@
         <button type="button" class="tiny" data-pan="-1" disabled title="Earlier (or wheel over the lanes)">&lsaquo;</button>
         <button type="button" class="tiny" data-pan="1" disabled title="Later (or wheel over the lanes)">&rsaquo;</button>
       </span>
-    </div>
-  </div>
-
-  {% comment %}Add cameras: the case's other videos, ticked into this incident.{% endcomment %}
-  <div class="modal-bg" id="add-box" hidden>
-    <div class="modal">
-      <h2 class="m0 mb4">Add cameras</h2>
-      <p class="muted small" style="margin: 0 0 10px">The case's other videos. Up to {{ state.incident.most }} cameras in an incident.</p>
-      <form id="add-form">
-        {% comment %}Drawn by incident.js from the state each time the box opens (v1.60.1).{% endcomment %}
-        <div class="inc-checks" id="add-list"></div>
-        <p class="muted" id="add-none" hidden>Every video in this case is already here.</p>
-        {% comment %}One sitting (Phase 8 chapter 9): the bar as it will read with the ticked cameras in.{% endcomment %}
-        <div class="m0 mt8 mb8" id="add-sitting"></div>
-        <div class="dialog end">
-          <button type="button" class="ghost" id="add-cancel">Cancel</button>
-          <button type="submit" class="primary" id="add-go">Add</button>
-        </div>
-      </form>
     </div>
   </div>
 

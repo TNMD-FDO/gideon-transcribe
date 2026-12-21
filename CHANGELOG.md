@@ -17,6 +17,34 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.310.0, 2026-12-21
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Incident page gets the Multiview's hand: a camera is lined up under its
+own picture, and videos are added by dragging them in.
+
+- **Earlier, a ruler and Later under each picture**, with a line saying
+  where the camera stands. A press moves that camera by a tenth of a
+  second, 1 second or 5 seconds, as chosen beside Layout.
+- **A move is tried, then kept.** The picture is outlined, its bar on the
+  strip lights up and can be dragged, and a box offers Keep and Put it
+  back. Nothing changes for anybody else until Keep; then the camera reads
+  Synced by hand.
+- **Add videos opens a tray** of the case's other videos in place of the
+  box of ticks. Drag one onto the pictures, or press Add, and it plays in
+  step at once. A video with no clock known starts where the line stands
+  and waits for Keep. Drag a picture up to the tray to take it out; the
+  app asks first.
+- **A move not kept stands in the way** of making an event or a clip, and
+  the browser asks before the page is left.
+- **Sync by hand is unchanged**, for close work by sound.
+
+No setting changes. Phase 13 chapter 15.
+
 ## v1.309.0, 2026-12-21
 
 ```

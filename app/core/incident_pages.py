@@ -231,12 +231,31 @@ def _waiting_notes(cameras) -> list[dict]:
     return out
 
 
-def _others(case, incident: Incident, cameras=None) -> list[dict]:
-    """The case's videos not in this Incident, for Add cameras; `cameras`
-    is the incident's list when the page loaded it (v1.134.0)."""
+def _loose(case, cameras) -> list:
+    """The case's videos not among `cameras`, by title. The videos are
+    narrowed in SQL (v1.134.0), not every recording of the case asked
+    twice of the disk on every poll."""
+    inside = {one.recording_id for one in cameras}
+    return [
+        recording
+        for recording in incidents.videos_of(case.recordings.order_by("title"))
+        if recording.pk not in inside and incidents.is_video(recording)
+    ]
+
+
+def _others(
+    case, incident: Incident, cameras=None, loose=None, clocks=None
+) -> list[dict]:
+    """The case's videos not in this Incident, for the tray; `cameras` is
+    the incident's list when the page loaded it (v1.134.0), and `loose` and
+    `clocks` the videos and their path files' clocks when the page read
+    them already (v1.310.0)."""
     if cameras is None:
         cameras = incident.cameras.all()
-    inside = {one.recording_id for one in cameras}
+    if loose is None:
+        loose = _loose(case, cameras)
+    if clocks is None:
+        clocks = incidents.path_clocks([one.pk for one in loose])
     # One query for every placement in the case (v1.132.0): the row had
     # looked each recording's incident up on every three-second poll.
     elsewhere_by = {
@@ -246,11 +265,7 @@ def _others(case, incident: Incident, cameras=None) -> list[dict]:
         ).select_related("incident")
     }
     rows = []
-    # The videos narrowed in SQL (v1.134.0), not every recording of the
-    # case asked twice of the disk on every poll.
-    for recording in incidents.videos_of(case.recordings.order_by("title")):
-        if recording.pk in inside or not incidents.is_video(recording):
-            continue
+    for recording in loose:
         elsewhere = elsewhere_by.get(recording.pk)
         words, tone = incidents.stamp_words(recording)
         rows.append(
@@ -259,9 +274,45 @@ def _others(case, incident: Incident, cameras=None) -> list[dict]:
                 "clock": words,
                 "tone": tone,
                 "elsewhere": elsewhere.incident.name if elsewhere else "",
+                **_tray_card(recording, clocks),
             }
         )
     return rows
+
+
+# Where a video will be placed from when it joins (Phase 13 chapter 15): the
+# tray's pill, in the order Add places a camera.
+LANDS_WORDS = {
+    "clock": "From its clock",
+    "path": "From its path file",
+    "none": "No clock known",
+}
+
+
+def _tray_card(recording, clocks: dict) -> dict:
+    """One card of the tray (Phase 13 chapter 15, v1.310.0): the name an
+    Incident calls the camera by, where Add would place it from, and the
+    times it ran by that clock, else how long it is."""
+    from core import multiviews
+
+    length = float(recording.duration_seconds or 0.0)
+    start = incidents.clock_zero_of(recording)
+    lands = "clock"
+    if start is None:
+        _words, start = incidents.path_time_of(recording, clocks)
+        lands = "path" if start is not None else "none"
+    stamp = recording.stamp or {}
+    return {
+        "name": (stamp.get("camera") or "").strip() or recording.title,
+        "lands": lands,
+        "lands_words": LANDS_WORDS[lands],
+        "when": (
+            f"{incidents.hms(start)} to {incidents.hms(start + length)}"
+            if start is not None
+            else multiviews.spell_length(length)
+        ),
+        "still_url": reverse("recording-still", args=[recording.pk]),
+    }
 
 
 def _camera_json(
@@ -350,7 +401,12 @@ def state_json(incident: Incident, user) -> dict:
     )
     incidents.guess_the_unplaced(incident, cameras)
     reading = incidents.stamp_reading_in([one.recording_id for one in cameras])
-    clocks = incidents.path_clocks([one.recording_id for one in cameras])
+    # The path files that carry a clock, for the cameras and for the tray's
+    # cards alike, in the one query the cameras' own always took (v1.310.0).
+    loose = _loose(incident.case, cameras)
+    clocks = incidents.path_clocks(
+        [one.recording_id for one in cameras] + [one.pk for one in loose]
+    )
     placed = sorted(
         (one for one in cameras if one.is_placed()),
         key=lambda one: (one.starts_at, one.added),
@@ -454,8 +510,14 @@ def state_json(incident: Incident, user) -> dict:
                 "clock": one["clock"],
                 "tone": one["tone"],
                 "elsewhere": one["elsewhere"],
+                # The tray's card (Phase 13 chapter 15, v1.310.0).
+                "name": one["name"],
+                "lands": one["lands"],
+                "lands_words": one["lands_words"],
+                "when": one["when"],
+                "still_url": one["still_url"],
             }
-            for one in _others(incident.case, incident, cameras)
+            for one in _others(incident.case, incident, cameras, loose, clocks)
         ],
         # The Chronology (chapter 2).
         "events": chronology.events_json(incident),
@@ -773,6 +835,20 @@ def act(request: HttpRequest, case_id, incident_id) -> JsonResponse:
         chosen = list(case.recordings.filter(pk__in=wanted))
         added = incidents.add_cameras(incident, chosen, by=user, request=request)
         said = f"{added} camera{'' if added == 1 else 's'} added."
+        # From the tray (Phase 13 chapter 15, v1.310.0): one video at a
+        # time, and the page says where it landed itself. A full incident
+        # refuses in words, where the count alone said "0 cameras added."
+        if request.POST.get("tray"):
+            if not added:
+                most = incidents.most_cameras()
+                return JsonResponse(
+                    {
+                        "error": f"An incident holds {most} cameras at most. "
+                        "Take one out to make room."
+                    },
+                    status=400,
+                )
+            said = ""
     elif action == "remove":
         camera = _camera_of(incident, request.POST.get("camera"))
         incidents.remove_camera(camera, by=user, request=request)
