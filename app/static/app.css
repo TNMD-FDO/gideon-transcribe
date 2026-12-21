@@ -5294,6 +5294,47 @@ body.cp-dragging, body.cp-dragging * { cursor: grabbing !important; user-select:
 .cp-opt span { grid-column: 2; color: var(--muted); font-size: var(--t-small); }
 .cp-fine { color: var(--muted); font-size: var(--t-small); margin: 8px 0 0; }
 .cp-fine.cp-first { margin-top: 0; }
+/* 15c. The Clips tab, refined (v1.307.0, Phase 13 chapter 12): the Start and
+   end box in a clip's pane, the ticked clips playing in a row, and a
+   compilation's rows on the side rail's Clips page. */
+.ct-span { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin: 0 0 10px; }
+.ct-span h3 { margin: 0 0 6px; font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.ct-span .ln { display: grid; grid-template-columns: 3.4em 5.6em minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 6px; }
+.ct-span .ln .at { font-weight: 600; }
+.ct-span .ln .was { display: block; color: var(--muted); text-decoration: line-through; font-size: var(--t-label); }
+.ct-span .ln .was[hidden] { display: none; }
+.ct-span .ln .steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.ct-span .ln .steps button { white-space: nowrap; }
+.ct-span .changed { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.ct-span .changed[hidden], .ct-span-more[hidden] { display: none; }
+.ct-span .changed p { margin: 0 0 8px; font-size: var(--t-small); color: var(--muted); }
+.ct-span .changed p b { color: var(--text); }
+.ct-span .changed .row { gap: 6px; flex-wrap: wrap; }
+.ct-span-more { margin: 0; }
+.ct-line[hidden] { display: none; }
+.ct-line.ct-near { background: var(--ok-soft); }
+.ct-line.ct-loss { opacity: 0.5; text-decoration: line-through; }
+.ct-gain-note { display: block; font-size: var(--t-label); color: var(--muted); }
+.ct-nosaid { margin: 0; padding: 6px 9px; }
+.ct-nosaid[hidden] { display: none; }
+.ct-tryhold { position: relative; }
+.ct-trychip { position: absolute; left: 8px; top: 8px; z-index: 1; padding: 2px 8px; border-radius: 4px; background: var(--now); color: var(--now-ink); font-size: var(--t-small); font-weight: 600; pointer-events: none; }
+audio.ct-trying { margin-top: 30px; }
+
+/* Where the bar's buttons take a second line, it sits under the first's end. */
+.ct-bar { justify-content: flex-end; }
+.ct-run { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 10px; border-radius: var(--radius); background: var(--accent-soft); }
+.ct-run b { white-space: nowrap; }
+/* Once the last clip has played: what was played, then the buttons under it. */
+.ct-run.done b { flex: 1 0 100%; }
+.ct-run .dots { display: flex; gap: 4px; flex: 1 1 4rem; }
+.ct-run .dots i { flex: 1; max-width: 46px; height: 5px; border-radius: 3px; background: var(--line); }
+.ct-run .dots i.done { background: var(--accent); opacity: 0.45; }
+.ct-run .dots i.now { background: var(--accent); }
+
+.tbl tr.sub td { font-size: var(--t-small); color: var(--muted); padding-top: 4px; padding-bottom: 4px; }
+.tbl tr.compiled:not(.on) td { background: color-mix(in srgb, var(--clip-soft) 40%, transparent); }
+.tbl tr.group .btn.small { margin-left: 6px; }
 /* 16. The strip's incident tags are 16 px tall as drawn (the button base had
    made them 34), so the foot row clears the top row where two share a start. */
 .chron .tags .tag { min-height: 0; height: 16px; line-height: 16px; }

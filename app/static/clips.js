@@ -66,6 +66,11 @@
     Array.prototype.forEach.call(table.querySelectorAll("tr.group"), function (row) {
       row.hidden = !!wanted && row.dataset.group !== wanted;
     });
+    // The lines "Compilations you made in this case" and "Clips" go with
+    // their place.
+    Array.prototype.forEach.call(table.querySelectorAll("tr.sub"), function (row) {
+      row.hidden = !!wanted && row.dataset.of !== wanted;
+    });
     table.dispatchEvent(new Event("rows-changed"));
   });
 })();

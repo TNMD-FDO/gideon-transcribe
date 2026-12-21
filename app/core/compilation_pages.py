@@ -108,12 +108,7 @@ def choices(case) -> list:
             ready=clip.state == RenderState.READY,
             shown_state=clip.shown_state,
             length=clip.length,
-            still=(
-                ""
-                if one["kind"] == clips_tab.SOUND
-                else reverse("recording-still", args=[clip.recording_id])
-                + f"?t={int(clip.start)}"
-            ),
+            still=clips_tab.still_of(clip, one["kind"]),
             url=f"{media_root(clip.recording)}/clips/{clip.pk}{clip.suffix}",
         )
         out.append(one)

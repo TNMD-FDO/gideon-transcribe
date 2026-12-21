@@ -952,6 +952,10 @@ urlpatterns = [
         name="rerender-clip",
     ),
     path("clip/<uuid:clip_id>/delete", clip_pages.delete_clip, name="delete-clip"),
+    # Phase 13 chapter 12: the first frame of a Clip's own file, and whether
+    # its file is still being made.
+    path("clip/<uuid:clip_id>/still", clip_pages.clip_still, name="clip-still"),
+    path("clip/<uuid:clip_id>/state", clip_pages.clip_state, name="clip-state"),
     path(
         "clip/<uuid:clip_id>/download",
         clip_pages.download_clip,

@@ -24,13 +24,14 @@
         {% endif %}
       </div>
       <p class="lead">
-      {% if total|slice:":3" != "0.0" %}{{ total }} in all. {% endif %}Every clip you have saved, under the case or the
-      place it belongs to; a clip is a span of a recording, rendered as a
-      file you can play outside the app.
+      {% if total|slice:":3" != "0.0" %}{{ total }} in all. {% endif %}Every clip you have saved and every compilation
+      you have made, under the case or the place it belongs to. A clip is a
+      span of a recording, rendered as a file you can play outside the app;
+      a compilation is several clips of one case joined into one file.
       </p>
     </header>
 
-    {% if clips %}
+    {% if clips or compilations_made %}
       {% comment %}
         One table for every clip, with a heading row for each place (a case,
         Recorded here, This session) and one block of details per clip: the
@@ -62,10 +63,71 @@
                     <a href="{{ group.url }}"><b>{{ group.name }}</b></a>
                     <span class="muted small">{{ group.line }}</span>
                     <span class="grow"></span>
-                    <span class="muted small">{{ group.clips|length }} clip{{ group.clips|length|pluralize }}</span>
+                    <span class="muted small">{{ group.clips|length }} clip{{ group.clips|length|pluralize }}{% if group.compilations %}, {{ group.compilations|length }} compilation{{ group.compilations|length|pluralize }}{% endif %}</span>
+                    {% if group.make_url %}<a href="{{ group.make_url }}" class="btn small">{% icon "clip" %} Make a compilation</a>{% endif %}
                   </span>
                 </td>
               </tr>
+              {% comment %}
+                The Compilations the person made in this Case (Phase 13
+                chapter 12), above its Clips: a row each, which plays in the
+                pane as a Clip's does. Changing one is the Case's own tab's.
+              {% endcomment %}
+              {% if group.compilations %}
+              <tr class="sub" data-of="{{ group.key }}"><td colspan="8">Compilations you made in this case</td></tr>
+              {% for one in group.compilations %}
+                <tr class="pick compiled" tabindex="0" data-recording="{{ one.id }}"
+                    data-of="{{ group.key }}" data-open="{{ one.open }}">
+                  <td><b>{{ one.title }}</b></td>
+                  <td class="muted recording">{{ one.count_words }} joined</td>
+                  <td class="muted cameras"></td>
+                  <td class="mono"></td>
+                  <td>{{ one.length }}</td>
+                  <td>
+                    {% if one.ready %}
+                      <span class="pill ok">Ready</span>
+                    {% elif one.failed %}
+                      <span class="pill danger">Failed</span>
+                    {% else %}
+                      <span class="pill translate">Rendering</span>
+                    {% endif %}
+                  </td>
+                  <td class="muted saved">{{ one.made }}</td>
+                  <td class="acts">
+                    {% if one.ready %}
+                      <a href="{% url 'compilation-download' one.id %}" class="btn small">Download</a>
+                    {% endif %}
+                  </td>
+                </tr>
+                <tr class="detail-row" hidden>
+                  <td colspan="8">
+                    <div class="detail" id="detail-{{ one.id }}">
+                      {% if one.ready %}
+                        <video class="clipplayer" src="{{ one.url }}" controls preload="none"></video>
+                      {% endif %}
+                      <h2>{{ one.title }}</h2>
+                      <p class="small muted m0 mb8">A compilation: {{ one.count_words }} joined into one file.</p>
+                      <dl class="kv">
+                        <dt>Case</dt><dd><a href="{{ group.url }}">{{ group.name }}</a></dd>
+                        <dt>Length</dt><dd>{{ one.length }}</dd>
+                        <dt>In it</dt>
+                        <dd>{% for part in one.parts %}{{ part.number }}. {{ part.title }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
+                        <dt>Made with</dt><dd>{{ one.made_with }}</dd>
+                        {% if one.ready %}<dt>Size</dt><dd>{{ one.size|filesizeformat }}</dd>{% endif %}
+                        <dt>Made</dt><dd>{{ one.made }}</dd>
+                      </dl>
+                      <div class="row actions">
+                        {% if one.ready %}
+                          <a href="{% url 'compilation-download' one.id %}" class="btn">Download</a>
+                        {% endif %}
+                        <a href="{{ one.open }}" class="btn">Open in the case</a>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+              {% if group.clips %}<tr class="sub" data-of="{{ group.key }}"><td colspan="8">Clips</td></tr>{% endif %}
+              {% endif %}
               {% for clip in group.clips %}
                 <tr class="pick" tabindex="0" data-recording="{{ clip.pk }}"
                     data-of="{{ group.key }}"
@@ -152,7 +214,7 @@
           </div>
           <div class="hint" data-hint="clips-table" hidden>
             {% icon "info" %}
-            <span class="grow">Click a clip to play it and see its details beside the table. The arrow keys move, Enter opens it in the viewer.</span>
+            <span class="grow">Click a clip or a compilation to play it and see its details beside the table. The arrow keys move, Enter opens it.</span>
             <button type="button" class="ghost tiny dismiss">Got it</button>
           </div>
         </div>

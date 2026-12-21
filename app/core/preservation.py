@@ -282,6 +282,11 @@ def signature(case) -> str:
     )
     add(Person.objects.filter(case=case), "changed")
     add(CaseTerm.objects.filter(case=case), "created")
+    # A Case with a Compilation counts them (Phase 13 chapter 12); a Case
+    # with none reads exactly as it did, so no kept copy falls behind because
+    # the app learned to count them.
+    if case.compilations.exists():
+        add(case.compilations.all(), "created", "rendered")
     return hashlib.sha256(repr(facts).encode("utf-8")).hexdigest()
 
 
@@ -909,7 +914,7 @@ def plan(case, by) -> list[Item]:
                     file=made.original_path,
                 )
             )
-    if Clip.objects.filter(recording__case=case).exists():
+    if Clip.objects.filter(recording__case=case).exists() or case.compilations.exists():
         items.append(Item("07 Record of clips", word=lambda: _clips_word(case, shown)))
     items.append(
         Item(
@@ -1145,6 +1150,16 @@ def _read_me_word(case, shown: str, items: list[Item]) -> bytes:
     transcripts = count("01 Recordings/", "/Transcript")
     beside = count("01 Recordings/") - transcripts - here
     clips = Clip.objects.filter(recording__case=case).count()
+    joined = case.compilations.count()
+    # "9 clips and 2 compilations", or whichever of the two the Case has.
+    cut = " and ".join(
+        part
+        for part in (
+            _plural(clips, "clip") if clips else "",
+            _plural(joined, "compilation") if joined else "",
+        )
+        if part
+    )
     documents = case.documents.filter(kind=shelf.REPORT).count()
     _heading(document, "In this copy")
     lines = [
@@ -1182,8 +1197,8 @@ def _read_me_word(case, shown: str, items: list[Item]) -> bytes:
             )
             + " saved in the case (folder 06)"
         )
-    if clips:
-        lines.append(f"A record of {_plural(clips, 'clip')} (file 07)")
+    if cut:
+        lines.append(f"A record of {cut} (file 07)")
     if count("09 People and names"):
         lines.append("The people and names of the case (file 09)")
     lines.append("The activity record: who did what in this case, and when (file 10)")
@@ -1206,10 +1221,16 @@ def _read_me_word(case, shown: str, items: list[Item]) -> bytes:
             "lists each by file name, size and date, to be matched to the permanent "
             "record."
         )
-    if clips:
+    if cut:
         left_out.append(
-            f"The {_plural(clips, 'clip')} as files. File 07 says which recording "
-            "each was cut from, and from when to when, so any of them can be cut again."
+            f"The {cut} as files. File 07 says which recording each clip was cut "
+            "from, and from when to when"
+            + (
+                ", and which clips each compilation joined, in what order, so any "
+                "of them can be made again."
+                if joined
+                else ", so any of them can be cut again."
+            )
         )
     if not left_out:
         left_out.append("Nothing made in this case is left out.")
@@ -1279,10 +1300,18 @@ def _clips_word(case, shown: str) -> bytes:
         .select_related("recording", "user", "incident")
         .order_by("created")
     )
+    from core import clips_tab
+
+    held = clips_tab.held_in(case)
     document.add_paragraph(
-        f"The {_plural(len(clips), 'clip')} cut in this case. The clip files are not "
-        "in this copy: each can be cut again from the recording named, between the "
-        f"two times given. Made {_made_line(shown)}."
+        (
+            f"The {_plural(len(clips), 'clip')} cut in this case. The clip files are "
+            "not in this copy: each can be cut again from the recording named, "
+            "between the two times given."
+            if clips
+            else "No clip is left in this case."
+        )
+        + f" Made {_made_line(shown)}."
     )
     for number, clip in enumerate(clips, 1):
         top = document.add_paragraph(f"{number}. {clip.title}")
@@ -1302,6 +1331,17 @@ def _clips_word(case, shown: str) -> bytes:
         ]
         if clip.note:
             rows.append(("Note", clip.note))
+        if held.get(str(clip.pk)):
+            # Each Compilation that holds it, and its place there.
+            rows.append(
+                (
+                    "In compilations",
+                    "; ".join(
+                        f"{one['title']} (clip {one['place']} of {one['count']})"
+                        for one in held[str(clip.pk)]
+                    ),
+                )
+            )
         exports._facts(document, rows, Inches)
         if not hasattr(clip.recording, "transcript"):
             continue
@@ -1320,7 +1360,74 @@ def _clips_word(case, shown: str) -> bytes:
                 (f"{one.speaker}: " if one.speaker else "") + (one.english or one.text)
             )
             words.font.size = Pt(10)
+    _compilations_part(document, case)
     return _close(document, case, "Record of clips")
+
+
+def _compilations_part(document, case) -> None:
+    """The part of the record of clips headed Compilations (Phase 13 chapter
+    12): each one, what it was made with, and its Clips in order. From each
+    row's own copy, so a Clip since deleted is still named. Nothing when the
+    Case has none."""
+    from docx.shared import Inches, Pt
+
+    from core import exports
+    from core.clips import RenderState
+    from core.compilation_work import stem_of
+    from core.compilations import clock
+
+    made = list(case.compilations.order_by("created"))
+    if not made:
+        return
+    _heading(document, "Compilations")
+    document.add_paragraph(
+        f"The {_plural(len(made), 'compilation')} made in this case: several clips "
+        "joined into one file. The files are not in this copy: each can be made "
+        "again from the clips named, in the order given. The words said in each "
+        "clip are in its entry above while the clip is in the case, and in the "
+        "list that comes down with the compilation."
+    )
+    for number, one in enumerate(made, 1):
+        parts = one.parts or []
+        top = document.add_paragraph(f"{number}. {one.title}")
+        top.runs[0].bold = True
+        top.paragraph_format.space_before = Pt(12)
+        if one.state == RenderState.READY:
+            file = f"{stem_of(one)}.mp4, {one.size_bytes / 1024 / 1024:.1f} MB"
+        elif one.state == RenderState.FAILED:
+            file = "none: the file could not be made"
+        else:
+            file = "none yet: the file was being made when this copy was made"
+        who = one.made_by_name or "someone who has left"
+        exports._facts(
+            document,
+            [
+                (
+                    "Made",
+                    f"{exports.local(one.created):{exports.DAY_AND_TIME}} by {who}",
+                ),
+                ("Length", f"{one.length}, {one.count_words}"),
+                ("Made with", one.made_with),
+                ("File", file),
+            ],
+            Inches,
+        )
+        _table(
+            document,
+            ["No.", "Starts at", "Clip", "From", "Span", "Length"],
+            [
+                [
+                    str(place),
+                    clock(part.get("at_in", 0)),
+                    part.get("title", ""),
+                    part.get("where", ""),
+                    part.get("span", ""),
+                    f"{round(float(part.get('seconds', 0)))} s",
+                ]
+                for place, part in enumerate(parts, 1)
+            ],
+            small=9,
+        )
 
 
 def _table(document, heads: list[str], rows: list[list[str]], small: int = 8):
@@ -1447,6 +1554,7 @@ def _activity_word(case, shown: str) -> bytes:
         str(pk)
         for pk in Clip.objects.filter(recording__case=case).values_list("pk", flat=True)
     )
+    ids.update(str(pk) for pk in case.compilations.values_list("pk", flat=True))
     rows = Row.objects.filter(object_id__in=ids).order_by("at")
     first = rows.first()
     reach = (

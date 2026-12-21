@@ -288,16 +288,48 @@ def clock(seconds: float) -> str:
     return f"{minutes:02d}:{secs:02d}"
 
 
-def row(compilation: Compilation, asker, change: bool | None = None) -> dict:
+def walls_of(found: list) -> set:
+    """Of these Compilations' several-camera Clips, the ids of the ones still
+    in their Case with a file: each is shown by its own first frame, the wall
+    it plays (Phase 13 chapter 12). One query for them all."""
+    from core.clips import Clip
+
+    wanted = {
+        part.get("clip")
+        for one in found
+        for part in (one.parts or [])[:4]
+        if part.get("kind") == "many" and part.get("clip")
+    }
+    if not wanted:
+        return set()
+    return {
+        str(pk)
+        for pk in Clip.objects.filter(
+            pk__in=wanted,
+            recording__case_id__in={one.case_id for one in found},
+            state=RenderState.READY,
+        ).values_list("pk", flat=True)
+    }
+
+
+def row(
+    compilation: Compilation,
+    asker,
+    change: bool | None = None,
+    walls: set | None = None,
+) -> dict:
     """One Compilation as the Clips tab draws it: the row and the pane.
     `change` is whether the asker may change it, when the caller has asked
-    already (it is one answer for the whole Case)."""
+    already (it is one answer for the whole Case); `walls` likewise, the
+    several-camera Clips that can show their own picture (walls_of)."""
     from django.urls import reverse
     from django.utils import timezone
 
     parts = compilation.parts or []
     if change is None:
         change = may_change(compilation.case, asker)
+    if walls is None:
+        walls = walls_of([compilation])
     shown = []
     for number, part in enumerate(parts, start=1):
         shown.append(
@@ -314,8 +346,12 @@ def row(compilation: Compilation, asker, change: bool | None = None) -> dict:
             }
         )
     stills = [
-        reverse("recording-still", args=[part["recording"]])
-        + f"?t={int(part.get('start', 0))}"
+        (
+            reverse("clip-still", args=[part["clip"]])
+            if part.get("clip") in walls
+            else reverse("recording-still", args=[part["recording"]])
+            + f"?t={int(part.get('start', 0))}"
+        )
         for part in parts[:4]
         if part.get("kind") != "sound" and part.get("recording")
     ]
@@ -350,4 +386,6 @@ def rows(case, asker) -> list:
     if not settings_store.get("clips_available"):
         return []
     change = may_change(case, asker)
-    return [row(one, asker, change) for one in case.compilations.all()]
+    found = list(case.compilations.all())
+    walls = walls_of(found)
+    return [row(one, asker, change, walls) for one in found]

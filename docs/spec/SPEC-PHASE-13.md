@@ -23,6 +23,7 @@ Nothing in this document is office-specific. One column on the person's account 
 9. Marks you can press, and a person's decision
 10. Scrubbing through an Incident's cameras, and Sync by hand
 11. The Compilation: several Clips joined into one file
+12. The Clips tab, refined: the cameras' picture, Play these, Start and end, the Rail's page and the Preservation copy
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -1155,3 +1156,122 @@ On the build PC, with the practice Case and real files cut by ffmpeg (9.0.2 ther
 - **Not tried there**: the media worker's own queue and lock (no worker runs on that PC; the join was run by hand through the same function), the server's font, and a Compilation of many or of very long Clips. These are for the server after the upgrade.
 
 Sources: the maintainer's words of 2026-12-20 quoted above ("Also can we call it something other than supercut?", "Compilation", "Feels right", "Go with yours", "Build it"); the drawing `docs/spec/mockups/phase-2-clips-tab-and-compilation.html`; Phase 1's Clips chapter and Phase 2 chapter 6 (the Clip, who may do what, the audit rows), Phase 7 chapter 1 (the Incident clip) and Phase 14 chapter 1 (a file kept in the Case's own folder); `docs/research/compilation.md`.
+
+## 12. The Clips tab, refined: the cameras' picture, Play these, Start and end, the Rail's page and the Preservation copy (v1.307.0)
+
+On 2026-12-20, with the Compilation on the server and confirmed ("Upgraded, the compilation plays and downloads"), the maintainer asked "how can we refine the clips page more and are their features or things users would appreciate?" and chose seven from the list offered: say how far along a compilation is; a truer picture for a several-camera clip; play the ticked clips in a row; nudge a clip's start and end from the tab; labels on clips; a title card at the start; and Compilations on the Clips page in the side rail and in the Preservation copy. All seven were drawn the same day on the app's own pages (`docs/spec/mockups/phase-13-clips-refinements.html`). The maintainer chose **Sets** as the word for the fifth, answered "Yes, ticked to start with" for the title card, and to "Is the design of the seven done, so I can build them" said "Proceed".
+
+They are built as two Releases. This chapter is the first: the four that change nothing in the database. Chapter 13 is the other three (how far along, Sets, the title card), which do.
+
+A Compilation "from elsewhere" (a search's hits, the notes, an Incident's events) was talked through and set aside by the maintainer on the same day ("let's leave this off for now"). Nothing of it is here.
+
+### Principles
+
+- **The picture is the file's.** What stands for a Clip on a page should be what its file plays. A several-camera Clip plays a wall of cameras, so its picture is that wall.
+- **Watching makes nothing.** Playing the ticked Clips one after another is looking, not making: no file, no row, nothing kept.
+- **A small change belongs where the Clip is.** One second at either end is the commonest change to a Clip, and it should not cost a trip to the viewer. Nothing is saved until the person says so, and they can hear the new edges first.
+- **A Compilation is found wherever a Clip is found.** The Rail's Clips page and the Preservation copy both know Clips; they now know Compilations too.
+
+### Words
+
+| On the page | Means |
+|---|---|
+| Play these | On the bar that rises when Clips are ticked: plays the ticked Clips one after another in the pane. |
+| Playing 2 of 4 | The line above the player while they play, with Previous, Next and Stop. |
+| Start and end | The box in a Clip's pane that moves either end a second at a time. |
+| 1 s earlier, 1 s later | The two buttons beside Start and beside End. |
+| Try it | Plays the Recording between the new start and the new end, in the pane, before anything is saved. |
+| Save the change | Saves the new span; the Clip's file is made again. |
+| Put it back | Drops the change; the Clip is as it was. |
+| Compilations you made in this case | The heading over a Case's Compilations on the Rail's Clips page. |
+
+### A several-camera Clip's picture
+
+- Until now an Incident clip's row showed one frame of the one camera it is heard from, with a mark saying "3 cameras, Grid". Its picture is now the first frame of its own file: the wall, in the layout it was saved with, the clock and the camera ids on it where they were burned in.
+- It is cut on request from the Clip's file (`clip/<id>/still`) and never kept, as a Recording's still is, and sent only to whoever may open the Clip.
+- It is used wherever that Clip has a picture: its row on the Clips tab, the player's poster in the pane, its row and its place under "Not in it" on the arranging page, and its square in a Compilation's picture while the Clip is still in the Case and Ready.
+- A several-camera Clip that is Rendering or Failed has no file, so it keeps the one camera's frame until it is Ready. A Compilation's square for a Clip since deleted does the same.
+- A one-camera Clip's picture is unchanged (the Recording's frame at the Clip's first moment). The mark "3 cameras, Grid" stays on the row.
+
+### Play these
+
+- **Where.** The bar at the foot of the list, as soon as one Clip is ticked. Only Ready Clips can be ticked, so only Ready Clips play.
+- **The order** is the order things happened: by day and time of day where the Recordings' clocks are known, the rest after them by Recording and start. It is the order **Make a compilation** would open them in.
+- **In the pane**: "Playing 2 of 4", a mark for each Clip (played, playing, to come), **Previous**, **Next** and **Stop**; the player; the Clip's title, what it is from and its span; "The ticked clips play one after another, in the order they happened. Nothing is made or saved."; and the words said, the line being said lit as on any Clip. The row of the Clip playing is lit in the list. Each Clip starts by itself when the one before ends.
+- **At the end**: "Played 4 clips, 1 min 57 s", **Play again**, **Make a compilation of these** (to whoever may make one; it opens the arranging page with them, as the bar's own button does) and **Close**, with "Nothing was made or saved. The clips are still ticked."
+- **It stops** at Stop, at Close, when a row is pressed (that Clip then shows as usual) and when a tick changes.
+- Nothing is written anywhere: no row in the audit log beyond what playing a Clip's file already writes for an Admin who is not a member.
+
+### Start and end
+
+- **Who and what.** In the pane of a Ready Clip of one Recording, to whoever may change it (a member of the Case). An Admin who is not a member does not see the box. It is the same change the viewer's Adjust makes, through the same address, with the same limits: a Clip is one second long at least and **Longest Clip** at most, and never runs past the end of its Recording.
+- **The box.** Two lines, Start and End, each with the time on the Recording and two buttons, **1 s earlier** and **1 s later**. Under them: "For a bigger change, Open in viewer."
+- **Once an end is moved**, the time it was is struck through above the new one, and the box says: "Now 33 s long. Nothing is saved yet. Try it plays the new start and end. Save makes the clip's file again, which takes a few seconds." with **Try it**, **Save the change** and **Put it back**. Where a Ready Compilation holds the Clip it adds: "The compilation Motion hearing keeps the copy it has and does not change." (two or more are named together).
+- **The words said follow the change.** A line the new span takes in is shown, shaded, with "now inside the clip"; a line it leaves out is struck through. The page is given the lines up to ten seconds either side of the Clip for this, which is also how far either end can be moved from the tab; past that the button greys and the viewer is the place.
+- **Try it** plays the Recording's own playback copy from the new start to the new end in the pane, marked "Trying the new start and end". The Clip's file is not touched.
+- **Save the change** saves the span and starts the render. The Clip reads Rendering at once (until this Release it read Ready, with its old file, until the media worker picked the render up), and the tab looks again every five seconds and redraws itself when the file is ready or has failed, as it does for a Compilation.
+- **A several-camera Clip** has no buttons. Its box says: "A several-camera clip is cut in its incident, where every camera can be seen at once." with **Open the incident**.
+- **A Compilation is not changed** by any of this: it keeps its own copy (chapter 11).
+
+### The Rail's Clips page
+
+- The page is still the person's own: every Clip they saved, and now every Compilation they made, under the Case or the place each belongs to. Its lead says: "Every clip you have saved and every compilation you have made, under the case or the place it belongs to. A clip is a span of a recording, rendered as a file you can play outside the app; a compilation is several clips of one case joined into one file." The size in front of it counts both.
+- **Under a Case's heading**, where the person made any: a line "Compilations you made in this case", then a row for each (title, "6 clips joined", length, status, when made, **Download**), then a line "Clips" and the Clips as before. The heading counts both ("7 clips, 2 compilations").
+- **A Compilation's row** chosen plays it in the pane beside the table, with what is in it, what it was made with, its size and when it was made, **Download** and **Open in the case**, which goes to the Case's Clips tab with that Compilation chosen. Renaming, changing and deleting stay on the Case's tab.
+- **Make a compilation** is on the heading of each Case the person may make one in, and opens that Case's arranging page.
+- A Case the person made a Compilation in and saved no Clip in is listed, with its Compilations alone.
+- A colleague's Compilation is not on this page, as a colleague's Clip is not; both are on the Case's own tab.
+
+### The Preservation copy
+
+- `07 Record of clips.docx` keeps its name. It is in the copy when the Case has a Clip or a Compilation.
+- **Each Clip's entry** gains "In compilations": each Compilation that holds it, and its place there ("Motion hearing (clip 2 of 6)").
+- **A part headed Compilations** follows the Clips: for each, its title, who made it and when, its length and how many Clips, what it was made with, its file's name and size (or that it has no file), and its Clips in order with where each starts in it, what each is from, its span and its length. The words said are not repeated: a Clip still in the Case has them in the first part, and the Compilation's own download carries them all.
+- **The files are not in the copy**, as Clip files are not: the copy records what was made and from what. The read-me's two lists say so ("A record of 9 clips and 2 compilations (file 07)"; "The 9 clips and 2 compilations as files").
+- **The Activity record** (file 10) lists the audit rows about the Case's Compilations with the rest.
+- **Behind the case.** Making or deleting a Compilation, or making one again, puts a kept copy behind the Case. A Case with no Compilation reads exactly as before, so no kept copy falls behind because of this Release.
+
+### What it changes in the chapters in force
+
+- **Phase 2 chapter 6, "The Clips tab"**: an Incident clip's picture; Play these on the bar; the Start and end box in the pane; the tab redrawing itself when a Clip's file has been made again.
+- **Phase 1, Clips, "Adjust"**: an adjusted Clip reads Rendering from the moment the change is saved.
+- **Phase 7 chapter 1 (the Incident clip)**: its picture on the lists is its own first frame.
+- **Chapter 11 above, "Carried"**: the Rail's Clips page and the Preservation copy are done here.
+- **Phase 14 chapter 1, the table of files**: the row for `07 Record of clips.docx` as above.
+
+### Settings and audit rows
+
+No setting is added and no audit row. **Save the change** is the viewer's Adjust and writes what that writes. Playing, trying and the pictures write nothing.
+
+### Left to the build, and decided
+
+- **Ten seconds either way from the tab.** The page needs the lines around the Clip to show what a change takes in, and a change past a few seconds is better made where the whole Recording can be seen.
+- **The wall's picture is cut at twice the height of a Recording's still** (216 lines), since it holds several cameras in the same space.
+- **A person's own Compilations only on the Rail's page**, as with Clips.
+- **No words said in the Preservation copy's Compilations part**, for the reason given there.
+
+### Carried
+
+- How far along a Compilation is, Sets, and the title card: chapter 13.
+- The Rail's Clips page shows no pictures, as before.
+
+### Where this differs from the drawing
+
+- **The Preservation copy shows no "last downloaded"** for a Clip or a Compilation: a Case's Clips and Compilations carry no downloaded mark anywhere in the app, and the audit rows in file 10 are where a download is recorded.
+- **The incident link reads "Open the incident"**, not "Open the incident at this clip": the link opens the Incident, where the Clip is listed, and does not seek to it.
+- **Once the last Clip has played**, what was played is on one line and the three buttons under it, so they fit a laptop's pane.
+- **The Rail's page shows a Compilation's Download in the pane**, and in its row where the table is wide enough for that column, as it does for a Clip.
+
+### Tried before the Release
+
+On the build PC, in the local app with the practice Case, at 1366 wide dark and 2560 wide light:
+
+- **Start and end.** A Clip of 35 seconds: the end moved five seconds later and the start four later. The old times stood struck through beside the new, the box read "Now 36 s long. Nothing is saved yet." and named the Compilation that keeps its own copy, the line the Clip gained appeared marked "now inside the clip" and the line it lost was struck. **Try it** played the Recording from the new start, lit the gained line as it was said, and stopped at the new end. **Put it back** restored the box, the list and the Clip's own player.
+- **Save the change**, on another Clip, one second each way: the row read Rendering at once and the page opened on that Clip. With the render then run by hand as the media worker would run it (the build PC has no worker), the page drew itself again within its five seconds, the Clip Ready at its new span.
+- **Play these.** Three Clips ticked out of order played in the order they happened: "Playing 1 of 3", the Clip lit in the list, **Next**, each Clip handing over to the next at its end, then "Played 3 clips, 1 min 15 s" with the Clips still ticked. **Play again** began again; a tick changed during the run ended it and showed the Clip that had been open; **Stop** did the same.
+- **A several-camera Clip's picture.** A real three-camera Clip was made from the practice Incident and rendered by the app's own code. Its row and its player's poster showed the wall of three cameras, 384 by 216, and its box read as specified with **Open the incident**.
+- **The Rail's page.** The Compilation stood under its Case above the Clips, "4 clips, 1 compilation" on the heading with **Make a compilation**; pressed, it played in the pane with its Clips listed and **Open in the case**.
+- **The Preservation copy.** File 07 was made for the practice Case and read: each Clip's "In compilations" line, the Compilations part with its facts and its Clips in order, and the read-me's two lines counting both.
+- **Not seen:** the wall's picture with the clock and the camera names burned in. The build PC's ffmpeg has no font set up, so the practice wall was rendered without them; on the server they are part of the Clip's file and so of its first frame. Nor a Save picked up by the real media worker, and the page at the moment it finishes: that is the first thing to try after the upgrade.
+
+Sources: the maintainer's words of 2026-12-20 quoted above; the drawing `docs/spec/mockups/phase-13-clips-refinements.html` (views 2, 3, 4 and 7); chapter 11 above; Phase 1's Clips chapter (Adjust and its limits), Phase 2 chapter 6 (the Clips tab), Phase 7 chapter 1 (the Incident clip), Phase 14 chapter 1 (the Preservation copy).

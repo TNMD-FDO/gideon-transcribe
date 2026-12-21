@@ -17,6 +17,57 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.307.0, 2026-12-20
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Clips tab, refined: four of the seven refinements chosen after the
+Compilation went out. Nothing is stored differently; the other three (how
+far along a compilation is, sets, and a title card) follow in v1.308.0,
+which does change the database.
+
+- **Play these.** On the bar for ticked clips. The ticked clips play one
+  after another beside the list, in the order they happened, with which one
+  is playing, Previous, Next and Stop. Nothing is made and nothing is saved,
+  so it is the way to see whether moments belong together before making a
+  compilation of them. At the end: Play again, and Make a compilation of
+  these.
+- **Start and end.** In the pane of a clip the person may change: either
+  end moves a second at a time, up to ten seconds each way. The lines the
+  clip gains and loses are shown as it moves. Try it plays the recording
+  between the new start and end; Save the change makes the clip's file
+  again; Put it back drops the change. A compilation that holds the clip
+  keeps the copy it has, and the box says so. A several-camera clip is
+  still cut in its incident, and its box links there.
+- **A clip reads Rendering as soon as its span is saved**, here and from
+  the viewer, and the tab shows it by itself when the file is ready.
+  Before, the old file's Ready stood until the worker picked the work up.
+- **A several-camera clip's picture** is the first frame of the clip's own
+  file, the wall of cameras, on the tab, in the pane, on the arranging page
+  and in a compilation's picture. It was one camera's frame, which made a
+  wall look like any other clip. Cut on request and never kept, as a
+  recording's still is.
+- **Compilations on the Clips page in the side rail.** The compilations a
+  person made are listed under their cases, above the case's clips, and
+  play in the pane with Download and Open in the case. Make a compilation
+  is on each case's heading. The size at the top counts them.
+- **Compilations in the Preservation copy.** File 07, the record of clips,
+  names the compilations each clip is in and has a part for the case's
+  compilations: who made each and when, its length, what it was made with,
+  its file's name and size, and its clips in order. The read-me counts
+  them. A case that has no compilation is not put behind by this: its kept
+  copy stays current.
+
+No setting, no audit row, no model and no service changes. The rules are
+Phase 13 chapter 12; the drawing they were agreed on stays on the build PC.
+
+After the upgrade, on a case with a several-camera clip, look at its picture
+on the Clips tab; move one clip's start a second, Try it, and Save the
+change; and tick three clips and press Play these.
+
 ## v1.306.0, 2026-12-20
 
 ```

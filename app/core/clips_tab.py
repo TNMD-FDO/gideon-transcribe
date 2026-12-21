@@ -9,19 +9,25 @@ in clip_pages.
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from datetime import timedelta
 
 from django.db.models import Q
 from django.urls import reverse
 
-from core import exports, incidents, settings_store, translation
+from core import exports, incidents, media_access, settings_store, translation
 from core.clips import Clip, RenderState
 
 # What a Clip is made of, which the chips above the list sort by.
 ONE = "one"
 MANY = "many"
 SOUND = "sound"
+
+# How far either end of a Clip can be moved from the tab, in seconds, and so
+# how far either side of it the page is given the lines said (Phase 13
+# chapter 12). Past this the viewer is the place.
+NUDGE_MOST = 10
 
 
 def kind_of(clip: Clip) -> str:
@@ -30,6 +36,23 @@ def kind_of(clip: Clip) -> str:
     if cameras > 1:
         return MANY
     return ONE if clip.is_video else SOUND
+
+
+def still_of(clip: Clip, kind: str = "") -> str:
+    """Where a Clip's picture is asked for, or nothing for sound alone.
+
+    A several-camera Clip that has a file is shown by that file's first
+    frame, the wall of cameras it plays (Phase 13 chapter 12); any other, and
+    a wall not yet made, by its Recording's frame at the Clip's first moment
+    (viewer.still)."""
+    kind = kind or kind_of(clip)
+    if kind == SOUND:
+        return ""
+    if kind == MANY and clip.state == RenderState.READY:
+        return reverse("clip-still", args=[clip.pk])
+    return (
+        reverse("recording-still", args=[clip.recording_id]) + f"?t={int(clip.start)}"
+    )
 
 
 def when_of(clip: Clip):
@@ -57,9 +80,11 @@ def day_words(day) -> str:
     return f"{day:%A} {day.day} {day:%B %Y}" if day else ""
 
 
-def _lines_of(clips: list) -> dict:
+def _lines_of(clips: list, margin: float = 0.0) -> dict:
     """The Transcript lines inside each Clip's span, in one query: the Clip's
-    id to its lines in order."""
+    id to its lines in order. With a `margin`, the lines up to that many
+    seconds either side of the span as well, which the Start and end box
+    shows as an end is moved (Phase 13 chapter 12)."""
     from core.jobs import Segment
 
     if not clips:
@@ -68,8 +93,8 @@ def _lines_of(clips: list) -> dict:
     for clip in clips:
         wanted |= Q(
             transcript__recording_id=clip.recording_id,
-            start__lt=clip.end,
-            end__gt=clip.start,
+            start__lt=clip.end + margin,
+            end__gt=clip.start - margin,
         )
     by_recording = defaultdict(list)
     for line in (
@@ -80,10 +105,14 @@ def _lines_of(clips: list) -> dict:
         clip.pk: [
             line
             for line in by_recording.get(clip.recording_id, [])
-            if line.start < clip.end and line.end > clip.start
+            if line.start < clip.end + margin and line.end > clip.start - margin
         ]
         for clip in clips
     }
+
+
+def _inside(clip: Clip, line) -> bool:
+    return line.start < clip.end and line.end > clip.start
 
 
 def _said(clip: Clip, lines: list) -> list:
@@ -101,6 +130,32 @@ def _said(clip: Clip, lines: list) -> list:
         }
         for line in lines
     ]
+
+
+def _edges(lines: list) -> list:
+    """Where each of those lines runs on the Recording itself, in the same
+    order: what the Start and end box needs to tell whether a line is inside
+    a span that has been moved."""
+    return [{"start": f"{line.start:.2f}", "end": f"{line.end:.2f}"} for line in lines]
+
+
+def held_in(case) -> dict:
+    """Each Clip's id to the Compilations of the Case that hold it, as
+    (title, place, how many, ready), oldest Compilation first: what the Start
+    and end box and the Preservation copy say of a Clip."""
+    out: dict = defaultdict(list)
+    for one in case.compilations.order_by("created"):
+        parts = one.parts or []
+        for place, part in enumerate(parts, start=1):
+            out[str(part.get("clip"))].append(
+                {
+                    "title": one.title,
+                    "place": place,
+                    "count": len(parts),
+                    "ready": one.state == RenderState.READY,
+                }
+            )
+    return out
 
 
 def rows(case, asker) -> list:
@@ -122,23 +177,42 @@ def rows(case, asker) -> list:
             "incident",
         )
     )
-    lines = _lines_of(clips)
+    lines = _lines_of(clips, margin=NUDGE_MOST)
+    held = held_in(case) if clips else {}
+    longest = settings_store.longest_clip_seconds()
     out = []
     for clip in clips:
         row = _row(clip, asker=asker)
         kind = kind_of(clip)
         day, at = when_of(clip)
         of_an_incident = clip.picture is not None and clip.incident is not None
+        ready = clip.state == RenderState.READY
+        around = lines.get(clip.pk, [])
+        said = [line for line in around if _inside(clip, line)]
+        near = [line for line in around if not _inside(clip, line)]
+        # The Start and end box (Phase 13 chapter 12): a Ready Clip of one
+        # Recording, to whoever may change it.
+        nudge = None
+        if row["may_adjust"] and ready:
+            nudge = {
+                "length": f"{float(clip.recording.duration_seconds or 0):.2f}",
+                "longest": longest,
+                "most": NUDGE_MOST,
+                "playback": media_access.playback_url(clip.recording),
+                "holds": json.dumps(
+                    [one["title"] for one in held.get(str(clip.pk), []) if one["ready"]]
+                ),
+            }
         row.update(
             kind=kind,
-            # The frame at the Clip's first moment, cut on request and never
-            # kept (viewer.still); a Clip of sound alone has none.
-            still=(
-                ""
-                if kind == SOUND
-                else reverse("recording-still", args=[clip.recording_id])
-                + f"?t={int(clip.start)}"
-            ),
+            # A picture of the Clip, cut on request and never kept; a Clip of
+            # sound alone has none.
+            still=still_of(clip, kind),
+            nudge=nudge,
+            near=[
+                {**told, **edges}
+                for told, edges in zip(_said(clip, near), _edges(near), strict=True)
+            ],
             day=day_words(day),
             at=at,
             # Sorts the Clips of a day by their time, the days in order, and
@@ -158,9 +232,12 @@ def rows(case, asker) -> list:
             ),
             where=clip.incident.name if of_an_incident else clip.recording.title,
             mine=clip.user_id == getattr(asker, "pk", None),
-            ready=clip.state == RenderState.READY,
+            ready=ready,
             has_transcript=hasattr(clip.recording, "transcript"),
-            said=_said(clip, lines.get(clip.pk, [])),
+            said=[
+                {**told, **edges}
+                for told, edges in zip(_said(clip, said), _edges(said), strict=True)
+            ],
         )
         out.append(row)
     out.sort(key=lambda one: one["when_key"])

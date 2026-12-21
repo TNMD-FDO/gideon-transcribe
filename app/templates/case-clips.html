@@ -149,12 +149,49 @@
                 </div>
               </form>
             {% endif %}
-            {% if clip.said %}
+            {% comment %}Start and end (Phase 13 chapter 12): either end moved a second at a time, tried, then saved.{% endcomment %}
+            {% if clip.nudge %}
+              <div class="ct-span" data-clip="{{ clip.id }}" data-start="{{ clip.start|stringformat:'.2f' }}" data-end="{{ clip.end|stringformat:'.2f' }}"
+                   data-length="{{ clip.nudge.length }}" data-longest="{{ clip.nudge.longest }}" data-most="{{ clip.nudge.most }}"
+                   data-playback="{{ clip.nudge.playback }}" data-video="{% if clip.is_video %}1{% endif %}" data-holds="{{ clip.nudge.holds }}">
+                <h3>Start and end</h3>
+                <div class="ln" data-edge="start">
+                  <span class="muted">Start</span>
+                  <span class="mono"><span class="was" hidden></span><b class="at"></b></span>
+                  <span class="steps"><button type="button" class="small" data-step="-1">1 s earlier</button><button type="button" class="small" data-step="1">1 s later</button></span>
+                </div>
+                <div class="ln" data-edge="end">
+                  <span class="muted">End</span>
+                  <span class="mono"><span class="was" hidden></span><b class="at"></b></span>
+                  <span class="steps"><button type="button" class="small" data-step="-1">1 s earlier</button><button type="button" class="small" data-step="1">1 s later</button></span>
+                </div>
+                <div class="changed" hidden>
+                  <p><b class="ct-span-now"></b> Try it plays the new start and end. Save makes the clip's file again, which takes a few seconds.<span class="ct-span-holds"></span></p>
+                  <div class="row">
+                    <button type="button" class="btn small ct-span-try">{% icon "play" %} Try it</button>
+                    <button type="button" class="btn small primary ct-span-save">Save the change</button>
+                    <button type="button" class="small ghost ct-span-back">Put it back</button>
+                  </div>
+                </div>
+                <p class="muted small ct-span-more">For a bigger change, Open in viewer.</p>
+              </div>
+            {% elif clip.picture and clip.incident_url %}
+              <div class="ct-span">
+                <h3>Start and end</h3>
+                <p class="muted small ct-span-more">A several-camera clip is cut in its incident, where every camera can be seen at once. <a href="{{ clip.incident_url }}">Open the incident</a></p>
+              </div>
+            {% endif %}
+            {% if clip.said or clip.near and clip.nudge %}
               <div class="ct-said">
                 <h3>What is said</h3>
+                {% if not clip.said %}<p class="muted small ct-nosaid">Nothing is said in this span.</p>{% endif %}
                 {% for line in clip.said %}
-                  <div class="ct-line" data-from="{{ line.from }}" data-until="{{ line.until }}"><span class="t">{{ line.t }}</span><span class="who">{{ line.who }}</span><span class="words">{{ line.words }}</span></div>
+                  <div class="ct-line" data-from="{{ line.from }}" data-until="{{ line.until }}" data-start="{{ line.start }}" data-end="{{ line.end }}"><span class="t">{{ line.t }}</span><span class="who">{{ line.who }}</span><span class="words">{{ line.words }}</span></div>
                 {% endfor %}
+                {% comment %}The lines just outside the span, shown when an end is moved to take one in.{% endcomment %}
+                {% if clip.nudge %}{% for line in clip.near %}
+                  <div class="ct-line ct-near" data-start="{{ line.start }}" data-end="{{ line.end }}" hidden><span class="t">{{ line.t }}</span><span class="who">{{ line.who }}</span><span class="words">{{ line.words }}<span class="ct-gain-note">now inside the clip</span></span></div>
+                {% endfor %}{% endif %}
               </div>
             {% elif clip.has_transcript %}
               <p class="muted small">Nothing is said in this span.</p>
@@ -194,6 +231,7 @@
         <span class="muted" id="ct-length"></span>
         <button type="button" class="small ghost" id="ct-clear">Clear</button>
         <span class="grow"></span>
+        <button type="button" class="btn" id="ct-play-chosen">{% icon "play" %} Play these</button>
         {% if may_compile %}<button type="button" class="btn primary" id="ct-make-chosen" data-url="{% url 'compilation-arrange' case.pk %}">{% icon "clip" %} Make a compilation</button>{% endif %}
         <button type="button" class="btn{% if not may_compile %} primary{% endif %}" id="ct-download-chosen">Download</button>
         <button type="button" class="ghost danger" id="ct-delete-chosen">Delete</button>

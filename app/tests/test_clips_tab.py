@@ -244,8 +244,17 @@ def test_the_words_said_in_the_span_are_on_the_page(a_case, owner, client):
     signed_in(client, owner)
     page = the_tab(client, a_case)
     assert "Can I see the insurance card?" in page and "A moment." in page
-    assert "Before the clip." not in page and "After the clip." not in page
+    assert "After the clip." not in page
     assert 'data-from="2.00" data-until="4.00"' in page
+    # From v1.307.0 a line within ten seconds of the span is on the page for
+    # the Start and end box, hidden until an end is moved to take it in, and
+    # the find box does not look in it.
+    assert page.count("Before the clip.") == 1
+    assert (
+        '<div class="ct-line ct-near" data-start="0.00" data-end="4.00" hidden>' in page
+    )
+    script = (APP / "static" / "clips-tab.js").read_text(encoding="utf-8")
+    assert 'querySelectorAll(".ct-line:not(.ct-near)")' in script
 
 
 def test_a_clip_with_no_transcript_or_no_words_says_so(a_case, owner, client):

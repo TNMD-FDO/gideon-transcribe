@@ -375,11 +375,72 @@ def change_clip(request: HttpRequest, clip_id) -> JsonResponse:
             setattr(clip, option, bool(wanted[option]))
             adjusting = True
 
+    if adjusting:
+        # Its file no longer matches its span, so it reads Rendering from now
+        # and not only once the media worker picks the render up (Phase 13
+        # chapter 12): the tab waits on that word.
+        clip.state = RenderState.RENDERING
     clip.save()
 
     if adjusting:
         _start_render(clip)
     return JsonResponse({"clip": _row(clip), "rendering": adjusting})
+
+
+@login_required
+def clip_state(request: HttpRequest, clip_id) -> JsonResponse:
+    """Whether a Clip's file is still being made, for the tab that waits on
+    it after Save the change."""
+    clip = _their_clip(request, clip_id)
+    if clip is None:
+        return JsonResponse({"error": "no such clip"}, status=404)
+    return JsonResponse({"state": clip.state})
+
+
+# A several-camera Clip's picture holds several cameras in the space of one,
+# so it is cut at twice the height of a Recording's still.
+WALL_STILL_HEIGHT = 216
+
+
+@login_required
+def clip_still(request: HttpRequest, clip_id) -> HttpResponse:
+    """The first frame of a Clip's own file (Phase 13 chapter 12): for a
+    several-camera Clip, the wall of cameras it plays. Cut on request and
+    never kept, as a Recording's still is (viewer.still), and sent to whoever
+    may open the Clip. Not found for anybody else, for a Clip of sound alone,
+    and while the Clip has no file."""
+    import tempfile
+    from pathlib import Path
+
+    from django.conf import settings
+    from django.http import Http404
+
+    from core import media
+    from core.viewer import STILL_TIMEOUT
+
+    clip = _their_clip(request, clip_id)
+    if clip is None:
+        raise Http404("no such clip")
+    if not clip.is_video or clip.state != RenderState.READY or not clip.path.exists():
+        raise Http404("no picture")
+    Path(settings.SCRATCH_DIR).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix="still-", dir=str(settings.SCRATCH_DIR)
+    ) as folder:
+        try:
+            written = media.grab_frames(
+                clip.path,
+                Path(folder),
+                [0.0],
+                height=WALL_STILL_HEIGHT,
+                timeout=STILL_TIMEOUT,
+            )
+        except media.MediaError as problem:
+            raise Http404("no frame") from problem
+        data = written[0].read_bytes()
+    answer = HttpResponse(data, content_type="image/jpeg")
+    answer["Cache-Control"] = "private, no-store"
+    return answer
 
 
 @login_required
@@ -542,8 +603,66 @@ def groups_of(clips: list, user, standing: str) -> list:
             key, {**heading, "key": f"{key[0]}-{key[1]}", "clips": []}
         )
         group["clips"].append(one)
-    # Newest clip first within a group already; the groups by their newest.
-    return sorted(by_key.values(), key=lambda g: g["clips"][0].created, reverse=True)
+
+    # The Compilations this person made, under their Cases (Phase 13 chapter
+    # 12): a Case with one and no Clip of theirs gets a heading of its own.
+    from core import compilations
+
+    the_cases = {
+        one.recording.case_id: one.recording.case
+        for one in clips
+        if one.recording.case_id
+    }
+    for made in my_compilations(user):
+        case = made.case
+        the_cases[case.pk] = case
+        key = ("case", case.pk)
+        group = by_key.setdefault(
+            key,
+            {
+                "name": case.name,
+                "url": reverse("case", args=[case.pk]) + "?tab=clips",
+                "line": "Kept with the case, with its people.",
+                "kind": "case",
+                "key": f"case-{case.pk}",
+                "clips": [],
+            },
+        )
+        told = compilations.row(made, user)
+        told["newest"] = made.created
+        told["open"] = f"{group['url']}#compilation-{made.pk}"
+        group.setdefault("compilations", []).append(told)
+    for key, group in by_key.items():
+        group.setdefault("compilations", [])
+        group["make_url"] = ""
+        # Make a compilation, on the heading of a Case the person may make
+        # one in.
+        if key[0] == "case" and compilations.may_change(the_cases[key[1]], user):
+            group["make_url"] = reverse("compilation-arrange", args=[key[1]])
+
+    def newest(group):
+        dates = [one.created for one in group["clips"][:1]]
+        dates += [one["newest"] for one in group["compilations"][:1]]
+        return max(dates)
+
+    # Newest first within a group already; the groups by their newest.
+    return sorted(by_key.values(), key=newest, reverse=True)
+
+
+def my_compilations(user) -> list:
+    """Every Compilation this person made in a Case they can still open,
+    newest first; none while Cases are switched off."""
+    from core.compilations import Compilation
+
+    if not cases.folder_management_on():
+        return []
+    return [
+        one
+        for one in Compilation.objects.filter(user=user, case__deleted_on__isnull=True)
+        .select_related("case", "case__owner")
+        .order_by("-created")
+        if one.case.role_of(user)
+    ]
 
 
 @login_required
@@ -566,6 +685,9 @@ def clips_page(request: HttpRequest) -> HttpResponse:
         one.url = f"{media_root(one.recording)}/clips/{one.pk}{one.suffix}"
         total += one.size_bytes
     groups = groups_of(clips, request.user, standing_line())
+    # What the person's Compilations weigh is in the size the lead gives.
+    made = sum(len(group["compilations"]) for group in groups)
+    total += sum(one["size"] for group in groups for one in group["compilations"])
 
     return render(
         request,
@@ -574,6 +696,7 @@ def clips_page(request: HttpRequest) -> HttpResponse:
             "page": "clips",
             "clips": clips,
             "groups": groups,
+            "compilations_made": made,
             "total": f"{total / 1024 / 1024:.1f} MB",
             "any_ready": any(one.state == RenderState.READY for one in clips),
         },
