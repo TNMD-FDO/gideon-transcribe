@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load static icons %}
+{% block title %}{{ state.name }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+  {% comment %}
+    A Multiview's page (Phase 13 chapter 14): where one is built and where
+    it plays. multiview.js draws the tray, the pictures, the strip and the
+    clip band from the page's data, plays the videos in step, and sends
+    every change to one address, drawing again from the answer.
+  {% endcomment %}
+  <div class="mv-page" id="mv-page">
+    <p class="mv-crumb"><a href="{% url 'case' case.pk %}">{{ case.name }}</a> &rsaquo; <a href="{% url 'case' case.pk %}?tab=clips">Clips</a> &rsaquo; <a href="{{ tab_url }}">Multiviews</a></p>
+    <div class="mv-head">
+      <h1 id="mv-name">{{ state.name }}</h1>
+      <form id="mv-name-form" class="mv-name-form" hidden>
+        <input type="text" id="mv-name-input" maxlength="120" aria-label="The multiview's name" autocomplete="off">
+        <button type="submit" class="btn primary">Save</button>
+        <button type="button" class="btn" id="mv-name-cancel">Cancel</button>
+      </form>
+      {% if state.may_change %}
+        <button type="button" class="btn" id="mv-rename">Rename</button>
+        <button type="button" class="btn" id="mv-traybtn">Add videos</button>
+        {% if state.incident.offered %}<button type="button" class="btn" id="mv-make-incident">Make an incident</button>{% endif %}
+      {% endif %}
+      <span class="grow"></span>
+      {% if state.may_change %}<span class="saved" id="mv-saved">Kept as you go</span>{% endif %}
+    </div>
+
+    {% if state.may_change %}
+    <div class="mv-tray" id="mv-tray" hidden>
+      <div class="mv-tray-head">
+        <b>The videos of this case</b>
+        <span>Drag one down into the multiview.</span>
+        <span class="grow"></span>
+        {% if mv.incidents %}
+          <label>Or bring in an incident's cameras
+            <select id="mv-incident">
+              <option value="">Choose one</option>
+              {% for one in mv.incidents %}<option value="{{ one.id }}">{{ one.name }} ({{ one.count }} camera{{ one.count|pluralize }})</option>{% endfor %}
+            </select>
+          </label>
+        {% endif %}
+        <button type="button" class="btn" id="mv-trayclose">Done adding</button>
+      </div>
+      <div class="mv-tray-row" id="mv-tray-row"></div>
+    </div>
+    {% endif %}
+
+    <div class="mv-stage" id="mv-stage"></div>
+
+    <div class="mv-transport">
+      <button type="button" class="btn primary" id="mv-play">Play</button>
+      <button type="button" class="btn" data-skip="-5">Back 5 s</button>
+      <button type="button" class="btn" data-skip="5">Forward 5 s</button>
+      <span class="clock"><span id="mv-clock"></span><small id="mv-day"></small></span>
+      <span class="grow"></span>
+      <label>Pictures
+        <select id="mv-layout">
+          <option value="4">4 across</option>
+          <option value="2">2 across</option>
+          <option value="3">3 across</option>
+          <option value="large">One large</option>
+        </select>
+      </label>
+      {% if state.may_change %}
+        <label>Earlier and Later move by
+          <select id="mv-step">
+            <option value="0.1">a tenth of a second</option>
+            <option value="1" selected>1 second</option>
+            <option value="5">5 seconds</option>
+          </select>
+        </label>
+        <button type="button" class="btn" id="mv-clip">Clip</button>
+      {% endif %}
+    </div>
+
+    {% if state.may_change %}
+    <div class="mv-clipband" id="mv-box" hidden>
+      <div class="line">
+        <h2>A clip from this multiview</h2><p class="span" id="mv-box-span"></p><span class="grow"></span>
+        <button type="button" class="btn primary" id="mv-box-save">Save the clip</button><button type="button" class="btn" id="mv-box-cancel">Cancel</button>
+      </div>
+      <div class="line second">
+        <label>Title <input type="text" id="mv-box-title" maxlength="120" placeholder="For example: The door is opened" autocomplete="off"></label>
+        <label>Sound from <select id="mv-box-sound"></select></label>
+        <label class="tick" id="mv-box-clock-label"><input type="checkbox" id="mv-box-clock" checked> The time of day burned in</label>
+        <label class="tick"><input type="checkbox" id="mv-box-ids" checked> Each camera's name burned in</label>
+      </div>
+      <div class="line second"><label>In the picture</label><span id="mv-box-cams"></span></div>
+      <p class="fine">Drag either end of the marked stretch on the strip below to change where the clip starts or ends. The clip is drawn as the pictures are laid out now, with each camera where you moved it. Changing the multiview afterwards does not change the clip.</p>
+    </div>
+    {% endif %}
+
+    <div class="mv-strip">
+      <div class="mv-ruler" id="mv-ruler" title="Drag along here to move through the videos"><span>Drag the line to move</span><div id="mv-ruler-marks"></div></div>
+      <div class="mv-lanes" id="mv-lanes"></div>
+    </div>
+  </div>
+  {{ mv|json_script:"mv-data" }}
+{% endblock %}
+{% block foot %}<script src="{% static 'multiview.js' %}"></script>{% endblock %}

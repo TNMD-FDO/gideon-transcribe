@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-21.1" in ledger
+    assert "**Rules version:** 2026-12-21.4" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -290,7 +290,16 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "found GIDEON's copy at rules version 2026-12-20.3, above ours" in ours
     # The push of v1.307.0 and v1.308.0: GIDEON's copy had moved to
     # 2026-12-21.1 while the two waited, so it is merged and answered.
-    assert ours.lstrip().startswith("- **2026-12-21, at the push of v1.307.0")
+    assert "- **2026-12-21, at the push of v1.307.0" in ours
+    # v1.309.0: GIDEON's copy had moved to 2026-12-21.4 with four entries;
+    # each is answered by number, the request for a transcription endpoint
+    # is held for the operator's decision, and nothing shared moves.
+    assert ours.lstrip().startswith("- **2026-12-21, at v1.309.0 (one release")
+    assert "found GIDEON's copy at rules version 2026-12-21.4, above ours" in ours
+    assert "Received, and not yet answered" in ours
+    assert "make no connection as root over SSH" in ours
+    assert "two small tables (a Multiview and its cameras)" in ours
+    assert "still awaits your acknowledgement by its number" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.1, above ours" in ours
     assert "Nothing of ours runs on the runner" in ours
     # The operator's line of 2026-12-21: we never leave a shared secret

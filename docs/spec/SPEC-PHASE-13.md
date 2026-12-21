@@ -25,6 +25,7 @@ Nothing in this document is office-specific. One column on the person's account 
 11. The Compilation: several Clips joined into one file
 12. The Clips tab, refined: the cameras' picture, Play these, Start and end, the Rail's page and the Preservation copy
 13. The Clips tab, refined: how far along, Sets, and the title card
+14. The Multiview: several videos side by side, built where it plays
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -1384,3 +1385,132 @@ On the build PC on 2026-12-20, in the practice case, at 1366 wide in the dark th
 - **How far along.** The new Compilation said "Waiting its turn" under its row and in the pane; with the step set by hand to the second Clip, both changed to "Clip 2 of 3" and the bar to half within five seconds, with no reload; when the file was ready the tab drew itself again on that Compilation. During the real making the step read 1 for the title card, the first card and the first Clip, 2 and 3 for the next two, and 4 for the join.
 
 Not seen there, and carried by the unit tests or by the server: a making picked up by the real media worker from its queue; the title card in the image's own font; what an Admin who is not a member sees (the Sets to read, no way to change them); the refusal at sixty Sets; and the Preservation copy's "Sets" line, which was read as text and not opened in Word.
+
+## 14. The Multiview: several videos side by side, built where it plays (v1.309.0)
+
+On 2026-12-21 the maintainer asked: "I want people to be able to create a Multiview and clip from it. This will need its own subpage under clips", that cameras "with read camera clocks or path files should auto play in sync", for "intuitive controls to place cameras", and, because "there are instances where clocks don't line up", for "intuitive controls for each view to adjust by a second or more within the multiviewer." Until now the only way to see several cameras together, and the only way to cut one Clip across them, was to make an Incident first.
+
+Four things were decided that day in the maintainer's words: the word is Multiview; a move made in one stays in that Multiview alone ("Multiview alone"); a Multiview belongs to the Case ("The case's"); and the Clips tab becomes three pages ("yes"). A first drawing chose the videos on a page of tick boxes; the maintainer answered that building one "relies on seeing the actual view as it's being built", that the line-up controls "need to be there as well", and that "users love interactive elements so some dragging and placing elements throughout should be considered. Remember, intuitive and easy design for end users with interactive elements. They love building things easily." It was redrawn as one page (`docs/spec/mockups/phase-13-multiview.html`) and the maintainer said "Feels right, build it", adding that the page "should also serve as an incident creation tool. Just one button", that the controls "should carry over to incidents" (carried, below), and that the Panel settings that overlap "stay clean".
+
+### Principles
+
+- **Built where it plays.** There is no page for choosing videos. A video dragged in is on the screen and in step at once, so a person sees what they are making while they make it.
+- **A drag, and a button beside it.** Everything that can be dragged can also be done with a button: Add on a tray card, Take out on a picture, Earlier and Later beside the ruler, Clip beside the hatched band. Nobody has to drag.
+- **A move is the Multiview's own.** Earlier and Later change where a camera sits in this Multiview and nothing else: not the Recording's clock, which the case's chronology goes by, not an Incident, not another Multiview of the same videos.
+- **The clock first, the hand second.** A video with a clock known is placed by it and plays in step without a word from the person. The hand is for the camera that is a little out and for the video with no clock at all.
+- **A Clip keeps what it was cut from.** A Clip cut from a Multiview carries its own copy of each camera's place. Changing or deleting the Multiview afterwards changes no Clip.
+- **Kept as you go.** There is no Save. A new Multiview is kept at its first video, so a page opened and left makes nothing.
+
+### Words
+
+| On the page | Means |
+|---|---|
+| Clips, Compilations, Multiviews | The three pages of a Case's Clips tab, each with how many the Case holds. |
+| New multiview | The dashed card on the Multiviews page; it opens the page with nothing on it yet. |
+| Add videos, Hide the videos, Done adding | Open and shut the tray. |
+| The videos of this case | The tray: every Recording of the Case with a picture and a playback copy that is not in this Multiview yet. |
+| From its clock, From its path file, Placed by hand, Matched by sound, From its file's time, From its file's name | Where a video's place comes from: the Recording's clock by the one rule of ADR 0027. |
+| No clock known | A video with no clock, or a day and no hour. |
+| Moved by hand | A camera moved Earlier or Later in this Multiview. |
+| Hear this, Heard | Which camera's sound plays; one at a time. |
+| Take out | Takes a video out of the Multiview; it is back in the tray. |
+| Earlier, Later | Move this camera by the chosen step: a tenth of a second, 1 second or 5 seconds. |
+| As its clock says, Where it landed | Under an unmoved camera, with a clock and without. |
+| 2 seconds earlier than its clock, Put it back | Under a moved camera; Put it back undoes the move. |
+| Not started yet, Ended | Over a picture whose video is not running at the moment on the line. |
+| Pictures | 4 across, 2 across, 3 across, or One large with the rest in a row under it. |
+| Drag the line to move | The ruler of the strip; the line is the moment every picture shows. |
+| Drag to mark a clip | The hatched band of the strip. |
+| Clip, End the clip here | Mark a clip's start and its end while it plays. |
+| A clip from this multiview | The band above the strip where a marked clip is named and saved. |
+| Clips cut from it | The strip's last lane: each Clip cut from this Multiview, where it was cut. |
+| Make an incident | Makes an Incident of the Multiview's videos. Shown while Incidents is on. |
+
+### The Clips tab's three pages
+
+A row of three under the Case's tabs: **Clips**, **Compilations**, **Multiviews**, each a link with its count, each at an address of its own (`?tab=clips`, `&page=compilations`, `&page=multiviews`; an address nobody offers shows the Clips). The Clips page is the list and its pane as chapters 12 and 13 left them, without the Compilations above it. The Compilations page is the Compilations with the same pane beside them, and keeps Make a compilation. Every link to one Compilation (after making it, from the Rail's Clips page) goes to the Compilations page. Multiviews shows only while Clips are available.
+
+The Multiviews page leads with what one is: "**A multiview is several videos of this case playing side by side, in step.** Make one to watch the same moment from every camera, and to cut clips that show them together. Nothing has to be made into an incident first." Then a card for each Multiview: a still of its first four cameras with each one's name, its name, how many cameras and from when to when, how many Clips were cut from it and who made it, with Open, Rename and Delete. Last, to a member, a dashed card **New multiview**: "Drag the videos in and watch them line up. Those whose clocks are known fall into step by themselves."
+
+On the Clips page a Clip cut from a Multiview reads "from the multiview" and its name, is grouped under "Multiview:" and its name when the list is shown by recording, and its Start and end box says "A several-camera clip is cut in its multiview, where every camera can be seen at once" with a link to open it. With its Multiview deleted it reads "from a multiview since deleted".
+
+### The Multiview's page
+
+One page builds and plays. From the top: a crumb (the Case, Clips, Multiviews); the name with **Rename**, **Add videos**, **Make an incident** and, at the right, "Kept as you go"; the tray, open while the Multiview is empty; the pictures; the transport; the clip band when a clip is marked; the strip.
+
+**The tray.** A card for each video not yet in: its still, where its place comes from as a pill, its name, and its times ("20:25:10 to 20:38:10") or, with no clock, its length ("10 minutes long"). A card is dragged down onto the pictures, where it goes to the end, or onto a picture, where it goes in front of it; or its **Add** is pressed. "Or bring in an incident's cameras" lists the Case's Incidents while Incidents is on: choosing one adds its cameras, each where the Incident has it, so a camera the Incident synced by hand comes in moved by the same. While fewer than two videos are in, empty places say "Drag a video here from the tray above" and "and a second one here"; after that, while the tray is open, "Drag another video here".
+
+**Where a video lands.** Where its Recording's clock puts it: the stamp read from its picture, else where the Recording was placed (from its path file, by sound, by a person). Videos of different days keep their distance. A video with no clock known lands at the moment the line stands on, and the page says so: "<name> has no clock known, so it starts at 20:30:00. Drag its bar on the strip, then the ruler under its picture, until it matches the others." When the first video with a clock joins videos that have none, those move as one to sit with it and keep their distance from each other. While no video has a clock the line counts from its own start and no day is shown.
+
+**In step.** Play moves one line of time, and each picture shows its video at that moment: a picture a little out runs a touch fast or slow until it is back, one far out jumps, and a picture still fetching its next frames holds the line for the rest. A video that is not running at that moment says "Not started yet" or "Ended". The method is the one the Incident page's wall uses. One camera is heard. Back 5 s and Forward 5 s step the line, the space bar plays and pauses, and the clock beside them is the time of day with its date.
+
+**Lining a camera up.** Under each picture: **Earlier**, a ruler, **Later**, and a line that reads "As its clock says", "Where it landed" or how far it has been moved, with **Put it back**. Earlier and Later move by the step chosen in the transport. The ruler is dragged left for earlier and right for later, fourteen pixels to the second, in the same steps. On the strip the camera's bar is dragged sideways in whole seconds, for a large move and for a video with no clock. A moved camera's pill reads "Moved by hand" and its frame takes the accent. The move is on the page at once and kept half a second after the hand rests.
+
+**Arranging.** A picture dragged onto another swaps the two ("Swapped. A clip cut now is drawn in this order."); a picture dragged up to the tray is taken out ("Taken out. It is back in the tray."), as Take out does. Pictures chooses 4, 3 or 2 across, or One large: the first picture large and the rest in a row under it.
+
+**The strip.** A ruler with the line; the hatched band; a lane for each camera with its bar, the camera that is heard marked "heard"; and "Clips cut from it". Dragging along the ruler or a lane moves the line.
+
+### A clip from a Multiview
+
+Marked two ways: drag along the hatched band, or press **Clip**, let it play, and press **End the clip here**. The band **A clip from this multiview** opens above the strip with the span, a Title, Sound from, "The time of day burned in" (hidden while no camera has a clock), "Each camera's name burned in", and a tick for each camera under "In the picture"; a moved camera says by how much, and a camera not running in the span is unticked and says "not running then". Either end of the marked stretch is dragged to change it. **Save the clip** makes a several-camera Clip: the checks, the picture and the maker of an Incident clip (Phase 7 chapter 1), with each camera cut from where the Multiview has it, the cameras in the order of the pictures, Grid, or Focus when the pictures are One large (five cameras at most then). The Clip's Recording is the sound camera's, it lands on the Clips page, and the clip limits of the Limits page apply. It needs two videos in the Multiview and Clips available, and no other switch: Incident clips stays the switch for Clip this event.
+
+### Make an incident
+
+One button beside the name, shown while Incidents is on. It asks first: "Make an incident of these videos? The 3 videos of this multiview become the cameras of a new incident called <name>, each where it sits here. The multiview stays as it is." The Incident is made as New incident makes one, with the Multiview's name; then every camera whose place there differs from the Multiview's is put where the Multiview has it, by hand, so a camera moved here arrives moved, as one placed by hand, and a video with no clock arrives where it was placed here. The page then opens the Incident. It needs two videos and no more than Most cameras in an incident; a video already in another Incident is no bar, as with New incident.
+
+### Who may
+
+The members of the Case build, change, cut from, make an Incident of and delete its Multiviews, as with its Clips, Compilations and Sets. An Admin who is not a member plays one and may delete it, and sees no control that changes it. Anybody else is told nothing is there. With Clips available off, no page of it answers.
+
+### What is kept
+
+Two tables: a Multiview (its Case, who made it and their name as it was, its name, how its pictures are laid out, which camera is heard) and its cameras (the video, its turn, how far it is moved, and where a video with no clock landed). A Clip carries the Multiview it was cut from while that lives. Deleting a Multiview deletes no Clip and no video; a video moved to another Case is left out of the Multiviews it was in; a Case deleted takes its Multiviews with it.
+
+Audit rows, none with a name or which videos: "Multiview created" at its first video, "Multiview deleted", "Clip created" with the way "from a multiview", and "incident made" with the same way. Arranging, moving and renaming write none, as arranging a Compilation writes none.
+
+### Settings
+
+No setting is added. Multiviews come with **Clips available**, whose help now says so. A Multiview holds as many videos as **Cameras on the wall** says (2 to 9, 8 as shipped), the number the office already set for how many videos one PC plays at once, whose help now says so; it is read whether Incidents is on or off. **Incident clips** is unchanged.
+
+### Left to the build, and decided
+
+- **The Recording's clock, by the one rule.** A video's place is `case_chronology.clock_of` (ADR 0027), the stamp first, so a Multiview and the case's chronology never disagree about where an unmoved video sits.
+- **Sixty Multiviews to a Case**, as Sets.
+- **A move is at most a day either way** and is kept to the tenth of a second.
+- **The marks sit at the foot of the picture.** Most cameras burn their clock in at the top, and that clock is what a person lines the cameras up by.
+- **No picture of the app's own clock is laid over a video.** The camera's own burned clock is in the picture, and the line under it says how far it was moved.
+- **The line holds for a picture that is still loading**, so the pictures stay in step on a slow connection at the cost of a pause.
+- **A clip's Grid is the maker's own**: two across up to four cameras, three across above. The page's 4 across is for the screen.
+
+### Carried
+
+- **The same controls on the Incident page.** The maintainer asked that the picture and the Earlier, Later and ruler under it "carry over to incidents". There a move changes the Incident for everybody and Sync by hand (chapter 10) tries a move and keeps it only at Keep, so it is drawn on the Incident page (`docs/spec/mockups/phase-13-incident-line-up.html`: the same Earlier, ruler and Later under each picture with Keep and Put it back beside them, and the case's other videos in a tray) and nothing of it is built until the maintainer says.
+- **A find box in the tray**, for a Case with a great many videos. The tray is one row that scrolls sideways.
+- **A sound picture for lining up**, as Sync by hand has.
+
+### Where this differs from the drawing
+
+- **The app's own clock and the camera's name are not laid over each picture.** The drawing's pictures were blank; a real picture carries the camera's own burned clock, and the name is under it.
+- **Hear this and Take out sit at the foot of the picture**, not its top, for the same reason.
+- **A card on the Multiviews page says who made it**, not "last opened by you today": the app keeps no record of who opened what.
+- **"A multiview holds eight videos at most"** names the office's own number.
+- **A video with no clock, added first**, says "It has no clock known, so the multiview counts from its start."
+- **A camera not running in a marked span** is unticked and says "not running then", which the drawing did not show.
+- **The Compilations page keeps the button's present words, Make a compilation**, where the drawing wrote New compilation.
+- **Make an incident** was asked for with the go-ahead and was on no drawing.
+
+### Tried before the Release
+
+On the build PC on 2026-12-21, in the practice case with its real videos, at 1366 wide in the dark theme and 2560 wide in the light one, by script in the app's own browser pane.
+
+- **Building.** The Multiviews page showed the lead and the New multiview card. On the new page the tray listed six videos with where each one's place comes from; three were added and each said how it was placed; the address became the Multiview's own at the first. A video dragged from the tray onto the pictures went to the end, and one dragged onto a picture went in front of it.
+- **In step.** With two cameras whose clocks are seven seconds apart, after Play, three presses of Forward 5 s and a pause, the two videos stood at 30.96 and 26.95 seconds of their own, the four seconds apart the Multiview had them (one had been moved three seconds earlier), and only the camera that is heard had its sound on. With three cameras at 20:26:51 each showed its own second: 101, 97 and 60.
+- **Lining up.** Later twice read "2 seconds later than its clock" and "Moved by hand"; the ruler dragged 70 pixels left took it to "3 seconds earlier than its clock"; the bar on the strip moved with it; the page opened again had kept the move.
+- **Arranging.** A picture dragged onto another swapped the two; one dragged up to the tray was taken out and was back in the tray; One large drew the first at 440 wide and the rest at 300.
+- **A clip.** Dragging the hatched band opened the band with the span, both cameras ticked, the moved one reading "3 seconds earlier"; Save the clip added it to "Clips cut from it" and said it was being made. Made by hand on the build PC, which has no media worker, the file was 41.8 seconds of two cameras side by side, each at its place.
+- **Make an incident.** The question named the three videos and the name; the Incident opened with its three cameras, the camera moved three seconds earlier here starting three seconds earlier there and reading as placed by hand.
+- **The screens.** No sideways scroll at either width; at 2560 three pictures at 759 wide and the whole strip fit one screen.
+
+Not seen there, and carried by the unit tests or by the server: a hand on a mouse (every drag was made by script, and the browser pane was out of view, so the confirm box's answer was given by script too); the sound of two cameras by ear; a clip made by the real media worker from its queue; an Admin who is not a member; eight videos playing at once on an office laptop; and a slow connection.
+
+Sources: the maintainer's words of 2026-12-21 quoted above, with "1. your recommendation" for the word and "Feels right, build it"; the drawing `docs/spec/mockups/phase-13-multiview.html`; chapters 10 to 13 above; Phase 6 chapter 1 (Incidents, and the cameras in step), Phase 7 chapter 1 (the clip across cameras), ADR 0027 (a Recording's clock is kept on the Recording) and the Admin settings catalogue's Clips available and Cameras on the wall.

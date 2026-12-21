@@ -179,6 +179,11 @@ def the_tab(client, case) -> str:
     return client.get(f"/case/{case.pk}?tab=clips").content.decode()
 
 
+def the_compilations(client, case) -> str:
+    """The tab's Compilations page (v1.309.0 gave them a page of their own)."""
+    return client.get(f"/case/{case.pk}?tab=clips&page=compilations").content.decode()
+
+
 def text_of(body: bytes) -> str:
     document = Document(io.BytesIO(body))
     cells = [
@@ -246,7 +251,7 @@ def test_the_tab_can_ask_and_shows_it(owner, a_case, three, stranger, client, de
     assert answer["state"] == "rendering" and answer["words"] == "Clip 2 of 3"
     assert answer["step"] == 2 and 0 < answer["share"] < 100
 
-    page = the_tab(client, a_case)
+    page = the_compilations(client, a_case)
     assert page.count('<span class="cm-far-words">Clip 2 of 3</span>') == 2
     assert 'class="cm-far"' in page and '<progress value="' in page
     script = (APP / "static" / "compilations-tab.js").read_text(encoding="utf-8")
@@ -262,7 +267,7 @@ def test_the_tab_can_ask_and_shows_it(owner, a_case, three, stranger, client, de
 
     # Ready, there is nothing to say.
     Compilation.objects.filter(pk=one.pk).update(state=RenderState.READY)
-    assert "cm-far" not in the_tab(client, a_case)
+    assert "cm-far" not in the_compilations(client, a_case)
     assert client.get(reverse("compilation-state", args=[one.pk])).json() == {
         "state": "ready"
     }
@@ -549,7 +554,7 @@ def test_the_pane_and_the_arranging_page_know_the_card(
         client, a_case, three, title_card=True, title_line="Shown at the hearing"
     )
     Compilation.objects.filter(pk=one.pk).update(state=RenderState.READY)
-    page = the_tab(client, a_case)
+    page = the_compilations(client, a_case)
     pane = page.split('<template class="cm-pane-src">')[1].split("</template>")[0]
     assert '<span class="t">00:00</span>' in pane and "The title card" in pane
     assert 'class="t" data-at="0" data-until="4' in pane

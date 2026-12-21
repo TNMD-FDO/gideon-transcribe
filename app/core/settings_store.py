@@ -280,7 +280,7 @@ def _rows() -> list[Definition]:
             default=True,
             what_it_does=(
                 "Users can save a stretch of a Recording as a playable file of "
-                "its own, a Clip."
+                "its own, a Clip. Compilations and Multiviews come with it."
             ),
             when_changed=(
                 "Off hides New Clip, the Clips sheet and the Clips page, and "
@@ -2099,7 +2099,7 @@ def _rows() -> list[Definition]:
                 "most an incident holds, every camera plays. Set lower, the "
                 "rest of a full incident's cameras wait in the strip to swap "
                 "in. A PC plays this many videos at once, so judge it by the "
-                "office's own."
+                "office's own. A multiview holds this many videos too."
             ),
         ),
         Definition(

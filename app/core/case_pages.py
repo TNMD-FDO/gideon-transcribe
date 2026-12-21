@@ -41,6 +41,7 @@ from core import (
     exports,
     home,
     live,
+    multiviews,
     notes,
     pages,
     preservation,
@@ -386,6 +387,11 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
     )
     clips_count = _clips_count(case)
     clips_here = _clips_in(case, request.user) if tab == "clips" else []
+    # The Clips tab is three pages (Phase 13 chapter 14): its Clips, its
+    # Compilations and its Multiviews, each at an address of its own.
+    clips_page = request.GET.get("page", "")
+    if clips_page not in ("compilations", "multiviews"):
+        clips_page = "clips"
     notes_count = notes.count(case)
     proposed_count = (
         proposals.Proposal.objects.filter(case=case, state=proposals.WAITING).count()
@@ -453,6 +459,18 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
             # make one (Phase 13 chapter 11): a member, with Clips on.
             "compilations_here": (
                 compilations.rows(case, request.user) if tab == "clips" else []
+            ),
+            "clips_page": clips_page,
+            "multiviews_here": (
+                multiviews.rows(case, request.user)
+                if tab == "clips" and multiviews.on()
+                else []
+            ),
+            "multiviews_on": multiviews.on(),
+            "may_multiview": (
+                tab == "clips"
+                and multiviews.on()
+                and multiviews.may_change(case, request.user)
             ),
             "may_compile": (
                 tab == "clips"

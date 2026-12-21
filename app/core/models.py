@@ -340,6 +340,7 @@ from core.jobs import Job, Run, Segment, Transcript  # noqa: E402, F401
 from core.mail import MailStatus  # noqa: E402, F401
 from core.maintenance import MaintenanceWindow  # noqa: E402, F401
 from core.model_scan import ModelFile, ModelScanStatus  # noqa: E402, F401
+from core.multiviews import Multiview, MultiviewCamera  # noqa: E402, F401
 from core.notes import MomentNote  # noqa: E402, F401
 from core.people import Person  # noqa: E402, F401
 from core.preservation import ArchivedCopy, PreservationCopy  # noqa: E402, F401

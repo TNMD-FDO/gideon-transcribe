@@ -196,6 +196,13 @@ def rows(case, asker) -> list:
         kind = kind_of(clip)
         day, at = when_of(clip)
         of_an_incident = clip.picture is not None and clip.incident is not None
+        # Cut from a Multiview that still lives (Phase 13 chapter 14).
+        of_a_multiview = (
+            clip.picture is not None
+            and not of_an_incident
+            and clip.multiview_id is not None
+            and clip.multiview is not None
+        )
         ready = clip.state == RenderState.READY
         around = lines.get(clip.pk, [])
         said = [line for line in around if _inside(clip, line)]
@@ -242,9 +249,20 @@ def rows(case, asker) -> list:
             group=(
                 f"Incident: {clip.incident.name}"
                 if of_an_incident
+                else f"Multiview: {clip.multiview.name}"
+                if of_a_multiview
                 else clip.recording.title
             ),
-            where=clip.incident.name if of_an_incident else clip.recording.title,
+            where=(
+                clip.incident.name
+                if of_an_incident
+                else clip.multiview.name
+                if of_a_multiview
+                else clip.recording.title
+            ),
+            multiview_url=(
+                reverse("multiview", args=[clip.multiview_id]) if of_a_multiview else ""
+            ),
             mine=clip.user_id == getattr(asker, "pk", None),
             ready=ready,
             has_transcript=hasattr(clip.recording, "transcript"),

@@ -630,7 +630,7 @@ def groups_of(clips: list, user, standing: str) -> list:
         )
         told = compilations.row(made, user)
         told["newest"] = made.created
-        told["open"] = f"{group['url']}#compilation-{made.pk}"
+        told["open"] = f"{group['url']}&page=compilations#compilation-{made.pk}"
         group.setdefault("compilations", []).append(told)
     for key, group in by_key.items():
         group.setdefault("compilations", [])

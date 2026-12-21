@@ -22,6 +22,7 @@ from core import (
     live_pages,
     maintenance_pages,
     media_access,
+    multiview_pages,
     notes_page,
     pages,
     panel,
@@ -926,6 +927,29 @@ urlpatterns = [
         "compilation/<uuid:compilation_id>/download",
         compilation_pages.download,
         name="compilation-download",
+    ),
+    # The Multiview (Phase 13 chapter 14): built on the page where it plays.
+    path("case/<uuid:case_id>/multiview", multiview_pages.new, name="multiview-new"),
+    path(
+        "case/<uuid:case_id>/multiview/act",
+        multiview_pages.act,
+        name="multiview-act",
+    ),
+    path("multiview/<uuid:multiview_id>", multiview_pages.page, name="multiview"),
+    path(
+        "multiview/<uuid:multiview_id>/delete",
+        multiview_pages.delete,
+        name="multiview-delete",
+    ),
+    path(
+        "multiview/<uuid:multiview_id>/clip",
+        multiview_pages.clip,
+        name="multiview-clip",
+    ),
+    path(
+        "multiview/<uuid:multiview_id>/incident",
+        multiview_pages.make_incident,
+        name="multiview-incident",
     ),
     path(
         "recording/<uuid:recording_id>/move",

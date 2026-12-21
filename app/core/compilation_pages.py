@@ -80,7 +80,9 @@ def _record(request, compilation: Compilation, event: str) -> None:
 
 
 def _tab_url(case, compilation: Compilation | None = None) -> str:
-    url = reverse("case", args=[case.pk]) + "?tab=clips"
+    """The Compilations page of the Case's Clips tab (Phase 13 chapter 14
+    gave them a page of their own), at one of them when one is given."""
+    url = reverse("case", args=[case.pk]) + "?tab=clips&page=compilations"
     return f"{url}#compilation-{compilation.pk}" if compilation is not None else url
 
 

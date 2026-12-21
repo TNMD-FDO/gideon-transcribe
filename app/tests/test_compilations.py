@@ -190,7 +190,10 @@ def test_a_member_makes_one_and_the_join_is_sent_to_the_media_worker(
     answer = make(client, a_case, three, title="  Motion   hearing ")
     assert answer.status_code == 200
     compilation = Compilation.objects.get()
-    assert answer.json()["url"].endswith(f"?tab=clips#compilation-{compilation.pk}")
+    # To the tab's Compilations page, a page of their own from v1.309.0.
+    assert answer.json()["url"].endswith(
+        f"?tab=clips&page=compilations#compilation-{compilation.pk}"
+    )
     assert compilation.title == "Motion hearing"
     assert compilation.case == a_case and compilation.user == owner
     assert compilation.made_by_name == "J Smith"
@@ -899,7 +902,7 @@ def test_the_arranging_page_opens_empty_with_ticked_clips_or_from_one(
     assert client.get(f"{base}?from={uuid.uuid4()}").status_code == 404
 
 
-def test_the_clips_tab_lists_them_above_the_clips(
+def test_the_clips_tab_lists_them_on_a_page_of_their_own(
     client, owner, a_case, three, deferred
 ):
     signed_in(client, owner)
@@ -915,7 +918,14 @@ def test_the_clips_tab_lists_them_above_the_clips(
     failed.save(update_fields=["state"])
     tab = client.get(f"/case/{a_case.pk}?tab=clips").content.decode()
     assert "3 clips and 2 compilations in this case." in tab
-    assert tab.index('id="cm-list"') < tab.index('id="ct-list"')
+    # v1.309.0: the Clips page lists the Clips alone, and the Compilations
+    # have the tab's second page, with the same lead and the same pane.
+    assert 'id="ct-list"' in tab and 'id="cm-list"' not in tab
+    assert ">Compilations <span" in tab
+    tab = client.get(f"/case/{a_case.pk}?tab=clips&page=compilations").content.decode()
+    assert "3 clips and 2 compilations in this case." in tab
+    assert 'id="cm-list"' in tab and 'id="ct-list"' not in tab
+    assert 'id="cm-make"' in tab and 'id="ct-pane"' in tab
     assert f'id="compilation-{compilation.pk}"' in tab
     assert "For the hearing" in tab and "In this compilation" in tab
     assert reverse("compilation-download", args=[compilation.pk]) in tab
@@ -933,7 +943,7 @@ def test_they_stay_on_the_tab_when_every_clip_has_gone(
     signed_in(client, owner)
     compilation = ready(made(client, a_case, three))
     Clip.objects.all().delete()
-    tab = client.get(f"/case/{a_case.pk}?tab=clips").content.decode()
+    tab = client.get(f"/case/{a_case.pk}?tab=clips&page=compilations").content.decode()
     assert "0 clips and 1 compilation in this case." in tab
     assert f'id="compilation-{compilation.pk}"' in tab
     assert 'id="ct-list"' not in tab and 'id="ct-pane"' in tab
@@ -946,7 +956,7 @@ def test_an_admin_looking_in_sees_them_and_is_offered_no_making(
     compilation = ready(made(client, a_case, three))
     client.logout()
     signed_in(client, admin)
-    tab = client.get(f"/case/{a_case.pk}?tab=clips").content.decode()
+    tab = client.get(f"/case/{a_case.pk}?tab=clips&page=compilations").content.decode()
     assert f'id="compilation-{compilation.pk}"' in tab
     assert 'id="cm-make"' not in tab and 'id="ct-make-chosen"' not in tab
     assert "Change the clips or the order" not in tab

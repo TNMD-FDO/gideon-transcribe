@@ -104,6 +104,15 @@ class Clip(models.Model):
         related_name="clips",
     )
     picture = models.JSONField(null=True, blank=True)
+    # A Clip cut from a Multiview (Phase 13 chapter 14) carries a picture of
+    # the same shape and the Multiview it came from, kept while that lives.
+    multiview = models.ForeignKey(
+        "core.Multiview",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="clips",
+    )
 
     class Meta:
         ordering = ["recording", "start"]
@@ -174,6 +183,10 @@ class Clip(models.Model):
         """ "from the event ..." under an Incident clip's title."""
         if not self.picture:
             return ""
+        if self.picture.get("from_multiview"):
+            if self.multiview_id and self.multiview is not None:
+                return f"from the multiview {self.multiview.name}"
+            return "from a multiview since deleted"
         if self.event_id and self.event is not None:
             return f"from the event {self.event.text}"
         if self.picture.get("from_strip"):

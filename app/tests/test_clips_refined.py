@@ -471,7 +471,11 @@ def test_the_rails_page_lists_the_compilations_the_person_made(
     assert "<b>Motion hearing</b>" in page and "2 clips joined" in page
     assert f'href="/compilation/{mine.pk}/download"' in page
     assert f'id="detail-{mine.pk}"' in page
-    assert f'/case/{a_case.pk}?tab=clips#compilation-{mine.pk}"' in page
+    # On the tab's Compilations page, a page of their own from v1.309.0.
+    assert (
+        f'/case/{a_case.pk}?tab=clips&amp;page=compilations#compilation-{mine.pk}"'
+        in page
+    )
     assert "Open in the case" in page
     assert f'href="/case/{a_case.pk}/compilation/new"' in page
     # A colleague's is on the Case's own tab, not here.

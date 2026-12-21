@@ -17,6 +17,45 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.309.0, 2026-12-21
+
+```
+Models: unchanged
+Database: migrates
+```
+
+The Multiview: several videos of a case side by side, in step, built on
+the page where it plays. The database gains two small tables and one field
+on a clip; nothing already stored is changed.
+
+- **The Clips tab is three pages**: Clips, Compilations and Multiviews,
+  each with its count. The compilations move off the Clips page to a page
+  of their own; nothing else about either changes.
+- **A multiview is built by dragging.** The case's videos are in a tray;
+  drag one down, or press Add, and it plays with the others at once. A
+  video whose clock is known (read from its picture, from its path file,
+  or placed on the case's chronology) falls into step by itself. A video
+  with no clock lands where the line stands and is placed by hand. Up to
+  as many videos as the office's Cameras on the wall setting says.
+- **Each camera has its own Earlier and Later** under its picture, a ruler
+  to drag between them, and a bar to drag on the strip, for the camera
+  whose clock is a second or more out. A move is that multiview's own: the
+  recording's clock, incidents and other multiviews are untouched.
+- **Drag a picture onto another to swap them, or up to the tray to take
+  it out.** Choose which camera is heard, and how many pictures sit across.
+- **A clip from a multiview**: drag along the strip, or press Clip and End
+  the clip here, and save. One file showing the cameras together, each
+  where it was moved, listed with the case's other clips. It keeps its own
+  copy, so changing the multiview afterwards changes no clip.
+- **Make an incident**: one button makes an incident of the multiview's
+  videos, each camera where the multiview has it. Shown while Incidents is
+  on.
+- **No new setting.** The help under Clips available and under Cameras on
+  the wall each gains a sentence saying it covers multiviews too.
+
+A multiview belongs to the case: everybody the case belongs to sees and
+changes it; an Admin who is not a member can play and delete one.
+
 ## v1.308.0, 2026-12-20
 
 ```

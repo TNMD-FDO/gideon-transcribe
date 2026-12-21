@@ -6229,3 +6229,147 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .room-fits { margin: 0; }
 .room-fits + .notice { margin-top: 10px; }
 #chosen .card .room-pill { margin-right: 6px; }
+
+/* The Clips tab's three pages, and the Multiview (Phase 13 chapter 14):
+   several videos of a Case side by side on one line of time. */
+.ct-pages { display: flex; gap: 4px; align-items: center; margin: 14px 0 12px; padding: 3px; width: max-content; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
+.ct-pages a { color: var(--muted); padding: 5px 14px; border-radius: var(--radius); font-weight: 600; text-decoration: none; }
+.ct-pages a:hover { color: var(--text); }
+.ct-pages a .count { margin-left: 6px; font-weight: 400; font-size: var(--t-small); }
+.ct-pages a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.mv-lead { margin: 0 0 12px; color: var(--muted); max-width: 78ch; }
+.mv-lead b { color: var(--text); }
+.mv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.mv-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.mv-card .mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 2px; background: var(--well); aspect-ratio: 16 / 9; }
+.mv-card .mosaic.one { grid-template-columns: 1fr; }
+.mv-card .mosaic > span { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.mv-card .mosaic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mv-card .mosaic i { position: absolute; left: 5px; bottom: 3px; right: 5px; color: var(--well-ink); font-size: var(--t-label); font-style: normal; text-shadow: 0 1px 2px black; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-card .body { padding: 10px 12px 12px; }
+.mv-card .body > b { font-size: var(--t-heading); }
+.mv-card .body p { margin: 3px 0 10px; color: var(--muted); font-size: var(--t-small); }
+.mv-card .acts, .mv-rename-form { display: flex; gap: 6px; }
+.mv-rename-form { margin-top: 8px; }
+.mv-rename-form[hidden] { display: none; }
+.mv-rename-form input { flex: 1; min-width: 0; }
+a.mv-card.new { border-style: dashed; background: transparent; align-items: center; justify-content: center; min-height: 250px; text-align: center; padding: 18px; color: var(--muted); text-decoration: none; }
+a.mv-card.new:hover { border-color: var(--accent); background: var(--accent-soft); }
+a.mv-card.new > span { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+a.mv-card.new b { color: var(--text); font-size: var(--t-heading); }
+a.mv-card.new .mv-card-line { max-width: 34ch; }
+
+.mv-crumb { color: var(--muted); font-size: var(--t-small); margin: 0; }
+.mv-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 10px; }
+.mv-head h1 { margin: 0; font-size: var(--t-title); }
+.mv-head h1[hidden], .mv-name-form[hidden] { display: none; }
+.mv-name-form { display: flex; gap: 6px; align-items: center; }
+.mv-name-form input { width: min(420px, 50vw); }
+.mv-head .grow { flex: 1; }
+.mv-head .saved { color: var(--muted); font-size: var(--t-small); }
+
+/* The tray of the Case's videos, dragged down into the pictures. */
+.mv-tray { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); padding: 8px 10px 10px; margin: 0 0 10px; }
+.mv-tray[hidden] { display: none; }
+.mv-tray.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.mv-tray-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; font-size: var(--t-small); color: var(--muted); }
+.mv-tray-head b { color: var(--text); font-size: var(--t-body); }
+.mv-tray-head .grow { flex: 1; }
+.mv-tray-head label { display: inline-flex; gap: 5px; align-items: center; }
+.mv-tray-head select { font-size: var(--t-small); }
+.mv-tray-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; min-height: 96px; align-items: stretch; }
+.mv-tray-row .none { align-self: center; color: var(--muted); font-size: var(--t-small); }
+.mv-shelf { flex: 0 0 176px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; cursor: grab; }
+.mv-shelf:active { cursor: grabbing; }
+.mv-shelf .pic { position: relative; height: 62px; background: var(--well); }
+.mv-shelf .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mv-shelf .pic .pill { position: absolute; left: 5px; bottom: 5px; }
+.mv-shelf .pic button { position: absolute; right: 5px; top: 5px; border: 0; border-radius: 4px; padding: 1px 8px; background: color-mix(in srgb, black 55%, transparent); color: var(--well-ink); font-size: var(--t-label); line-height: 1.6; cursor: pointer; }
+.mv-shelf .what { padding: 4px 7px 6px; font-size: var(--t-label); color: var(--muted); }
+.mv-shelf .what b { display: block; color: var(--text); font-size: var(--t-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The pictures, each with its own Earlier and Later under it. */
+.mv-stage { display: grid; gap: 8px; grid-template-columns: repeat(var(--mv-across, 4), minmax(0, 1fr)); }
+.mv-stage.over { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: var(--radius); }
+.mv-stage.large { display: flex; flex-wrap: wrap; justify-content: center; }
+.mv-stage.large .mv-tile, .mv-stage.large .mv-slot { flex: 0 0 300px; }
+.mv-stage.large .mv-tile.first { flex: 0 0 min(100%, max(440px, calc((100vh - 560px) * 16 / 9))); }
+.mv-stage.large .mv-break { flex: 0 0 100%; height: 0; }
+.mv-tile { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; min-width: 0; }
+.mv-tile.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.mv-tile.moved { border-color: var(--accent); }
+.mv-pic { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--well); }
+.mv-pic[draggable="true"] { cursor: grab; }
+.mv-pic video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mv-pic .off { position: absolute; inset: 0; display: grid; place-items: center; background: var(--well); color: var(--well-ink); font-size: var(--t-small); }
+.mv-pic .off[hidden] { display: none; }
+/* At the foot of the picture, clear of the clock most cameras burn in at
+   the top. */
+.mv-pic .tools { position: absolute; bottom: 5px; right: 5px; display: flex; gap: 4px; }
+.mv-pic .tools button { border: 0; border-radius: 4px; padding: 2px 7px; background: color-mix(in srgb, black 55%, transparent); color: var(--well-ink); font-size: var(--t-label); line-height: 1.5; cursor: pointer; }
+.mv-pic .tools button.on { background: var(--accent); color: var(--accent-ink); }
+.mv-foot { padding: 6px 8px 8px; }
+.mv-foot .top { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+.mv-foot .top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-small); }
+.mv-move { display: flex; gap: 6px; align-items: center; }
+.mv-move button.btn { padding: 2px 9px; font-size: var(--t-small); }
+.mv-slide { flex: 1; min-width: 0; height: 26px; position: relative; border: 1px solid var(--line); border-radius: 13px; cursor: ew-resize; overflow: hidden; background-color: var(--surface-2); background-image: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 14px); touch-action: none; user-select: none; }
+.mv-slide::after { content: ""; position: absolute; left: 50%; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; }
+.mv-slide.held { border-color: var(--accent); }
+.mv-read { margin: 4px 0 0; text-align: center; font-size: var(--t-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mv-read b { font-weight: 400; }
+.mv-tile.moved .mv-read b { color: var(--accent); font-weight: 600; }
+.mv-read button { border: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; padding: 0 0 0 6px; text-decoration: underline; }
+.mv-read button[hidden] { display: none; }
+.mv-slot { border: 2px dashed var(--line); border-radius: var(--radius); display: grid; place-items: center; text-align: center; color: var(--muted); font-size: var(--t-small); padding: 10px; aspect-ratio: 16 / 13; }
+.mv-stage.over .mv-slot { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.mv-transport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.mv-transport .clock { font-family: var(--mono); font-weight: 600; font-size: var(--t-heading); line-height: 1; margin: 0 6px; }
+.mv-transport .clock small { display: block; font-family: var(--sans); font-size: var(--t-label); line-height: 1.4; color: var(--muted); font-weight: 400; }
+.mv-transport .grow { flex: 1; }
+.mv-transport label { color: var(--muted); font-size: var(--t-small); display: inline-flex; gap: 5px; align-items: center; }
+.mv-transport select { font-size: var(--t-small); }
+.mv-transport .btn.clipping { background: var(--clip); color: var(--bg); border-color: var(--clip); }
+
+/* The clip band sits in the page, above the strip, so the marked stretch
+   and its two ends stay in view. */
+.mv-clipband { border: 1px solid var(--clip); border-radius: var(--radius-lg); background: var(--surface); padding: 10px 12px; margin: 0 0 8px; }
+.mv-clipband[hidden] { display: none; }
+.mv-clipband .line { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.mv-clipband .line.second { margin-top: 8px; }
+.mv-clipband h2 { margin: 0; font-size: var(--t-heading); }
+.mv-clipband .span { margin: 0; color: var(--muted); font-family: var(--mono); font-size: var(--t-small); }
+.mv-clipband label { font-size: var(--t-small); color: var(--muted); display: inline-flex; gap: 5px; align-items: center; }
+.mv-clipband label.tick { color: var(--text); }
+.mv-clipband label.tick[hidden] { display: none; }
+.mv-clipband input[type=text] { width: 230px; }
+.mv-clipband .grow { flex: 1; }
+.mv-clipband .fine { color: var(--muted); font-size: var(--t-label); margin: 6px 0 0; }
+.mv-clipband #mv-box-cams { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+
+/* The strip: the line of time, a lane a camera, each bar dragged sideways. */
+.mv-strip { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 8px 10px 10px; }
+.mv-ruler { display: grid; grid-template-columns: 200px 1fr; gap: 8px; color: var(--muted); font-family: var(--mono); font-size: var(--t-label); line-height: 1.6; cursor: ew-resize; user-select: none; }
+.mv-ruler > span { font-family: var(--sans); }
+.mv-ruler div { display: flex; justify-content: space-between; }
+.mv-lanes { position: relative; }
+.mv-lane { display: grid; grid-template-columns: 200px 1fr; gap: 8px; align-items: center; height: 22px; font-size: var(--t-small); }
+.mv-lane > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-lane.track > span, .mv-lane.cut > span, .mv-lane small { color: var(--muted); }
+.mv-lane .rail { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); }
+.mv-lane .rail i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+.mv-lane .rail i.mvbar { cursor: ew-resize; min-width: 4px; }
+.mv-lane .rail i.mvbar.held { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mv-k1 { background: var(--sp1); } .mv-k2 { background: var(--sp2); } .mv-k3 { background: var(--sp3); } .mv-k4 { background: var(--sp4); }
+.mv-k5 { background: var(--sp5); } .mv-k6 { background: var(--sp6); } .mv-k7 { background: var(--sp7); } .mv-k8 { background: var(--sp8); }
+.mv-lane.track .rail { height: 16px; border-radius: 3px; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--clip-soft) 7px 9px); border: 1px dashed var(--clip); cursor: crosshair; }
+.mv-lane.track .rail em { position: absolute; left: 8px; top: 0; font-style: normal; font-size: var(--t-label); line-height: 16px; color: var(--muted); pointer-events: none; }
+.mv-lane.track .rail i, .mv-lane.cut .rail i { background: var(--clip); border-radius: 2px; }
+.mv-lane.track .rail i.pending { background: color-mix(in srgb, var(--clip) 55%, transparent); border: 1px solid var(--clip); top: -1px; bottom: -1px; min-width: 6px; }
+.mv-lane.track .rail i.pending u { position: absolute; top: -3px; bottom: -3px; width: 8px; background: var(--clip); border-radius: 3px; cursor: ew-resize; }
+.mv-lane.track .rail i.pending u.a { left: -4px; }
+.mv-lane.track .rail i.pending u.b { right: -4px; }
+.mv-lane.cut .rail { background: transparent; }
+.mv-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.mv-line::before { content: ""; position: absolute; top: -5px; left: -5px; width: 12px; height: 8px; border-radius: 2px; background: var(--accent); }

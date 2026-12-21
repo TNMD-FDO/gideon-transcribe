@@ -7,6 +7,19 @@
   into the pane, filters, groups and ticks; clips.js still does Re-render
   and Delete. Nothing plays, and no file is asked for, until Play is pressed.
 {% endcomment %}
+{% comment %}
+  The tab's three pages (Phase 13 chapter 14): its Clips, its Compilations
+  and its Multiviews, each a link to an address of its own, with how many
+  the Case holds of each.
+{% endcomment %}
+<nav class="ct-pages" aria-label="The pages of the Clips tab">
+  <a href="{% url 'case' case.pk %}?tab=clips"{% if clips_page == "clips" %} class="on" aria-current="page"{% endif %}>Clips <span class="count">{{ clips_here|length }}</span></a>
+  <a href="{% url 'case' case.pk %}?tab=clips&amp;page=compilations"{% if clips_page == "compilations" %} class="on" aria-current="page"{% endif %}>Compilations <span class="count">{{ compilations_here|length }}</span></a>
+  {% if multiviews_on %}<a href="{% url 'case' case.pk %}?tab=clips&amp;page=multiviews"{% if clips_page == "multiviews" %} class="on" aria-current="page"{% endif %}>Multiviews <span class="count">{{ multiviews_here|length }}</span></a>{% endif %}
+</nav>
+{% if clips_page == "multiviews" %}
+  {% include "case-multiviews.html" %}
+{% else %}
 <div class="ct-lead">
   <p>
     {{ clips_here|length }} clip{{ clips_here|length|pluralize }}{% if compilations_here %} and {{ compilations_here|length }} compilation{{ compilations_here|length|pluralize }}{% endif %} in this case.
@@ -16,12 +29,12 @@
   {% if may_compile %}
     <a href="{% url 'compilation-arrange' case.pk %}" class="btn" id="cm-make">{% icon "clip" %} Make a compilation</a>
   {% endif %}
-  {% if clips_counts.ready %}
+  {% if clips_counts.ready and clips_page == "clips" %}
     <a href="{% url 'case-clips-download' case.pk %}" class="btn">Download all clips</a>
   {% endif %}
 </div>
 
-{% if clips_here %}
+{% if clips_here and clips_page == "clips" %}
   <div class="ct-tools">
     <div class="row search-kinds" id="ct-chips">
       <button type="button" class="pill small on" data-ct-filter="all">All ({{ clips_counts.all }})</button>
@@ -64,12 +77,11 @@
   </div>
 
 {% endif %}
-{% if clips_here or compilations_here %}
+{% if clips_page == "clips" and clips_here or clips_page == "compilations" and compilations_here %}
   <div class="ct-desk">
     <div>
-    {% if compilations_here %}{% include "case-compilations.html" %}{% endif %}
-    {% if clips_here %}
-    {% if compilations_here %}<h2 class="cm-h">Clips</h2>{% endif %}
+    {% if clips_page == "compilations" %}{% include "case-compilations.html" %}{% endif %}
+    {% if clips_page == "clips" %}
     <div class="ct-list" id="ct-list">
       {% for clip in clips_here %}
         {% ifchanged clip.day %}
@@ -194,6 +206,11 @@
                 <h3>Start and end</h3>
                 <p class="muted small ct-span-more">A several-camera clip is cut in its incident, where every camera can be seen at once. <a href="{{ clip.incident_url }}">Open the incident</a></p>
               </div>
+            {% elif clip.picture and clip.multiview_url %}
+              <div class="ct-span">
+                <h3>Start and end</h3>
+                <p class="muted small ct-span-more">A several-camera clip is cut in its multiview, where every camera can be seen at once. <a href="{{ clip.multiview_url }}">Open the multiview</a></p>
+              </div>
             {% endif %}
             {% if clip.said or clip.near and clip.nudge %}
               <div class="ct-said">
@@ -256,15 +273,18 @@
     {% endif %}
     </div>
     <aside class="ct-pane" id="ct-pane" aria-label="The clip chosen">
-      <p class="muted small">Choose a clip to play it.</p>
+      <p class="muted small">{% if clips_page == "compilations" %}Choose a compilation to play it.{% else %}Choose a clip to play it.{% endif %}</p>
     </aside>
   </div>
-  {% if clips_here %}
+  {% if clips_here and clips_page == "clips" %}
   <form method="post" action="{% url 'case-clips-download' case.pk %}" id="ct-download" hidden>
     {% csrf_token %}
     <input type="hidden" name="clips" value="">
   </form>
   {% endif %}
+{% elif clips_page == "compilations" %}
+  {% include "empty.html" with icon="clip" title="No compilations in this case yet" line="Tick the clips you want on the Clips page and press Make a compilation. They are joined into one file, in the order you choose." %}
 {% else %}
   {% include "empty.html" with icon="clip" title="No clips in this case yet" line="Open a recording, mark a start and an end, and save it. A clip made on a recording in a case is listed here and never on the Clips page." %}
+{% endif %}
 {% endif %}

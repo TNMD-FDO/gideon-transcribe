@@ -1,0 +1,39 @@
+{% comment %}
+  The Multiviews page of the Case's Clips tab (Phase 13 chapter 14): a card
+  for each Multiview with a still of its first cameras, and a dashed card
+  that opens the page a new one is built on. multiviews-tab.js renames and
+  deletes; Open is a plain link.
+{% endcomment %}
+<p class="mv-lead"><b>A multiview is several videos of this case playing side by side, in step.</b> Make one to watch the same moment from every camera, and to cut clips that show them together. Nothing has to be made into an incident first.</p>
+<div class="mv-cards" id="mv-cards" data-act="{% url 'multiview-act' case.pk %}">
+  {% for one in multiviews_here %}
+    <div class="mv-card" id="multiview-{{ one.id }}" data-id="{{ one.id }}" data-name="{{ one.name }}">
+      <a class="mosaic{% if one.stills|length < 2 %} one{% endif %}" href="{{ one.url }}" aria-label="Open {{ one.name }}">
+        {% for still in one.stills %}<span><img src="{{ still.url }}?t=0.0" alt="" loading="lazy"><i>{{ still.name }}</i></span>{% endfor %}
+      </a>
+      <div class="body">
+        <b class="mv-card-name">{{ one.name }}</b>
+        <p>{{ one.count_words }}{% if one.when %} &middot; {{ one.when }}{% endif %}<br>{% if one.cut_words %}{{ one.cut_words }} &middot; {% endif %}made by {{ one.made_by|default:"somebody who has left" }}</p>
+        <div class="acts">
+          <a class="btn primary" href="{{ one.url }}">Open</a>
+          {% if one.may_change %}<button type="button" class="btn mv-rename">Rename</button>{% endif %}
+          {% if one.may_delete %}<button type="button" class="btn mv-delete">Delete</button>{% endif %}
+        </div>
+        {% if one.may_change %}
+          <form class="mv-rename-form" hidden>
+            <input type="text" maxlength="120" value="{{ one.name }}" aria-label="The multiview's name" autocomplete="off">
+            <button type="submit" class="btn primary">Save</button>
+            <button type="button" class="btn mv-rename-cancel">Cancel</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+  {% if may_multiview %}
+    <a class="mv-card new" href="{% url 'multiview-new' case.pk %}">
+      <span><b>New multiview</b><span class="mv-card-line">Drag the videos in and watch them line up. Those whose clocks are known fall into step by themselves.</span><span class="btn primary">New multiview</span></span>
+    </a>
+  {% elif not multiviews_here %}
+    <p class="muted">No multiviews in this case yet.</p>
+  {% endif %}
+</div>

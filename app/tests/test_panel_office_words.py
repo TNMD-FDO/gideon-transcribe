@@ -142,11 +142,13 @@ def test_the_words_are_no_longer():
     # 731 words of help and "When changed" lines on the four pages before
     # v1.290.0. The rewording is for the voice; it may add a word or two where
     # today's was too short to follow (Idle timeout), and no more than that.
+    # v1.309.0 adds six: "Compilations and Multiviews come with it." under
+    # Clips available, so an Admin knows what the switch takes with it.
     four = [one for page in NAMES for one in settings_store.page_settings(page)]
     words = sum(
         len(one.what_it_does.split()) + len(one.when_changed.split()) for one in four
     )
-    assert words <= 740, words
+    assert words <= 746, words
 
 
 @pytest.mark.django_db
