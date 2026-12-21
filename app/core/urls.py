@@ -12,6 +12,7 @@ from core import (
     case_chronology_pages,
     case_pages,
     clip_pages,
+    compilation_pages,
     dictation_pages,
     document_pages,
     exports,
@@ -883,6 +884,43 @@ urlpatterns = [
         "case/<uuid:case_id>/download-clips",
         case_pages.download_case_clips,
         name="case-clips-download",
+    ),
+    # The Compilation (Phase 13 chapter 11): several Clips of the Case joined
+    # into one file.
+    path(
+        "case/<uuid:case_id>/compilation/new",
+        compilation_pages.arrange,
+        name="compilation-arrange",
+    ),
+    path(
+        "case/<uuid:case_id>/compilations",
+        compilation_pages.make,
+        name="compilation-make",
+    ),
+    path(
+        "compilation/<uuid:compilation_id>",
+        compilation_pages.rename,
+        name="compilation-rename",
+    ),
+    path(
+        "compilation/<uuid:compilation_id>/state",
+        compilation_pages.state,
+        name="compilation-state",
+    ),
+    path(
+        "compilation/<uuid:compilation_id>/retry",
+        compilation_pages.retry,
+        name="compilation-retry",
+    ),
+    path(
+        "compilation/<uuid:compilation_id>/delete",
+        compilation_pages.delete,
+        name="compilation-delete",
+    ),
+    path(
+        "compilation/<uuid:compilation_id>/download",
+        compilation_pages.download,
+        name="compilation-download",
     ),
     path(
         "recording/<uuid:recording_id>/move",

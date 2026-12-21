@@ -1192,7 +1192,7 @@ The rendered file sits under the Recording's `clips/` folder inside `cases/<case
 
 ### Not in this phase
 
-- Combining several Clips into one file is not part of Phase 2 as planned.
+- Combining several Clips into one file is not part of Phase 2 as planned. (Built in v1.306.0 as the Compilation, Phase 13 chapter 11.)
 - A Clip never moves out of a Case, alone or with its Recording.
 
 ### Audit rows
@@ -2500,7 +2500,7 @@ A builder needs to know what not to build as much as what to build. The first li
 - A second GPU worker or parallel transcription, if the serial Queue bottlenecks at the office's size. Under the serial-queue decision (ADR 0005) this is a change to the WhisperX service that every Consumer inherits, never a change to the app.
 - Alerting when the WhisperX service, the engine, or disk health degrades. The Status page is in scope; alerting is not. Backup failure, overdue, and drill mail to the Operator address, and the mail plumbing, are settled in Phase 2, so an alerting design would need only its event list.
 - Mobile and tablet use.
-- Combining several Clips into one file (a highlight reel for a hearing). The Clip model was fixed without it.
+- Combining several Clips into one file (a highlight reel for a hearing). The Clip model was fixed without it. (Built in v1.306.0 as the Compilation, a row of its own, Phase 13 chapter 11.)
 - GPU video encoding (NVENC) for Playback copies, only if CPU transcodes of real body-camera files prove slow in the Phase 1 build.
 - A "Phone" Preprocessing profile (a band filter and gentle noise reduction) for narrowband calls, shipped only if the Phase 1 benchmark gate shows it measurably lowers errors on jail-call and phone recordings.
 - Forwarding audit rows to a log collector or SIEM as they are written, for tamper-proofing beyond the hash chain. No collector is assumed to exist.

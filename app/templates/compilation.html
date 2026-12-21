@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static icons %}
+{% block title %}{% if changing %}Change a compilation{% else %}New compilation{% endif %}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+  {% comment %}
+    The arranging page of a Compilation (Phase 13 chapter 11, v1.306.0): the
+    clips that will be in it, in order, the case's other clips, a preview and
+    the three choices, on one page. compilation.js draws the two lists and
+    the strip from the page's data and plays the preview; nothing is saved
+    until Make the compilation is pressed.
+  {% endcomment %}
+  <div class="cp-page">
+    <div class="cp-head">
+      <a href="{{ back_url }}" class="cp-back">{% icon "back" %} Clips</a>
+      <h1>{% if changing %}Change a compilation{% else %}New compilation{% endif %}</h1>
+      <label class="cp-name"><span class="muted small">Title</span>
+        <input type="text" id="cp-title" maxlength="120" placeholder="For example: Motion hearing, 14 November" autocomplete="off">
+      </label>
+      <span class="grow"></span>
+      <span class="cp-sum" id="cp-sum"></span>
+      <a href="{{ back_url }}" class="btn">Cancel</a>
+      <button type="button" class="btn primary" id="cp-make" disabled>Make the compilation</button>
+    </div>
+
+    <p class="notice" id="cp-gone" hidden></p>
+    <p class="notice danger" id="cp-problem" role="alert" hidden></p>
+
+    <div class="cp-build">
+      <div>
+        <section class="cp-card">
+          <div class="cp-orderhead">
+            <b>The clips, in order</b>
+            <span class="muted small">Drag a clip to move it, or use its arrows.</span>
+            <span class="grow"></span>
+            <button type="button" class="btn small" id="cp-bywhen" title="Earliest first, by the day and time each clip was recorded">Put in the order it happened</button>
+            <button type="button" class="btn small" id="cp-undo" disabled>Undo</button>
+          </div>
+          <ol class="cp-pieces" id="cp-pieces"></ol>
+        </section>
+        <section class="cp-card">
+          <div class="cp-orderhead">
+            <b>Not in it</b>
+            <span class="muted small" id="cp-spare-words"></span>
+          </div>
+          <div class="cp-others" id="cp-others"></div>
+        </section>
+      </div>
+
+      <div class="cp-side">
+        <section class="cp-card">
+          <div class="cp-orderhead">
+            <b>Preview</b>
+            <span class="muted small" id="cp-now-words"></span>
+          </div>
+          <div class="cp-screen">
+            <video id="cp-video" preload="none" controls playsinline></video>
+            <div class="cp-cardface" id="cp-face" hidden></div>
+            <span class="cp-corner" id="cp-corner" hidden></span>
+            <span class="cp-caption" id="cp-caption" hidden></span>
+          </div>
+          <div class="cp-strip" id="cp-strip"></div>
+          <div class="cp-strip-ends"><span>00:00</span><span id="cp-end"></span></div>
+          <div class="cp-playrow">
+            <button type="button" class="btn small" id="cp-play">
+              <span id="cp-play-icon">{% icon "play" %}</span><span id="cp-stop-icon" hidden>{% icon "pause" %}</span>
+              <span id="cp-play-words">Play the preview</span>
+            </button>
+            <span class="small muted">Runs through the clips in this order, before anything is made.</span>
+          </div>
+
+          <h3>Between the clips</h3>
+          <label class="cp-opt"><input type="checkbox" id="cp-cards"><b>A card before each clip</b>
+            <span>Its number, title, what it is from and when, for three seconds, so two clips are never taken for one unbroken stretch.</span></label>
+          <h3>On the picture</h3>
+          <label class="cp-opt"><input type="checkbox" id="cp-corner-on"><b>Where each clip is from, on every frame</b>
+            <span>The recording's name and its running time, small, in the corner.</span></label>
+          <label class="cp-opt"><input type="checkbox" id="cp-captions"><b>Captions burned in</b>
+            <span>The words said and who said them.</span></label>
+          <h3>What comes down</h3>
+          <p class="cp-fine cp-first">The compilation as one file that plays anywhere, a list of its clips as a Word document (where each starts, what it is from, the words said), and captions as a file.</p>
+          <p class="cp-fine">The clips themselves are not changed. Once made, the compilation keeps its own copy of each clip, so changing or deleting a clip later does not change it.</p>
+          {% if changing %}<p class="cp-fine">Making it again uses the clips as they are now, and replaces the file made before.</p>{% endif %}
+        </section>
+      </div>
+    </div>
+  </div>
+  {{ arranging|json_script:"cp-data" }}
+{% endblock %}
+{% block foot %}<script src="{% static 'compilation.js' %}"></script>{% endblock %}

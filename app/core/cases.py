@@ -133,7 +133,7 @@ class Case(models.Model):
     def disk_bytes(self) -> int:
         """The Case's Recordings' kept sizes and its documents', summed in two
         queries (v1.134.0); a Recording never measured is measured first."""
-        from core import preservation
+        from core import compilations, preservation
         from core.recordings import summed_disk_bytes
 
         documents = self.documents.aggregate(total=models.Sum("size_bytes"))["total"]
@@ -143,6 +143,8 @@ class Case(models.Model):
             # The kept Preservation copy is a file in the Case's folder too
             # (Phase 14 chapter 1).
             + preservation.kept_bytes(self)
+            # And so are its Compilations (Phase 13 chapter 11).
+            + compilations.kept_bytes(self)
         )
 
     def member(self, user) -> str:

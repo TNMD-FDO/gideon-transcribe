@@ -2998,7 +2998,7 @@ This removes the recording and its 2 clips, 1 not downloaded
 - No `.txt` or `.srt` is stored beside the rendered file; both are built at download time.
 - No single-Side Clip of a Two-channel call.
 - No VTT is produced anywhere in Phase 1.
-- Combining several Clips into one file is out of scope unless added to a later phase.
+- Combining several Clips into one file is out of scope unless added to a later phase. (Added in v1.306.0 as the Compilation, Phase 13 chapter 11.)
 
 ### Audit rows
 
@@ -4454,7 +4454,7 @@ A builder needs to know what not to build as much as what to build. The first li
 - A second GPU worker or parallel transcription, if the serial Queue bottlenecks at the office's size. Under the serial-queue decision (ADR 0005) this is a change to the WhisperX service that every Consumer inherits, never a change to the app.
 - Alerting when the WhisperX service, the engine, or disk health degrades. The Status page is in scope; alerting is not. Backup failure, overdue, and drill mail to the Operator address, and the mail plumbing, are settled in Phase 2, so an alerting design would need only its event list.
 - Mobile and tablet use.
-- Combining several Clips into one file (a highlight reel for a hearing). The Clip model was fixed without it.
+- Combining several Clips into one file (a highlight reel for a hearing). The Clip model was fixed without it. (Built in v1.306.0 as the Compilation, a row of its own, Phase 13 chapter 11.)
 - GPU video encoding (NVENC) for Playback copies, only if CPU transcodes of real body-camera files prove slow in the Phase 1 build.
 - A "Phone" Preprocessing profile (a band filter and gentle noise reduction) for narrowband calls, shipped only if the Phase 1 benchmark gate shows it measurably lowers errors on jail-call and phone recordings.
 - Forwarding audit rows to a log collector or SIEM as they are written, for tamper-proofing beyond the hash chain. No collector is assumed to exist.
@@ -4555,6 +4555,7 @@ Every row uses the fixed field set of the Audit log and logging chapter and hold
 | Viewer edits | Segment corrected; Speaker renamed; Speakers merged; Speaker changed on a line; Speaker change undone; Speaker suggestion accepted; Speaker suggestion rejected; Recording renamed | Transcript viewer and player |
 | Exports | export made (kind: transcript Word, combined, transcript text, captions, summary, chat; one row per file inside any zip) | Exports |
 | Clips | Clip created; Clip re-rendered; Clip downloaded (one per Clip inside any zip; an Admin's carries the affected user); Clip deleted; Clip render failed (`clip_render_failed`) | Clips |
+| Clips, a Compilation (v1.306.0) | Compilation created; Compilation changed; Compilation downloaded; Compilation deleted; Compilation render failed (`compilation_render_failed`) | Phase 13 chapter 11 |
 | LLM | AI assistant call (feature `chat_turn`, `summary`, `speaker_suggestions`, or `moment`; model, endpoint host, template versions, token counts, duration, outcome) | AI assistant; Moments (Phase 4) |
 | Admin | setting changed (one per setting per Apply, with the tray's note); Template saved; Template reset; Summary template added; Summary template deleted; Summary template flag changed; Directory tested; Directory check run now; Engine tested; Integrity check run; another user's Workspace opened; another user's item opened (Recording, Transcript, Chat, Summary, Clip); Playback copy served to an Admin for another user's Recording | Admin panel; Audit log and logging; Media handling |
 | System | Workspace discarded (N recordings, X GB); daily sweeper ran; quota refused an upload; audit retention sweep ran; Integrity check ran; from v1.301.0 Model scan ran (how it was started, the counts of files, of files new, changed and gone, of files failing and for a person to read; never a Recording's anything), Model files changed (one per model: its name, its pinned revision, the counts, and whether an update had been run), Model scan overdue | Workspace lifecycle; Audit log and logging; Architecture and deployment |
@@ -4575,6 +4576,7 @@ A reason class is the fixed short identifier a row records when something is ref
 | Job failed, the app's own | `media_failed`; `service_unreachable`; `service_refused`; `result_expired`; `merge_failed`; from v1.163.1 `recogniser_unavailable` and `diarizer_unavailable` after a held hand-over | Queue and Jobs |
 | AI assistant | `llm_unreachable`; `llm_timeout`; `llm_refused`; `llm_too_long`; `llm_bad_output`; `llm_error`; `llm_no_vision` (Phase 4) | AI assistant |
 | Clip render failed | `clip_render_failed` | Clips |
+| Compilation render failed (v1.306.0) | `compilation_render_failed` | Phase 13 chapter 11 |
 | Model scan ran, Model files changed, Model scan overdue (v1.301.0) | `model_file_failed`; `model_files_changed` (a change and no update had been run); `model_scan_incomplete` (a folder could not be read); `model_scan_overdue` | Architecture and deployment |
 | Directory check refused; Directory tested; Engine tested; Integrity check run | a reason class on failure (identifiers left to the build) | Sign-in, accounts, and roles; Admin panel |
 

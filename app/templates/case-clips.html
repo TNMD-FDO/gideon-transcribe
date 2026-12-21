@@ -9,9 +9,13 @@
 {% endcomment %}
 <div class="ct-lead">
   <p>
-    {{ clips_here|length }} clip{{ clips_here|length|pluralize }} in this case.
+    {{ clips_here|length }} clip{{ clips_here|length|pluralize }}{% if compilations_here %} and {{ compilations_here|length }} compilation{{ compilations_here|length|pluralize }}{% endif %} in this case.
     {% if clips_here %}A clip is a span of a recording, saved as a file you can play outside the app.{% endif %}
+    {% if may_compile or compilations_here %}A compilation is several clips joined into one file, in the order you choose.{% endif %}
   </p>
+  {% if may_compile %}
+    <a href="{% url 'compilation-arrange' case.pk %}" class="btn" id="cm-make">{% icon "clip" %} Make a compilation</a>
+  {% endif %}
   {% if clips_counts.ready %}
     <a href="{% url 'case-clips-download' case.pk %}" class="btn">Download all clips</a>
   {% endif %}
@@ -45,7 +49,13 @@
     </label>
   </div>
 
+{% endif %}
+{% if clips_here or compilations_here %}
   <div class="ct-desk">
+    <div>
+    {% if compilations_here %}{% include "case-compilations.html" %}{% endif %}
+    {% if clips_here %}
+    {% if compilations_here %}<h2 class="cm-h">Clips</h2>{% endif %}
     <div class="ct-list" id="ct-list">
       {% for clip in clips_here %}
         {% ifchanged clip.day %}
@@ -184,18 +194,23 @@
         <span class="muted" id="ct-length"></span>
         <button type="button" class="small ghost" id="ct-clear">Clear</button>
         <span class="grow"></span>
-        <button type="button" class="btn primary" id="ct-download-chosen">Download</button>
+        {% if may_compile %}<button type="button" class="btn primary" id="ct-make-chosen" data-url="{% url 'compilation-arrange' case.pk %}">{% icon "clip" %} Make a compilation</button>{% endif %}
+        <button type="button" class="btn{% if not may_compile %} primary{% endif %}" id="ct-download-chosen">Download</button>
         <button type="button" class="ghost danger" id="ct-delete-chosen">Delete</button>
       </div>
+    </div>
+    {% endif %}
     </div>
     <aside class="ct-pane" id="ct-pane" aria-label="The clip chosen">
       <p class="muted small">Choose a clip to play it.</p>
     </aside>
   </div>
+  {% if clips_here %}
   <form method="post" action="{% url 'case-clips-download' case.pk %}" id="ct-download" hidden>
     {% csrf_token %}
     <input type="hidden" name="clips" value="">
   </form>
+  {% endif %}
 {% else %}
   {% include "empty.html" with icon="clip" title="No clips in this case yet" line="Open a recording, mark a start and an end, and save it. A clip made on a recording in a case is listed here and never on the Clips page." %}
 {% endif %}

@@ -34,6 +34,7 @@ from core import (
     case_search,
     cases,
     clips_tab,
+    compilations,
     dashboard,
     documents,
     engine,
@@ -441,6 +442,16 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
             "add_recordings_url": reverse("add-recordings", args=[case.pk]),
             "clips_here": clips_here,
             "clips_counts": clips_tab.counts(clips_here),
+            # The Compilations above the Clips, and whether this person may
+            # make one (Phase 13 chapter 11): a member, with Clips on.
+            "compilations_here": (
+                compilations.rows(case, request.user) if tab == "clips" else []
+            ),
+            "may_compile": (
+                tab == "clips"
+                and bool(settings_store.get("clips_available"))
+                and compilations.may_change(case, request.user)
+            ),
             # The tab says how many on every tab, as Recordings and Speakers do
             # (v1.63.2); the rows themselves are built only on the Clips tab.
             "clips_count": clips_count,

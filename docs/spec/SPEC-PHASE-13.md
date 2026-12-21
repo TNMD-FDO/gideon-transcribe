@@ -22,6 +22,7 @@ Nothing in this document is office-specific. One column on the person's account 
 8. The Comparison's marks say what was found
 9. Marks you can press, and a person's decision
 10. Scrubbing through an Incident's cameras, and Sync by hand
+11. The Compilation: several Clips joined into one file
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -1019,3 +1020,138 @@ None.
 - The sound match could offer its own answer inside Sync by hand ("the sound says 1.2 s earlier"). Not asked for.
 
 Sources: the maintainer's words of 2026-12-03 quoted above, "Yes, draw it" and "It stands, build it" the same day; the drawing `docs/spec/mockups/phase-13-incident-sync-scrub.html`; Phase 6 chapters 1 and 5 (placing, the Sync sheet, the strip), Phase 8 chapter 5 (the player bar, the clip track) and Phase 12 chapter 9 (seven or more cameras).
+
+## 11. The Compilation: several Clips joined into one file (v1.306.0)
+
+On 2026-12-20 the maintainer said: "I want the clip page in a case to have some rich features including the ability to create a supercut from selected clips." The Clips tab was redrawn first (Phase 2 chapter 6, v1.305.0). This chapter is the second half: joining.
+
+It was drawn the same day on the real page (`docs/spec/mockups/phase-2-clips-tab-and-compilation.html`: Several chosen, Make a compilation, The compilation saved). The maintainer asked that arranging be easy ("make sure arranging videos and the page is intuitive for users"), the arranging page was walked at laptop size and redrawn, and they answered "Feels right". Asked for a word other than supercut they chose **Compilation**. To the three decisions left they answered "Go with yours": the card before each Clip is on to start with and can be turned off; a Compilation keeps its own copy of each Clip; the Case's Clips tab first and the Rail's Clips page later. Then "Build it".
+
+Both Clips chapters had ruled joining out ("Combining several Clips into one file ... The Clip model was fixed without it"). It is ruled in here, and the Clip model is still not changed: a Compilation is a row of its own.
+
+### Principles
+
+- **The Clips are not touched.** Making a Compilation changes no Clip, and nothing about a Clip says it is in one.
+- **Once made, it is its own thing.** A Compilation is shown at a hearing; it must not change because somebody later adjusted, renamed or deleted one of the Clips it was made from. It holds its own file and its own record of what is in it. Only a person pressing **Change the clips or the order** changes it, and that remakes it from the Clips as they are then.
+- **Two Clips must never be taken for one unbroken stretch.** That is what the card before each Clip is for, and why it is on to start with.
+- **Arranging is by hand, in sight.** The order, the Clips left out, the running total and the Make button are on one page without leaving it, and the result can be played through before anything is made.
+- **A Compilation belongs to the Case**, as its Clips do: every member may make, play, download, rename, change and delete one; it is binned, restored and wiped with the Case.
+
+### Words
+
+| On the page | Means |
+|---|---|
+| Compilation | The joined file and its row (`CONTEXT.md`). |
+| Make a compilation | The button that opens the arranging page: at the top of the Clips tab (empty), and on the bar that rises when Clips are ticked (filled with those, in the order things happened). |
+| New compilation | The arranging page's heading. "Change a compilation" when it was opened from **Change the clips or the order**. |
+| The clips, in order | The Clips that will be in it. |
+| Not in it | The Case's other Clips, on the same page. |
+| Leave out | Takes a Clip out of the order; it goes to Not in it. Nothing is deleted. |
+| Put in the order it happened | Earliest first by the day and time each Clip was recorded; a Clip with no day known goes last. |
+| A card before each clip | A black frame for three seconds: "2 of 6", the Clip's title, what it is from, and its day and span. |
+| Where each clip is from, on every frame | The Recording's title (or the Incident's name) and the running time, small, bottom left. |
+| Captions burned in | The words said and who said them, as on a Clip. |
+
+### Making one
+
+- **Who.** Any member of the Case (the owner, a Collaborator), while **Clips available** is On. An Admin who is not a member plays, downloads and deletes a Compilation and may not make, rename or change one: the Clips' own rule.
+- **What can go in.** Ready Clips of this Case, of any kind (one camera, an Incident clip, sound only), each once. A Clip that is Rendering or Failed is listed under Not in it and cannot be added. Two Clips at least; sixty at most; two hours at most with its cards. The page says which limit was met.
+- **The arranging page** (`/case/<id>/compilation/new`) is a page of the Case, under the Clips tab on the case bar. Its head row stays in sight: back to Clips, the heading, the Title, the total length and count, Cancel, and **Make the compilation**, which is greyed until there are two Clips.
+  - **The clips, in order.** Each row: a grip, its number, a picture, title, what it is from, when it starts in the Compilation and its length, an arrow up and an arrow down, and Leave out. A Clip is dragged by any part of its row; a line shows where it will land and its title follows the pointer. **Put in the order it happened** and **Undo** (thirty steps) are above the list.
+  - **Not in it.** The Case's other Clips with **Add**; one may also be dragged into the order.
+  - **Preview.** Plays the Clips' own files in the order chosen, with the card, the corner line and the captions drawn over them by the browser as the Compilation will carry them, before anything is made. Pressing a Clip in the order shows it there. A strip under it has one block for each Clip, as wide as its share of the whole, and a block can be dragged along the strip too.
+  - **The three choices** and **What comes down**, with: "The clips themselves are not changed. Once made, the compilation keeps its own copy of each clip, so changing or deleting a clip later does not change it."
+- **The title** is typed, 120 characters at most. Left empty it is "Compilation 1", "Compilation 2", by Case.
+- **Make the compilation** saves the row, starts the render and returns to the Clips tab with the new Compilation chosen and marked Rendering.
+
+### The file
+
+- One mp4 that plays anywhere: 1280 by 720, thirty frames a second, H.264 and AAC, the same encoder settings as a Clip. A Clip of another shape is fitted inside with black bars, never stretched.
+- **Made from the Clips' own files**, not from the Recordings again: a Clip is already the exact span, and an Incident clip is already the wall. Each Clip is fitted and encoded once to a part, each card is a part, and the parts are joined without encoding again. The design and the reasons are in `docs/research/compilation.md`.
+- **A sound-only Clip** plays under its own card, which stays up while it plays, marked "sound only".
+- **The corner line** is the Recording's title and its own running time for a Recording's Clip (so a moment in the Compilation can be found in the Recording); the Incident's name and the Incident clock's time for an Incident clip, without the time when the Clip already has its clock burned in.
+- **Captions burned in** are made as a Clip's are, from the Transcript as it reads when the Compilation is made. A Clip that already has captions burned in is not captioned twice. With the choice off, a Clip's own burned captions still show: they are part of its picture.
+- **On the media worker**, one Compilation at a time, never in the serial Queue. A render fails on an ffmpeg error, on a Clip whose file is gone, or after the Compilation's length plus five minutes and half a minute for each Clip, with the reason class `compilation_render_failed`; it stays Failed with **Retry** and **Delete**. Retry needs the Clips it names to be there still.
+- **Where it lives.** `cases/<case id>/compilations/<compilation id>.mp4`, in the Case's own folder, so it rides in the nightly Snapshot, is binned and restored with the Case, and is wiped with it. It counts in the Case's size on disk. It is served by the web server from disk, after the same question every media file is asked (may this Login session have it), and to nobody while the Case is in the Recycle bin.
+
+### What it keeps
+
+The row keeps, copied when the Compilation is made or changed: the title, the three choices, who made it and when, and for each Clip in order its title, what it is from, its day, time and span, its kind, its length, where it starts in the Compilation, the words said in it with their times and speakers (the English where the engine wrote one), and the accuracy notice its Transcript carried. Nothing in the row points at a Clip in a way that fails when the Clip goes: the Clip's id is kept only so that **Change the clips or the order** can start from the same Clips where they still exist.
+
+Because it keeps its own copy, a Compilation outlives a Clip, and a Recording, that is deleted from the Case or moved out of it. That is the decision ("Go with yours", the second). The page says so where the choice is made, and the Case's deletion takes every Compilation with it.
+
+### On the Clips tab
+
+- **Compilations** has its own heading and list above the Clips, drawn only when the Case has one. The lead line counts them ("9 clips and 1 compilation") and says what one is.
+- **A row**: up to four pictures of its first Clips, its length, title, "6 clips" and what it was made with ("a card before each clip, where each is from on every frame"), when it was made and by whom, a status when it is not Ready, **Download**, and **More**: Rename, Change the clips or the order, Make a copy, Delete (Retry in place of the two middle ones when it Failed).
+- **The pane** plays it, with a strip of its Clips under the player (a block pressed jumps to that Clip) and **In this compilation**: each Clip's start, number, title and what it is from, the one playing lit, a line pressed jumping to it. Under it: Made, Size, Comes down with.
+- **Make a copy** opens the arranging page filled from it, titled "Copy of ...", and makes a second Compilation. **Change the clips or the order** opens it the same way and remakes this one. On both, a Clip that was in it and is no longer in the Case is named and left out.
+- The chips, the find box and Show by are the Clips' own and do not move the Compilations.
+
+### What comes down
+
+**Download** gives a zip: the mp4, a Word document "clips in this compilation" (the title, the Case, who made it and when, its length and what it was made with; then each Clip in order with where it starts, what it is from, its day and span, and the words said with the Recording's own times; the accuracy notices its Transcripts carried), and the captions as an `.srt` file timed to the Compilation. All three are built from the row, so they read the same whatever has happened to the Clips since.
+
+### Audit rows
+
+In the Clips category, object type `compilation`, carrying the id, the number of Clips, the length and the three choices, and never a title or a word said:
+
+| Row | When |
+|---|---|
+| Compilation created | Make the compilation |
+| Compilation changed | Change the clips or the order, made |
+| Compilation downloaded | Download; an Admin's carries the affected user |
+| Compilation deleted | Delete |
+| Compilation render failed | A render fails; carries `compilation_render_failed` |
+
+A rename writes no row, as a Clip's does not. Playing one in the pane by an Admin who is not a member writes the Admin's "Playback copy served to an Admin" row once a Login session, as a Recording's does.
+
+### Settings
+
+None is added. **Clips available** Off hides the Clips tab and so every Compilation, and refuses the arranging page. **Folder management** Off makes the Case and its Compilations unreachable. **Sharing** Off takes a Collaborator's access with the Case's. **Retention policy**: making, changing or downloading a Compilation starts the Case's clock over. **Longest Clip** is unchanged and does not bound a Compilation.
+
+### What it changes in the chapters in force
+
+- **Phase 1, Clips, and Phase 2 chapter 6, "Not in this phase"**: combining several Clips into one file is built, here.
+- **Phase 2 chapter 6, "The Clips tab"**: the tab gains the Make a compilation button, the same button on the ticked bar, and the Compilations list above the Clips.
+- **Phase 2 chapter 1 (a Case's size)**: a Case's size on disk counts its Compilations.
+- **Phase 1 chapter on media access**: one more file may be asked for, a Compilation's, by a member of its Case or an Admin.
+- **Phase 1's audit catalogue and its list of reason classes**: the Clips category gains the five Compilation rows above, and the catalogue the reason class `compilation_render_failed`; a row is added to each table there.
+
+### Left to the build, and decided
+
+- **The limits** (sixty Clips, two hours) are fixed in code, not settings: nobody has asked to change them, and a setting nobody reads is one more line on the Limits page.
+- **One file kind.** Always an mp4, also when every Clip is sound only: one file that plays anywhere was the promise, and cards need a picture.
+- **The preview is the browser's**, playing the Clips' own files one after another. It shows the order, the cards and the words, and is not the made file: the join is checked by playing the Compilation.
+- **No Downloaded mark**, as a Case's Clips have none.
+- **The Preservation copy** does not list Compilations yet; its record of clips is unchanged. Carried.
+
+### Carried
+
+- The Rail's Clips page shows no Compilations and offers no Make a compilation (the third decision: later).
+- A Compilation from a search's hits, from the notes that carry a time, or from an Incident's events was offered as an idea and not asked for.
+- The Preservation copy's record of clips could name each Compilation and what was in it.
+- No progress is shown while one renders beyond "Rendering".
+
+### Where this differs from the drawing
+
+- **The corner line is at the top left** of the picture, not the bottom left as drawn: an Incident clip already carries its camera ids along the bottom of each camera's picture and captions sit at the bottom, so the top left is the one corner nothing else uses.
+- **The preview is a real player.** The drawing showed a still frame; the page plays the Clips' own files, so it has the browser's play bar, and "Play the preview" runs through all of them with the cards between.
+- **A long title or name on a card** is cut at a word with three dots (three lines for the title, two for what it is from); the drawing's titles were all short.
+- **A row's pictures.** A Compilation of four Clips or more shows four small pictures, as drawn; one of two or three shows the first Clip's picture whole, since two or three small pictures left a hole in the square.
+- **While one is being made** the tab looks again every five seconds and redraws itself when the file is ready or has failed; the drawing showed only the word Rendering.
+- **"Change the clips or the order" is not offered while one is being made**, and Make a copy is: the first would have two joins write one file.
+- **A Clip not yet Ready** is listed under "Not in it" with its state and no Add, which the drawing did not show.
+
+### Tried before the Release
+
+On the build PC, with the practice Case and real files cut by ffmpeg (9.0.2 there; the app's image has 7.1, and the commands use nothing newer than it):
+
+- **The method, on made-up files first**: a card, a 640 by 480 Clip at 25 frames, a 1920 by 1080 Clip with one-channel sound and a Clip of sound alone, each made a part and the parts joined by copy. Every step ended well; the joined file was 1280 by 720 with two-channel 48 kHz sound and as long as its parts together, to within a tenth of a second.
+- **A real Compilation through the app's own code**: three Clips of the practice Case (two with pictures, one a telephone call), cards on, corner line on, captions burned in. 84 seconds of film were made in 8 seconds. Frames taken from it showed the card ("1 of 3", title, Recording, day and span), the corner line with the Recording's running time, captions drawn once on a Clip that had none and not a second time on a Clip that already carried its own, and the call playing under its title with its captions.
+- **Changed and made again** with one Clip left out and no cards: the same row, a 55 second file in the old one's place, nothing else left in the folder.
+- **The pages**, at 1366 by 768 dark and 2560 by 1100 light, with no sideways scrolling at either: ticking three Clips and pressing Make a compilation opens the arranging page with them in the order things happened; a drag moved the third Clip to the top and the drop line and the carried title left nothing behind; the arrows, Leave out, Add, Put in the order it happened and Undo each did as they say and the length and the "starts" times followed; the preview showed the card for three seconds and then played the Clip with the corner line's time running; Make returned to the tab at the new row, which read Rendering and redrew itself when the file was there; the joined file played in the pane, a press on the second block took the player to 00:26 and lit that Clip on the strip and in the list; Rename, Change the clips or the order, Make a copy and Delete (with the app's own question first) each worked.
+- **What came down**: a zip of the mp4 (stored, not squeezed again), "... - clips.docx" with the Case, when and by whom it was made, each Clip's place in the Compilation, what it is from, its span and the words said, and the `.srt` with each line moved to where its Clip starts.
+- **Not tried there**: the media worker's own queue and lock (no worker runs on that PC; the join was run by hand through the same function), the server's font, and a Compilation of many or of very long Clips. These are for the server after the upgrade.
+
+Sources: the maintainer's words of 2026-12-20 quoted above ("Also can we call it something other than supercut?", "Compilation", "Feels right", "Go with yours", "Build it"); the drawing `docs/spec/mockups/phase-2-clips-tab-and-compilation.html`; Phase 1's Clips chapter and Phase 2 chapter 6 (the Clip, who may do what, the audit rows), Phase 7 chapter 1 (the Incident clip) and Phase 14 chapter 1 (a file kept in the Case's own folder); `docs/research/compilation.md`.

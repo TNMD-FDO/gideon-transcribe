@@ -5186,6 +5186,114 @@ video.ct-player { aspect-ratio: 16 / 9; }
 .ct-line .who { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .ct-pane .kv { font-size: var(--t-small); margin: 0 0 12px; }
 .ct-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* 15b. The Compilation (v1.306.0, Phase 13 chapter 11): several clips joined
+   into one file. On the Clips tab its list sits above the clips and plays in
+   the same pane (cm-); the arranging page is a page of its own inside the
+   case (cp-). */
+.ct-lead .btn + .btn { margin-left: 0; }
+.cm-h { margin: 0 0 6px; font-size: var(--t-body); display: flex; gap: 8px; align-items: baseline; }
+.cm-h .muted { font-weight: 400; font-size: var(--t-small); }
+.cm-row { grid-template-columns: 12px 112px minmax(0, 1fr) auto auto; }
+.cm-list .cm-row:last-child { border-bottom: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.cm-mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 1px; width: 100%; height: 100%; background: var(--well); }
+.cm-mosaic.few { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.cm-mosaic img { min-width: 0; min-height: 0; }
+.cm-strip { display: flex; gap: 2px; height: 30px; margin: 0 0 10px; }
+.cm-strip .p { min-width: 0; border-radius: 3px; background: var(--clip-soft); border: 1px solid var(--clip); font: 600 var(--t-small)/28px var(--sans); text-align: center; overflow: hidden; cursor: pointer; padding: 0; min-height: 0; color: inherit; }
+.cm-strip .p.now { background: var(--clip); color: var(--surface); }
+.cm-strip .c { border-radius: 2px; background: var(--well); opacity: 0.85; }
+.cm-said { max-height: 21rem; }
+.cm-line { grid-template-columns: 4.6em 4.4em minmax(0, 1fr); }
+.cm-line .who { font-weight: 400; color: var(--muted); }
+.cm-line.now .who { color: inherit; }
+
+.cp-page { margin-top: 4px; }
+.cp-head { position: sticky; top: 0; z-index: 20; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.cp-head h1 { margin: 0; font-size: var(--t-title); }
+.cp-back { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.cp-name { display: flex; gap: 6px; align-items: center; flex: 1 1 15rem; max-width: 26rem; margin-left: 8px; }
+.cp-name input { flex: 1; min-width: 0; }
+.cp-sum { white-space: nowrap; color: var(--muted); }
+.cp-sum b { color: var(--text); font-size: var(--t-heading); }
+.cp-page .notice[hidden] { display: none; }
+.cp-build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 35%); gap: 16px; align-items: start; }
+@media (min-width: 1900px) { .cp-build { grid-template-columns: minmax(0, 1fr) minmax(520px, 30%); } }
+.cp-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 12px 14px; margin-bottom: 14px; }
+.cp-card h3 { margin: 0 0 8px; font-size: var(--t-body); }
+.cp-card h3:not(:first-child) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cp-orderhead { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+
+.cp-pieces { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.cp-pieces.empty { border: 0; }
+.cp-empty { padding: 26px 14px; text-align: center; color: var(--muted); border: 2px dashed var(--line); border-radius: var(--radius); }
+.cp-piece { display: grid; grid-template-columns: 22px 1.4em 88px minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 6px 10px 6px 4px; border-bottom: 1px solid var(--line); cursor: grab; user-select: none; }
+.cp-piece:last-child { border-bottom: 0; }
+.cp-piece:hover { background: var(--surface-2); }
+.cp-piece.now { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.cp-still { position: relative; display: block; width: 88px; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: var(--well); }
+.cp-still img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.cp-still img[hidden] { display: none; }
+.cp-still.sound { background: var(--surface-2); display: grid; place-items: center; color: var(--clip); }
+.cp-still.sound > .i { width: 22px; height: 22px; }
+.cp-len { position: absolute; right: 3px; bottom: 3px; background: color-mix(in srgb, var(--well) 74%, transparent); color: var(--well-ink); font: 500 var(--t-label)/1.4 var(--mono); padding: 0 4px; border-radius: 3px; }
+.cp-from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-piece b, .cp-other b { display: block; overflow-wrap: anywhere; }
+.cp-grip { align-self: stretch; display: grid; place-items: center; color: var(--muted); }
+.cp-piece:hover .cp-grip, .cp-other:hover .cp-grip { color: var(--text); }
+.cp-n { font-weight: 600; text-align: right; color: var(--clip); }
+.cp-at { font-size: var(--t-small); text-align: right; white-space: nowrap; }
+.cp-moves { display: flex; gap: 4px; }
+.cp-moves button { width: 36px; height: 34px; padding: 0; display: grid; place-items: center; }
+.cp-moves button .i { margin: 0; }
+.cp-moves .cp-up .i { transform: rotate(180deg); }
+.cp-out { margin-left: 8px; white-space: nowrap; }
+
+.cp-others { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.cp-other { display: grid; grid-template-columns: 14px 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px 6px 6px; border: 1px solid var(--line); border-radius: var(--radius); cursor: grab; user-select: none; }
+.cp-other:hover { background: var(--surface-2); }
+.cp-other .cp-still { width: 72px; }
+.cp-other.waits { cursor: default; opacity: 0.7; }
+
+/* While a clip is carried: where it came from fades, a line shows where it
+   will land, and its title follows the pointer. */
+.cp-lifted { opacity: 0.35; }
+body.cp-dragging, body.cp-dragging * { cursor: grabbing !important; user-select: none; }
+.cp-dropline { position: fixed; z-index: 90; background: var(--accent); border-radius: 2px; pointer-events: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.cp-dropline[hidden] { display: none; }
+.cp-ghost { position: fixed; z-index: 91; pointer-events: none; max-width: 20rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 10px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); font-weight: 600; box-shadow: var(--shadow); }
+
+/* The preview and the choices stay in sight while the order is worked on, on
+   a tall screen; on a laptop the column runs with the page, with no second
+   scroll bar inside it. */
+@media (min-height: 900px) { .cp-side { position: sticky; top: 62px; } }
+.cp-side .cp-card { margin-bottom: 0; }
+.cp-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: var(--well); }
+.cp-screen video { width: 100%; height: 100%; display: block; background: var(--well); }
+.cp-cardface { position: absolute; inset: 0 0 34px 0; display: grid; place-content: center; text-align: center; padding: 8px; box-sizing: border-box; background: var(--well); color: var(--well-ink); font-size: var(--t-small); line-height: 1.45; }
+.cp-cardface[hidden] { display: none; }
+.cp-cardface .n { font: 500 var(--t-label) var(--mono); opacity: 0.7; }
+.cp-cardface .ti { font-size: var(--t-reading); font-weight: 600; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.cp-cardface .mono { opacity: 0.85; font-size: var(--t-label); }
+.cp-corner .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cp-corner .tm { flex: none; }
+.cp-corner { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box; display: flex; gap: 10px; white-space: nowrap; font: 500 var(--t-label)/1.5 var(--mono); color: var(--well-ink); background: color-mix(in srgb, var(--well) 70%, transparent); padding: 1px 7px; border-radius: 0 0 4px 0; pointer-events: none; }
+.cp-corner[hidden], .cp-caption[hidden] { display: none; }
+.cp-caption { position: absolute; left: 8%; right: 8%; bottom: 22%; text-align: center; color: var(--well-ink); font-size: var(--t-small); line-height: 1.35; text-shadow: 0 0 3px var(--well), 0 0 3px var(--well); pointer-events: none; }
+.cp-strip { display: flex; gap: 2px; height: 34px; margin: 6px 0 4px; }
+.cp-strip .p { min-width: 0; border-radius: 3px; background: var(--clip-soft); border: 1px solid var(--clip); font: 600 var(--t-small)/32px var(--sans); text-align: center; overflow: hidden; cursor: grab; user-select: none; }
+.cp-strip .p.now { background: var(--clip); color: var(--surface); }
+.cp-strip .c { border-radius: 2px; background: var(--well); opacity: 0.85; }
+.cp-strip .c.now { opacity: 1; outline: 2px solid var(--clip); }
+.cp-strip-ends { display: flex; justify-content: space-between; font: 400 var(--t-label) var(--mono); color: var(--muted); margin-bottom: 10px; }
+.cp-playrow { display: flex; gap: 10px; align-items: center; margin: 0 0 4px; }
+.cp-playrow .btn { white-space: nowrap; }
+.cp-playrow [hidden] { display: none; }
+.cp-opt { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 8px; margin: 0 0 8px; cursor: pointer; }
+.cp-opt input { margin: 3px 0 0; width: 15px; height: 15px; }
+.cp-opt b { font-weight: 600; }
+.cp-opt span { grid-column: 2; color: var(--muted); font-size: var(--t-small); }
+.cp-fine { color: var(--muted); font-size: var(--t-small); margin: 8px 0 0; }
+.cp-fine.cp-first { margin-top: 0; }
 /* 16. The strip's incident tags are 16 px tall as drawn (the button base had
    made them 34), so the foot row clears the top row where two share a start. */
 .chron .tags .tag { min-height: 0; height: 16px; line-height: 16px; }

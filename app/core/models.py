@@ -325,6 +325,7 @@ from core.chronology import Event  # noqa: E402, F401
 from core.clips import Clip  # noqa: E402, F401
 from core.clock_match import ClockMatch  # noqa: E402, F401
 from core.comparison import Comparison  # noqa: E402, F401
+from core.compilations import Compilation  # noqa: E402, F401
 from core.dictation import (  # noqa: E402, F401
     DictationPreferences,
     DictationShare,

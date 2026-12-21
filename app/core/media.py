@@ -1331,3 +1331,217 @@ def cut_wall(
         raise MediaError(
             "This clip could not be made from the cameras", "clip_render_failed"
         )
+
+
+# The Compilation (Phase 13 chapter 11) -----------------------------------------
+#
+# Several Clips' own files as one. Each Clip is fitted into one picture size
+# and encoded once to a part, each card is a part, and the parts are joined
+# without encoding again. One ffmpeg per part keeps the memory of a join of
+# sixty Clips at the memory of one, and a part that fails names itself. The
+# design and the reasons are in docs/research/compilation.md.
+
+JOIN_WIDTH = 1280
+JOIN_HEIGHT = 720
+JOIN_FPS = 30
+JOIN_RATE = 48000
+JOIN_FAILED = "compilation_render_failed"
+# One sound shape for every part, so the join copies it: resampled with a
+# first pts of zero, two channels, and padded so a part's sound is never
+# shorter than its picture (the -t on the part ends both).
+JOIN_SOUND = f"aresample={JOIN_RATE}:first_pts=0,aformat=channel_layouts=stereo,apad"
+# A line of a card is cut to what fits 1280 at its size; drawtext neither
+# wraps nor shrinks.
+CARD_LINE_MOST = 46
+CORNER_MOST = 80
+
+
+@dataclass(frozen=True)
+class CardLine:
+    """One line of words on a card: the file it is read from, its size, and
+    whether it is drawn dimmer than the title."""
+
+    file: Path
+    size: int
+    dim: bool = False
+
+
+def _part_encoding() -> list[str]:
+    """Every part the same, so the join can copy: the Clip's own encoder
+    settings, one frame rate, one sound rate, in a transport stream, the
+    container that joins end to end without a gap in the sound."""
+    return [
+        "-r",
+        str(JOIN_FPS),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        PLAYBACK_BITRATE_STEREO,
+        "-ar",
+        str(JOIN_RATE),
+        "-ac",
+        "2",
+        "-f",
+        "mpegts",
+    ]
+
+
+def corner_text(name: str, second: int | None) -> str:
+    """What the corner line's file holds: where the Clip is from and, when
+    `second` is given, the running time from it as hh:mm:ss.
+
+    The file is read by drawtext with its expansion on, for the running
+    time, so the name is made safe for that one parser: a backslash and a
+    percent sign are escaped, and nothing else in a title means anything to
+    it. The name never passes through the filter string.
+    """
+    flat = " ".join(str(name or "").split())[:CORNER_MOST]
+    safe = flat.replace("\\", "\\\\").replace("%", "\\%")
+    if second is None:
+        return safe
+    return f"{safe}  %{{pts:gmtime:{int(second)}:%T}}"
+
+
+def card_filter(lines: list[CardLine]) -> str:
+    """A card's words, each line centred, the block centred on the frame."""
+    heights = [round(line.size * 1.5) for line in lines]
+    top = (JOIN_HEIGHT - sum(heights)) // 2
+    drawn = ["format=yuv420p"]
+    for line, height in zip(lines, heights, strict=True):
+        colour = "white@0.75" if line.dim else "white"
+        drawn.append(
+            f"drawtext=fontfile={filter_path(CAPTION_FONT_FILE)}"
+            f":fontsize={line.size}:fontcolor={colour}"
+            f":textfile={filter_path(line.file)}:expansion=none"
+            f":x=(w-tw)/2:y={top}"
+        )
+        top += height
+    return ",".join(drawn)
+
+
+def _captions_filter(captions: Path) -> str:
+    return f"subtitles={filter_path(captions)}:force_style='{CAPTION_STYLE}'"
+
+
+def card_arguments(
+    target: Path,
+    lines: list[CardLine],
+    seconds: float,
+    *,
+    sound: Path | None = None,
+    captions: Path | None = None,
+) -> list[str]:
+    """A card as a part: black, its words, silence under it; or, for a Clip
+    of sound alone, the Clip's sound under it for the Clip's length."""
+    arguments = [
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=c=black:s={JOIN_WIDTH}x{JOIN_HEIGHT}:r={JOIN_FPS}:d={seconds:.3f}",
+    ]
+    if sound is None:
+        arguments += ["-f", "lavfi", "-i", f"anullsrc=r={JOIN_RATE}:cl=stereo"]
+    else:
+        arguments += ["-i", str(sound)]
+    picture = card_filter(lines)
+    if captions is not None:
+        picture += "," + _captions_filter(captions)
+    arguments += ["-t", f"{seconds:.3f}", "-vf", picture]
+    if sound is not None:
+        arguments += ["-af", JOIN_SOUND]
+    return arguments + _part_encoding() + [str(target)]
+
+
+def fitted_arguments(
+    source: Path,
+    target: Path,
+    seconds: float,
+    *,
+    has_sound: bool = True,
+    corner: Path | None = None,
+    captions: Path | None = None,
+) -> list[str]:
+    """A Clip's own file as a part: fitted inside the picture by its display
+    aspect with black bars (the wall's own scale and pad), thirty frames a
+    second, the captions and then the corner line drawn on. The corner line
+    is top left, where neither an Incident clip's camera ids nor the
+    captions are. A Clip with no sound gets silence."""
+    arguments = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(source)]
+    if not has_sound:
+        arguments += ["-f", "lavfi", "-i", f"anullsrc=r={JOIN_RATE}:cl=stereo"]
+    picture = (
+        f"setpts=PTS-STARTPTS,fps={JOIN_FPS},"
+        f"scale=w='trunc(min({JOIN_WIDTH},{JOIN_HEIGHT}*dar)/2)*2'"
+        f":h='trunc(min({JOIN_HEIGHT},{JOIN_WIDTH}/dar)/2)*2',"
+        f"pad={JOIN_WIDTH}:{JOIN_HEIGHT}:-1:-1:color=black,setsar=1,format=yuv420p"
+    )
+    if captions is not None:
+        picture += "," + _captions_filter(captions)
+    if corner is not None:
+        picture += (
+            f",drawtext={_text_style(20)}:textfile={filter_path(corner)}:x=12:y=10"
+        )
+    arguments += ["-t", f"{seconds:.3f}", "-vf", picture]
+    if has_sound:
+        arguments += ["-af", JOIN_SOUND]
+    else:
+        arguments += ["-map", "0:v:0", "-map", "1:a:0"]
+    return arguments + _part_encoding() + [str(target)]
+
+
+def join_arguments(listing: Path, target: Path) -> list[str]:
+    """The parts end to end, copied, as one mp4 that starts playing at once."""
+    return [
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        str(listing),
+        "-c",
+        "copy",
+        "-bsf:a",
+        "aac_adtstoasc",
+        "-movflags",
+        "+faststart",
+        str(target),
+    ]
+
+
+def join_listing(parts: list[Path]) -> str:
+    """The list the join reads: each part by its bare name, beside the list,
+    so no folder name passes through the list's own quoting."""
+    return "".join(f"file '{part.name}'\n" for part in parts)
+
+
+def make_part(arguments: list[str], timeout: int) -> None:
+    """Run one part's command, and say plainly if it made nothing."""
+    target = Path(arguments[-1])
+    finished = _run(arguments, timeout=timeout)
+    if finished.returncode != 0 or not target.exists() or not target.stat().st_size:
+        # With -v error the output names codecs, filters and a missing font,
+        # never a word of content.
+        log.warning(
+            "a part of a compilation could not be made: %s",
+            (finished.stderr or "")[-2000:],
+        )
+        target.unlink(missing_ok=True)
+        raise MediaError("This compilation could not be made", JOIN_FAILED)

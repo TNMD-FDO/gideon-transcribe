@@ -1,0 +1,112 @@
+{% load icons %}
+{% comment %}
+  The Case's Compilations, above its Clips (Phase 13 chapter 11, v1.306.0):
+  a row for each with pictures of its first clips, and what the pane shows
+  for it. compilations-tab.js moves a row's block into the pane the Clips
+  share, takes the player to a clip of it, renames, retries and deletes.
+{% endcomment %}
+<h2 class="cm-h">Compilations <span class="muted">several clips joined into one file</span></h2>
+<div class="ct-list cm-list" id="cm-list">
+  {% for one in compilations_here %}
+    <div class="ct-row cm-row" id="compilation-{{ one.id }}" tabindex="0" data-id="{{ one.id }}" data-state="{{ one.state }}" data-title="{{ one.title }}">
+      <span></span>
+      <span class="ct-still{% if not one.stills %} sound{% endif %}">
+        {% if one.stills %}
+          <span class="cm-mosaic{% if one.stills|length < 4 %} few{% endif %}">
+            {% for still in one.stills %}{% if one.stills|length >= 4 or forloop.first %}<img src="{{ still }}" alt="" loading="lazy">{% endif %}{% endfor %}
+          </span>
+        {% else %}{% icon "sound" %}{% endif %}
+        <span class="ct-len">{{ one.length }}</span>
+      </span>
+      <div class="ct-what">
+        <b class="ct-title">{{ one.title }}</b>
+        <div class="ct-from muted small">{{ one.count_words }} &middot; {{ one.made_with }}</div>
+      </div>
+      <div class="ct-when">
+        <span class="mono">{{ one.made }}</span>
+        <div class="muted">{{ one.made_by }}</div>
+      </div>
+      <div class="ct-acts">
+        {% if one.failed %}
+          <span class="pill danger">Failed</span>
+        {% elif not one.ready %}
+          <span class="pill translate">Rendering</span>
+        {% endif %}
+        {% if one.ready %}
+          <a href="{% url 'compilation-download' one.id %}" class="btn small" title="Download" aria-label="Download {{ one.title }}">{% icon "download" %}</a>
+        {% endif %}
+        {% if one.may_change or one.may_delete %}
+          <details class="menu">
+            <summary class="btn small ghost" title="Rename, change, copy, delete">More {% icon "chevron-down" %}</summary>
+            <ul>
+              {% if one.may_change %}
+                <li><button type="button" class="cm-rename">Rename</button></li>
+                {% if one.failed %}
+                  <li><button type="button" class="cm-retry" data-id="{{ one.id }}">Retry</button></li>
+                {% endif %}
+                {% if one.state != "rendering" %}
+                  <li><a href="{% url 'compilation-arrange' case.pk %}?from={{ one.id }}">Change the clips or the order</a></li>
+                {% endif %}
+                <li><a href="{% url 'compilation-arrange' case.pk %}?from={{ one.id }}&amp;copy=1">Make a copy</a></li>
+              {% endif %}
+              {% if one.may_delete %}
+                <li class="sep"></li>
+                <li><button type="button" class="danger cm-delete" data-id="{{ one.id }}" data-title="{{ one.title }}">Delete</button></li>
+              {% endif %}
+            </ul>
+          </details>
+        {% endif %}
+      </div>
+
+      {% comment %}What the pane shows for this Compilation; the script copies it there.{% endcomment %}
+      <template class="cm-pane-src">
+        {% if one.ready %}
+          <video class="ct-player cm-player" src="{{ one.url }}" controls preload="none"{% if one.stills %} poster="{{ one.stills.0 }}"{% endif %}></video>
+          <div class="cm-strip" data-cards="{% if one.cards %}1{% endif %}">
+            {% for part in one.parts %}<button type="button" class="p" data-at="{{ part.at_in }}" data-until="{{ part.until }}" data-seconds="{{ part.seconds }}" title="{{ part.title }}">{{ part.number }}</button>{% endfor %}
+          </div>
+        {% elif one.failed %}
+          <p class="ct-wait">This compilation's file could not be made.{% if one.may_change %} Retry is under More; it needs every clip in it to be in the case still.{% endif %}</p>
+        {% else %}
+          <p class="ct-wait">The file is being made. It plays here once it is ready.</p>
+        {% endif %}
+        <div class="ct-pane-head">
+          <h2>{{ one.title }}</h2>
+          {% if one.may_change %}<button type="button" class="small ghost cm-rename">Rename</button>{% endif %}
+        </div>
+        <p class="ct-sub">{{ one.count_words }}, {{ one.length }} &middot; {{ one.made_with }}</p>
+        {% if one.may_change %}
+          <form class="ct-rename-form cm-rename-form" data-id="{{ one.id }}" hidden>
+            <label class="small">Title<input type="text" name="title" maxlength="120" value="{{ one.title }}" required></label>
+            <div class="row">
+              <button type="submit" class="btn small primary">Save</button>
+              <button type="button" class="small ghost cm-rename-cancel">Cancel</button>
+            </div>
+          </form>
+        {% endif %}
+        <div class="ct-said cm-said">
+          <h3>In this compilation</h3>
+          {% for part in one.parts %}
+            <div class="ct-line cm-line" data-at="{{ part.at_in }}" data-until="{{ part.until }}"><span class="t">{{ part.at_words }}</span><span class="who">{{ part.number }} of {{ one.count }}</span><span class="words"><b>{{ part.title }}</b><br><span class="small">{{ part.where }} &middot; <span class="mono">{{ part.span }}</span></span></span></div>
+          {% endfor %}
+        </div>
+        <dl class="kv">
+          <dt>Made</dt><dd>{{ one.made }}{% if one.made_by %} by {{ one.made_by }}{% endif %}</dd>
+          {% if one.ready %}<dt>Size</dt><dd>{{ one.size|filesizeformat }}</dd>{% endif %}
+          <dt>Comes down with</dt><dd>a list of its clips as a Word document, and captions as a file</dd>
+        </dl>
+        <div class="ct-btns">
+          {% if one.ready %}<a href="{% url 'compilation-download' one.id %}" class="btn primary">Download</a>{% endif %}
+          {% if one.may_change %}
+            {% if one.failed %}<button type="button" class="btn cm-retry" data-id="{{ one.id }}">Retry</button>{% endif %}
+            {% if one.state != "rendering" %}<a href="{% url 'compilation-arrange' case.pk %}?from={{ one.id }}" class="btn">Change the clips or the order</a>{% endif %}
+          {% endif %}
+          <span class="grow"></span>
+          {% if one.may_delete %}
+            <button type="button" class="small ghost danger cm-delete" data-id="{{ one.id }}" data-title="{{ one.title }}">Delete</button>
+          {% endif %}
+        </div>
+      </template>
+    </div>
+  {% endfor %}
+</div>

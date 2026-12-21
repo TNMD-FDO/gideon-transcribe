@@ -844,6 +844,18 @@ def give_up_on(task_name: str, args: dict) -> bool:
             return False
         clip_work._failed(clip, "clip_render_failed", "the render stopped its worker")
         return True
+    if task_name == "render_compilation":
+        from core import compilation_work
+        from core.clips import RenderState
+        from core.compilations import Compilation
+
+        compilation = Compilation.objects.filter(
+            pk=args.get("compilation_id"), state=RenderState.RENDERING
+        ).first()
+        if compilation is None:
+            return False
+        compilation_work._failed(compilation, "the join stopped its worker")
+        return True
     if task_name == "propose_case_events":
         from core import proposals
 
@@ -1216,6 +1228,28 @@ def send_email(**fields) -> None:
     if wait is not None:
         fields["tries"] = fields.get("tries", 1) + 1
         send_email.configure(schedule_in={"minutes": wait}).defer(**fields)
+
+
+@app.task(queue="media", name="render_compilation")
+def render_compilation(compilation_id: str) -> None:
+    """Join one Compilation from its Clips' files (Phase 13 chapter 11).
+
+    On the media queue, as a Clip's render is, and one Compilation at a time
+    by its lock (compilation_pages.start_render): a join of sixty Clips is
+    work enough for one slot. It is not a Job.
+    """
+    from core import compilation_work
+    from core.compilations import Compilation
+
+    compilation = (
+        Compilation.objects.filter(pk=compilation_id).select_related("case").first()
+    )
+    if compilation is None:
+        # Deleted, or its Case went, while this waited its turn.
+        log.info("compilation %s is gone; nothing to join", compilation_id)
+        return
+
+    compilation_work.render(compilation)
 
 
 @app.task(queue="media", name="render_clip")

@@ -124,6 +124,13 @@ def may_serve(request: HttpRequest) -> HttpResponse:
         return HttpResponse(status=404)
     owner_id, recording_id, name = asked
 
+    from core import compilations
+
+    if recording_id == compilations.FOLDER:
+        # A Compilation's file sits in its Case's folder, beside the
+        # Recordings' folders and not inside one (Phase 13 chapter 11).
+        return _may_serve_compilation(request, owner_id, name)
+
     if not servable(name):
         # The uploaded bytes and the audio the model heard are not for
         # anybody: what a person keeps, they keep as a Clip or an export.
@@ -162,6 +169,64 @@ def may_serve(request: HttpRequest) -> HttpResponse:
         object_type="recording",
         object_id=recording.pk,
         object_label=recording.original_filename,
+        file=name,
+    )
+    return HttpResponse(status=200)
+
+
+def _may_serve_compilation(request, case_id: str, name: str) -> HttpResponse:
+    """May this session have this Compilation's file: `<its id>.mp4`,
+    directly under the Case's compilations folder, Ready, in a Case that is
+    not in the Recycle bin, asked by a member of the Case or by an Admin,
+    whose looking is written down once a Login session as a Recording's is.
+    Anything else is not found."""
+    import uuid
+
+    from core.cases import Case
+    from core.clips import RenderState
+    from core.compilations import Compilation
+
+    stem, dot, ending = name.partition(".")
+    if dot != "." or ending != "mp4":
+        return HttpResponse(status=404)
+    try:
+        wanted = uuid.UUID(stem)
+        case_key = uuid.UUID(case_id)
+    except ValueError:
+        return HttpResponse(status=404)
+    if stem != str(wanted):
+        # Only the id as the app writes it: nothing that merely parses.
+        return HttpResponse(status=404)
+
+    compilation = (
+        Compilation.objects.filter(pk=wanted, case_id=case_key, state=RenderState.READY)
+        .select_related("case", "case__owner")
+        .first()
+    )
+    if compilation is None:
+        return HttpResponse(status=404)
+    case: Case = compilation.case
+    if case.deleted_on is not None:
+        return HttpResponse(status=404)
+    role = case.role_of(request.user)
+    if not role:
+        return HttpResponse(status=404)
+    if role != "admin":
+        return HttpResponse(status=200)
+
+    recorded = request.session.get(RECORDED_KEY) or []
+    if str(compilation.pk) in recorded:
+        return HttpResponse(status=200)
+    request.session[RECORDED_KEY] = (recorded + [str(compilation.pk)])[-RECORDED_MOST:]
+    audit.write(
+        audit.Category.ADMIN,
+        "Playback copy served to an Admin",
+        actor=request.user,
+        request=request,
+        affected_user=case.owner,
+        object_type="compilation",
+        object_id=compilation.pk,
+        object_label=compilation.label,
         file=name,
     )
     return HttpResponse(status=200)

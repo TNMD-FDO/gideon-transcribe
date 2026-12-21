@@ -45,6 +45,8 @@
     if (!from) { return; }
     chosen = row;
     rows.forEach(function (one) { one.classList.toggle("on", one === row); });
+    // A compilation shown in the pane gives up the light too.
+    Array.prototype.forEach.call(document.querySelectorAll(".cm-row.on"), function (one) { one.classList.remove("on"); });
     pane.textContent = "";
     pane.appendChild(from.content.cloneNode(true));
     if (!quietly) { row.focus({ preventScroll: true }); }
@@ -56,7 +58,7 @@
     var at = event.target.currentTime;
     var box = pane.querySelector(".ct-said");
     if (!box) { return; }
-    Array.prototype.forEach.call(box.querySelectorAll(".ct-line"), function (line) {
+    Array.prototype.forEach.call(box.querySelectorAll(".ct-line[data-from]"), function (line) {
       var now = at >= Number(line.dataset.from) && at < Number(line.dataset.until);
       if (now && !line.classList.contains("now")) {
         box.scrollTop = Math.max(0, line.offsetTop - box.clientHeight / 2);
@@ -67,19 +69,19 @@
 
   // A line pressed takes the file to that moment.
   pane.addEventListener("click", function (event) {
-    var line = event.target.closest(".ct-line");
+    var line = event.target.closest(".ct-line[data-from]");
     var player = pane.querySelector(".ct-player");
     if (line && player) { player.currentTime = Number(line.dataset.from); return; }
 
     if (event.target.closest(".ct-rename")) { rename(); return; }
     if (event.target.closest(".ct-rename-cancel")) {
-      pane.querySelector(".ct-rename-form").hidden = true;
+      pane.querySelector(".ct-rename-form[data-clip]").hidden = true;
     }
   });
 
   // Rename: the title and the note, which renders nothing.
   function rename() {
-    var form = pane.querySelector(".ct-rename-form");
+    var form = pane.querySelector(".ct-rename-form[data-clip]");
     if (!form) { return; }
     form.hidden = false;
     form.elements.title.focus();
@@ -87,7 +89,7 @@
   }
 
   pane.addEventListener("submit", function (event) {
-    var form = event.target.closest(".ct-rename-form");
+    var form = event.target.closest(".ct-rename-form[data-clip]");
     if (!form) { return; }
     event.preventDefault();
     fetch("/clip/" + form.dataset.clip, {
@@ -235,6 +237,16 @@
     tally();
   });
 
+  // Make a compilation from the clips ticked: the arranging page opens with
+  // them in the order things happened.
+  (function () {
+    var button = document.getElementById("ct-make-chosen");
+    if (!button) { return; }
+    button.addEventListener("click", function () {
+      window.location.assign(button.dataset.url + "?clips=" + ticked().map(idOf).join(","));
+    });
+  })();
+
   document.getElementById("ct-download-chosen").addEventListener("click", function () {
     var form = document.getElementById("ct-download");
     form.elements.clips.value = ticked().map(idOf).join(",");
@@ -352,7 +364,7 @@
   (function () {
     var named = window.location.hash.indexOf("#clip-") === 0 ? document.getElementById(window.location.hash.slice(1)) : null;
     var first = named || Array.prototype.filter.call(list.querySelectorAll(".ct-row"), function (one) { return !one.hidden; })[0];
-    if (first) { show(first, true); }
+    if (first && (named || window.location.hash.indexOf("#compilation-") !== 0)) { show(first, true); }
     if (named) { named.scrollIntoView({ block: "center" }); }
   })();
 })();

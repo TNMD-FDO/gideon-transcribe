@@ -17,6 +17,63 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.306.0, 2026-12-20
+
+```
+Models: unchanged
+Database: migrates
+```
+
+The Compilation: several clips of a case joined into one file, in an order
+a person chooses. Until now six moments for a hearing were six files to
+play one after another. The database gains one table for it, and nothing
+already stored is changed.
+
+- **Make a compilation.** On a case's Clips tab, tick clips and press
+  **Make a compilation** on the bar at the foot of the list, or press the
+  button at the top and add clips on the page that opens. Two to sixty
+  clips of the one case, two hours at most.
+- **The arranging page.** The clips in order, each with its picture and
+  where it will start. Drag a clip to move it or use its arrows, Leave out,
+  Add another clip of the case, Put in the order it happened, and Undo.
+  **Play the preview** runs through them, in the browser, before anything is
+  made.
+- **Three choices.** A card before each clip (its number, title, what it is
+  from and when, for three seconds; on to start with), where each clip is
+  from on every frame with the recording's running time (on to start with),
+  and captions burned in.
+- **One file that plays anywhere.** An mp4 of 1280 by 720, made on the
+  server from the clips' own files. A clip of sound alone plays under its
+  title. While it is made the row says Rendering, and the tab shows it by
+  itself when it is ready.
+- **On the Clips tab.** Compilations are listed above the clips and play in
+  the same pane. Numbered blocks under the player are its clips; pressing
+  one jumps to it. Download is one zip: the file, a list of its clips as a
+  Word document (where each starts, what it is from, the words said) and
+  captions as a file. Under More: Rename, Change the clips or the order,
+  Make a copy, Delete, and Retry when one failed.
+- **It keeps its own copy.** A clip changed, renamed or deleted afterwards
+  does not change a compilation made from it, and deleting a compilation
+  deletes no clip.
+- **Who may.** Everybody the case belongs to makes and changes them. An
+  Admin who is not one of them can play, download and delete one, and each
+  of those is written to the audit log; playing is written once a sign-in,
+  as for a recording.
+- **Audit rows**, in the Clips category: Compilation created, changed,
+  downloaded, deleted, and render failed. None carries a title or a word
+  said.
+- **A case's size** counts its compilations.
+
+Nothing is added to the settings: compilations are offered wherever clips
+are (the Clips switch). No model and no service changes, and the join runs
+on the media worker one compilation at a time, beside the clips' own
+renders. The reasons for how the file is made are in
+`docs/research/compilation.md`; the rules are Phase 13 chapter 11.
+
+After the upgrade, make one compilation of two or three clips on the
+server, play it, and download it: the worker's queue and the server's font
+were not part of the trial on the build PC.
+
 ## v1.305.0, 2026-12-20
 
 ```

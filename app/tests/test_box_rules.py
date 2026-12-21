@@ -281,6 +281,8 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.304.0 (one release since the v1.303.1 entry" in ours
     assert "at v1.305.0 (one release since the v1.304.0 entry" in ours
     assert "found GIDEON's copy at rules version 2026-12-20.2, above ours" in ours
+    assert "at v1.306.0 (one release since the v1.305.0 entry" in ours
+    assert "found GIDEON's copy at rules version 2026-12-20.2 as before" in ours
     assert "at 2026-12-18.1 as before" in ours
     assert "at v1.303.1 (one release since the v1.303.0 entry" in ours
     # The reserve our speech containers hold, by the operator's decision of
