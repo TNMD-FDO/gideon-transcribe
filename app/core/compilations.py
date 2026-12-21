@@ -28,6 +28,10 @@ MOST = 60
 LONGEST_SECONDS = 2 * 60 * 60
 # How long the card before each Clip stays up.
 CARD_SECONDS = 3.0
+# How long the title card at the very start stays up (Phase 13 chapter 13):
+# a second longer, as it has more to read and is read once.
+LEAD_SECONDS = 4.0
+TITLE_LINE_MOST = 80
 
 FOLDER = "compilations"
 
@@ -56,6 +60,11 @@ class Compilation(models.Model):
     cards = models.BooleanField(default=True)
     corner = models.BooleanField(default=True)
     burn_captions = models.BooleanField(default=False)
+    # The title card at the start (Phase 13 chapter 13, v1.308.0), and the
+    # second line the person typed for it. Off for every Compilation made
+    # before; the arranging page ticks it for a new one.
+    title_card = models.BooleanField(default=False)
+    title_line = models.CharField(max_length=TITLE_LINE_MOST, blank=True, default="")
 
     # Its own copy of each Clip, in order: see part_of.
     parts = models.JSONField(default=list, blank=True)
@@ -66,6 +75,10 @@ class Compilation(models.Model):
         max_length=20, choices=RenderState.CHOICES, default=RenderState.RENDERING
     )
     failure_class = models.CharField(max_length=40, blank=True, default="")
+    # How far along its making is, written by the media worker as it goes:
+    # 0 waiting its turn, 1 to n the Clip being fitted, n + 1 the join. It
+    # means nothing once the Compilation is Ready or Failed.
+    step = models.PositiveSmallIntegerField(default=0)
     rendered = models.DateTimeField(null=True, blank=True)
     size_bytes = models.BigIntegerField(default=0)
 
@@ -105,6 +118,8 @@ class Compilation(models.Model):
     def made_with(self) -> str:
         """What was put on the picture, as the row and the pane say it."""
         said = []
+        if self.title_card:
+            said.append("a title card")
         if self.cards:
             said.append("a card before each clip")
         if self.corner:
@@ -209,10 +224,11 @@ def part_of(clip, lines: list) -> dict:
     }
 
 
-def lay_out(parts: list, cards: bool) -> float:
-    """Write where each Clip starts in the Compilation (`at_in`, after its
-    card when there are cards) and give the whole length."""
-    at = 0.0
+def lay_out(parts: list, cards: bool, lead: bool = False) -> float:
+    """Write where each Clip starts in the Compilation (`at_in`, after the
+    title card when there is one and after its own card when there are
+    cards) and give the whole length."""
+    at = LEAD_SECONDS if lead else 0.0
     for part in parts:
         if cards:
             at += CARD_SECONDS
@@ -262,17 +278,38 @@ def parts_from(case, clip_ids: list[str]) -> tuple[list, str]:
     return [part_of(clip, lines.get(clip.pk, [])) for clip in chosen], ""
 
 
-def too_long(parts: list, cards: bool) -> str:
+def too_long(parts: list, cards: bool, lead: bool = False) -> str:
     """The plain refusal when the whole would pass two hours, or nothing."""
     whole = sum(float(part["seconds"]) for part in parts)
     if cards:
         whole += CARD_SECONDS * len(parts)
+    if lead:
+        whole += LEAD_SECONDS
     if whole > LONGEST_SECONDS:
         return (
             f"That would be {spell(whole)}. A compilation is two hours long "
             "at most; leave a clip out."
         )
     return ""
+
+
+# How far along its making is ------------------------------------------------------
+
+
+def progress(compilation: Compilation) -> dict:
+    """What a page says while the file is made: the words, and how much of
+    the thin bar is filled. Each Clip is one share and the join a last,
+    shorter one, so the bar is never full before the file is ready."""
+    total = len(compilation.parts or [])
+    step = max(0, min(int(compilation.step or 0), total + 1))
+    if step == 0:
+        words = "Waiting its turn"
+    elif step <= total:
+        words = f"Clip {step} of {total}"
+    else:
+        words = "Putting the clips together"
+    share = round(100 * min(step, total + 0.6) / (total + 1)) if total else 0
+    return {"step": step, "words": words, "share": share}
 
 
 # What the Clips tab draws ---------------------------------------------------------
@@ -374,6 +411,16 @@ def row(
         "stills": stills,
         "parts": shown,
         "cards": compilation.cards,
+        # The title card: the first line of "In this compilation" and the
+        # block marked T at the head of the strip.
+        "title_card": compilation.title_card,
+        "lead_seconds": LEAD_SECONDS,
+        # While the file is made: the words and the bar (progress).
+        "progress": (
+            progress(compilation)
+            if compilation.state == RenderState.RENDERING
+            else None
+        ),
         "may_change": change,
         "may_delete": change or bool(getattr(asker, "is_admin", False)),
     }

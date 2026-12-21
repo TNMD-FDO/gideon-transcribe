@@ -90,6 +90,7 @@
                       <span class="pill danger">Failed</span>
                     {% else %}
                       <span class="pill translate">Rendering</span>
+                      {% if one.progress %}<div class="muted small">{{ one.progress.words }}</div>{% endif %}
                     {% endif %}
                   </td>
                   <td class="muted saved">{{ one.made }}</td>
@@ -132,7 +133,7 @@
                 <tr class="pick" tabindex="0" data-recording="{{ clip.pk }}"
                     data-of="{{ group.key }}"
                     data-open="{% if clip.picture %}{% if clip.incident %}{{ clip.incident.url }}{% endif %}{% else %}{% url 'viewer' clip.recording.pk %}?t={{ clip.start|floatformat:0 }}&clip={{ clip.pk }}{% endif %}">
-                  <td><b>{{ clip.title }}</b>{% if clip.from_event %}<div class="muted small">{{ clip.from_event }}</div>{% endif %}</td>
+                  <td><b>{{ clip.title }}</b>{% if clip.from_event %}<div class="muted small">{{ clip.from_event }}</div>{% endif %}{% if clip.set_names %}<div class="ct-marks">{% for name in clip.set_names %}<span class="pill small ct-setpill">{{ name }}</span>{% endfor %}</div>{% endif %}</td>
                   <td class="muted recording">{{ clip.recording.title }}</td>
                   <td class="muted cameras">{{ clip.cameras_line }}</td>
                   <td class="mono">{{ clip.span }}</td>

@@ -24,8 +24,8 @@ from django.conf import settings
 from django.utils import timezone
 
 from core import audit, exports, media
-from core.clips import Clip, RenderState
-from core.compilations import CARD_SECONDS, Compilation, clock
+from core.clips import Clip, RenderState, spell
+from core.compilations import CARD_SECONDS, LEAD_SECONDS, Compilation, clock
 
 log = logging.getLogger("transcribe.compilations")
 
@@ -75,6 +75,32 @@ def card_words(number: int, total: int, part: dict, sound_only: bool) -> list:
     return lines
 
 
+def title_words(compilation: Compilation) -> list:
+    """The title card's lines as (words, size, dim): the title (wrapped),
+    the second line if the person typed one, and how many Clips and how
+    long. Nothing else: not the Case's name, and no name of a person."""
+    most = media.CARD_LINE_MOST
+    lines = []
+    title = " ".join(str(compilation.title or "").split()) or "Compilation"
+    for line in textwrap.wrap(
+        title, width=most, max_lines=TITLE_LINES, placeholder=" ..."
+    ):
+        lines.append((line, 40, False))
+    own = " ".join(str(compilation.title_line or "").split())
+    for line in textwrap.wrap(
+        own, width=most + 20, max_lines=WHERE_LINES, placeholder=" ..."
+    ):
+        lines.append((line, 24, False))
+    lines.append((f"{compilation.count_words}, {spell(compilation.seconds)}", 22, True))
+    return lines
+
+
+def _at_step(compilation: Compilation, step: int) -> None:
+    """Write how far along the making is, for the page that waits on it."""
+    Compilation.objects.filter(pk=compilation.pk).update(step=step)
+    compilation.step = step
+
+
 def _card_lines(folder: Path, stem: str, words: list) -> list[media.CardLine]:
     """The lines written to files of their own, so that no title ever passes
     through a filter string."""
@@ -108,7 +134,8 @@ def render(compilation: Compilation) -> Compilation:
         return _failed(compilation, "there are fewer than two clips in it")
 
     compilation.state = RenderState.RENDERING
-    compilation.save(update_fields=["state"])
+    compilation.step = 0
+    compilation.save(update_fields=["state", "step"])
 
     deadline = time.monotonic() + timeout_for(compilation)
 
@@ -130,7 +157,18 @@ def render(compilation: Compilation) -> Compilation:
             folder = Path(name)
             made: list[Path] = []
             total = len(parts)
+            if compilation.title_card:
+                # The title card is part of the Clip it comes before.
+                _at_step(compilation, 1)
+                target = folder / f"part-{len(made):03d}.ts"
+                lines = _card_lines(folder, "title", title_words(compilation))
+                media.make_part(
+                    media.card_arguments(target, lines, LEAD_SECONDS),
+                    timeout=left(EXTRA_SECONDS),
+                )
+                made.append(target)
             for index, part in enumerate(parts):
+                _at_step(compilation, index + 1)
                 clip = found[str(part["clip"])]
                 seconds = float(part.get("seconds") or clip.seconds)
                 sound_only = clip.suffix != ".mp4"
@@ -186,6 +224,7 @@ def render(compilation: Compilation) -> Compilation:
                 media.make_part(arguments, timeout=left(int(seconds) + EXTRA_SECONDS))
                 made.append(target)
 
+            _at_step(compilation, total + 1)
             listing = folder / "parts.txt"
             listing.write_text(media.join_listing(made), encoding="utf-8")
             media.make_part(

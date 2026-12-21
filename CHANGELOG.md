@@ -17,6 +17,52 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.308.0, 2026-12-20
+
+```
+Models: unchanged
+Database: migrates
+```
+
+The Clips tab, refined: the other three of the seven refinements. The
+database gains three small fields on a compilation and one new table for
+sets; nothing already stored is changed.
+
+- **How far along a compilation is.** A compilation being made says more
+  than Rendering: "Waiting its turn" while another is made first, then
+  which clip it is on ("Clip 3 of 6"), then "Putting the clips together",
+  with a thin bar that fills as it goes. Under its row, in its pane, and on
+  the Clips page in the side rail. The tab changes the words where they
+  stand and draws itself again only when the file is ready or has failed.
+- **Sets.** A name the people of a case give to some of its clips, to say
+  which they mean to use together: for example "For the motion hearing". A
+  set moves nothing; a clip can be in several or in none. Add to a set is in
+  a clip's pane and on the bar for ticked clips (the clips stay ticked). A
+  row of the case's sets above the find box narrows the list to one, or to
+  the clips in no set; each clip's row shows its sets; the find box finds by
+  a set's name; Show by gains "set". A set lasts while a clip is in it, so
+  there is nothing to tidy. 40 characters to a name, sixty sets to a case.
+  Every member of the case sees and changes them; an Admin who is not a
+  member only sees them. No audit row, as a clip's rename writes none.
+- **A title card.** A compilation can begin with a plain dark screen for
+  four seconds: its title, a second line if one is typed, and how many
+  clips are in it and how long it runs. Nothing else goes on it. The choice
+  is on the arranging page under "At the start", ticked to start with on a
+  new compilation; the preview shows the card and the strip has a block
+  marked T. Everything after the card moves four seconds later (the list
+  that comes down as a Word document and the captions file too) and the two
+  hours a compilation may run count it. Compilations made before this
+  Release have no title card and are not touched.
+- **Elsewhere.** The Clips page in the side rail shows a clip's sets, to
+  read. The Preservation copy's record of clips (file 07) names the sets
+  each clip is in; a case with no set is not put behind by this. The audit
+  rows that carry a compilation's choices carry whether it has a title
+  card, never its words.
+
+"Set" is in the glossary (`CONTEXT.md`), and the rules are Phase 13
+chapter 13, with what was tried before the Release and what was not seen.
+No setting is added.
+
 ## v1.307.0, 2026-12-20
 
 ```

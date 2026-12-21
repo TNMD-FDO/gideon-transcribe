@@ -502,7 +502,14 @@ def test_the_state_is_told_to_the_tab_that_waits(
     signed_in(client, owner)
     compilation = made(client, a_case, three)
     url = reverse("compilation-state", args=[compilation.pk])
-    assert client.get(url).json() == {"state": "rendering"}
+    # From v1.308.0, while it is being made, how far along it is as well
+    # (Phase 13 chapter 13).
+    assert client.get(url).json() == {
+        "state": "rendering",
+        "step": 0,
+        "words": "Waiting its turn",
+        "share": 0,
+    }
     ready(compilation)
     assert client.get(url).json() == {"state": "ready"}
 

@@ -45,6 +45,10 @@
     if (strip) {
       // Each block as wide as its clip's share of the whole, a card's gap
       // before it when the compilation has cards.
+      // The title card's block at the head, as wide as its four seconds.
+      Array.prototype.forEach.call(strip.querySelectorAll(".t"), function (block) {
+        block.style.flex = Math.max(1, Number(block.dataset.until)) + " 1 0";
+      });
       Array.prototype.forEach.call(strip.querySelectorAll(".p"), function (block) {
         var gap;
         if (strip.dataset.cards === "1") {
@@ -65,14 +69,14 @@
     var at;
     if (!event.target.classList || !event.target.classList.contains("cm-player")) { return; }
     at = event.target.currentTime;
-    Array.prototype.forEach.call(pane.querySelectorAll(".cm-strip .p, .cm-line"), function (one) {
+    Array.prototype.forEach.call(pane.querySelectorAll(".cm-strip .p, .cm-strip .t, .cm-line"), function (one) {
       one.classList.toggle("now", at >= Number(one.dataset.at) && at < Number(one.dataset.until));
     });
   }, true);
 
   pane.addEventListener("click", function (event) {
     var player = pane.querySelector(".cm-player");
-    var place = event.target.closest(".cm-strip .p, .cm-line");
+    var place = event.target.closest(".cm-strip .p, .cm-strip .t, .cm-line");
     var button;
     if (place && player) {
       player.currentTime = Number(place.dataset.at);
@@ -161,8 +165,24 @@
     if (event.target.tagName === "IMG") { event.target.hidden = true; }
   }, true);
 
-  // A compilation still being made is looked at again every few seconds, and
-  // the tab is drawn again once it is ready or has failed.
+  // How far along one is (Phase 13 chapter 13): the words and the thin bar,
+  // under its row and, when it is the one shown, in the pane.
+  function sayFar(row, one) {
+    var places = [row];
+    if (row.classList.contains("on")) { places.push(pane); }
+    places.forEach(function (place) {
+      var words = place.querySelector(".cm-far-words");
+      var bar = place.querySelector(".cm-far progress");
+      if (words && one.words) { words.textContent = one.words; }
+      if (bar && typeof one.share === "number") { bar.value = one.share; }
+    });
+  }
+
+  // A compilation still being made is looked at again every few seconds:
+  // the words and the bar change where they stand, and the tab is drawn
+  // again only once the file is ready or has failed. Not while the ticked
+  // clips play, a clip's end has been moved and not saved, or a set is
+  // being named: the next look does it then.
   (function () {
     var waiting = rows.filter(function (row) { return row.dataset.state === "rendering"; });
     if (!waiting.length) { return; }
@@ -175,7 +195,9 @@
       })).then(function (said) {
         var moved = said.some(function (one) { return one.state !== "rendering"; });
         var chosen = list.querySelector(".cm-row.on");
+        said.forEach(function (one, i) { if (one.state === "rendering") { sayFar(waiting[i], one); } });
         if (!moved) { return; }
+        if (document.querySelector("#ct-pane .ct-run, #ct-pane .ct-span .changed:not([hidden]), #ct-pane .ct-rename-form:not([hidden]), #ct-pane .ct-setadd, #ct-setmenu:not([hidden])")) { return; }
         window.clearInterval(timer);
         reloadAt(chosen ? chosen.dataset.id : waiting[0].dataset.id);
       });

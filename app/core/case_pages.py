@@ -442,6 +442,13 @@ def case_page(request: HttpRequest, case_id) -> HttpResponse:
             "add_recordings_url": reverse("add-recordings", args=[case.pk]),
             "clips_here": clips_here,
             "clips_counts": clips_tab.counts(clips_here),
+            # The Case's Sets (Phase 13 chapter 13): the row above the find
+            # box and the page's own copy of which Clip is in which.
+            "clip_sets": (
+                clips_tab.sets_data(case, request.user, clips_here)
+                if tab == "clips"
+                else None
+            ),
             # The Compilations above the Clips, and whether this person may
             # make one (Phase 13 chapter 11): a member, with Clips on.
             "compilations_here": (

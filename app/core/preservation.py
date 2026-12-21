@@ -287,6 +287,12 @@ def signature(case) -> str:
     # the app learned to count them.
     if case.compilations.exists():
         add(case.compilations.all(), "created", "rendered")
+    # And a Case with a Set says which Clip is in which (chapter 13), by the
+    # same rule: a Case with none reads exactly as it did.
+    if case.clip_sets.exists():
+        from core import clip_sets
+
+        facts.append(sorted(clip_sets.names_by_clip(case).items()))
     return hashlib.sha256(repr(facts).encode("utf-8")).hexdigest()
 
 
@@ -1313,6 +1319,9 @@ def _clips_word(case, shown: str) -> bytes:
         )
         + f" Made {_made_line(shown)}."
     )
+    from core import clip_sets
+
+    in_sets = clip_sets.names_by_clip(case)
     for number, clip in enumerate(clips, 1):
         top = document.add_paragraph(f"{number}. {clip.title}")
         top.runs[0].bold = True
@@ -1331,6 +1340,9 @@ def _clips_word(case, shown: str) -> bytes:
         ]
         if clip.note:
             rows.append(("Note", clip.note))
+        if in_sets.get(str(clip.pk)):
+            # The Sets it is in (Phase 13 chapter 13), by name.
+            rows.append(("Sets", "; ".join(in_sets[str(clip.pk)])))
         if held.get(str(clip.pk)):
             # Each Compilation that holds it, and its place there.
             rows.append(

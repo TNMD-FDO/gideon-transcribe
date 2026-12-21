@@ -16,7 +16,14 @@ from datetime import timedelta
 from django.db.models import Q
 from django.urls import reverse
 
-from core import exports, incidents, media_access, settings_store, translation
+from core import (
+    clip_sets,
+    exports,
+    incidents,
+    media_access,
+    settings_store,
+    translation,
+)
 from core.clips import Clip, RenderState
 
 # What a Clip is made of, which the chips above the list sort by.
@@ -179,6 +186,9 @@ def rows(case, asker) -> list:
     )
     lines = _lines_of(clips, margin=NUDGE_MOST)
     held = held_in(case) if clips else {}
+    # The Sets each Clip is in (Phase 13 chapter 13), in the Sets' own order.
+    in_sets = clip_sets.standing(case) if clips else {"sets": [], "clips": {}}
+    set_names = {one["id"]: one["name"] for one in in_sets["sets"]}
     longest = settings_store.longest_clip_seconds()
     out = []
     for clip in clips:
@@ -209,6 +219,10 @@ def rows(case, asker) -> list:
             # sound alone has none.
             still=still_of(clip, kind),
             nudge=nudge,
+            sets=[
+                {"id": one, "name": set_names[one]}
+                for one in in_sets["clips"].get(str(clip.pk), [])
+            ],
             near=[
                 {**told, **edges}
                 for told, edges in zip(_said(clip, near), _edges(near), strict=True)
@@ -242,6 +256,26 @@ def rows(case, asker) -> list:
         out.append(row)
     out.sort(key=lambda one: one["when_key"])
     return out
+
+
+def sets_data(case, asker, shown: list) -> dict:
+    """The Case's Sets as its Clips tab draws them (Phase 13 chapter 13):
+    the row above the find box, and the page's own copy that the script
+    draws from again after every change. Members change them; an Admin who
+    is not a member reads them."""
+    told = clip_sets.standing(case) if shown else {"sets": [], "clips": {}}
+    return {
+        "sets": told["sets"],
+        "free": sum(1 for one in shown if not told["clips"].get(one["id"])),
+        "page": {
+            "sets": told["sets"],
+            "clips": told["clips"],
+            "may_change": bool(
+                settings_store.get("clips_available") and case.member(asker)
+            ),
+            "url": reverse("clip-sets", args=[case.pk]),
+        },
+    }
 
 
 def counts(shown: list) -> dict:

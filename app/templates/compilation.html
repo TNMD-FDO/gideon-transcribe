@@ -6,7 +6,7 @@
   {% comment %}
     The arranging page of a Compilation (Phase 13 chapter 11, v1.306.0): the
     clips that will be in it, in order, the case's other clips, a preview and
-    the three choices, on one page. compilation.js draws the two lists and
+    the four choices, on one page. compilation.js draws the two lists and
     the strip from the page's data and plays the preview; nothing is saved
     until Make the compilation is pressed.
   {% endcomment %}
@@ -69,6 +69,11 @@
             <span class="small muted">Runs through the clips in this order, before anything is made.</span>
           </div>
 
+          {% comment %}The title card (Phase 13 chapter 13): ticked to start with on a new compilation.{% endcomment %}
+          <h3>At the start</h3>
+          <label class="cp-opt"><input type="checkbox" id="cp-lead"><b>A title card</b>
+            <span>The compilation's title, how many clips are in it and how long it runs, for four seconds. Nothing else goes on it unless you type it here.</span>
+            <span class="cp-own"><input type="text" id="cp-own" maxlength="80" placeholder="A second line, if you want one. For example: Shown at the hearing of 14 November" aria-label="A second line for the title card" autocomplete="off"></span></label>
           <h3>Between the clips</h3>
           <label class="cp-opt"><input type="checkbox" id="cp-cards"><b>A card before each clip</b>
             <span>Its number, title, what it is from and when, for three seconds, so two clips are never taken for one unbroken stretch.</span></label>

@@ -14,7 +14,9 @@
   data.clips.forEach(function (c) { BY_ID[c.id] = c; });
   var CARD = Number(data.card_seconds) || 3;
 
-  var S = { ids: data.order.slice(), cards: !!data.cards, corner: !!data.corner, captions: !!data.captions };
+  var S = { ids: data.order.slice(), cards: !!data.cards, corner: !!data.corner, captions: !!data.captions, lead: !!data.lead, own: data.own || "" };
+  // The title card at the start (Phase 13 chapter 13): how long it stays up.
+  var LEAD = Number(data.lead_seconds) || 4;
   var hist = [];
   var now = 0;
   var phase = "clip";
@@ -93,11 +95,11 @@
 
   // Sums for the joined file.
   function recorded() { return S.ids.reduce(function (sum, id) { return sum + Number(BY_ID[id].seconds); }, 0); }
-  function whole() { return recorded() + (S.cards ? S.ids.length * CARD : 0); }
+  function whole() { return recorded() + (S.cards ? S.ids.length * CARD : 0) + (S.lead && S.ids.length ? LEAD : 0); }
   function startOf(index) {
     var at = 0, i;
     for (i = 0; i < index; i += 1) { at += Number(BY_ID[S.ids[i]].seconds) + (S.cards ? CARD : 0); }
-    return at + (S.cards ? CARD : 0);
+    return at + (S.cards ? CARD : 0) + (S.lead ? LEAD : 0);
   }
 
   function still(c) {
@@ -235,16 +237,23 @@
 
   function drawStrip() {
     strip.textContent = "";
+    if (S.lead && S.ids.length) {
+      var lead = el("span", "t" + (phase === "lead" ? " now" : ""), "T");
+      lead.style.flex = LEAD + " 1 0";
+      lead.title = "The title card";
+      strip.appendChild(lead);
+    }
     S.ids.forEach(function (id, i) {
       var c = BY_ID[id];
       var card, block;
       if (S.cards) {
         card = el("span", "c" + (i === now && phase === "card" ? " now" : ""));
+        card.dataset.card = String(i);
         card.style.flex = CARD + " 1 0";
         card.title = "The card before clip " + (i + 1);
         strip.appendChild(card);
       }
-      block = el("span", "p" + (i === now && phase !== "card" ? " now" : ""), String(i + 1));
+      block = el("span", "p" + (i === now && phase === "clip" ? " now" : ""), String(i + 1));
       block.dataset.piece = String(i);
       block.style.flex = Math.max(1, Number(c.seconds)) + " 1 0";
       block.title = c.title;
@@ -274,7 +283,7 @@
   // The preview -----------------------------------------------------------------
 
   function sayCorner(c) {
-    var shown = S.corner && c && c.kind !== "sound" && !(phase === "card" && S.cards);
+    var shown = S.corner && c && c.kind !== "sound" && !(phase === "card" && S.cards) && phase !== "lead";
     corner.hidden = !shown;
     if (!shown) { return; }
     // The name gives way on a narrow preview; the running time never does.
@@ -287,7 +296,7 @@
   function sayCaption(c) {
     var at = video.currentTime || 0;
     var said = null;
-    if (S.captions && c && !c.captioned && !(phase === "card" && S.cards)) {
+    if (S.captions && c && !c.captioned && !(phase === "card" && S.cards) && phase !== "lead") {
       (c.said || []).forEach(function (line) {
         if (at >= Number(line.from) && at < Number(line.until)) { said = line; }
       });
@@ -316,6 +325,22 @@
       words.textContent = "";
       return;
     }
+    if (phase === "lead" && S.lead) {
+      var inner = el("div", "cp-titlecard");
+      inner.appendChild(el("div", "ti", title.value.trim() || data.next_title || "Compilation"));
+      if (S.own.trim()) { inner.appendChild(el("div", "own", S.own.trim())); }
+      inner.appendChild(el("div", "n", S.ids.length + (S.ids.length === 1 ? " clip, " : " clips, ") + spell(whole())));
+      face.className = "cp-cardface cp-titleface";
+      face.hidden = false;
+      face.appendChild(inner);
+      words.textContent = "the title card";
+      corner.hidden = true;
+      caption.hidden = true;
+      video.removeAttribute("poster");
+      shownId = null;
+      return;
+    }
+    face.className = "cp-cardface";
     words.textContent = (asCard ? "the card before clip " : "clip ") + (now + 1) + " of " + S.ids.length;
     face.hidden = !(asCard || soundOnly);
     if (asCard || soundOnly) { face.appendChild(cardFace(c, now, soundOnly && !asCard)); }
@@ -368,9 +393,17 @@
     if (!S.ids.length) { return; }
     running = true;
     now = 0;
+    phase = "clip";
     document.getElementById("cp-play-words").textContent = "Stop";
     document.getElementById("cp-play-icon").hidden = true;
     document.getElementById("cp-stop-icon").hidden = false;
+    if (S.lead) {
+      // The title card first, for as long as the file will show it.
+      phase = "lead";
+      draw();
+      cardTimer = window.setTimeout(function () { cardTimer = null; phase = "clip"; if (running) { step(); } }, LEAD * 1000);
+      return;
+    }
     step();
   }
 
@@ -415,6 +448,14 @@
   document.addEventListener("click", function (event) {
     var target = event.target.closest("button, a");
     var shown;
+    // The title card's block, or a card's, pressed on the strip shows it.
+    var block = event.target.closest(".cp-strip .t, .cp-strip .c");
+    if (block) {
+      stop();
+      if (block.classList.contains("t")) { phase = "lead"; } else { now = Number(block.dataset.card); phase = "card"; }
+      draw();
+      return;
+    }
     if (!target) { return; }
     if (target.dataset.up !== undefined) { stop(); move(Number(target.dataset.up), Number(target.dataset.up) - 1); phase = "clip"; draw(); return; }
     if (target.dataset.down !== undefined) { stop(); move(Number(target.dataset.down), Number(target.dataset.down) + 1); phase = "clip"; draw(); return; }
@@ -467,6 +508,18 @@
     if (target.id === "cp-cards") { S.cards = target.checked; stop(); phase = S.cards ? "card" : "clip"; draw(); }
     if (target.id === "cp-corner-on") { S.corner = target.checked; stop(); phase = "clip"; draw(); }
     if (target.id === "cp-captions") { S.captions = target.checked; stop(); phase = "clip"; draw(); }
+    if (target.id === "cp-lead") {
+      S.lead = target.checked;
+      stop();
+      phase = S.lead ? "lead" : "clip";
+      document.getElementById("cp-own").disabled = !S.lead;
+      draw();
+    }
+  });
+  // Typing the title or the second line shows the card they are on.
+  document.addEventListener("input", function (event) {
+    if (event.target.id === "cp-own") { S.own = event.target.value; stop(); phase = "lead"; draw(); }
+    if (event.target.id === "cp-title" && S.lead) { stop(); phase = "lead"; draw(); }
   });
 
   // Dragging: a clip of the order up or down, a block of the strip along it,
@@ -578,6 +631,8 @@
         cards: S.cards,
         corner: S.corner,
         captions: S.captions,
+        title_card: S.lead,
+        title_line: S.lead ? S.own : "",
         replace: data.replace || ""
       })
     }).then(function (answer) {
@@ -602,6 +657,10 @@
   document.getElementById("cp-cards").checked = S.cards;
   document.getElementById("cp-corner-on").checked = S.corner;
   document.getElementById("cp-captions").checked = S.captions;
+  document.getElementById("cp-lead").checked = S.lead;
+  document.getElementById("cp-own").value = S.own;
+  document.getElementById("cp-own").disabled = !S.lead;
+  if (S.lead && S.ids.length) { phase = "lead"; }
   (function () {
     var gone = document.getElementById("cp-gone");
     var names = (data.gone || []).filter(function (one) { return one; });

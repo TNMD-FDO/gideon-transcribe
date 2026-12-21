@@ -262,10 +262,17 @@ def test_the_bar_offers_play_these_and_the_page_makes_nothing(a_case, owner, cli
     a_clip(camera, owner, "One")
     signed_in(client, owner)
     page = the_tab(client, a_case)
-    bar = page.split('id="ct-bar"')[1].split("</div>")[0]
+    # The bar up to its last button (from v1.308.0 the list of Sets is a
+    # block inside it, so it is not cut at the first closing tag).
+    bar = page.split('id="ct-bar"')[1].split('id="ct-delete-chosen"')[0]
     assert 'id="ct-play-chosen"' in bar and "Play these" in bar
-    # Before Make a compilation, which stays the bar's main button.
-    assert bar.index("ct-play-chosen") < bar.index("ct-make-chosen")
+    # Before Add to a set and Make a compilation, which stays the bar's main
+    # button.
+    assert (
+        bar.index("ct-play-chosen")
+        < bar.index("ct-set-chosen")
+        < bar.index("ct-make-chosen")
+    )
 
     script = (APP / "static" / "clips-tab.js").read_text(encoding="utf-8")
     for words in (
@@ -282,9 +289,11 @@ def test_the_bar_offers_play_these_and_the_page_makes_nothing(a_case, owner, cli
     ):
         assert words in script, words
     # The run asks the app for nothing: no address is posted to from it.
+    # (Its part of the script ends where the Sets' part begins, v1.308.0.)
     run = script.split("// Play these (Phase 13 chapter 12)")[1].split(
-        "// Narrowing the list"
+        "// Sets (Phase 13 chapter 13)"
     )[0]
+    assert "drawRun" in run
     assert "fetch(" not in run and "POST" not in run
 
 

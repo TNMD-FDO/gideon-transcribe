@@ -24,6 +24,7 @@ Nothing in this document is office-specific. One column on the person's account 
 10. Scrubbing through an Incident's cameras, and Sync by hand
 11. The Compilation: several Clips joined into one file
 12. The Clips tab, refined: the cameras' picture, Play these, Start and end, the Rail's page and the Preservation copy
+13. The Clips tab, refined: how far along, Sets, and the title card
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -1272,6 +1273,114 @@ On the build PC, in the local app with the practice Case, at 1366 wide dark and 
 - **A several-camera Clip's picture.** A real three-camera Clip was made from the practice Incident and rendered by the app's own code. Its row and its player's poster showed the wall of three cameras, 384 by 216, and its box read as specified with **Open the incident**.
 - **The Rail's page.** The Compilation stood under its Case above the Clips, "4 clips, 1 compilation" on the heading with **Make a compilation**; pressed, it played in the pane with its Clips listed and **Open in the case**.
 - **The Preservation copy.** File 07 was made for the practice Case and read: each Clip's "In compilations" line, the Compilations part with its facts and its Clips in order, and the read-me's two lines counting both.
-- **Not seen:** the wall's picture with the clock and the camera names burned in. The build PC's ffmpeg has no font set up, so the practice wall was rendered without them; on the server they are part of the Clip's file and so of its first frame. Nor a Save picked up by the real media worker, and the page at the moment it finishes: that is the first thing to try after the upgrade.
+- **Seen afterwards, on 2026-12-20 before v1.308.0:** the wall's picture with the clock and the camera names burned in. The build PC's ffmpeg has no font where the image keeps its own, so the practice wall was first rendered without them; made again with a font Windows has in its place, the Clip's row showed the three cameras with their names and the clock.
+- **Not seen:** the same in the image's own font. Nor a Save picked up by the real media worker, and the page at the moment it finishes: that is the first thing to try after the upgrade.
 
 Sources: the maintainer's words of 2026-12-20 quoted above; the drawing `docs/spec/mockups/phase-13-clips-refinements.html` (views 2, 3, 4 and 7); chapter 11 above; Phase 1's Clips chapter (Adjust and its limits), Phase 2 chapter 6 (the Clips tab), Phase 7 chapter 1 (the Incident clip), Phase 14 chapter 1 (the Preservation copy).
+
+## 13. The Clips tab, refined: how far along, Sets, and the title card (v1.308.0)
+
+The other three of the seven refinements the maintainer chose on 2026-12-20 (chapter 12 has the first four and the day's words). These three keep something new in the database: where a Compilation's making has got to, the Sets of a Case, and a Compilation's title card. On the drawing (`docs/spec/mockups/phase-13-clips-refinements.html`, views 1, 5 and 6) the maintainer chose the word for the fifth, "For the word for 5, go with sets", and, once told what a title card is, said of it "Yes, ticked to start with". Their word to build all seven was "Proceed".
+
+### Principles
+
+- **Waiting should say what it is waiting for.** "Rendering" for two minutes reads the same as "stuck". A Compilation says which Clip it is on.
+- **A Set is a name, not a place.** A Clip stays where it is, under its Recording and its day. A Set only says which Clips a person means to use together, and a Clip can be in several.
+- **A Set belongs to the Case.** Whoever the Case belongs to sees the same Sets and can put Clips in them, as they see the same Clips.
+- **The first thing on the screen says what this is.** A file played in a room starts with its title, not in the middle of a camera's picture.
+
+### Words
+
+| On the page | Means |
+|---|---|
+| Waiting its turn | A Compilation whose making has not started: another is being made. |
+| Clip 3 of 6 | The Clip being fitted into the Compilation now. |
+| Putting the clips together | Every Clip is fitted; the one file is being joined. |
+| Sets | The row of a Case's Sets above the find box, each with how many Clips are in it; and the line of a Clip's Sets in its pane. |
+| In no set | The Clips that are in none. |
+| Show all | Drops the Set chosen in that row. |
+| Add to a set | In a Clip's pane, and on the bar for ticked Clips. |
+| Take the clip out of this set | The cross on a Set in a Clip's pane. |
+| A title card | The choice on the arranging page, under "At the start". |
+| The title card | The first line of "In this compilation" in the pane, and the block marked T at the head of the strips. |
+
+**Set** is added to the glossary before it is used (`CONTEXT.md`).
+
+### How far along a Compilation is
+
+- **Three things are said, in order**: "Waiting its turn" until the media worker takes it up; "Clip 3 of 6" while each Clip is fitted (the card before a Clip and the title card are part of the Clip they come before); "Putting the clips together" while the parts are joined.
+- **A thin bar beside the words** fills as it goes: each Clip is one share and the join a last, shorter one.
+- **Where**: under the Compilation's row on the Case's Clips tab, and in the pane under "The file is being made. It plays here once it is ready." The tab asks every five seconds, as it already did, and now changes the words and the bar where they stand; the page is drawn again only when the file is ready or has failed.
+- **The Rail's Clips page** says the same words under Rendering, as they stood when the page was opened.
+- **Kept on the row** as one small number (0 waiting; 1 to n the Clip; n + 1 the join), written by the media worker as it goes. It means nothing once the Compilation is Ready or Failed.
+
+### Sets
+
+- **A Set** is a name of up to 40 characters that the members of a Case give to some of its Clips: for example "For the motion hearing" or "Body camera, driver's side". Two Sets of one Case cannot have the same name, whatever the capitals. A Case holds 60 at most.
+- **A Set exists while a Clip is in it.** There is no page of Sets and nothing to delete: take the last Clip out, or delete it, and the Set is gone.
+- **Who.** Every member of the Case sees the Sets and puts Clips in and takes them out. An Admin who is not a member sees them and changes nothing.
+- **The row above the find box**, once the Case has a Set: "Sets", a pill for each with its count, "In no set" with its count, and "Show all" while one is chosen. A pill pressed shows only that Set's Clips; it works with the chips above it and the find box, each narrowing what the others leave.
+- **On a Clip's row**: a pill for each Set it is in, with its other marks.
+- **In a Clip's pane**, to a member: "Sets", a pill for each with a cross ("Take the clip out of this set"), and **Add to a set**, which opens a box to type a name ("Name a new set, or choose one below"), **Add**, **Cancel**, and "Already in this case:" with the Case's other Sets as pills to press.
+- **On the bar for ticked Clips**: **Add to a set** opens a small list over the bar, "Sets for 3 clips": a tick box for each Set of the Case, ticked when every ticked Clip is in it, with "2 of them in it" when only some are; a box for "A new set" with **Add**; and **Done**. A box ticked puts every ticked Clip in; unticked takes every one out. The Clips stay ticked.
+- **Show by** gains "set": a heading for each Set and one for "In no set", and a Clip that is in two Sets is listed under each.
+- **The find box** looks in a Clip's Sets too, and says so: "Find by title, note, set or the words said".
+- **The Rail's Clips page** shows a Clip's Sets as pills on its row, to read.
+- **The Preservation copy**: a Clip's entry in file 07 gains "Sets".
+- **Nothing else knows Sets**: a Compilation is not in one, and the arranging page lists a Case's Clips as before.
+- **No audit row**, as a Clip's rename writes none: a Set is a name on a Clip. Putting Clips in a Set is use of the Case.
+
+### The title card
+
+- **What it is.** A plain dark screen for four seconds at the very start of the Compilation: its title, a second line if the person typed one, and how many Clips are in it and how long it runs ("6 clips, 3 min 24 s"). Nothing else goes on it: not the Case's name, and no name of a person.
+- **On the arranging page**, above "Between the clips", under **At the start**: the tick box **A title card**, with "The compilation's title, how many clips are in it and how long it runs, for four seconds. Nothing else goes on it unless you type it here." and a box for the second line, 80 characters at most ("A second line, if you want one. For example: Shown at the hearing of 14 November"). Ticked to start with on a new Compilation, by the maintainer's word; changing or copying a Compilation starts from what that one had.
+- **The preview** shows the card first, as the file will, and the strip has a block marked T at its head. Typing in the title or the second line shows the card.
+- **Everything after it moves four seconds later**: where each Clip starts, the list that comes down as a Word document, and the captions file. The two hours a Compilation may run count it.
+- **In the pane**: "In this compilation" begins "00:00 The title card", the strip under the player has the T block, and the line under the title says "a title card" with the other choices.
+- **The card is part of the file.** Renaming the Compilation afterwards changes its name on the pages, not the picture; the rename box says so for a Compilation that has one ("The title card in the file keeps the title it was made with. To change the card, change the compilation and make it again."). Changing the Compilation and making it again writes the card afresh.
+- **Compilations made before this Release** have no title card and are not touched.
+
+### What it changes in the chapters in force
+
+- **Chapter 11 above**: the Compilation's choices are four; its length counts the title card; "Rendering" on the tab says how far along it is.
+- **Chapter 12 above**: the Rail's Clips page shows a Clip's Sets and a Compilation's progress; file 07 of the Preservation copy shows a Clip's Sets.
+- **Phase 2 chapter 6, "The Clips tab"**: the row of Sets, the pills, the pane's line, the bar's button, Show by set, and the find box's words.
+
+### Settings and audit rows
+
+No setting is added. The audit rows about a Compilation that carry its choices (created, changed, downloaded, deleted) carry whether it has a title card too; never the title and never the second line. Sets write none.
+
+### The database
+
+Three additions, and nothing already stored is changed: two fields and one small number on the Compilation's row (the title card, its second line, and how far along), and one new table for Sets with the list of the Clips in each.
+
+### Left to the build, and decided
+
+- **Four seconds for the title card**, a second longer than a Clip's card: it has more to read and is read once.
+- **40 characters for a Set's name and 60 Sets to a Case.** A name is a pill on a row; past sixty the row above the find box stops being a row.
+- **A Set with no Clip is not kept**, so nobody tidies Sets.
+- **The Clips stay ticked** after they are put in a Set, so the next thing (Play these, Make a compilation) can follow at once.
+- **Progress is asked for every five seconds**, the interval the tab already used, so nothing more is asked of the server.
+
+### Carried
+
+- A Compilation made straight from a Set. Tick the Set's Clips (press its pill, tick them) and press Make a compilation.
+- Renaming a Set in one step. Put its Clips in a Set of the new name and take them out of the old.
+
+### Where this differs from the drawing
+
+- **The rename box's two sentences about the title card** were not on the drawing. They are there because a person who renames a Compilation would otherwise expect the picture to follow.
+- **The list of Sets over the bar closes when anything outside it is pressed**, as well as at Done.
+- **On a laptop the bar for ticked Clips takes two lines** now that Add to a set is on it: Download and Delete sit under the first line's end. On a wide screen it is one line.
+- **"No clip here matches"** now says the find box looks in sets too.
+- **The thin bar** is the browser's own progress bar in the Clip colour, not a drawn one.
+
+### Tried before the Release
+
+On the build PC on 2026-12-20, in the practice case, at 1366 wide in the dark theme and 2560 wide in the light one.
+
+- **Sets.** A Set named from a Clip's pane (the name's spaces evened out); three ticked Clips put in it from the bar, where the list said "1 of them in it" first, and a second Set made there with "A new set"; the Clips stayed ticked throughout. The row above the find box appeared with the first Set and showed the counts; a pill narrowed the list, "In no set" with the Several cameras chip left the one Clip that is both, and Show all brought every Clip back. The find box found Clips by a Set's name. Show by set listed the Clips under each Set and a Clip of two Sets under both; pressing the second listing showed the Clip and ticking it ticked the Clip. A cross took a Clip out; "Already in this case:" offered the other Set to press; taking the last Clips out of a Set removed it from the row and, as it was the one chosen, showed every Clip again. The Rail's Clips page showed a Clip's Set on its row.
+- **The title card.** On the arranging page the box was ticked for a new Compilation, the preview opened on the card, the strip began with T, and the length and every "starts" moved by four seconds when it was unticked and ticked again; typing the title and the second line showed on the card; Play the preview held the card four seconds and went on to the first Clip's card. The Compilation was then made for real by the app's own code and the PC's ffmpeg (the media worker's part run by hand, with a font Windows has in place of the image's): the file's first frames are the card with the title, the second line and "3 clips, 1 min 15 s", the first Clip's card follows at four seconds and the Clip at seven, and the file is 75.2 s against the 75 s the row says. In the pane the T block and the line "00:00 The title card" were lit while the card played, and pressing either went to the start.
+- **How far along.** The new Compilation said "Waiting its turn" under its row and in the pane; with the step set by hand to the second Clip, both changed to "Clip 2 of 3" and the bar to half within five seconds, with no reload; when the file was ready the tab drew itself again on that Compilation. During the real making the step read 1 for the title card, the first card and the first Clip, 2 and 3 for the next two, and 4 for the join.
+
+Not seen there, and carried by the unit tests or by the server: a making picked up by the real media worker from its queue; the title card in the image's own font; what an Admin who is not a member sees (the Sets to read, no way to change them); the refusal at sixty Sets; and the Preservation copy's "Sets" line, which was read as text and not opened in Word.

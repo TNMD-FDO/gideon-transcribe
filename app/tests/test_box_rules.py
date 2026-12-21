@@ -284,6 +284,9 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "at v1.306.0 (one release since the v1.305.0 entry" in ours
     assert "found GIDEON's copy at rules version 2026-12-20.2 as before" in ours
     assert "at v1.307.0 (one release since the v1.306.0 entry" in ours
+    # v1.308.0: our own database migrates and nothing shared moves.
+    assert ours.lstrip().startswith("- **2026-12-20, at v1.308.0 (one release")
+    assert "found GIDEON's copy at rules version 2026-12-20.3 as before" in ours
     assert "found GIDEON's copy at rules version 2026-12-20.3, above ours" in ours
     # GIDEON's line 2 ahead of ticket 68: nothing secret under our install
     # home is open to every account, checked by reading modes.

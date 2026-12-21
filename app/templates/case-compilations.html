@@ -21,6 +21,8 @@
       <div class="ct-what">
         <b class="ct-title">{{ one.title }}</b>
         <div class="ct-from muted small">{{ one.count_words }} &middot; {{ one.made_with }}</div>
+        {% comment %}While the file is made: which clip it is on (Phase 13 chapter 13). The script keeps it current.{% endcomment %}
+        {% if one.progress %}<div class="cm-far"><progress value="{{ one.progress.share }}" max="100" aria-label="How far along the file is"></progress><span class="cm-far-words">{{ one.progress.words }}</span></div>{% endif %}
       </div>
       <div class="ct-when">
         <span class="mono">{{ one.made }}</span>
@@ -63,12 +65,14 @@
         {% if one.ready %}
           <video class="ct-player cm-player" src="{{ one.url }}" controls preload="none"{% if one.stills %} poster="{{ one.stills.0 }}"{% endif %}></video>
           <div class="cm-strip" data-cards="{% if one.cards %}1{% endif %}">
+            {% if one.title_card %}<button type="button" class="t" data-at="0" data-until="{{ one.lead_seconds }}" title="The title card">T</button>{% endif %}
             {% for part in one.parts %}<button type="button" class="p" data-at="{{ part.at_in }}" data-until="{{ part.until }}" data-seconds="{{ part.seconds }}" title="{{ part.title }}">{{ part.number }}</button>{% endfor %}
           </div>
         {% elif one.failed %}
           <p class="ct-wait">This compilation's file could not be made.{% if one.may_change %} Retry is under More; it needs every clip in it to be in the case still.{% endif %}</p>
         {% else %}
-          <p class="ct-wait">The file is being made. It plays here once it is ready.</p>
+          <div class="ct-wait"><p>The file is being made. It plays here once it is ready.</p>
+            {% if one.progress %}<div class="cm-far"><progress value="{{ one.progress.share }}" max="100" aria-label="How far along the file is"></progress><span class="cm-far-words">{{ one.progress.words }}</span></div>{% endif %}</div>
         {% endif %}
         <div class="ct-pane-head">
           <h2>{{ one.title }}</h2>
@@ -78,6 +82,7 @@
         {% if one.may_change %}
           <form class="ct-rename-form cm-rename-form" data-id="{{ one.id }}" hidden>
             <label class="small">Title<input type="text" name="title" maxlength="120" value="{{ one.title }}" required></label>
+            {% if one.title_card %}<p class="muted small">The title card in the file keeps the title it was made with. To change the card, change the compilation and make it again.</p>{% endif %}
             <div class="row">
               <button type="submit" class="btn small primary">Save</button>
               <button type="button" class="small ghost cm-rename-cancel">Cancel</button>
@@ -86,6 +91,9 @@
         {% endif %}
         <div class="ct-said cm-said">
           <h3>In this compilation</h3>
+          {% if one.title_card %}
+            <div class="ct-line cm-line" data-at="0" data-until="{{ one.lead_seconds }}"><span class="t">00:00</span><span class="who"></span><span class="words"><b>The title card</b></span></div>
+          {% endif %}
           {% for part in one.parts %}
             <div class="ct-line cm-line" data-at="{{ part.at_in }}" data-until="{{ part.until }}"><span class="t">{{ part.at_words }}</span><span class="who">{{ part.number }} of {{ one.count }}</span><span class="words"><b>{{ part.title }}</b><br><span class="small">{{ part.where }} &middot; <span class="mono">{{ part.span }}</span></span></span></div>
           {% endfor %}

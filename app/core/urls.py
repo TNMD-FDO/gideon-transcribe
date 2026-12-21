@@ -888,6 +888,11 @@ urlpatterns = [
     # The Compilation (Phase 13 chapter 11): several Clips of the Case joined
     # into one file.
     path(
+        "case/<uuid:case_id>/clip-sets",
+        clip_pages.change_sets,
+        name="clip-sets",
+    ),
+    path(
         "case/<uuid:case_id>/compilation/new",
         compilation_pages.arrange,
         name="compilation-arrange",

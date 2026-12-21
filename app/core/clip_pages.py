@@ -649,6 +649,43 @@ def groups_of(clips: list, user, standing: str) -> list:
     return sorted(by_key.values(), key=newest, reverse=True)
 
 
+@login_required
+@require_POST
+def change_sets(request: HttpRequest, case_id) -> JsonResponse:
+    """Put Clips of a Case in Sets and take them out (Phase 13 chapter 13):
+    `clips` are the Clips, `add` the names of the Sets to put them in (made
+    if new) and `remove` the ids of the Sets to take them out of. Answers
+    with every Set of the Case and which each Clip is in, so the page draws
+    itself again from one answer. Members only; no audit row, as a Clip's
+    rename writes none."""
+    from core import clip_sets
+    from core.cases import Case
+
+    case = Case.objects.filter(pk=case_id, deleted_on__isnull=True).first()
+    if case is None or not case.role_of(request.user):
+        return JsonResponse({"error": "no such case"}, status=404)
+    if not clips_are_on():
+        return JsonResponse({"error": "clips are switched off"}, status=403)
+    if not case.member(request.user):
+        return JsonResponse({"error": clip_sets.NOT_THEIRS}, status=403)
+    try:
+        wanted = json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "that could not be read"}, status=400)
+    if not isinstance(wanted, dict):
+        return JsonResponse({"error": "that could not be read"}, status=400)
+    clips, add, remove = (wanted.get(key) or [] for key in ("clips", "add", "remove"))
+    if not all(isinstance(one, list) for one in (clips, add, remove)):
+        return JsonResponse({"error": "that could not be read"}, status=400)
+
+    problem = clip_sets.change(case, request.user, clips, add, remove)
+    if problem:
+        return JsonResponse({"error": problem}, status=400)
+    # Putting Clips in a Set is use of the Case.
+    cases.note_activity(case, by=request.user)
+    return JsonResponse(clip_sets.standing(case))
+
+
 def my_compilations(user) -> list:
     """Every Compilation this person made in a Case they can still open,
     newest first; none while Cases are switched off."""
@@ -677,13 +714,23 @@ def clips_page(request: HttpRequest) -> HttpResponse:
     if not clips_are_on():
         return redirect(reverse("home"))
 
+    from core import clip_sets
     from core.pages import standing_line
 
     clips = my_clips(request.user)
     total = 0
+    # The Sets a Clip of a Case is in (Phase 13 chapter 13), to read: asked
+    # once for each Case.
+    set_names: dict = {}
     for one in clips:
         one.url = f"{media_root(one.recording)}/clips/{one.pk}{one.suffix}"
         total += one.size_bytes
+        case = one.recording.case if one.recording.case_id else None
+        if case is not None and case.pk not in set_names:
+            set_names[case.pk] = clip_sets.names_by_clip(case)
+        one.set_names = (
+            set_names[case.pk].get(str(one.pk), []) if case is not None else []
+        )
     groups = groups_of(clips, request.user, standing_line())
     # What the person's Compilations weigh is in the size the lead gives.
     made = sum(len(group["compilations"]) for group in groups)

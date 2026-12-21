@@ -59,8 +59,9 @@ def _theirs(request, compilation_id) -> Compilation | None:
 
 
 def _record(request, compilation: Compilation, event: str) -> None:
-    """Every row carries the id, how many Clips and how long, and the three
-    choices; never the title and never a word said."""
+    """Every row carries the id, how many Clips and how long, and the four
+    choices; never the title, never the title card's second line and never
+    a word said."""
     owner = compilation.case.owner
     audit.write(
         audit.Category.CLIPS,
@@ -74,6 +75,7 @@ def _record(request, compilation: Compilation, event: str) -> None:
         cards=compilation.cards,
         corner=compilation.corner,
         burn_captions=compilation.burn_captions,
+        title_card=compilation.title_card,
     )
 
 
@@ -132,6 +134,10 @@ def arrange(request: HttpRequest, case_id) -> HttpResponse:
     title = ""
     replace = ""
     cards, corner, captions = True, True, False
+    # The title card is ticked to start with on a new Compilation, by the
+    # maintainer's word (Phase 13 chapter 13); changing or copying one
+    # starts from what that one had.
+    lead, own = True, ""
 
     source = None
     asked = request.GET.get("from", "")
@@ -146,6 +152,7 @@ def arrange(request: HttpRequest, case_id) -> HttpResponse:
             else:
                 gone.append(part.get("title", ""))
         cards, corner, captions = source.cards, source.corner, source.burn_captions
+        lead, own = source.title_card, source.title_line
         if request.GET.get("copy"):
             title = f"Copy of {source.title}"[:120]
         else:
@@ -165,6 +172,11 @@ def arrange(request: HttpRequest, case_id) -> HttpResponse:
         "cards": cards,
         "corner": corner,
         "captions": captions,
+        "lead": lead,
+        "own": own,
+        "lead_seconds": compilations.LEAD_SECONDS,
+        # What the card says while the title box is empty.
+        "next_title": compilations.next_title(case),
         "least": compilations.LEAST,
         "most": compilations.MOST,
         "longest": compilations.LONGEST_SECONDS,
@@ -219,11 +231,14 @@ def make(request: HttpRequest, case_id) -> JsonResponse:
         return JsonResponse({"error": "that could not be read"}, status=400)
 
     cards = bool(wanted.get("cards", True))
+    # Nothing said about a title card means none, as before v1.308.0; the
+    # arranging page always says.
+    lead = bool(wanted.get("title_card", False))
     parts, problem = compilations.parts_from(case, wanted["clips"])
-    problem = problem or compilations.too_long(parts, cards)
+    problem = problem or compilations.too_long(parts, cards, lead)
     if problem:
         return JsonResponse({"error": problem}, status=400)
-    seconds = compilations.lay_out(parts, cards)
+    seconds = compilations.lay_out(parts, cards, lead)
 
     title = " ".join(str(wanted.get("title") or "").split())[:120]
     by = request.user.shown_name or request.user.username
@@ -254,6 +269,15 @@ def make(request: HttpRequest, case_id) -> JsonResponse:
     compilation.cards = cards
     compilation.corner = bool(wanted.get("corner", True))
     compilation.burn_captions = bool(wanted.get("captions", False))
+    compilation.title_card = lead
+    compilation.title_line = (
+        " ".join(str(wanted.get("title_line") or "").split())[
+            : compilations.TITLE_LINE_MOST
+        ].strip()
+        if lead
+        else ""
+    )
+    compilation.step = 0
     compilation.parts = parts
     compilation.seconds = seconds
     compilation.state = RenderState.RENDERING
@@ -272,11 +296,15 @@ def make(request: HttpRequest, case_id) -> JsonResponse:
 
 @login_required
 def state(request: HttpRequest, compilation_id) -> JsonResponse:
-    """Whether it is still being made, for the tab that waits on it."""
+    """Whether it is still being made, and while it is, how far along
+    (Phase 13 chapter 13), for the tab that waits on it."""
     compilation = _theirs(request, compilation_id)
     if compilation is None:
         return JsonResponse({"error": "no such compilation"}, status=404)
-    return JsonResponse({"state": compilation.state})
+    told = {"state": compilation.state}
+    if compilation.state == RenderState.RENDERING:
+        told.update(compilations.progress(compilation))
+    return JsonResponse(told)
 
 
 @login_required
@@ -317,7 +345,8 @@ def retry(request: HttpRequest, compilation_id) -> JsonResponse:
         )
     compilation.state = RenderState.RENDERING
     compilation.failure_class = ""
-    compilation.save(update_fields=["state", "failure_class"])
+    compilation.step = 0
+    compilation.save(update_fields=["state", "failure_class", "step"])
     start_render(compilation)
     return JsonResponse({"rendering": True})
 

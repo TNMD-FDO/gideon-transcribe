@@ -322,6 +322,7 @@ from core.camera_paths import CameraPath  # noqa: E402, F401
 from core.case_chat import CaseChat, CaseChatTurn  # noqa: E402, F401
 from core.cases import Case, OffSpell  # noqa: E402, F401
 from core.chronology import Event  # noqa: E402, F401
+from core.clip_sets import ClipSet  # noqa: E402, F401
 from core.clips import Clip  # noqa: E402, F401
 from core.clock_match import ClockMatch  # noqa: E402, F401
 from core.comparison import Comparison  # noqa: E402, F401

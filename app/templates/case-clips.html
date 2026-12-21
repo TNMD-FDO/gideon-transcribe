@@ -33,17 +33,31 @@
       {% if clips_counts.failed %}<button type="button" class="pill small danger" data-ct-filter="failed">Failed ({{ clips_counts.failed }})</button>{% endif %}
     </div>
   </div>
+  {% comment %}
+    The Case's Sets (Phase 13 chapter 13): a pill for each with how many
+    Clips are in it, once the Case has one. A pill pressed narrows the list
+    to that Set, with the chips above and the find box below. clips-tab.js
+    draws this row again from the app's answer after every change.
+  {% endcomment %}
+  <div class="ct-sets" id="ct-sets"{% if not clip_sets.sets %} hidden{% endif %}>
+    <span class="lbl">Sets</span>
+    {% for one in clip_sets.sets %}<button type="button" class="pill small ct-set" data-set="{{ one.id }}">{{ one.name }} ({{ one.count }})</button>{% endfor %}
+    <button type="button" class="pill small ct-set" data-set="-">In no set ({{ clip_sets.free }})</button>
+    <button type="button" class="small ghost" id="ct-set-all" hidden>Show all</button>
+  </div>
+  {{ clip_sets.page|json_script:"ct-sets-data" }}
   <div class="ct-tools">
     <label class="ct-find">
       {% icon "search" %}
-      <input type="search" id="ct-find" placeholder="Find by title, note or the words said"
-             aria-label="Find a clip by its title, its note or the words said in it" autocomplete="off">
+      <input type="search" id="ct-find" placeholder="Find by title, note, set or the words said"
+             aria-label="Find a clip by its title, its note, its sets or the words said in it" autocomplete="off">
     </label>
     <span class="grow"></span>
     <label class="ct-showby">Show by
       <select id="ct-by">
         <option value="when">when it happened</option>
         <option value="recording">recording or incident</option>
+        <option value="set">set</option>
         <option value="saved">newest saved</option>
       </select>
     </label>
@@ -80,7 +94,7 @@
             <div class="ct-from muted small">{{ clip.where }} &middot; <span class="mono">{{ clip.span }}</span></div>
             {% if clip.from_event %}<div class="ct-from muted small">{{ clip.from_event }}</div>{% endif %}
             <div class="ct-hit" hidden></div>
-            <div class="ct-marks">{% if clip.cameras %}<span class="pill small">{{ clip.cameras }}</span>{% endif %}{% if clip.kind == "sound" %}<span class="pill small">sound only</span>{% endif %}{% if clip.burn_captions %}<span class="pill small">captions burned</span>{% endif %}</div>
+            <div class="ct-marks">{% if clip.cameras %}<span class="pill small">{{ clip.cameras }}</span>{% endif %}{% if clip.kind == "sound" %}<span class="pill small">sound only</span>{% endif %}{% if clip.burn_captions %}<span class="pill small">captions burned</span>{% endif %}{% for one in clip.sets %}<span class="pill small ct-setpill" data-set="{{ one.id }}">{{ one.name }}</span>{% endfor %}</div>
           </div>
           <div class="ct-when">
             {% if clip.at %}<span class="mono">{{ clip.at }}</span>{% endif %}
@@ -225,13 +239,15 @@
           </template>
         </div>
       {% endfor %}
-      <div class="ct-none" id="ct-none" hidden>No clip here matches. The find box looks in titles, notes and the words said.</div>
+      <div class="ct-none" id="ct-none" hidden>No clip here matches. The find box looks in titles, notes, sets and the words said.</div>
       <div class="ct-bar" id="ct-bar" hidden>
         <span class="ct-count" id="ct-count"></span>
         <span class="muted" id="ct-length"></span>
         <button type="button" class="small ghost" id="ct-clear">Clear</button>
         <span class="grow"></span>
         <button type="button" class="btn" id="ct-play-chosen">{% icon "play" %} Play these</button>
+        {% comment %}The list of the Case's Sets opens over the bar; the script draws it.{% endcomment %}
+        {% if clip_sets.page.may_change %}<span class="ct-setwrap"><button type="button" class="btn" id="ct-set-chosen" aria-haspopup="true">Add to a set</button><div class="ct-setmenu" id="ct-setmenu" hidden></div></span>{% endif %}
         {% if may_compile %}<button type="button" class="btn primary" id="ct-make-chosen" data-url="{% url 'compilation-arrange' case.pk %}">{% icon "clip" %} Make a compilation</button>{% endif %}
         <button type="button" class="btn{% if not may_compile %} primary{% endif %}" id="ct-download-chosen">Download</button>
         <button type="button" class="ghost danger" id="ct-delete-chosen">Delete</button>

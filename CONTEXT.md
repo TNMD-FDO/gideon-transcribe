@@ -46,8 +46,12 @@ Changing a saved Clip's start, end, or options, which renders its file again and
 _Avoid_: edit (that is a Correction), re-cut
 
 **Compilation**:
-Several Clips of one Case joined into one file, in an order a person chooses on the arranging page, with a title of its own (v1.306.0). By the person's choice it carries a card before each Clip (its number, title, what it is from and when, for three seconds), where each Clip is from on every frame, and captions burned in. It comes down as the one file with a list of its Clips as a Word document and captions as a file. Once made it keeps its own copy of each Clip: a Clip adjusted, renamed or deleted afterwards changes nothing in it, and it is changed only by a person pressing Change the clips or the order. It lives on the Case's Clips tab, above the Clips, and goes with the Case. The maintainer chose the word on 2026-12-20.
+Several Clips of one Case joined into one file, in an order a person chooses on the arranging page, with a title of its own (v1.306.0). By the person's choice it carries a title card at its start (its title, a second line the person types, how many Clips and how long, for four seconds; v1.308.0), a card before each Clip (its number, title, what it is from and when, for three seconds), where each Clip is from on every frame, and captions burned in. It comes down as the one file with a list of its Clips as a Word document and captions as a file. Once made it keeps its own copy of each Clip: a Clip adjusted, renamed or deleted afterwards changes nothing in it, and it is changed only by a person pressing Change the clips or the order. It lives on the Case's Clips tab, above the Clips, and goes with the Case. The maintainer chose the word on 2026-12-20.
 _Avoid_: supercut, reel, highlight reel, montage, sequence, joined clip, playlist
+
+**Set**:
+A name the members of a Case give to some of its Clips, to say which they mean to use together: for example "For the motion hearing" (v1.308.0). A Set moves nothing: a Clip stays under its Recording and its day, can be in several Sets or in none, and a Set belongs to one Case. Every member of the Case sees the same Sets and puts Clips in and takes them out, on the Case's Clips tab; an Admin who is not a member sees them and changes nothing. A Set exists while a Clip is in it, so there is nothing to tidy. The name is 40 characters at most, one to a Case whatever the capitals, and a Case holds sixty. The maintainer chose the word on 2026-12-20. Not the "sync set" or "frame set" of other entries' avoid lists.
+_Avoid_: label, tag, topic, folder, playlist, collection, group, category
 
 **Transcript**:
 The text produced from a Recording: ordered Segments with timestamps and Speaker labels.
