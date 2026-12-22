@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-21.4" in ledger
+    assert "**Rules version:** 2026-12-21.5" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -305,7 +305,11 @@ def test_the_ledger_answers_the_directions_by_number():
     # v1.310.0: one page of our own app changes and nothing shared moves;
     # the endpoint request is still the operator's, and our required line
     # still waits.
-    assert ours.lstrip().startswith("- **2026-12-21, at v1.310.0 (one release")
+    assert "- **2026-12-21, at v1.310.0 (one release" in ours
+    # The push of v1.310.0: GIDEON's copy had moved to 2026-12-21.5 while
+    # the release waited, so it is merged and its two lines answered.
+    assert ours.lstrip().startswith("- **2026-12-21, at the push of v1.310.0")
+    assert "found GIDEON's copy at rules version 2026-12-21.5, above ours" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.4 as before" in ours
     assert "is still with the office's operator" in ours
     # The operator's line of 2026-12-21: we never leave a shared secret
