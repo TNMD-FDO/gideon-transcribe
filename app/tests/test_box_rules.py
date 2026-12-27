@@ -311,7 +311,7 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "- **2026-12-21, at the push of v1.310.0" in ours
     # v1.311.0: GIDEON's copy had moved to 2026-12-27.1 with seventeen
     # entries, taken whole, and each of its lines is answered by number.
-    assert ours.lstrip().startswith("- **2026-12-27, at v1.311.0 (one release")
+    assert "- **2026-12-27, at v1.311.0 (one release" in ours
     assert "found GIDEON's copy at rules version 2026-12-27.1, above ours" in ours
     # Its request on the repository is the operator's to answer, and is
     # not answered for them.
@@ -319,6 +319,12 @@ def test_the_ledger_answers_the_directions_by_number():
     # Its line on agents: ours does not run on the server.
     assert "By role: our agent does not run on this server." in ours
     assert "Transcribe runs neither Codex nor OpenCode on this server" in ours
+    # v1.312.0: GIDEON's copy had not moved. One thing can move an hour of
+    # our engine work, by our Admin's own act, and the entry says so.
+    assert ours.lstrip().startswith("- **2026-12-27, at v1.312.0 (one release")
+    assert "found GIDEON's copy at rules version 2026-12-27.1, equal to ours" in ours
+    assert "queued within a minute of the change, oldest first" in ours
+    assert "only by our Admin's own act" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.5, above ours" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.4 as before" in ours
     assert "is still with the office's operator" in ours

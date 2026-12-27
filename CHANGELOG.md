@@ -17,6 +17,48 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.312.0, 2026-12-27
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Vision page of the Admin Panel says what each setting does, in plain
+words, and one thing the page promised now happens. Only Admins see this
+page. No setting, range or default changes. This is the last settings
+page: every one is now reworded.
+
+- **The Vision page is reworded**, all twenty-seven settings, to the
+  rules the Limits page was written to in v1.289.0.
+- **The words you see elsewhere.** The app's pages say "Enrich with
+  vision" and "descriptions". The help here still said "Moment",
+  "Describe the whole recording", "spans" and "windows". It now says
+  description, enriched, stretch and piece. No setting is renamed.
+- **Mended: videos waiting for tonight follow the setting.** If Vision
+  runs was moved from overnight to "lands" while videos were still
+  waiting for tonight, they stayed waiting, reading "Enriching tonight",
+  until an Admin pressed Enrich now. They are now enriched at once,
+  oldest first, within a minute of the change, as the specification
+  always said. Moved to "asked", they wait for an Admin, as before.
+- **Three more things put right in the help:**
+  - Picture record for summaries spoke of a tick that no longer exists.
+    Off stops Enrich with vision altogether, and the help says so.
+  - A digest is made as a video is enriched, not when a summary is
+    asked for.
+  - The camera's clock is kept with the recording, and turning Read the
+    camera's stamp Off also stops the early reading on the Incidents
+    page.
+- **Said for the first time:** the overnight hours also hold Speaker
+  checks set to run overnight; under "asked" the upload page offers no
+  tick; and Digest window also sizes the stretches a translation to
+  English is written in.
+- **"When changed" only where it tells you something.** Eighteen lines
+  that only said when are no longer printed. Eight switches keep a line
+  that says what Off does, and Vision runs keeps one.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-vision.html`
+  (finding 14 of the Admin Panel review of 2026-12-14, now finished).
+
 ## v1.311.0, 2026-12-27
 
 ```

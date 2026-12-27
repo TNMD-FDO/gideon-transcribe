@@ -304,6 +304,7 @@ def test_the_documents_say_the_same():
     assert drawing in spec
     assert "- **2026-12-27, v1.311.0, at the maintainer's word**" in spec
     assert "the AI assistant page (v1.311.0" in catalogue
-    assert "v1.300.0, v1.304.0 and v1.311.0)" in guide
+    # A prefix: later pages add their release to the same heading.
+    assert "v1.293.0, v1.300.0, v1.304.0, v1.311.0" in guide
     assert "## v1.311.0, 2026-12-27" in log
     assert (ROOT / drawing).exists()

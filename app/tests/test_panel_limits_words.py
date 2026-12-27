@@ -143,8 +143,9 @@ def test_the_other_pages_keep_every_line(admin, client):
     # test_panel_transcription_words.py, those of v1.293.0 (Case settings,
     # Documents) in test_panel_cases_words.py, the Email page (v1.300.0) in
     # test_panel_email_words.py, the Incidents page (v1.304.0) in
-    # test_panel_incidents_words.py, and the AI assistant page (v1.311.0) in
-    # test_panel_assistant_words.py.
+    # test_panel_incidents_words.py, the AI assistant page (v1.311.0) in
+    # test_panel_assistant_words.py, and the Vision page (v1.312.0), the
+    # last, in test_panel_vision_words.py.
     done = {
         settings_store.LIMITS,
         settings_store.FEATURES,
@@ -159,15 +160,19 @@ def test_the_other_pages_keep_every_line(admin, client):
         settings_store.EMAIL,
         settings_store.INCIDENTS,
         settings_store.ASSISTANT,
+        settings_store.VISION,
     }
     for page_key, _name in settings_store.PAGES:
         if page_key in done:
             continue
         rows = settings_store.page_settings(page_key)
         assert all(one.when_changed for one in rows), page_key
+    # Every settings page is reworded from v1.312.0: the Vision page, which
+    # printed a line under each of its settings until then, prints nine.
+    assert {key for key, _name in settings_store.PAGES} == done
     page = client.get(reverse("panel-settings", args=["vision"])).content.decode()
     rows = settings_store.page_settings(settings_store.VISION)
-    assert len(re.findall(r'<div class="effect">', page)) == len(rows)
+    assert len(re.findall(r'<div class="effect">', page)) == 9 < len(rows)
 
 
 def test_the_stylesheet_still_names_the_line():

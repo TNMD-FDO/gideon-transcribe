@@ -226,6 +226,48 @@ def test_the_night_takes_the_oldest_first_one_at_a_time_and_marks_the_rest(
 
 
 @pytest.mark.django_db
+def test_videos_waiting_for_tonight_follow_the_office_to_a_new_position(
+    admin, tmp_path, settings, monkeypatch
+):
+    """Phase 4 chapter 5, "Switching the position": to only when asked they
+    wait for an Admin; to as each transcript lands they are queued at once,
+    oldest first. Until v1.312.0 the second never happened."""
+    from core import tasks
+
+    deferred = []
+    monkeypatch.setattr(
+        tasks.prepare_video, "defer", lambda **fields: deferred.append(fields)
+    )
+    settings_store.set_to("vision_runs", "overnight")
+    case, first = a_case_video(admin, tmp_path, settings, title="First")
+    _, second = a_case_video(admin, tmp_path, settings, title="Second")
+    for one in (first, second):
+        vision.mark_tonight(one.transcript)
+    settings_store.set_to("vision_runs", "asked")
+    assert vision.mind_the_night(at(21)) == "off"
+    assert not deferred
+    assert vision.words(first.transcript)[0] == "Enriching tonight"
+    # By day, whatever the window: the position is the moment they land.
+    settings_store.set_to("vision_runs", "lands")
+    assert vision.mind_the_night(at(12)) == "queued"
+    assert deferred == [
+        {"transcript_id": str(first.transcript.pk)},
+        {"transcript_id": str(second.transcript.pk)},
+    ]
+    for one in (first, second):
+        one.transcript.refresh_from_db()
+        assert one.transcript.prepare_state == assistant.QUEUED
+    # Nothing is left waiting, so the next minute does nothing more.
+    assert vision.mind_the_night(at(12, 1)) == "off"
+    assert len(deferred) == 2
+    # With Vision off nothing is queued, whatever is marked.
+    vision.mark_tonight(first.transcript)
+    settings_store.set_to("moments_available", False)
+    assert vision.mind_the_night(at(12, 2)) == "off"
+    assert len(deferred) == 2
+
+
+@pytest.mark.django_db
 def test_the_engine_gone_during_the_night_puts_the_video_back_to_tonight(
     admin, tmp_path, settings, monkeypatch
 ):

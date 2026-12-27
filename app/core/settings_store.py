@@ -2047,15 +2047,17 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=False,
             what_it_does=(
-                "The picture step of a video: the scan, the camera's stamp, a "
-                "description of each stretch, and the digest the summary and "
-                "the chat are written from. Off by default: it needs an engine "
-                "that takes video, and an office tries it and judges before "
-                "leaving it on."
+                "The picture step of a video. The app finds where the picture "
+                "and the sound change, reads the camera's clock, describes each "
+                "stretch, and writes the digest that summaries and chats are "
+                "written from, so a Summary can say what was seen as well as "
+                "what was said. It needs the AI assistant switch and an engine "
+                "that takes video. It ships Off: try it on your own videos and "
+                "judge before leaving it on."
             ),
             when_changed=(
-                "Off offers no Enrich with vision tick and enriches nothing; "
-                "what was described stays and is hidden, not deleted."
+                "Off offers no Enrich with vision tick and enriches nothing. "
+                "Descriptions already made are hidden, not deleted."
             ),
         ),
         # Incidents (Phase 6 chapter 1) -------------------------------------
@@ -2751,15 +2753,18 @@ def _rows() -> list[Definition]:
             choices=("lands", "overnight", "asked"),
             needs="moments_available",
             what_it_does=(
-                '"lands": the picture is described and joined to the words the '
-                "moment each transcript lands, session recordings too. "
-                '"overnight": recordings in a case wait for the window below, '
-                'oldest first, one at a time. "asked": nothing runs until an '
-                "Admin allows it for a case, on the case page or from a request."
+                '"lands": each video is enriched as soon as its transcript is '
+                'ready, in a case or not. "overnight": a video in a case waits '
+                "for the overnight hours below, oldest first, one at a time; a "
+                'user can ask an Admin for it sooner. "asked": nothing is '
+                "enriched until an Admin allows it for a case, on the case page "
+                "or by allowing a user's request on this page, and the upload "
+                "page offers no tick."
             ),
             when_changed=(
-                "The next transcript. Videos already waiting for tonight are "
-                "queued at once under lands, and wait for an Admin under asked."
+                "Videos already waiting for tonight are enriched at once, "
+                "oldest first, when this moves to lands, and wait for an Admin "
+                "when it moves to asked."
             ),
         ),
         Definition(
@@ -2771,11 +2776,11 @@ def _rows() -> list[Definition]:
             lines=1,
             default="20:00",
             what_it_does=(
-                "When the night's work may start, as a clock time in the server's "
-                "time zone (hh:mm): the overnight window, vision first, then the "
-                "summaries marked for tonight (Phase 9 chapter 5)."
+                "When the night's work may start, as a time on the server's "
+                "clock (hh:mm, such as 20:00). Vision goes first, then the "
+                "summaries marked for tonight. Speaker checks set to run "
+                "overnight start at this time too."
             ),
-            when_changed="The next window.",
         ),
         Definition(
             key="vision_window_end",
@@ -2786,11 +2791,11 @@ def _rows() -> list[Definition]:
             lines=1,
             default="06:00",
             what_it_does=(
-                "When the night's work stops taking new videos and summaries, as "
-                "a clock time in the server's time zone (hh:mm); one part-way "
-                "finishes, and a summary not reached waits for the next night."
+                "When the night's work stops starting videos and summaries "
+                "(hh:mm, such as 06:00). One part-way through finishes. A video "
+                "or summary not reached waits for the next night, and its row "
+                "says so."
             ),
-            when_changed="The next window.",
         ),
         Definition(
             key="vision_tick_default",
@@ -2801,10 +2806,11 @@ def _rows() -> list[Definition]:
             default=True,
             needs="moments_available",
             what_it_does=(
-                "Whether the upload page's Enrich with vision tick starts ticked "
-                "for a video. An office that wants transcripts alone turns this Off."
+                "Whether the upload page's Enrich with vision tick starts "
+                "ticked for a video. An office that mostly wants transcripts "
+                "alone turns this Off."
             ),
-            when_changed="The next upload page.",
+            when_changed=("Off: the tick starts empty, and a user can still tick it."),
         ),
         Definition(
             key="summaries_at_once_overnight",
@@ -2817,15 +2823,14 @@ def _rows() -> list[Definition]:
             most=4,
             needs="summary_available",
             what_it_does=(
-                "How many of the night's summaries are in flight at the same "
-                "time (Summaries tonight, Phase 9 chapter 5, ADR 0017), inside "
-                "the window above: the next starts the moment one finishes. "
-                "The vision work runs first, and a summary waits for its "
-                "recording's picture. Each in flight takes one of the "
-                "assistant's four lanes. At one, 800 calls take two or three "
-                "nights; at four, about one."
+                "How many of the night's summaries are written at the same "
+                "time, inside the overnight hours above; the next starts the "
+                "moment one finishes. Vision goes first, and a summary waits "
+                "for its own video's descriptions. The AI assistant does four "
+                "things at once at most, and each summary being written is one "
+                "of the four. At 1, the summaries of 800 recorded calls take "
+                "two or three nights; at 4, about one."
             ),
-            when_changed="The next window.",
         ),
         Definition(
             key="moments_in_answers",
@@ -2836,10 +2841,15 @@ def _rows() -> list[Definition]:
             default=True,
             needs="moments_available",
             what_it_does=(
-                "Hand a recording's Moments to Summary and Chat as labelled camera "
-                "lines, so a summary can say what was seen as well as what was said."
+                "Summary and Chat are given a video's descriptions, marked as "
+                "what the camera showed, so an answer can say what was seen as "
+                "well as what was said."
             ),
-            when_changed="The next Summary or question.",
+            when_changed=(
+                "Off: summaries and chats are written from the words alone, and "
+                "no digest is made. Descriptions are still made, and still "
+                "shown in Details and in the exports."
+            ),
         ),
         Definition(
             key="moments_answer_tokens",
@@ -2852,8 +2862,9 @@ def _rows() -> list[Definition]:
             most=4000,
             unit="tokens",
             needs="moments_available",
-            what_it_does="The most a Moment's description may run to: a few sentences.",
-            when_changed="The next Moment.",
+            what_it_does=(
+                "The most one description may run to. 250 tokens is a few sentences."
+            ),
         ),
         Definition(
             key="moments_time_seconds",
@@ -2867,10 +2878,11 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="moments_available",
             what_it_does=(
-                "How long one Moment's call may take, the cut of the clip included. "
-                "A Moment never lets the model think, so this is never doubled."
+                "How long the AI assistant may take over one description, "
+                "cutting its short clip included. Reading the camera's clock "
+                "has the same limit. Not doubled while the model may think: a "
+                "description is written without thinking."
             ),
-            when_changed="The next Moment.",
         ),
         Definition(
             key="moment_frames_per_second",
@@ -2884,10 +2896,10 @@ def _rows() -> list[Definition]:
             unit="a second",
             needs="moments_available",
             what_it_does=(
-                "How many frames of each second the clip keeps. Two catches most "
-                "movement; more costs the engine more for little gain."
+                "How many frames of each second the AI assistant is shown. Two "
+                "catches most movement; more costs the engine more for little "
+                "gain."
             ),
-            when_changed="The next Moment.",
         ),
         Definition(
             key="moment_frame_height",
@@ -2901,12 +2913,11 @@ def _rows() -> list[Definition]:
             unit="pixels",
             needs="moments_available",
             what_it_does=(
-                "The height the clip's frames are scaled to before the engine sees "
-                "them; a frame is never scaled up. Each 640 by 360 frame costs the "
-                "engine about 150 tokens, so a ten-second clip at two frames a "
-                "second is about 3,000."
+                "The height the frames are scaled to before the AI assistant "
+                "sees them; a frame is never scaled up. Taller shows finer "
+                "detail and costs the engine more: at 360, ten seconds at two "
+                "frames a second is about 3,000 tokens."
             ),
-            when_changed="The next Moment.",
         ),
         Definition(
             key="moment_style",
@@ -2918,12 +2929,11 @@ def _rows() -> list[Definition]:
             choices=("brief", "full"),
             needs="moments_available",
             what_it_does=(
-                '"brief": one to three short sentences leading with the thing '
-                'pointed at. "full": two to five sentences with the setting and '
-                "the seconds in the clip. The Moment template on the Templates "
-                "page holds the rules both follow."
+                '"brief": one to three short sentences. "full": two to five '
+                "sentences, the setting first, with the second each thing "
+                'happens. The "Moment" template on the Templates page holds the '
+                "rules both follow."
             ),
-            when_changed="The next Moment.",
         ),
         Definition(
             key="moment_scene_threshold",
@@ -2937,12 +2947,11 @@ def _rows() -> list[Definition]:
             unit="percent",
             needs="moments_available",
             what_it_does=(
-                "How much of the picture must change between one frame and the "
-                "next for the scan to call it a change point, where the picture "
-                "record is cut. Lower finds more; a body camera that swings "
-                "about needs a higher figure."
+                "How much of the picture must change from one frame to the next "
+                "for the app to cut the video there. Lower finds more cuts; a "
+                "body camera that swings about needs a higher figure. A video "
+                "is scanned once, so one already enriched keeps its cuts."
             ),
-            when_changed="The next recording scanned (once per transcript).",
         ),
         Definition(
             key="moment_loud_db",
@@ -2956,10 +2965,9 @@ def _rows() -> list[Definition]:
             unit="dB",
             needs="moments_available",
             what_it_does=(
-                "How far above the recording's usual level a second must be for "
-                "the scan to call it a change point: raised voices or a bang."
+                "How far above the recording's usual level the sound must rise "
+                "for the app to cut the video there: raised voices, or a bang."
             ),
-            when_changed="The next recording scanned (once per transcript).",
         ),
         Definition(
             key="moment_media_gap_seconds",
@@ -2973,10 +2981,9 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="moments_available",
             what_it_does=(
-                "Two change points closer together than this become one, so a "
-                "struggle is a few spans of the picture record and not fifty."
+                "Two cuts closer together than this become one, so a struggle "
+                "is a few stretches and not fifty."
             ),
-            when_changed="The next recording scanned (once per transcript).",
         ),
         Definition(
             key="picture_record_available",
@@ -2987,13 +2994,17 @@ def _rows() -> list[Definition]:
             default=True,
             needs="moments_available",
             what_it_does=(
-                "Whether a video's summary may first describe the whole recording: "
-                "the picture cut where it changes, each span described once, never "
-                "twice and never overlapping, as the foundation the summary is "
-                "written from. Off, the summary dialog offers no tick and a "
-                "summary draws on whatever moments exist."
+                "The descriptions that cover a video end to end: the video is "
+                "cut where the picture or the sound changes, and each stretch "
+                "is described once. Everything Enrich with vision does starts "
+                "here, so this switch stays On wherever vision is used."
             ),
-            when_changed="The next summary dialog opened.",
+            when_changed=(
+                "Off: no video is enriched. The upload page offers no Enrich "
+                "with vision tick and the case page offers no enriching. "
+                "Descriptions already made stay, and still reach summaries and "
+                "chats."
+            ),
         ),
         Definition(
             key="moment_interval_seconds",
@@ -3007,12 +3018,11 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="moments_available",
             what_it_does=(
-                "The ceiling on one span of the picture record: a stretch where "
-                "the picture holds still longer than this is cut into pieces no "
-                "longer than this. Each span is one engine call of a few thousand "
-                "tokens; a busy hour of video at 15 seconds is about 240."
+                "The longest stretch one description covers: where the picture "
+                "holds still for longer, the stretch is cut into pieces no "
+                "longer than this. Each piece is one request to the engine; an "
+                "hour of video at 15 seconds is 240 or more."
             ),
-            when_changed="The next Describe the whole recording.",
         ),
         Definition(
             key="picture_shortest_span",
@@ -3026,10 +3036,9 @@ def _rows() -> list[Definition]:
             unit="seconds",
             needs="moments_available",
             what_it_does=(
-                "A span of the picture record shorter than this is joined to its "
-                "neighbour, so a flicker is not a description of its own."
+                "A stretch shorter than this is joined to its neighbour, so a "
+                "flicker does not get a description of its own."
             ),
-            when_changed="The next Describe the whole recording.",
         ),
         Definition(
             key="moment_interval_most",
@@ -3043,10 +3052,9 @@ def _rows() -> list[Definition]:
             unit="descriptions",
             needs="moments_available",
             what_it_does=(
-                "The most spans one Describe the whole recording makes; past it "
-                "the cut is made coarser, longer spans first, until they fit."
+                "The most descriptions one video gets. Past it, the longest "
+                "stretch allowed is doubled, and doubled again, until they fit."
             ),
-            when_changed="The next Describe the whole recording.",
         ),
         Definition(
             key="picture_frames_most",
@@ -3060,11 +3068,10 @@ def _rows() -> list[Definition]:
             unit="frames",
             needs="moments_available",
             what_it_does=(
-                "The most frames one span of the record is shown as, however long "
-                "the span: a long still stretch is thinned so it costs the engine "
-                "no more than a short busy one."
+                "The most frames the AI assistant is shown of one stretch, "
+                "however long: a long still stretch is thinned, so it costs the "
+                "engine no more than a short busy one."
             ),
-            when_changed="The next Describe the whole recording.",
         ),
         Definition(
             key="digests_available",
@@ -3075,14 +3082,17 @@ def _rows() -> list[Definition]:
             default=True,
             needs="moments_available",
             what_it_does=(
-                "One digest per transcript, made when a summary is asked for: the "
-                "words and the camera condensed in windows into a time-ordered "
-                "record that the summary, the chat and the case chat are written "
-                "from, so every scene informs a summary and a long recording is "
-                "never refused. Nobody reads it. Off, the three work from the "
-                "transcript and the camera lines as before."
+                "One digest for each enriched video, made as the video is "
+                "enriched: the words and the descriptions condensed, in time "
+                "order, into the record that summaries and chats are written "
+                "from. Every scene reaches a summary that way, and a long video "
+                "is not refused for its length. Users never see it; an Admin "
+                "can, under Details."
             ),
-            when_changed="The next summary.",
+            when_changed=(
+                "Off: summaries and chats are given the transcript and the "
+                "descriptions themselves."
+            ),
         ),
         Definition(
             key="digest_window_tokens",
@@ -3096,12 +3106,12 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="moments_available",
             what_it_does=(
-                "How much of the transcript one digest call condenses, about "
-                "ten minutes of talk at the shipped figure; one call per window. "
-                "A window whose part comes back cut off is split in two and "
-                "condensed again, whatever the figure."
+                "How much of a transcript is condensed in one go: 4,000 tokens "
+                "is about ten minutes of talk. A piece whose digest comes back "
+                "cut off is split in two and condensed again. A translation to "
+                "English from the words as spoken is written in stretches no "
+                "larger than this too."
             ),
-            when_changed="The next summary; only the changed windows are remade.",
         ),
         Definition(
             key="digest_part_tokens",
@@ -3114,8 +3124,7 @@ def _rows() -> list[Definition]:
             most=4000,
             unit="tokens",
             needs="moments_available",
-            what_it_does="The most one window's part of the digest may run to.",
-            when_changed="The next summary.",
+            what_it_does=("The most the digest of one such piece may run to."),
         ),
         Definition(
             key="chat_descriptions_near",
@@ -3129,11 +3138,11 @@ def _rows() -> list[Definition]:
             unit="descriptions",
             needs="moments_available",
             what_it_does=(
-                "With a digest, a chat question that names a time is also told "
-                "the descriptions whose spans hold that time, up to this many, so "
-                "the answer comes from the description itself."
+                "When a Chat question names a time in an enriched video, the AI "
+                "assistant is also given the descriptions that cover that time, "
+                "up to this many, so the answer comes from the description "
+                "itself. 0 gives none."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="stamp_available",
@@ -3144,14 +3153,17 @@ def _rows() -> list[Definition]:
             default=True,
             needs="moments_available",
             what_it_does=(
-                "When the picture record is first made, read the date, the time "
-                "and the camera id burned into the top of the picture, from a "
-                "frame near the start at the look-closer height, checked against "
-                "a second frame a minute on. Kept on the transcript, shown in "
-                "Details, and told to the summary, the chat and the digest as the "
-                "camera's clock."
+                "Read the date, the time and the camera's id printed in the "
+                "picture, as a video is enriched, and check the reading against "
+                "a second look a minute on. It is kept with the recording, "
+                "shown in Details, and given to summaries and chats as the "
+                "camera's clock, so a time can be given as the time of day. "
+                "Incidents place cameras by it."
             ),
-            when_changed="The next picture record.",
+            when_changed=(
+                "Off: no clock is read, here or by Stamp reads early on the "
+                "Incidents page."
+            ),
         ),
         Definition(
             key="exports_camera_section",
@@ -3161,12 +3173,13 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=True,
             what_it_does=(
-                "Whether a summary's Word export carries the What the camera "
-                "showed section and its legend, and a clip its camera captions. "
+                "A Summary's Word export carries the section \"What the camera "
+                'showed" with its legend, and a Clip carries camera captions.'
+            ),
+            when_changed=(
                 "Off leaves the descriptions in the app only. A transcript's "
                 "exports have their own switch below."
             ),
-            when_changed="The next export.",
         ),
         Definition(
             key="transcript_exports_camera_section",
@@ -3176,11 +3189,10 @@ def _rows() -> list[Definition]:
             kind=TOGGLE,
             default=False,
             what_it_does=(
-                "Whether a transcript's Word and text exports carry the What "
-                "the camera showed section after the talk. Off, the shipped "
-                "position since v1.57.0: a transcript export is the words."
+                "A transcript's Word and text exports carry the section \"What "
+                'the camera showed" after the talk.'
             ),
-            when_changed="The next transcript export.",
+            when_changed=("Off, as shipped: a transcript's export is the words alone."),
         ),
         Definition(
             key="engine_address",

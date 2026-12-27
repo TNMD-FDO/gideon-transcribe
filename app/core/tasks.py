@@ -671,6 +671,7 @@ def mind_the_night(timestamp: int) -> None:
     """Every minute: inside the office's overnight window the oldest video
     marked tonight is queued for vision when none is being enriched; outside
     it the ones still waiting are marked not reached (Phase 4 chapter 5).
+    Under as each transcript lands, a video left marked tonight is queued.
     Then the night's summaries, while no video is being enriched (Phase 9
     chapter 5)."""
     from core import summaries_tonight, vision

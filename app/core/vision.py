@@ -233,11 +233,29 @@ def busy() -> bool:
     ).exists()
 
 
+def queue_the_waiting() -> int:
+    """The office moved from overnight to as each transcript lands (chapter
+    5, "Switching the position"): the videos still marked tonight are
+    queued at once, oldest first. Until v1.312.0 nothing did this, so they
+    went on saying Enriching tonight until an Admin pressed Enrich now.
+    Returns how many were queued."""
+    count = 0
+    for transcript in waiting_tonight():
+        if assistant.queue_preparation(transcript.recording):
+            count += 1
+    return count
+
+
 def mind_the_night(now=None) -> str:
     """Every minute: inside the window, the oldest video marked tonight is
     queued when none is being enriched; outside it, the ones still waiting
-    are marked not reached, so their rows say so. Returns what it did."""
-    if position() != OVERNIGHT or not assistant.record_on():
+    are marked not reached, so their rows say so. Under as each transcript
+    lands, any video left marked tonight is queued. Returns what it did."""
+    if not assistant.record_on():
+        return "off"
+    if position() == LANDS:
+        return "queued" if queue_the_waiting() else "off"
+    if position() != OVERNIGHT:
         return "off"
     if not in_window(now):
         # In the minutes after the window closes, the videos still waiting
