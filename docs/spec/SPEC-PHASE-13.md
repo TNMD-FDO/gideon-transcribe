@@ -27,6 +27,8 @@ Nothing in this document is office-specific. One column on the person's account 
 13. The Clips tab, refined: how far along, Sets, and the title card
 14. The Multiview: several videos side by side, built where it plays
 15. The Incident page: lining a camera up under its picture, and the tray
+16. The Usage report, and a month by itself
+17. Endpoints: other programs send sound and get its words back
 
 ## 1. Home as the desk (v1.215.0)
 
@@ -1628,3 +1630,155 @@ On the build PC on 2026-12-21, on the practice Incident with its real videos, at
 Not seen there, and carried by the unit tests or by the server: a hand on a mouse (every press and drag was made by script, and the browser pane was out of view, so the confirm box's answer was given by script too); the browser's own question on leaving the page; a move judged by eye and ear on real footage; seven or more cameras; and two people on one Incident at once.
 
 Sources: the maintainer's words of 2026-12-21 quoted above; the drawing `docs/spec/mockups/phase-13-incident-line-up.html`; chapter 10 (Sync by hand) and chapter 14 (the Multiview) above; Phase 6 chapters 1, 4 and 5 (Incidents, the Wall, Sync); Phase 8 chapter 9 (One sitting); Phase 12 chapter 9 (seven or more cameras).
+
+## 16. The Usage report, and a month by itself (specified 2026-12-27, not yet built)
+
+On 2026-12-27, while the Endpoints page of chapter 17 was being drawn, the maintainer asked for the use of the Endpoint on the Usage page ("I also want the usage from the use as a service on that page. When we generate reports we would want to show the metrics as well"), then "what about reports?". The app made no report of its own: the one way from Usage to a report was Copy the figures. A report as a Word document was drawn at "Yes, draw it" (a real Word file from a throwaway script, and its pages in `docs/spec/mockups/phase-1-panel-endpoints.html`, the views The Usage page and The report) and accepted: "it's right, this will allow for monthly reports as well?". It did not, since the page could not show a finished month; the month's choice was put to the maintainer with the question of mailing the report on the first of the month, and the answer was "By hand only". This chapter is that report and that choice. It needs nothing of chapter 17 and can be built before it; the Endpoint's part of the page and of the report is chapter 17's and arrives with it.
+
+### Principles
+
+- **The report is the page.** It holds the figures the Usage page shows for the period chosen and no other. Nothing is worked out for the report alone, so the page and the document can never disagree.
+- **Counts only, as chapter 3.** No Recording's name, no Case's name, no word that was said, no question that was asked, no person and no Unit.
+- **By hand, and nowhere but the Admin's computer.** An Admin presses the button and a file downloads. The app mails no report, makes none by the clock and sends none anywhere.
+
+### A month
+
+- A fourth period on the Usage page beside This month, Last 12 months and Since the install: **A month**, with a list of the months counted, newest first, the month being lived in left out (it is This month).
+- With a month chosen the page shows that month alone, and Copy the figures and Download a report give that month. The twelve bars stay the twelve months to the end of the month chosen, with its bar marked.
+- **The people and the Cases are that month's own counts**, not a typical month's, and the parts of the app are that month's. The typical wait, the AI assistant's figures and what went wrong are that month's.
+- **The disk is always as it stands today**, and the page and the report say so: chapter 3 keeps a level only for the month being lived in, so a past month has no disk figure of its own to show. How fast the disk grows is left out for a single month.
+- A month that had ended before the first count keeps chapter 3's sentence that it may be low.
+
+### The report
+
+- **Download a report**, on the Usage page beside Copy the figures, for Admins alone. It downloads one Word document for the period the page is showing.
+- **Its head.** The office's logo and name where the Admin set them, as the app's other Word documents; the title, "Usage: the last 12 months", "Usage: December 2026 so far", "Usage: since the install" or "Usage: November 2026"; and a table of four lines: the period's first and last day, when the figures were last counted, when the report was made and by whom, and the Release. Under it one sentence that the report is counts only.
+- **Its parts, in the page's order**, each left out when the page has nothing for it: In short (the page's top figures, a line each); Hours transcribed, month by month; What was transcribed, by Recording type, with the languages and the share translated; Which parts of the app are used; The AI assistant, with Vision's own work as its sentence; chapter 17's Endpoints part, once that chapter is built and the Endpoint has ever been on; Disk, and what went wrong; and How these figures are counted, three sentences: counted nightly and kept for good, people as a number a month and never who, and made on the office's own server and sent nowhere.
+- **Bars are drawn in the document itself**, a bar for each line of a table, the month so far lighter, with the figure beside it, so the page prints as it reads and no picture file is made.
+- **No marking of privilege.** Every other Word document of the app carries the office's marking in its running head, because it holds a client's material. This one holds counts and is made to be handed to somebody outside the Case work, so its running head is the title alone, and its foot the page of pages and the day it was made. Drawn so and accepted on 2026-12-27.
+- **The file's name**: `usage-2026-11.docx` for a month, `usage-12-months-to-2026-12-27.docx`, `usage-2026-12-so-far.docx` and `usage-since-install-2026-12-27.docx`.
+- **No audit row** for the download, as for opening the page: it is no reading of anybody's work. The report names who made it.
+
+### Words
+
+A new glossary word, **Usage report**. Chapter 3's Copy the figures stays as it is, and gives the month when a month is chosen.
+
+### Left to the build
+
+- How the bars are made inside the Word file, and their length on the page.
+- The list's reach where an install has more months counted than fit a short list.
+
+### Carried
+
+- **The report by the clock.** Made on the first of the month and mailed to the Admins through the office's own mail was offered and declined ("By hand only"). Not to be built unless asked for.
+- **A disk figure for a past month** would need chapter 3 to keep each month's level; it keeps only the newest.
+
+Sources: the maintainer's words of 2026-12-27 quoted above; the drawing `docs/spec/mockups/phase-1-panel-endpoints.html` (The Usage page, The report); chapter 3 above; Phase 13 chapter 5 for the shapes of a Word document that reads down the page.
+
+## 17. Endpoints: other programs send sound and get its words back (specified 2026-12-27, not yet built)
+
+On 2026-12-21 the office's other project, GIDEON, asked in the box ledger for one transcription endpoint, so that a person could dictate into its chat box: a short sound file in, the words back, a key, and a Docker network of its own between its container and the WhisperX service. On 2026-12-27 the maintainer took it up ("let's work on the transcription endpoint for the ledger entry by the other user"), had the Fast lane's two Whisper models measured, read the nine answers and then held them: "Before writing, we will need to think about how to build turbo into the app as an endpoint that can be used for other services as well." Asked whether those run on this server only, the answer was "other machines too", and "I want endpoint control and visibility in the app". Three choices were put and each answered with the recommendation: one way in for every program, GIDEON included; a line kept for every call; and the words Endpoint and Service. The Panel page was drawn on the app's own frame (`docs/spec/mockups/phase-1-panel-endpoints.html`) and accepted ("It's right"), with the use of it on the Usage page and in the report ("yes, that's it"). Before the build the maintainer added two things, and both are in this chapter: "can we add largev3 as well? But I would want any request from another endpoint to wait last in line and gideon transcribe to always take precedence". ADR 0034 records why the app is the door.
+
+### Principles
+
+- **The app is the door.** A Service calls the app at the office's own address, the one the people of the office use, and the app hands the sound to the Fast lane under its own token. No other program is given a token of the WhisperX service, joins one of the app's Docker networks, or reaches a container of the app's directly. Only so can an Admin see and stop a Service from the Panel, and only so can a program on another machine call at all.
+- **Gideon Transcribe always takes precedence.** An Endpoint call waits last in line: every job of the app's own on the Fast lane runs before it, whenever each arrived. The calls the app holds at once are few enough that the office's pages stay quick, and a Service that asks for too much is refused, never queued without end.
+- **Nothing of the content is kept.** Not the sound, not the words, not a hint a Service sent with them: not in the database, not on disk after the call, not in a log line. What is kept is what an Admin needs to see who called, how often and how it ended.
+- **A Service is a program, never a person.** It has no account and reads nothing the app holds. The Endpoint takes no field naming a person, and what a call sends beyond the fields below is ignored and kept nowhere.
+- **Off until turned on, one Service at a time.** The Endpoint starts Off. Each Service is added by an Admin, with a key of its own, so that one can be paused or removed without touching another.
+
+### The call
+
+- **`POST /v1/audio/transcriptions`** on the app's address, over the app's own certificate, from inside the office's allowed networks as every page is. A multipart form, the common shape for speech to text, so that ordinary tools can call it with no more than the address and a key:
+  - `file`, the sound: anything ffmpeg decodes, a WebM file holding Opus among them.
+  - `model`, optional: `large-v3-turbo`, the quicker, which is also what a call that names none is given; or `large-v3`, the fuller. Another name is refused with the two names, never answered by a model that was not asked for.
+  - `language`, optional: a two-letter code; empty means the language is detected.
+  - `prompt`, optional: names and terms to listen for, passed on as the service's vocabulary and kept nowhere.
+  - `response_format`, optional: `json` (the default) or `text`.
+  - Any other field is ignored.
+- **The key** travels as `Authorization: Bearer`. No cookie, no sign-in page and no CSRF token are part of a call, and a signed-in person's session is no key.
+- **The answer** comes in the one call, when the words are ready: `200` with `{"text": "..."}`, or the words alone for `text`. An empty sound gives empty words. There is nothing to poll and nothing to fetch later.
+- **A refusal** is JSON with a short code and one plain sentence, and never a page:
+
+  | Status | Code | When |
+  | --- | --- | --- |
+  | `401` | `no_key`, `wrong_key` | No key, or one the app does not know. |
+  | `403` | `service_paused` | The Service is paused. |
+  | `403` | `wrong_place` | The call came from a machine the Service may not call from. |
+  | `400` | `wrong_model`, `wrong_language`, `not_sound`, `too_long` | A model other than the Endpoint's two, a language code the service does not know, a file that holds no sound, or sound over the longest allowed. |
+  | `413` | `too_large` | A file over the largest allowed. |
+  | `429` | `too_many` | Over the Service's calls a minute; `Retry-After` says when. |
+  | `503` | `busy` | The words were not ready in time, or the app is holding as many calls as it may; `Retry-After` is set and the sound is dropped. |
+  | `503` | `endpoint_off`, `maintenance`, `not_available` | The Endpoint is Off, a Maintenance window is open, or the Fast lane is down or not installed. |
+
+- **The checks run cheapest first**: the Endpoint on, the key, the Service's state, the place, the calls a minute and the size, and only then is the sound read. A call that fails an early check costs the server nothing.
+
+### How a call is answered
+
+- The app keeps the sound in its scratch folder for the length of the call and no longer, and submits it to the Fast lane's copy of the WhisperX service under the app's own token, with the model asked for, the language and vocabulary given, and the lowest priority there is. It waits, takes the words, deletes the job and its result at once, deletes the sound, and answers.
+- **Last in line.** The service runs one job at a time on the lane and takes the highest priority first. Every job of the app's own is given a higher priority than any Endpoint call, so a call that is waiting stands behind all of the app's work, the work that arrives after it included; among themselves calls run in the order they came. One thing is not done: a call already being written when the app's work arrives is finished and not cut off. It is a sound file of minutes at most and takes seconds, and cutting it off would cost the lane a reload of its model, which is slower than letting it end.
+- **Two models; the office's own choices untouched.** The Panel's Whisper model for Live recordings and everything under Transcription defaults stay as they are, and a Service's choice of model changes nothing for the office's people. The lane holds one model at a time and changes in about a second when a job asks for the other (measured on the office's server on 2026-12-27: 0.7 to 0.9 seconds to load turbo, 1.1 to 1.4 to load `large-v3`, 0.4 for a call with its model loaded). So a Live recording that follows a call for the other model begins about a second later, and a call for the model the office's Live recordings use changes nothing at all.
+- **Give up after** the office's limit (30 seconds as shipped), counted from the call's arrival. A call not answered by then is told `busy`, its job cancelled and its sound deleted.
+- **Calls held at once.** The web tier answers the office's pages with a fixed number of workers. The app holds only so many Endpoint calls at a time, a share of that tier that leaves the pages theirs; one more is told `busy` at once. The number is the build's, from the tier's size.
+- **Length** is measured before the sound is transcribed, and a file over the longest allowed is refused without being written.
+- Where the Fast lane is not installed the Endpoint cannot be turned on, and the page says so with the one command that adds the lane.
+
+### Services and their keys
+
+- **A Service** has a name (unique, up to 60 characters), what it is for (optional, for the next Admin), where it may call from, its calls a minute, and optionally a longest sound file and a largest file below the office's. It is On or Paused.
+- **Its key** is made by the app, long and random, and shown once, on the page that follows Add a service or Replace the key. The app keeps a fingerprint of it and not the key, so nobody, an Admin included, can read a key back out of the app or its Backups; a lost key is replaced, never looked up. The page tells the Admin to hand it over through the office's password manager and never by mail or chat.
+- **Replace the key** makes a second key and shows it once. The first goes on working until an Admin presses **End the old key**, so nothing stops while the Service is given the new one; the page says an old key is still working for as long as it is. A Service has at most two keys.
+- **Where it calls from** is one or more addresses or ranges, checked against the address the front door reports, the same one the audit log uses. Empty means any machine inside the office's allowed networks. A right key from a wrong place is refused and written in the record of calls.
+- **Pause** refuses the Service's calls from the next one and keeps its key; **Resume** undoes it. **Remove** ends its keys at once; its past calls keep its name in the record and in the Usage counts.
+- **Calls a minute** (30 as shipped, 1 to 600) is the Service's own. Over it, calls are refused with `too_many` until the minute has passed.
+
+### The Endpoints page
+
+- **Endpoints**, in the Panel's menu after Users, for Admins alone. Opening it writes no audit row, as no Panel page does.
+- **The Endpoint's card**: On or Off with the one switch; the address to give a Service, with Copy; the two models and whether the Fast lane is ready; whose turn it is ("Gideon Transcribe's own work always goes first. A service's call waits last in line, behind everything of yours."); and the office's limits, set there: **Longest sound file** (5 minutes as shipped, 1 to 30), **Largest file** (25 MB, 1 to 50; the front door carries no more than 64 MB to a page of the app) and **Give up after** (30 seconds, 5 to 120). Off refuses every call and keeps every key and figure.
+- **Five figures**: the calls today and how many were answered; the calls in the last 30 days; the typical answer and the longest; the calls refused in 30 days with the commonest reason; and the calls with no key or a wrong key, with the last one's day and machine.
+- **The Services**, a line each: the name and what it is for, On or Paused, the last call, the calls today and in 30 days, and how many were refused. Pressing one opens its details beside the list (sliding in from the right on a narrower screen, as the Users page does): about it, its last 30 days, its latest calls, its limits, and Pause or Resume, Replace the key, Change where it calls from and Remove, each said in one line and each applying at once.
+- **Add a service**: the name, what it is for, where it calls from and its calls a minute; then the key, once.
+- **Every call**: the record of calls, newest first, with Refused only. **Month by month** opens the Usage page. **Changes to this page** opens the Audit log at the Endpoints' rows.
+- The words on the page are the drawing's, shown and accepted on 2026-12-27.
+
+### What is kept
+
+- **The record of calls**: a line for each Endpoint call for 90 days. When; the Service, or none where the key was missing or wrong; the machine it came from; the model asked for; how long the sound was and how big the file; how long the answer took; and how it ended, the refusal's code among the endings. Never the sound, the words, the hint or the file's name. The night's work deletes a line 90 days old.
+- **Wrong keys cannot fill the record.** Calls with no key or a wrong key from one machine are written as one line a minute with their number.
+- **The audit log** has a row for every change made on the page and who made it: the Endpoint turned on or off, a limit moved, a Service added, paused, resumed or removed, a key replaced or an old key ended, a place changed. A call writes no audit row: the audit log is the record of what the office's people did, and thousands of calls a day would bury it.
+- **Logs** carry what the record of calls carries and no more.
+- **The WhisperX service** keeps what its contract says of every job: a line of numbers for 30 days and nothing of the content.
+
+### Usage, and the report
+
+- Chapter 3's nightly count gains the Endpoint's numbers for the month: for each Service by name, the calls, how many were answered, how many refused and why, the sound sent, the typical answer, and the calls by model; and the calls that belonged to no Service. Counted from the record of calls, kept for the life of the install, and never going down, so the record's 90 days change no past month.
+- **A Service is named** on the Usage page and in the report. Chapter 3 names no person and no Unit; a Service is a program an Admin added, and its name says nothing of anybody's work. A Service that was removed keeps its count under its name.
+- **The Usage page** gains two cards: the calls from Services month by month, and Endpoints by Service, with the sound sent, the typical answer and the share refused. Copy the figures gains one line beginning "Endpoints:". Shown only once the Endpoint has ever been on.
+- **The Usage report** of chapter 16 gains the part Endpoints: the calls, the sound, the typical answer and the refusals; a line for each Service; and the calls month by month.
+
+### The settings
+
+Four, on the Endpoints page and nowhere else, entered in the settings catalogue at the build: the Endpoint (Off as shipped), Longest sound file, Largest file and Give up after. The record's 90 days and the calls held at once are not settings.
+
+### GIDEON
+
+- GIDEON is a Service like any other. Its request for a Docker network of its own between the two projects is answered with this door: its container calls the app's address with a key the office's operator hands over, and is seen, limited and stopped on the same page as every other Service. The shared engine stays the one coupling between the two projects at the level of Docker (ADR 0003, ADR 0034).
+- What the Endpoint asks of the shared server is in the box ledger, in the entry that answers GIDEON's nine lines.
+
+### Left to the build
+
+- The key's length and form, and how its fingerprint is made, within the rule that a key cannot be read back.
+- How many calls the app holds at once, from the size of the web tier. The priorities themselves, within the rule that every job of the app's own on the Fast lane is above every Endpoint call.
+- How the length of the sound is measured before it is transcribed.
+- Whether the app waits on the service by asking again at short intervals or the service gains a way to answer in one call; the second changes the service's contract and is written there first.
+- What `Retry-After` says for `busy` and for `too_many`.
+
+### Carried
+
+- **A second Endpoint** (translation to English, or a longer file with speakers) is not specified; the page's name is in the plural for it.
+- **Qwen3-ASR at the Endpoint**, and words with their times in the answer, only if a Service needs them. Qwen3-ASR stands behind the uploads' line, where a call would wait behind an hour's Recording.
+- **A model allowed Service by Service** (this one turbo only, that one either), only if an Admin asks for it.
+- **A Service's key that ends by itself** after a set time, and a warning when an old key has gone on working for weeks.
+
+Sources: GIDEON's entry of 2026-12-21 in `docs/box-ledger.md` and this project's answer of 2026-12-27; the maintainer's words of 2026-12-27 quoted above; the drawing `docs/spec/mockups/phase-1-panel-endpoints.html`; the measurements of 2026-12-27 on the office's server (counts and times only); `docs/whisperx-api.md` (tokens, the Fast lane, priority, limits and retention); ADR 0003 and ADR 0034; chapter 3 (Usage) and chapter 16 above; Phase 3 for the Fast lane and Live recordings.

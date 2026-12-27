@@ -451,6 +451,8 @@ The service's `.env` holds `WHISPERX_GPU_UUID`, the limits and timeouts, the voi
 
 The service was built so that another application can use it beside the app without any change to either.
 
+From 2026-12-27 (ADR 0034) these notes are for a part of this project only. A program outside it, on this server or another machine, is not given a token or a place on the service's network: an Admin adds it as a Service of the app's transcription Endpoint (Phase 13 chapter 17), and it calls the app.
+
 1. **Get a token.** An admin runs `make-token <name>` on the server; the line lands in the tokens file and the service picks it up without a restart. Keep the token as a secret; present it as `Authorization: Bearer <token>`.
 2. **Reach the service.** Join the `whisperx` Docker network as an external network and call `http://whisperx:8000/v1/`. There is no published port and no hostname; a route from outside Docker is future work, and `/healthz` is the endpoint any future proxy would check.
 3. **Send prepared audio.** Any ffmpeg-decodable audio is accepted, but the expected input is a WAV at 16 kHz, mono, 16-bit PCM, one file per job. Send nothing identifying: no titles, file names, or user names travel to the service. Set `client_reference` to your own id so a repeated submission returns the existing job instead of a second one.

@@ -321,7 +321,7 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "Transcribe runs neither Codex nor OpenCode on this server" in ours
     # v1.312.0: GIDEON's copy had not moved. One thing can move an hour of
     # our engine work, by our Admin's own act, and the entry says so.
-    assert ours.lstrip().startswith("- **2026-12-27, at v1.312.0 (one release")
+    assert "- **2026-12-27, at v1.312.0 (one release" in ours
     assert "found GIDEON's copy at rules version 2026-12-27.1, equal to ours" in ours
     assert "queued within a minute of the change, oldest first" in ours
     assert "only by our Admin's own act" in ours
@@ -447,3 +447,20 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "written at install and at every upgrade" not in (
         HERE / "CHANGELOG.md"
     ).read_text(encoding="utf-8")
+    # After that release, with no release of its own: the answer to GIDEON's
+    # request for a transcription endpoint (dictation in its chat box),
+    # decided by the office's operator on 2026-12-27 and written as decided.
+    assert ours.lstrip().startswith("- **2026-12-27, after v1.312.0 (no release")
+    assert "our answer to your request for a transcription endpoint" in ours
+    assert "operator on 2026-12-27: we will offer it, in another shape" in ours
+    # In another shape than GIDEON proposed: our app is the door, at its own
+    # address, and no Docker network is made for it (ADR 0034).
+    assert "`POST /v1/audio/transcriptions` on our app's own address and port" in ours
+    assert "we ask that `gideon_speech` not be created for this." in ours
+    # Two models, at the operator's word, and a clip last in line.
+    assert "`model` carries `large-v3-turbo`, the faster" in ours
+    assert "or `large-v3`, the fuller" in ours
+    assert "gideon transcribe to always take precedence" in ours
+    assert "A clip of 5 minutes at the most and a file of 25 MB at the most" in ours
+    assert "Transcribe's own work always runs ahead of a clip" in ours
+    assert "our ADR 0003 does not change" in ours
