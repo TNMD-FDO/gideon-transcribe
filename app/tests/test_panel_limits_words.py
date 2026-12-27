@@ -142,8 +142,9 @@ def test_the_other_pages_keep_every_line(admin, client):
     # those of v1.292.0 (Transcription defaults, Speakers, Notices) in
     # test_panel_transcription_words.py, those of v1.293.0 (Case settings,
     # Documents) in test_panel_cases_words.py, the Email page (v1.300.0) in
-    # test_panel_email_words.py, and the Incidents page (v1.304.0) in
-    # test_panel_incidents_words.py.
+    # test_panel_email_words.py, the Incidents page (v1.304.0) in
+    # test_panel_incidents_words.py, and the AI assistant page (v1.311.0) in
+    # test_panel_assistant_words.py.
     done = {
         settings_store.LIMITS,
         settings_store.FEATURES,
@@ -157,6 +158,7 @@ def test_the_other_pages_keep_every_line(admin, client):
         settings_store.DOCUMENTS,
         settings_store.EMAIL,
         settings_store.INCIDENTS,
+        settings_store.ASSISTANT,
     }
     for page_key, _name in settings_store.PAGES:
         if page_key in done:

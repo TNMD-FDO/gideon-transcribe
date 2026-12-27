@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-21.5" in ledger
+    assert "**Rules version:** 2026-12-27.1" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -308,7 +308,17 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "- **2026-12-21, at v1.310.0 (one release" in ours
     # The push of v1.310.0: GIDEON's copy had moved to 2026-12-21.5 while
     # the release waited, so it is merged and its two lines answered.
-    assert ours.lstrip().startswith("- **2026-12-21, at the push of v1.310.0")
+    assert "- **2026-12-21, at the push of v1.310.0" in ours
+    # v1.311.0: GIDEON's copy had moved to 2026-12-27.1 with seventeen
+    # entries, taken whole, and each of its lines is answered by number.
+    assert ours.lstrip().startswith("- **2026-12-27, at v1.311.0 (one release")
+    assert "found GIDEON's copy at rules version 2026-12-27.1, above ours" in ours
+    # Its request on the repository is the operator's to answer, and is
+    # not answered for them.
+    assert "24. Received." in ours and "is our operator's decision" in ours
+    # Its line on agents: ours does not run on the server.
+    assert "By role: our agent does not run on this server." in ours
+    assert "Transcribe runs neither Codex nor OpenCode on this server" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.5, above ours" in ours
     assert "found GIDEON's copy at rules version 2026-12-21.4 as before" in ours
     assert "is still with the office's operator" in ours

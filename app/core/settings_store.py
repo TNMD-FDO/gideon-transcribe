@@ -1578,10 +1578,17 @@ def _rows() -> list[Definition]:
             name="AI assistant",
             kind=TOGGLE,
             default=False,
-            what_it_does=("The master switch. It starts Off until an engine answers."),
+            what_it_does=(
+                "The master switch. Everything the AI assistant does needs it: "
+                "Summary, Chat, the case chat, speaker suggestions and the "
+                "Speaker check, vision, translation to English from the words "
+                "as spoken, Compare with the report, and its part in incidents. "
+                "It ships Off; turn it on once Test connection, on the Status "
+                "page, shows the engine answering."
+            ),
             when_changed=(
-                "Off hides Summary, Chat, and Suggest names everywhere. "
-                "Existing Summaries and Chats are hidden, not deleted."
+                "Off hides all of these everywhere. Summaries and chats already "
+                "written are hidden, not deleted."
             ),
         ),
         Definition(
@@ -1590,8 +1597,15 @@ def _rows() -> list[Definition]:
             name="Chat",
             kind=TOGGLE,
             default=True,
-            what_it_does="Asking questions of one Transcript.",
-            when_changed="Off hides Chat; existing Chats are hidden, not deleted.",
+            what_it_does=(
+                "Users can ask questions of one transcript, and the AI "
+                "assistant answers from that transcript alone."
+            ),
+            when_changed=(
+                "Off hides Chat on every recording's page, and Compare with the "
+                "report with it; chats already written are hidden, not deleted. "
+                "The case chat and the incident chat have their own switches."
+            ),
         ),
         Definition(
             key="chat_starters",
@@ -1647,12 +1661,12 @@ def _rows() -> list[Definition]:
             default=True,
             needs="assistant_available",
             what_it_does=(
-                "The Case Chat: a Chat tab on every Case page that answers from "
-                "every transcript in the case. Under the master switch and "
-                "independent of the Chat toggle above."
+                "The case chat: a Chat tab on every case page that answers from "
+                "every transcript in the case. It needs the AI assistant "
+                "switch, and does not need the Chat switch above."
             ),
             when_changed=(
-                "Off hides the Chat tab on every Case page and keeps the Chats."
+                "Off hides the Chat tab on every case page and keeps the chats."
             ),
         ),
         Definition(
@@ -1661,9 +1675,13 @@ def _rows() -> list[Definition]:
             name="Summary",
             kind=TOGGLE,
             default=True,
-            what_it_does="Writing a Summary of one Transcript.",
+            what_it_does=(
+                "Users can have the AI assistant write a Summary of one "
+                "transcript. The summary or memo of a recording made in the app "
+                "needs this switch too, and so does Summaries tonight."
+            ),
             when_changed=(
-                "Off hides Summary; existing Summaries are hidden, not deleted."
+                "Off hides Summary; summaries already written are hidden, not deleted."
             ),
         ),
         Definition(
@@ -1674,12 +1692,12 @@ def _rows() -> list[Definition]:
             default=False,
             needs="summary_available",
             what_it_does=(
-                "Whether the upload page's tick \"Write each recording's summary "
-                'tonight" starts ticked for an upload into a case (Phase 9 '
-                "chapter 5). The summaries are written in the overnight window "
-                "on the Vision page."
+                'Whether the tick "Write each recording\'s summary tonight" '
+                "starts ticked when a user uploads into a case. Ticked, the "
+                "summaries are written overnight, between Overnight from and "
+                "Overnight until on the Vision page."
             ),
-            when_changed="The next upload page.",
+            when_changed=("Off: the tick starts empty, and a user can still tick it."),
         ),
         Definition(
             key="suggestions_available",
@@ -1690,10 +1708,12 @@ def _rows() -> list[Definition]:
             # small engine does this badly (docs/research/speaker-suggestions.md).
             default=False,
             what_it_does=(
-                "Suggesting who each Speaker is, from the talk. Off by default: a "
-                "small engine does this badly; try it and judge before leaving it on."
+                "Suggest names: the AI assistant proposes who each unnamed "
+                "speaker is, from what is said, with the line that shows why. "
+                "Nothing changes until a user accepts a name. It ships Off: try "
+                "it on your own recordings and judge before leaving it on."
             ),
-            when_changed="Off hides Suggest names.",
+            when_changed=("Off hides Suggest names."),
         ),
         Definition(
             key="suggestion_method",
@@ -1719,10 +1739,12 @@ def _rows() -> list[Definition]:
             name="Let the model think before answering",
             kind=TOGGLE,
             default=False,
-            what_it_does="Slower, sometimes better.",
-            when_changed=(
-                "On doubles the time limits: Chat 4 minutes, Summary 10, "
-                "suggestions 6. The next call."
+            what_it_does=(
+                "The model reasons before it writes each answer: slower, "
+                "sometimes better. On doubles the AI assistant's time limits "
+                "(at the defaults Chat 4 minutes, Summary 10, speaker "
+                "suggestions 6; not Vision's) and adds the Thinking allowance "
+                "to every answer cap."
             ),
         ),
         # The budgets ----------------------------------------------------------
@@ -1747,7 +1769,6 @@ def _rows() -> list[Definition]:
                 "thousand words. An answer that hits the cap is shown as it is, "
                 'with "The answer was cut short."'
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="summary_short_tokens",
@@ -1762,7 +1783,6 @@ def _rows() -> list[Definition]:
                 "The most one call of a Short Summary may run to. A Summary cut "
                 "at the cap goes on from where it stopped, three calls at most."
             ),
-            when_changed="The next Summary.",
         ),
         Definition(
             key="summary_standard_tokens",
@@ -1780,7 +1800,6 @@ def _rows() -> list[Definition]:
                 "room in proportion, up to four times. A Summary cut at the cap "
                 "goes on from where it stopped, three calls at most."
             ),
-            when_changed="The next Summary.",
         ),
         Definition(
             key="summary_detailed_tokens",
@@ -1798,7 +1817,6 @@ def _rows() -> list[Definition]:
                 "room in proportion, up to four times. A Summary cut at the cap "
                 "goes on from where it stopped, three calls at most."
             ),
-            when_changed="The next Summary.",
         ),
         Definition(
             key="suggestions_answer_tokens",
@@ -1810,9 +1828,8 @@ def _rows() -> list[Definition]:
             most=16000,
             unit="tokens",
             what_it_does=(
-                "The most the suggestions answer, a small JSON list, may run to."
+                "The most the Suggest names answer, a short list of names, may run to."
             ),
-            when_changed="The next Suggest names.",
         ),
         Definition(
             key="thinking_allowance_tokens",
@@ -1825,12 +1842,11 @@ def _rows() -> list[Definition]:
             unit="tokens",
             needs="assistant_thinks",
             what_it_does=(
-                "Added to every answer cap while the model may think, since its "
-                "thinking is billed against the same budget. A large model that "
-                "spends the whole allowance thinking never begins the answer, and "
-                "the page says so; raise this, or turn thinking off."
+                "Added to every answer cap while the model may think, because "
+                "its thinking is counted against the same cap. A model that "
+                "spends the whole allowance thinking never begins its answer, "
+                "and the page says so; raise this, or turn thinking off."
             ),
-            when_changed="The next call.",
         ),
         Definition(
             key="chat_time_seconds",
@@ -1842,11 +1858,10 @@ def _rows() -> list[Definition]:
             most=3600,
             unit="seconds",
             what_it_does=(
-                "How long one Chat call may take, and each Reading of a Case Chat. "
-                "Doubled while the model may think."
-            ),
-            when_changed=(
-                'The next question. On timeout: "The AI assistant took too long."'
+                "How long the AI assistant may take over one Chat answer, and "
+                "over each Reading of a case chat question. Past it the user "
+                'sees "The assistant took too long. Try again." Doubled while '
+                "the model may think."
             ),
         ),
         Definition(
@@ -1859,11 +1874,10 @@ def _rows() -> list[Definition]:
             most=3600,
             unit="seconds",
             what_it_does=(
-                "How long one Summary call may take. Doubled while the model may "
-                "think, and longer in proportion for a long recording's larger "
-                "Summary."
+                "How long one call of a Summary may take, longer in proportion "
+                "for a long recording's larger Summary. Doubled while the model "
+                "may think."
             ),
-            when_changed="The next Summary.",
         ),
         Definition(
             key="translation_time_seconds",
@@ -1875,11 +1889,10 @@ def _rows() -> list[Definition]:
             most=3600,
             unit="seconds",
             what_it_does=(
-                "How long one window's call of the translation from the words "
-                "as spoken may take (ADR 0026). Doubled while the model may "
-                "think."
+                "How long the AI assistant may take over one stretch of a "
+                "translation to English written from the words as spoken. "
+                "Doubled while the model may think."
             ),
-            when_changed="The next translation run.",
         ),
         Definition(
             key="suggestions_time_seconds",
@@ -1891,10 +1904,9 @@ def _rows() -> list[Definition]:
             most=3600,
             unit="seconds",
             what_it_does=(
-                "How long one Suggest names call may take. Doubled while the model "
-                "may think."
+                "How long one Suggest names call may take. Doubled while the "
+                "model may think."
             ),
-            when_changed="The next Suggest names.",
         ),
         Definition(
             key="chat_history_tokens",
@@ -1906,11 +1918,10 @@ def _rows() -> list[Definition]:
             most=200000,
             unit="tokens",
             what_it_does=(
-                "How much of the same Chat's earlier questions and answers goes "
-                "back to the model with each question, oldest dropped first. The "
-                "Transcript itself is never dropped. Zero sends none."
+                "How much of a Chat's earlier questions and answers goes back "
+                "to the AI assistant with each new question, the oldest dropped "
+                "first. The transcript itself is never dropped. 0 sends none."
             ),
-            when_changed="The next question.",
         ),
         Definition(
             key="engine_window_tokens",
@@ -1922,14 +1933,14 @@ def _rows() -> list[Definition]:
             most=4000000,
             unit="tokens",
             what_it_does=(
-                "The most the engine can read at once, by its own setting "
-                "(vLLM's max model length). The app estimates each prompt at four "
-                "characters a token with a ten percent margin and refuses a call "
-                "that would not fit, saying the transcript is too long. The "
-                "default is the Local engine's; enter the shared engine's if it "
-                "is larger, and no more than it truly offers."
+                "The most the engine can read at once. The app asks the engine "
+                "for this figure and uses the engine's own when it gives one; "
+                "this setting is used only while the engine does not say. The "
+                "app estimates each request and refuses one that would not fit, "
+                'with "This transcript is too long for the AI assistant." The '
+                "default is the Local engine's; for a shared engine enter no "
+                "more than it truly offers."
             ),
-            when_changed="The next call.",
         ),
         Definition(
             key="reading_tokens",
@@ -1941,13 +1952,12 @@ def _rows() -> list[Definition]:
             most=2000000,
             unit="tokens",
             what_it_does=(
-                "How much rendered transcript one Reading of a Case Chat holds, "
-                "whole transcripts packed together up to this much: 100,000 is "
-                "about six hours of talk. A case over one Reading is read in "
-                "parts and the answers combined. Kept well under the engine "
-                "window on purpose: models use the middle of a long context badly."
+                "How much transcript one Reading of a case chat holds, whole "
+                "transcripts packed together up to this much: 100,000 is about "
+                "six hours of talk. A case over one Reading is read in parts "
+                "and the answers combined. Kept well under the Engine window on "
+                "purpose: a model uses the middle of a very long text badly."
             ),
-            when_changed="The next Case Chat question.",
         ),
         Definition(
             key="readings_at_once",
@@ -1959,11 +1969,11 @@ def _rows() -> list[Definition]:
             most=4,
             unit="",
             what_it_does=(
-                "How many Readings of one Case Chat question run at the same "
-                "time, inside the assistant's four lanes, so one case never "
-                "fills them."
+                "How many Readings of one case chat question run at the same "
+                "time. The AI assistant does four things at once at most, so a "
+                "number below four leaves room for other users while a large "
+                "case is read."
             ),
-            when_changed="The next Case Chat question.",
         ),
         Definition(
             key="background_at_once",
@@ -1975,17 +1985,16 @@ def _rows() -> list[Definition]:
             most=4,
             unit="",
             what_it_does=(
-                "How many pieces of background work the assistant sends its "
-                "engine at the same time: the night's summaries, translation "
-                "to English, comparisons, vision. Someone waiting for an answer "
-                "always goes ahead of these at the engine, and on the office's "
-                "own engine a piece is held back while the engine's working "
-                "room is nearly full. At 4 background work can fill all four "
-                "of the assistant's lanes; fewer leaves the engine more room "
-                "for people. An office that runs its own model starts at the "
-                "number the install worked out from its card."
+                "How many pieces of background work the AI assistant sends its "
+                "engine at the same time: the night's summaries, translation to "
+                "English, comparisons, vision. A user waiting for an answer "
+                "always goes ahead of these, and on the office's own engine a "
+                "piece is held back while the engine's working room is nearly "
+                "full. At 4, background work can take everything the assistant "
+                "does at once; fewer leaves more room for users. An office that "
+                "runs its own model starts at the number the install worked out "
+                "from its card."
             ),
-            when_changed="The next piece of background work.",
         ),
         Definition(
             key="case_chat_part_tokens",
@@ -1996,8 +2005,10 @@ def _rows() -> list[Definition]:
             least=200,
             most=16000,
             unit="tokens",
-            what_it_does="The most each Reading's answer may run to.",
-            when_changed="The next Case Chat question.",
+            what_it_does=(
+                "The most each Reading's answer may run to, when a case is too "
+                "large for one Reading and is read in parts."
+            ),
         ),
         Definition(
             key="case_chat_combined_tokens",
@@ -2011,7 +2022,6 @@ def _rows() -> list[Definition]:
             what_it_does=(
                 "The most the combined answer to a question read in parts may run to."
             ),
-            when_changed="The next Case Chat question.",
         ),
         Definition(
             key="case_chat_question_minutes",
@@ -2023,11 +2033,10 @@ def _rows() -> list[Definition]:
             most=120,
             unit="minutes",
             what_it_does=(
-                "How long a whole Case Chat question may take across its Readings, "
-                "on top of each call's own Chat time limit. Doubled while the "
-                "model may think."
+                "How long a whole case chat question may take across all its "
+                "Readings, on top of the Chat time limit each Reading has. "
+                "Doubled while the model may think."
             ),
-            when_changed="The next Case Chat question.",
         ),
         # Moments (Phase 4) ----------------------------------------------------
         Definition(
@@ -3181,10 +3190,12 @@ def _rows() -> list[Definition]:
             default="http://vllm:8000/v1",
             lines=1,
             what_it_does=(
-                "The engine's base URL. Test connection lists the models and "
-                "runs one tiny completion."
+                "Where the engine answers. The server's commands fill this in: "
+                '"./transcribe engine" for a shared engine, "./transcribe '
+                "engine local on\" for the office's own. Test connection, on the "
+                "Status page, lists the models the engine serves and asks it "
+                "one tiny question."
             ),
-            when_changed="The next call.",
         ),
         Definition(
             key="engine_model",
@@ -3194,10 +3205,11 @@ def _rows() -> list[Definition]:
             default="local-engine",
             lines=1,
             what_it_does=(
-                "The served name the engine expects. An office on a Shared "
-                "engine enters that engine's served name here."
+                "The name the engine serves its model under. An office on a "
+                "shared engine enters that engine's name for it; Test "
+                "connection warns when the engine does not serve the name "
+                "entered here."
             ),
-            when_changed="The next call.",
         ),
         Definition(
             key="engine_display_name",
@@ -3207,9 +3219,10 @@ def _rows() -> list[Definition]:
             default="",
             lines=1,
             what_it_does=(
-                "What {model} prints in the AI notice. Empty means the served name."
+                "The name printed where the AI notice says {model}, at the top "
+                "of every Summary and Chat and on their exports. Leave it empty "
+                "and the Model name above is printed."
             ),
-            when_changed="The next Summary or Chat shown or exported.",
         ),
         # Notices --------------------------------------------------------------
         Definition(

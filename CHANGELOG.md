@@ -17,6 +17,47 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.311.0, 2026-12-27
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The AI assistant page of the Admin Panel says what each setting does, in
+plain words. Only Admins see this page. No setting, range or default
+changes, and nothing about the assistant itself changes.
+
+- **The AI assistant page is reworded**, twenty-eight of its twenty-nine
+  settings, to the rules the Limits page was written to in v1.289.0.
+- **The switches say what they do.** "The master switch." and "Slower,
+  sometimes better." were the whole help of two of them. Each switch now
+  says what it turns on, what Off hides and what is kept.
+- **Five things put right or said for the first time:**
+  - The AI assistant switch named three things it turns off. It turns off
+    everything the assistant does, and now names them.
+  - Turning Chat off also takes Compare with the report away. Nothing said
+    so.
+  - At a time limit a user sees "The assistant took too long. Try again.";
+    the help quoted it wrongly.
+  - Engine window is used only while the engine does not report its own
+    figure.
+  - Thinking doubles the assistant's time limits, though not Vision's; the
+    help named three.
+- **No words about how the app is built.** "A small JSON list", "(ADR
+  0026)", "vLLM's max model length" and "the assistant's four lanes" are
+  gone.
+- **"When changed" only where it tells you something.** Twenty-two lines
+  that only said when are no longer printed. Six switches keep a line that
+  says what Off does.
+- **Staff are "users" on this page.**
+- **One setting is left as it was.** Speaker suggestion method offers one
+  choice and the app does not read it; whether it stays on the page is to
+  be decided.
+- **One settings page is untouched** and keeps every line: Vision.
+- The drawing is `docs/spec/mockups/phase-1-panel-help-text-assistant.html`
+  (finding 14 of the Admin Panel review of 2026-12-14).
+
 ## v1.310.0, 2026-12-21
 
 ```
