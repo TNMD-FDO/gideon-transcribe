@@ -129,9 +129,10 @@ def test_the_menu_draws_the_groups_under_settings(admin, client):
         )
         assert re.sub(r"<[^>]+>", "", button) == heading
         assert names_in(pages) == names
-    # Nothing else moved: the same 26 links, each once.
+    # Nothing else moved: the same links, each once; Endpoints joined them
+    # after Users (Phase 13 chapter 17).
     assert names_in(menu) == (
-        ["Status", "Reports", "Queue", "Usage", "Users", "Audit log"]
+        ["Status", "Reports", "Queue", "Usage", "Users", "Endpoints", "Audit log"]
         + [name for _, names in GROUPS for name in names]
         + [
             "Installation",

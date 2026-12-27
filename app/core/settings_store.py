@@ -45,6 +45,9 @@ DOCUMENTS = "documents"
 # Not a Settings page: these rows are edited on the Templates page, at once,
 # outside the tray, like the prompt templates beside them.
 TEMPLATES = "templates"
+# Not a Settings page either (Phase 13 chapter 17): the Endpoint's switch and
+# its three limits are set on the Endpoints page, at once, outside the tray.
+ENDPOINTS = "endpoints"
 
 # The Recording types the app ships with, one per line. A type an office
 # removes stays on the Recordings that already hold it.
@@ -3446,6 +3449,72 @@ def _rows() -> list[Definition]:
                 "the record that an Admin opened it."
             ),
             when_changed=("Shortening it removes the older rows the same night."),
+        ),
+        # Endpoints (Phase 13 chapter 17) ---------------------------------------
+        # Set on the Endpoints page and nowhere else, each change at once
+        # with an audit row of its own.
+        Definition(
+            key="endpoint",
+            page=ENDPOINTS,
+            name="Transcription endpoint",
+            kind=TOGGLE,
+            default=False,
+            what_it_does=(
+                "Whether other programs in the office (Services) may send a "
+                "short sound file and get its words back. Off refuses every "
+                "call and keeps every key and figure. It can be turned on "
+                "only where the Fast lane is installed."
+            ),
+            when_changed=("From the next call."),
+        ),
+        Definition(
+            key="endpoint_longest_minutes",
+            page=ENDPOINTS,
+            name="Longest sound file",
+            kind=NUMBER,
+            default=5,
+            least=1,
+            most=30,
+            unit="minutes",
+            what_it_does=(
+                "The longest sound a Service may send in one call. A longer "
+                "one is refused with the reason, and is not transcribed. A "
+                "Service can be given less on its own line, never more."
+            ),
+            when_changed=("From the next call."),
+        ),
+        Definition(
+            key="endpoint_largest_mb",
+            page=ENDPOINTS,
+            name="Largest file",
+            kind=NUMBER,
+            default=25,
+            least=1,
+            most=50,
+            unit="MB",
+            what_it_does=(
+                "The largest file a Service may send in one call. A larger "
+                "one is refused before it is read. A Service can be given "
+                "less on its own line, never more."
+            ),
+            when_changed=("From the next call."),
+        ),
+        Definition(
+            key="endpoint_give_up_seconds",
+            page=ENDPOINTS,
+            name="Give up after",
+            kind=NUMBER,
+            default=30,
+            least=5,
+            most=120,
+            unit="seconds",
+            what_it_does=(
+                "How long a call may wait for its words, counted from its "
+                "arrival. A call waits last in line, behind all of the "
+                "office's own work; one not answered in time is told to try "
+                "again, and its sound is dropped."
+            ),
+            when_changed=("From the next call."),
         ),
     ]
 

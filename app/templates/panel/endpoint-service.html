@@ -1,0 +1,130 @@
+{% comment %}
+  One Service's details, for the Endpoints page's pane (Phase 13 chapter 17,
+  the drawing phase-1-panel-endpoints.html): about it, its last 30 days, its
+  latest calls, its own limits, and Pause or Resume, Replace the key, Change
+  where it calls from and Remove, each said in one line and each applying at
+  once. Drawn into the page when it opens on a Service, and fetched alone by
+  the page's script when a line is pressed.
+{% endcomment %}
+<div class="ep-pane" data-service-details="{{ d.service.pk }}">
+  <div class="pane-head">
+    <div class="grow">
+      <h2 class="m0" tabindex="-1">{{ d.service.name }}</h2>
+      <div class="muted small">{% if d.service.paused %}Paused{% else %}On{% endif %} &middot; added {{ d.service.added|date:"j M Y" }}{% if d.service.added_by %} by {{ d.service.added_by }}{% endif %}</div>
+    </div>
+    <a href="{% url 'panel-endpoints' %}" class="btn small ghost" data-pane-close>Close</a>
+  </div>
+
+  <section class="pane-group">
+    <h3>About</h3>
+    <dl class="kv kv-long">
+      <dt>What it is for</dt>
+      <dd>{% if d.service.purpose %}{{ d.service.purpose }}{% else %}<span class="muted">Not said</span>{% endif %}</dd>
+      <dt>Key</dt>
+      <dd>
+        {% if d.old_key %}
+          Two keys: the new one, made {{ d.key.made|date:"j M Y" }}, and the old one, made {{ d.old_key.made|date:"j M Y" }}.
+          <span class="pill warn">The old key is still working</span>
+          <span class="muted small">Press End the old key, below, once the service has been given the new one.</span>
+        {% elif d.key %}
+          One key, made {{ d.key.made|date:"j M Y" }}
+          <span class="muted small">Shown once when it was made, and not kept here in a form anyone can read.</span>
+        {% else %}
+          <span class="muted">No key</span>
+        {% endif %}
+      </dd>
+      <dt>Calls from</dt>
+      <dd>{{ d.places }} <span class="muted small">{% if d.places_typed %}A call with this key from anywhere else is refused.{% else %}A call with this key is taken from any machine the office's network lets in.{% endif %}</span></dd>
+      <dt>Last call</dt>
+      <dd>{% if d.service.last_call %}{{ d.service.last_call|date:"j M Y, g:i a" }}{% else %}Never called{% endif %}</dd>
+    </dl>
+  </section>
+
+  <section class="pane-group">
+    <h3>The last 30 days</h3>
+    <dl class="kv kv-long">
+      {% if d.any %}
+        <dt>Answered</dt>
+        <dd>{{ d.answered }} call{% if d.answered != "1" %}s{% endif %}</dd>
+        <dt>Refused</dt>
+        <dd>{{ d.refused }}{% if d.why %} <span class="muted small">{{ d.why }}</span>{% endif %}</dd>
+        {% if d.typical %}<dt>Typical answer</dt><dd>{{ d.typical }}</dd>{% endif %}
+        <dt>Sound sent</dt>
+        <dd>{{ d.sound }}</dd>
+      {% else %}
+        <dt>Calls</dt>
+        <dd>None yet</dd>
+      {% endif %}
+    </dl>
+  </section>
+
+  <section class="pane-group">
+    <h3>Latest calls</h3>
+    {% if d.latest %}
+      <table class="tbl">
+        <thead><tr><th>When</th><th class="num">Sound</th><th class="num">Took</th><th>How it ended</th></tr></thead>
+        <tbody>
+          {% for call in d.latest %}
+            <tr>
+              <td>{% if call.today %}{{ call.at|date:"g:i a" }}{% else %}{{ call.at|date:"j M, g:i a" }}{% endif %}</td>
+              <td class="num">{{ call.sound }}</td>
+              <td class="num">{{ call.took }}</td>
+              <td>{% if call.refused %}<span class="pill small warn">Refused</span> {{ call.ended }}{% else %}Answered{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="row gap8 wraps mt6"><a href="{% url 'panel-endpoints' %}?calls=1" class="btn small">Every call</a></div>
+    {% else %}
+      <p class="muted small m0">No call yet. When this service first calls, it shows here within the minute.</p>
+    {% endif %}
+    <p class="muted small m0 mt6">A line for each call is kept for 90 days: when, how long the sound was, how long it took and how it ended. Never the sound, and never the words.</p>
+  </section>
+
+  <section class="pane-group">
+    <h3>Its limits</h3>
+    <form method="post" action="{% url 'panel-endpoint-service' d.service.pk %}" class="row small ep-limits">
+      {% csrf_token %}
+      <label>Calls a minute <input type="number" name="per_minute" min="1" max="600" value="{{ d.service.per_minute }}" aria-label="Calls a minute"></label>
+      <label>Longest sound file <input type="number" name="longest" min="1" max="{{ d.longest_most }}" value="{{ d.service.longest_minutes|default_if_none:'' }}" placeholder="{{ d.longest_most }}" aria-label="Longest sound file in minutes"> minutes</label>
+      <label>Largest file <input type="number" name="largest" min="1" max="{{ d.largest_most }}" value="{{ d.service.largest_mb|default_if_none:'' }}" placeholder="{{ d.largest_most }}" aria-label="Largest file in MB"> MB</label>
+      <button type="submit" name="action" value="limits" class="small ghost">Set limits</button>
+    </form>
+    <p class="muted small m0 mt6">Empty means the office's limit, above. A service can be given less than the office's limit, never more.</p>
+  </section>
+
+  <section class="pane-group">
+    <h3>The service</h3>
+    <form method="post" action="{% url 'panel-endpoint-service' d.service.pk %}" class="acts">
+      {% csrf_token %}
+      {% if d.service.paused %}
+        <div class="act"><button type="submit" name="action" value="resume" class="small">Resume</button>
+          <span class="muted small">Its calls are answered again from the next one. The key is the same.</span></div>
+      {% else %}
+        <div class="act"><button type="submit" name="action" value="pause" class="small ghost">Pause</button>
+          <span class="muted small">Its calls are refused at once until you press Resume. The key is kept.</span></div>
+      {% endif %}
+      {% if d.old_key %}
+        <div class="act"><button type="submit" name="action" value="end-old-key" class="small ghost danger"
+                  data-confirm-title="End the old key for {{ d.service.name }}?" data-confirm="A call that still carries the old key is refused from now on. The new key goes on working." data-confirm-ok="End the old key" data-danger>End the old key</button>
+          <span class="muted small">The old key stops working at once. Press it once the service has been given the new one.</span></div>
+      {% else %}
+        <div class="act"><button type="submit" name="action" value="replace-key" class="small ghost">Replace the key</button>
+          <span class="muted small">Makes a new key and shows it once. The old key goes on working until you press End the old key, so nothing stops while the service is given the new one.</span></div>
+      {% endif %}
+      <div class="act"><button type="submit" name="action" value="remove" class="small ghost danger"
+                data-confirm-title="Remove {{ d.service.name }}?" data-confirm="Its key stops working at once. Its calls stay in the figures and in the record of calls." data-confirm-ok="Remove" data-danger>Remove</button>
+        <span class="muted small">Its key stops working at once. Its calls stay in the figures and in the record of calls.</span></div>
+    </form>
+    <form method="post" action="{% url 'panel-endpoint-service' d.service.pk %}" class="acts ep-places">
+      {% csrf_token %}
+      <div class="act">
+        <input type="text" name="places" maxlength="400" value="{{ d.places_typed }}" placeholder="Any machine in the office" aria-label="Where it calls from">
+        <button type="submit" name="action" value="places" class="small ghost">Change where it calls from</button>
+        <span class="muted small">The machine, or machines, this key is taken from: an address, or several with commas between. Empty for any machine in the office.</span>
+      </div>
+    </form>
+    <div class="row gap8 wraps mt6"><a href="{% url 'panel-audit' %}?event=Endpoint&amp;object={{ d.service.name|urlencode }}" class="btn small">Changes to this service</a></div>
+    <p class="muted small m0 mt6">Every change made here is written in the Audit log, with who made it. The button opens the Audit log at this service.</p>
+  </section>
+</div>

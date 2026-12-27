@@ -45,6 +45,8 @@ RAIL = [
             ("Queue", "panel-queue"),
             ("Usage", "panel-usage"),
             ("Users", "panel-users"),
+            # Other programs that may send sound here (Phase 13 chapter 17).
+            ("Endpoints", "panel-endpoints"),
             ("Audit log", "panel-audit"),
         ],
     ),

@@ -1089,6 +1089,24 @@ def count_usage(timestamp: int) -> None:
     usage.tally()
 
 
+@app.periodic(cron="40 * * * *")
+@app.task(queue="default", name="mind_the_endpoint")
+def mind_the_endpoint(timestamp: int) -> None:
+    """The Endpoint (Phase 13 chapter 17), hourly: a call's sound or job
+    left behind by a web process that was killed part way is deleted, unread.
+    And at the night's quiet hour, a line of the record of calls 90 days old
+    is deleted; the month's counts on the Usage page were taken from it long
+    before."""
+    from core import endpoints
+
+    endpoints.tidy()
+    if _not_half_past_three():
+        return
+    gone = endpoints.sweep_the_record()
+    if gone:
+        log.info("the record of calls: %s lines past their 90 days removed", gone)
+
+
 @app.task(queue="default", name="check_audit_integrity")
 def check_audit_integrity(by_id: str = "") -> None:
     """The Status page's Integrity check, run here rather than in the request

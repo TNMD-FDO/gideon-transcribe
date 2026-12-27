@@ -466,7 +466,15 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "our ADR 0003 does not change" in ours
     # v1.313.0: GIDEON's copy had not moved. A page only our Admins read and a
     # Word document made on the CPU at a press: nothing shared moves.
-    assert ours.lstrip().startswith("- **2026-12-27, at v1.313.0 (one release")
+    assert "- **2026-12-27, at v1.313.0 (one release" in ours
     assert "**What v1.313.0 changes for the shared server**: nothing." in ours
     assert "It asks nothing of the engine and nothing of any graphics card." in ours
     assert "This is not the transcription endpoint" in ours
+    # v1.314.0: GIDEON's copy had not moved. The Endpoint is built and ships
+    # Off; turning it on is announced under §8 first, and nothing shared
+    # moves at the upgrade.
+    assert ours.lstrip().startswith("- **2026-12-27, at v1.314.0 (one release")
+    assert "the transcription endpoint is built and ships Off" in ours
+    assert "that is announced under §8 before it is done" in ours
+    assert "Our app holds four calls at once and no more." in ours
+    assert "inside our 30 GB reserve on GPU 1" in ours

@@ -198,7 +198,15 @@ REASON_WORDS = {
 LEVELS = ("disk_held", "disk_free", "disk_total", "accounts")
 # A typical figure and the count it was worked out from: the one worked out
 # from more stands.
-TYPICALS = {"wait_typical": "waits", "chat_typical": "chat_timed"}
+TYPICALS = {
+    "wait_typical": "waits",
+    "chat_typical": "chat_timed",
+    # The Endpoint's typical answer (Phase 13 chapter 17).
+    "ep_typical": "ep_timed",
+}
+# Each Service's typical answer, by name: the one worked out from more of
+# that Service's answered calls stands.
+NAMED_TYPICALS = {"ep_typicals": "ep_answered"}
 
 
 # Months ------------------------------------------------------------------------
@@ -409,6 +417,12 @@ def count(month: date) -> dict:
     counts["refused"] = rows.filter(event="upload rejected").count()
     counts["jobs_failed"] = rows.filter(event="Job failed").count()
 
+    # The Endpoint (Phase 13 chapter 17): each Service's calls, by name,
+    # counted from the record of calls while it still holds the month.
+    from core import endpoints
+
+    counts.update(endpoints.month_counts(start, end))
+
     # The levels, only for the month being lived in.
     if month == this_month():
         held = Recording.objects.aggregate(n=Sum("on_disk_bytes"))["n"] or 0
@@ -430,7 +444,7 @@ def merged(old: dict, new: dict) -> dict:
     a level is the newest, and a typical figure is the one worked out from more."""
     out = dict(old)
     for key, value in new.items():
-        if key in LEVELS or key in TYPICALS:
+        if key in LEVELS or key in TYPICALS or key in NAMED_TYPICALS:
             continue
         was = old.get(key)
         if isinstance(value, dict):
@@ -447,6 +461,15 @@ def merged(old: dict, new: dict) -> dict:
     for key, basis in TYPICALS.items():
         if key in new and new.get(basis, 0) >= (old.get(basis) or 0):
             out[key] = new[key]
+    for key, basis in NAMED_TYPICALS.items():
+        if key not in new:
+            continue
+        kept = dict(old.get(key) or {})
+        fresh_basis, old_basis = new.get(basis) or {}, old.get(basis) or {}
+        for name, value in new[key].items():
+            if fresh_basis.get(name, 0) >= old_basis.get(name, 0):
+                kept[name] = value
+        out[key] = kept
     return out
 
 
@@ -482,11 +505,13 @@ def recount() -> int:
 
 def _earliest() -> date | None:
     """The first month the server holds anything of."""
+    from core.endpoints import EndpointCall
     from core.jobs import Job
 
     firsts = [
         audit.Row.objects.aggregate(n=Min("at"))["n"],
         Job.objects.exclude(finished=None).aggregate(n=Min("finished"))["n"],
+        EndpointCall.objects.aggregate(n=Min("at"))["n"],
     ]
     firsts = [timezone.localtime(value).date() for value in firsts if value]
     return month_of(min(firsts)) if firsts else None
@@ -535,6 +560,8 @@ def _anything(counts: dict) -> bool:
         or counts.get("people")
         or counts.get("uploads")
         or sum((counts.get("ai") or {}).values())
+        # A month in which only a Service called is a month of use too.
+        or sum((counts.get("ep_calls") or {}).values())
     )
 
 
@@ -550,6 +577,18 @@ def hours(seconds) -> str:
     if 0 < value < 10:
         return f"{value:.1f} h"
     return f"{_number(value)} h"
+
+
+def sound_sent(seconds) -> str:
+    """The sound Services sent, which is clips of seconds: minutes until
+    there is an hour of it, since "0.0 h" says nothing."""
+    seconds = seconds or 0
+    minutes = round(seconds / 60)
+    if minutes >= 60:
+        return hours(seconds)
+    if 0 < seconds < 60:
+        return "under 1 min"
+    return f"{minutes} min"
 
 
 def length(seconds) -> str:
@@ -885,6 +924,8 @@ def page(period: str = TWELVE, month: str = "") -> dict:
         "jobs_failed": _number(total("jobs_failed")),
     }
 
+    shown["endpoints"] = _endpoints(rows, year, by_month, current, chosen)
+
     # The figures as plain words, for the Admin to copy where they choose.
     period_words = shown["month_words"] or dict(PERIODS)[period].lower()
     lines = [
@@ -915,6 +956,8 @@ def page(period: str = TWELVE, month: str = "") -> dict:
             )
             + (" (as it stands today)" if disk.get("today") else "")
         )
+    if shown["endpoints"]:
+        lines.append(shown["endpoints"]["copy"])
     lines.append(f"Release: {reports.release()}")
     shown["copy"] = "\n".join(lines)
 
@@ -942,3 +985,145 @@ def page(period: str = TWELVE, month: str = "") -> dict:
         "days": f"{day_words(first_day)} to {day_words(last_day)}",
     }
     return shown
+
+
+# The Endpoint's part (Phase 13 chapter 17) ----------------------------------------
+
+
+def _answer(seconds) -> str:
+    """How long an answer took, to a tenth: 0.8 s."""
+    from core import endpoints
+
+    return endpoints.seconds_words(seconds)
+
+
+def _endpoints(rows, year, by_month, current, chosen) -> dict | None:
+    """The Endpoint's figures for the period: the calls from Services month
+    by month, and each Service by name. Nothing until the Endpoint has first
+    been turned on. A Service is a program an Admin added, so it is named;
+    one that was removed keeps its count under its name."""
+    from core import endpoints
+
+    first_on = endpoints.first_on()
+    if first_on is None:
+        return None
+
+    def totals(key: str) -> dict:
+        out: dict = {}
+        for row in rows:
+            for name, value in (row.counts.get(key) or {}).items():
+                out[name] = out.get(name, 0) + value
+        return out
+
+    def named(month_counts: dict) -> int:
+        return sum(n for name, n in (month_counts or {}).items() if name)
+
+    calls_by = {name: n for name, n in totals("ep_calls").items() if name}
+    answered_by = totals("ep_answered")
+    refused_by = totals("ep_refused")
+    seconds_by = totals("ep_seconds")
+    calls = sum(calls_by.values())
+    refused = sum(n for name, n in refused_by.items() if name)
+    seconds = sum(n for name, n in seconds_by.items() if name)
+    keyless = totals("ep_calls").get("", 0)
+
+    # Why calls were refused: over every Service, and Service by Service.
+    reasons: dict = {}
+    reasons_by: dict = {}
+    for key, n in totals("ep_why").items():
+        name, _, how = key.partition(endpoints.JOIN)
+        if not name:
+            continue
+        reasons[how] = reasons.get(how, 0) + n
+        reasons_by.setdefault(name, {})[how] = reasons_by.get(name, {}).get(how, 0) + n
+    commonest = max(reasons.items(), key=lambda pair: pair[1], default=None)
+    models_by: dict = {}
+    for key, n in totals("ep_models").items():
+        name, _, model = key.partition(endpoints.JOIN)
+        if name:
+            models_by.setdefault(name, {})[model] = n
+
+    timed = [row for row in rows if row.counts.get("ep_typical") is not None]
+    typical = median(row.counts["ep_typical"] for row in timed) if timed else None
+
+    def typical_of(name: str):
+        values = [
+            row.counts["ep_typicals"][name]
+            for row in rows
+            if name in (row.counts.get("ep_typicals") or {})
+        ]
+        return median(values) if values else None
+
+    order = sorted(calls_by.items(), key=lambda pair: (-pair[1], pair[0].lower()))
+    services = []
+    for name, n in order:
+        why = max(
+            (reasons_by.get(name) or {}).items(), key=lambda p: p[1], default=None
+        )
+        services.append(
+            {
+                "name": name,
+                "calls": _number(n),
+                "answered": _number(answered_by.get(name, 0)),
+                "refused": _number(refused_by.get(name, 0)),
+                "why": endpoints.ended_words(why[0], counted=True) if why else "",
+                "sound": sound_sent(seconds_by.get(name, 0)),
+                "typical": _answer(typical_of(name)),
+                "models": ", ".join(
+                    f"{_number(count)} by {model}"
+                    for model, count in sorted(
+                        (models_by.get(name) or {}).items(), key=lambda p: -p[1]
+                    )
+                ),
+            }
+        )
+
+    month_calls = [
+        (
+            month,
+            named(by_month[month].counts.get("ep_calls")) if month in by_month else 0,
+        )
+        for month in year
+    ]
+    tallest = max((value for _month, value in month_calls), default=0)
+    said = {
+        "first_on": timezone.localtime(first_on),
+        "months": [
+            {
+                "label": f"{month:%b}",
+                "title": f"{month:%B %Y}",
+                "figure": _number(value) if value else "",
+                "height": max(2, round(100 * value / tallest))
+                if tallest and value
+                else 0,
+                "now": month == current,
+                "here": month == chosen,
+            }
+            for month, value in month_calls
+        ],
+        "bars": _bars(order, _number),
+        "services": services,
+        "calls": calls,
+        "calls_words": _number(calls),
+        "how_many": len(calls_by),
+        "sound": sound_sent(seconds),
+        "typical": _answer(typical),
+        "refused": _number(refused),
+        "refused_share": _share(refused, calls),
+        "reason": endpoints.commonest_words(commonest[0]) if commonest else "",
+        "keyless": _number(keyless) if keyless else "",
+    }
+    if calls:
+        each = ", ".join(f"{name} {_number(n)}" for name, n in order[:6])
+        if len(order) > 6:
+            each += f", {len(order) - 6} more"
+        said["copy"] = (
+            f"Endpoints: {said['calls_words']} call{'' if calls == 1 else 's'} from "
+            f"{len(calls_by)} service{'' if len(calls_by) == 1 else 's'} "
+            f"({said['sound']} of sound): {each}"
+            + (f"; typical answer {said['typical']}" if said["typical"] else "")
+            + (f"; {said['refused_share']} refused" if refused else "")
+        )
+    else:
+        said["copy"] = "Endpoints: no calls from a service in this period"
+    return said

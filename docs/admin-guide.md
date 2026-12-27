@@ -93,6 +93,7 @@ How much the office uses the app (v1.239.0): the hours and recordings transcribe
 - **A month** (v1.313.0) shows one finished month alone: press it, then pick the month from the list. This is how a monthly report is made: pick the month, then Download a report, and the file is named for it (`usage-2026-11.docx`). The people and the cases are that month's own counts, not a typical month's. The disk is always as it stands today, and the page says so, because the app keeps the disk's level only for the month being lived in. The month being lived in is not in the list: it is This month.
 - **The AI assistant's bars are what people asked for**: chat questions, summaries, speaker checks and the rest. Vision's own work on videos (a call for every stretch of picture described, every part of a Digest and every camera clock read) runs to thousands of calls, so it is given in one sentence under the bars (v1.239.1). The share that failed is of every call, Vision's included.
 - **The wait** runs from a file's arrival to its transcript being ready (v1.239.1). A recording processed again, or recorded live, is timed from when its job was made.
+- **Endpoints** (v1.314.0). Once the transcription endpoint has ever been turned on, the page gains two cards: the calls from services month by month, and each service by name with its calls, the sound it sent, the typical answer and the share refused. A service is a program an Admin added, not a person, so it is named; one that was removed keeps its count under its name. Copy the figures gains a line beginning "Endpoints:", and the Usage report gains a part of the same name. These counts are kept for good, like the rest of the page, though the line kept for each call is deleted after 90 days.
 
 Four periods: **This month**, **Last 12 months**, **Since the install** and **A month**. The twelve bars are always the last twelve months; with a month chosen they are the twelve months to its end, with its own bar marked.
 
@@ -174,6 +175,61 @@ Everybody with an account, one line each: their name, whether they are an Admin,
 A person who has left the sign-in group is shown as **Deactivated** after the next directory check and cannot sign in. Putting them back in the group and running **Check directory now** reactivates them.
 
 **Local admins** are created with **Create Local admin**, at the top right of the page, which opens its form where the details open. A Local admin has a password kept in the app, which **Change password** sets and which never goes anywhere near the directory. Keep one, for the day the directory is down, and give it a long password. A Local admin who owns a case or holds a recording cannot be deleted until the cases are transferred and the recordings deleted or moved; the page says so.
+
+## The Endpoints page
+
+A way in for other programs (v1.314.0). A **service** is another program in the office that an Admin has allowed to send a short sound file to the app and get its words back as text, for example a chat box with a dictation button. A service is a program, never a person: it has no account, signs in to nothing, and reads nothing the app holds. The page is in the Panel's menu after Users, and only Admins see it.
+
+**What it costs the office's own work: nothing ahead of it.** The app's own work always goes first. A service's call waits last in line, behind every live recording of the office's, whenever each arrived. Uploads are not in that line at all. A call is answered by the Fast lane, so the endpoint can be turned on only where the Fast lane is installed; where it is not, the page says so and gives the one command that adds it (`./transcribe add fast-lane`).
+
+**Nothing a service sends is kept.** Not the sound, not the words, not the names it asked the app to listen for, and not the file's name. What is kept is a line for each call for 90 days (when, which service, which machine, which model, how long the sound was, how big the file, how long the answer took and how it ended), and the month's counts on the Usage page.
+
+**Turning it on.** The endpoint is Off when the app is installed. Press **Turn on** in the card at the top. Off refuses every call and keeps every key and figure. The card also holds the address to give a service, with Copy, and the office's three limits: the **Longest sound file** (5 minutes as shipped), the **Largest file** (25 MB) and **Give up after** (30 seconds: a call that has waited that long behind the office's work is told to try again). Each change applies from the next call.
+
+**Adding a service.**
+
+1. Press **Add a service**. Give it a name, a line on what it is for (for the next Admin), where it calls from, and its calls a minute (30 as shipped).
+2. **Where it calls from** is the address of the machine the program runs on, or several with commas between, or a range such as `192.0.2.0/24`. Leave it empty to take the key from any machine the office's network lets in. Naming the machine is safer: a key copied to another machine is then refused.
+3. Press **Add and show its key**. The key is shown once, and only then. Copy it and hand it to whoever runs the program through the office's password manager, never by email or chat. The app keeps a fingerprint of the key and not the key, so nobody can read it back out of the app or a Backup. A lost key is replaced, not looked up.
+4. Give them the address from the card as well. That is all the program needs.
+
+The machine must also be one the front door lets in at all: the app answers only the networks listed in `ALLOWED_CLIENT_CIDRS` in the install's `.env`, the same list that decides whose browser may open the app.
+
+**How a program calls.** It sends one `POST` to the address on the card, a form with the sound in a field called `file`, and the key in an `Authorization: Bearer` header. From a command line, with a file called `sample.webm`:
+
+```
+curl https://<the app's address>/v1/audio/transcriptions \
+  -H "Authorization: Bearer <the key>" \
+  -F file=@sample.webm
+```
+
+The answer is `{"text": "the words"}`. Four optional fields: `model` (`large-v3-turbo`, the quicker and what a call is given when it names none, or `large-v3`, the fuller), `language` (two letters such as `en` or `es`; left out, the language is detected), `prompt` (names and terms to listen for, with commas between) and `response_format` (`text` for the words alone). The program must trust the certificate the app serves, as the office's browsers do.
+
+**When a call is refused** the answer is a short code and one plain sentence, and the line on the page says the same in words:
+
+| The answer | What it means | What to do |
+|---|---|---|
+| `401` `no_key`, `wrong_key` | No key, or one the app does not know. | Check the key was pasted whole. If it is lost, Replace the key. |
+| `403` `service_paused` | You paused the service. | Resume it when ready. |
+| `403` `wrong_place` | A right key from a machine the service may not call from. | If the program moved, Change where it calls from. If not, somebody else has the key: Replace the key, then End the old key. |
+| `400` `wrong_model`, `wrong_language`, `not_sound`, `too_long` | A model other than the two, a language code the models do not know, a file with no sound in it, or sound over the longest allowed. | The program's side to mend, or raise the limit. |
+| `413` `too_large` | A file over the largest allowed. | The same. |
+| `429` `too_many` | Over the service's calls a minute. | It may try again in under a minute; raise its figure under Its limits if the use is real. |
+| `503` `busy` | The office's own work was ahead of it for longer than Give up after, or the app was already holding as many calls as it takes at once (four as shipped). | Nothing: the program tries again. If it happens often in working hours, the lane is busy with live recordings. |
+| `503` `endpoint_off`, `maintenance`, `not_available` | The endpoint is Off, a Maintenance window is open, or the Fast lane is not answering. | For the last, look at the Status page. |
+
+**The page's figures.** Five across the top: the calls today, the calls in the last 30 days, the typical and the longest answer, the calls refused with the commonest reason, and the calls that carried no key or a wrong one, with the machine the last came from. A run of wrong keys from one machine is worth a look; they are written as one line a minute with their number, so they cannot fill the record.
+
+**A service's details.** Press its line. About it, its last 30 days, its latest calls, and what you can do, each applying at once:
+
+- **Pause** refuses its calls from the next one and keeps its key. **Resume** undoes it.
+- **Replace the key** makes a second key and shows it once. The old key goes on working, so nothing stops while the new one is handed over; the page says an old key is still working for as long as it is. Press **End the old key** once the program has the new one.
+- **Change where it calls from**, and **Its limits** (its calls a minute, and a longest sound file and a largest file of its own, which can be below the office's and never above).
+- **Remove** ends its key at once. Its past calls keep its name in the record and on the Usage page.
+
+**Every call** is the record itself, newest first, with **Refused only**. **Month by month** opens the Usage page at the endpoint's cards. **Changes to this page** opens the audit log at the rows for this page: every switch, limit, service and key change is written there with who made it. A call writes no audit row; the audit log is the record of what the office's people did.
+
+**In a Maintenance window** every call is refused with `maintenance`, and the program is told to try again later.
 
 ## The audit log
 

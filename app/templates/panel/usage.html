@@ -152,6 +152,57 @@
       </section>
     </div>
 
+    {% if endpoints %}
+      {% comment %}
+        The Endpoint's part (Phase 13 chapter 17, the drawing
+        phase-1-panel-endpoints.html), shown once the Endpoint has ever been
+        on: the calls from Services month by month, and each Service by
+        name. A Service is a program an Admin added, never a person.
+      {% endcomment %}
+      <div class="usage-panes" id="usage-endpoints">
+        <section class="card">
+          <h2>Calls from services, month by month <span class="muted small">{% if month %}the twelve months to {{ month_words }}, its bar marked{% else %}the outlined bar is the month so far{% endif %}</span></h2>
+          <div class="usage-months" role="img" aria-label="Calls from services in each of the {% if month %}twelve months to {{ month_words }}{% else %}last twelve months{% endif %}">
+            {% for one in endpoints.months %}
+              <div class="usage-month{% if one.now %} now{% endif %}{% if one.here %} here{% endif %}" title="{{ one.title }}: {% if one.figure %}{{ one.figure }}{% else %}no{% endif %} calls">
+                <span class="usage-month-n">{{ one.figure }}</span>
+                <i style="--h: {{ one.height }}%"></i>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="usage-month-names">
+            {% for one in endpoints.months %}<span{% if one.here %} class="here"{% endif %}>{{ one.label }}</span>{% endfor %}
+          </div>
+          <p class="muted small usage-note">
+            The endpoint was first turned on on {{ endpoints.first_on|date:"j M Y" }}. A call is one sound
+            file sent by a service and answered or refused.
+          </p>
+        </section>
+        <section class="card">
+          <h2>Endpoints <span class="muted small">other programs in the office, by service</span></h2>
+          {% if endpoints.bars %}
+            <div class="usage-bars">
+              {% for one in endpoints.bars %}
+                <div><span>{{ one.words }}</span><i class="{% if one.quiet %}quiet{% endif %}" style="--w: {{ one.width }}%"></i><span>{{ one.figure }}</span></div>
+              {% endfor %}
+            </div>
+            <p class="muted small usage-note">
+              {{ endpoints.calls_words }} call{{ endpoints.calls|pluralize }} from {{ endpoints.how_many }} service{{ endpoints.how_many|pluralize }}, {{ endpoints.sound }} of sound in all.
+              {% if endpoints.typical %}Typical time for an answer: {{ endpoints.typical }}.{% endif %}
+              Refused: {{ endpoints.refused }}{% if endpoints.refused_share %} ({{ endpoints.refused_share }} of every call){% endif %}{% if endpoints.reason %}, most often {{ endpoints.reason }}{% endif %}.
+              {% if endpoints.keyless %}Calls with no key or a wrong key, which belong to no service: {{ endpoints.keyless }}.{% endif %}
+            </p>
+          {% else %}
+            <p class="muted small m0">No service called in this period.{% if endpoints.keyless %} Calls with no key or a wrong key, which belong to no service: {{ endpoints.keyless }}.{% endif %}</p>
+          {% endif %}
+          <p class="muted small usage-note">
+            A service is a program, not a person, so it is named here. A service
+            that has been removed keeps its count under its name.
+          </p>
+        </section>
+      </div>
+    {% endif %}
+
     <details class="usage-plain">
       <summary>The figures as plain words</summary>
       <pre id="usage-words">{{ copy }}</pre>

@@ -15,6 +15,8 @@ from core import (
     compilation_pages,
     dictation_pages,
     document_pages,
+    endpoint_pages,
+    endpoints,
     exports,
     home,
     incident_clips,
@@ -1014,6 +1016,27 @@ urlpatterns = [
         "panel/queue/<uuid:job_id>/cancel",
         panel_pages.cancel_job,
         name="panel-cancel-job",
+    ),
+    # Endpoints (Phase 13 chapter 17): the call other programs make, with a
+    # key and no session, and the Panel page it is controlled from.
+    path(
+        endpoints.PATH.lstrip("/"),
+        endpoint_pages.transcriptions,
+        name="endpoint-transcriptions",
+    ),
+    path("panel/endpoints", endpoint_pages.page, name="panel-endpoints"),
+    path("panel/endpoints/switch", endpoint_pages.switch, name="panel-endpoint-switch"),
+    path("panel/endpoints/limits", endpoint_pages.limits, name="panel-endpoint-limits"),
+    path("panel/endpoints/add", endpoint_pages.add, name="panel-endpoint-add"),
+    path(
+        "panel/endpoints/service/<int:pk>",
+        endpoint_pages.act,
+        name="panel-endpoint-service",
+    ),
+    path(
+        "panel/endpoints/service/<int:pk>/details",
+        endpoint_pages.service_details,
+        name="panel-endpoint-service-details",
     ),
     path("panel/users", panel_pages.users, name="panel-users"),
     path("panel/users/<str:username>", panel_pages.user_action, name="panel-user"),

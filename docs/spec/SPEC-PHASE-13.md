@@ -1675,7 +1675,7 @@ A new glossary word, **Usage report**. Chapter 3's Copy the figures stays as it 
 
 Sources: the maintainer's words of 2026-12-27 quoted above; the drawing `docs/spec/mockups/phase-1-panel-endpoints.html` (The Usage page, The report); chapter 3 above; Phase 13 chapter 5 for the shapes of a Word document that reads down the page.
 
-## 17. Endpoints: other programs send sound and get its words back (specified 2026-12-27, not yet built)
+## 17. Endpoints: other programs send sound and get its words back (v1.314.0)
 
 On 2026-12-21 the office's other project, GIDEON, asked in the box ledger for one transcription endpoint, so that a person could dictate into its chat box: a short sound file in, the words back, a key, and a Docker network of its own between its container and the WhisperX service. On 2026-12-27 the maintainer took it up ("let's work on the transcription endpoint for the ledger entry by the other user"), had the Fast lane's two Whisper models measured, read the nine answers and then held them: "Before writing, we will need to think about how to build turbo into the app as an endpoint that can be used for other services as well." Asked whether those run on this server only, the answer was "other machines too", and "I want endpoint control and visibility in the app". Three choices were put and each answered with the recommendation: one way in for every program, GIDEON included; a line kept for every call; and the words Endpoint and Service. The Panel page was drawn on the app's own frame (`docs/spec/mockups/phase-1-panel-endpoints.html`) and accepted ("It's right"), with the use of it on the Usage page and in the report ("yes, that's it"). Before the build the maintainer added two things, and both are in this chapter: "can we add largev3 as well? But I would want any request from another endpoint to wait last in line and gideon transcribe to always take precedence". ADR 0034 records why the app is the door.
 
@@ -1768,11 +1768,30 @@ Four, on the Endpoints page and nowhere else, entered in the settings catalogue 
 
 ### Left to the build
 
-- The key's length and form, and how its fingerprint is made, within the rule that a key cannot be read back.
-- How many calls the app holds at once, from the size of the web tier. The priorities themselves, within the rule that every job of the app's own on the Fast lane is above every Endpoint call.
-- How the length of the sound is measured before it is transcribed.
-- Whether the app waits on the service by asking again at short intervals or the service gains a way to answer in one call; the second changes the service's contract and is written there first.
-- What `Retry-After` says for `busy` and for `too_many`.
+- The key's length and form, and how its fingerprint is made, within the rule that a key cannot be read back. As built in v1.314.0: `gte_` followed by 43 characters drawn from 32 random bytes; the fingerprint is the key's SHA-256, which is what the app keeps and looks a call's key up by.
+- How many calls the app holds at once, from the size of the web tier. The priorities themselves, within the rule that every job of the app's own on the Fast lane is above every Endpoint call. As built: a quarter of the web tier's threads, never fewer than one or more than eight, which is four as shipped (four workers of four threads); the places are counted in the database, so they hold across the workers and a worker that dies gives its place back. An Endpoint call asks priority 0. Every job of the app's own on the Fast lane asks at least 1, whatever it was given (a Live recording asks 90 or 100 as before); the batch service's line is not the Endpoint's and its uploads keep 0.
+- How the length of the sound is measured before it is transcribed. As built: the app's ffmpeg decodes the file to the WAV the service is sent (16 kHz, one channel), stopping one second past the longest allowed, and the WAV is measured. A browser's WebM states no length of its own, so the file's own claim is never used. A file ffmpeg cannot decode is `not_sound`; a sound of no length is answered with empty words and the service is not asked.
+- Whether the app waits on the service by asking again at short intervals or the service gains a way to answer in one call; the second changes the service's contract and is written there first. As built: the app asks again, every 0.15 seconds for the first three seconds and every 0.4 after. The service's contract is unchanged.
+- What `Retry-After` says for `busy` and for `too_many`. As built: 5 seconds for `busy` and for `not_available`; for `too_many` the seconds until the Service's minute has room again, 1 to 60; 300 for `maintenance`; none for `endpoint_off`.
+
+### Decided at the build
+
+- **A refusal's shape** is `{"error": {"code": "...", "message": "..."}}`, the message one sentence. Anything but `POST` is answered `405` with the code `post_only` and writes no line. A `response_format` other than `text` is answered as `json`.
+- **The language codes** are Whisper's 98 two-letter codes, held in the app and checked against the service's own list; the service's two three-letter codes are not taken, the field being two letters.
+- **The hint** (`prompt`) is split at commas and new lines into names and terms, 200 at most.
+- **Calls a minute** are counted from the record's last 60 seconds. A call refused as over, paused, from a wrong place, or while the Endpoint was off or a Maintenance window open does not count against the Service. A call in hand is counted when it ends, so a Service can pass its figure by no more than the calls held at once.
+- **A line of no Service**, whatever its ending, is one line a minute for a machine with its number; the chapter names the two endings this is for.
+- **A line that ended as too long or too large** keeps the limit it was over, so the page says "over 5 minutes" truly after the limit is moved.
+- **The day the Endpoint was first turned on** is kept, for the Usage page's note and for showing the Usage cards at all.
+- **Left behind.** The job and its result are deleted whatever happened, and so is the sound. A job the service took while its answer to the app was lost is found by the call's own reference and deleted. Each hour the app deletes any call's sound older than ten minutes and any call's job older than ten minutes on the lane, unread, which covers a web process killed part way.
+- **A full disk** while the sound is decoded is `not_available`, the server's trouble, and not `not_sound`.
+- **The audit rows** all begin "Endpoint" (Endpoint turned on, Endpoint turned off, Endpoint limit changed, Endpoint service added, paused, resumed and removed, Endpoint key replaced, Endpoint old key ended, Endpoint service place changed, Endpoint service limits changed), so Changes to this page finds them with one filter. A key is in no row.
+- **A Service's own limits** can be changed after it is added, in its details, with a row; the chapter gives them to a Service and the drawing shows them.
+- **Words for states the drawing did not show** (the Fast lane not installed, two keys, an empty list, the endings of the record's other codes) were written in the drawing's voice and shown to the maintainer before the push.
+
+### Said, and built as specified
+
+- **A Service over its calls a minute writes a line for each refused call.** The chapter folds only the calls of no Service into a line a minute. A Service that asks many times a second would write that many lines for 90 days; they are small, and the Admin can pause it. Folding them the same way is one change if it is ever wanted.
 
 ### Carried
 
@@ -1781,4 +1800,4 @@ Four, on the Endpoints page and nowhere else, entered in the settings catalogue 
 - **A model allowed Service by Service** (this one turbo only, that one either), only if an Admin asks for it.
 - **A Service's key that ends by itself** after a set time, and a warning when an old key has gone on working for weeks.
 
-Sources: GIDEON's entry of 2026-12-21 in `docs/box-ledger.md` and this project's answer of 2026-12-27; the maintainer's words of 2026-12-27 quoted above; the drawing `docs/spec/mockups/phase-1-panel-endpoints.html`; the measurements of 2026-12-27 on the office's server (counts and times only); `docs/whisperx-api.md` (tokens, the Fast lane, priority, limits and retention); ADR 0003 and ADR 0034; chapter 3 (Usage) and chapter 16 above; Phase 3 for the Fast lane and Live recordings.
+Sources: GIDEON's entry of 2026-12-21 in `docs/box-ledger.md` and this project's answer of 2026-12-27; the maintainer's words of 2026-12-27 quoted above; the drawing `docs/spec/mockups/phase-1-panel-endpoints.html`; the measurements of 2026-12-27 on the office's server (counts and times only); `docs/whisperx-api.md` (tokens, the Fast lane, priority, limits and retention); ADR 0003 and ADR 0034; chapter 3 (Usage) and chapter 16 above; Phase 3 for the Fast lane and Live recordings; the maintainer's "Build it" of 2026-12-27.

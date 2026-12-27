@@ -17,6 +17,63 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.314.0, 2026-12-27
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Other programs in the office can now send the app a short sound file and
+get its words back as text. This is the transcription endpoint, and it is
+**Off until an Admin turns it on**. Nothing changes for staff, and nothing
+starts by itself at the upgrade.
+
+- **A new page of the Admin Panel, Endpoints**, in the menu after Users.
+  Only Admins see it. It holds the one switch, the address to give a
+  program, the office's limits, and a line for each program allowed to
+  call.
+- **A service** is a program an Admin has added, for example a chat box
+  with a dictation button. It is never a person: it has no account and
+  reads nothing the app holds. Each service has a key of its own, so one
+  can be paused or removed without touching another.
+- **The office's own work always goes first.** A service's call waits last
+  in line, behind every live recording of the office's, whenever each
+  arrived. Uploads are in another line altogether and are not slowed.
+- **Nothing a service sends is kept**: not the sound, not the words, not
+  the names it asked the app to listen for, not the file's name.
+- **What is kept** is a line for each call for 90 days (when, which
+  service, which machine, which model, how long the sound was, how long
+  the answer took and how it ended), and counts by service on the Usage
+  page, kept for good.
+- **The key is shown once.** The app keeps only a fingerprint of it, so
+  nobody can read a key back out of the app or a Backup. Hand it over
+  through the office's password manager, never by email or chat. A lost
+  key is replaced, and the old one goes on working until you end it, so
+  nothing stops in between.
+- **Where it calls from.** A service can be tied to the machine it runs
+  on. Its key from any other machine is then refused, and the refusal is
+  written on the page.
+- **Limits.** The longest sound file (5 minutes as shipped), the largest
+  file (25 MB), how long a call may wait before it is told to try again
+  (30 seconds), and each service's calls a minute (30). A call over a
+  limit is refused with the reason.
+- **Two models**, and the call chooses: `large-v3-turbo`, the quicker,
+  which is what a call that names none is given, and `large-v3`, the
+  fuller. The Whisper model for live recordings in Transcription defaults
+  is untouched.
+- **It needs the Fast lane.** Where the Fast lane is not installed the
+  endpoint cannot be turned on, and the page gives the one command that
+  adds the lane.
+- **The Usage page and the Usage report** gain the endpoint's figures,
+  by service, once the endpoint has ever been turned on.
+- **The audit log** has a row for every change made on the page, with who
+  made it. A call writes no audit row.
+- The admin guide has a new section, The Endpoints page, with how a
+  program calls and what each refusal means.
+- The database gains four small tables at the upgrade. Nothing already
+  there is changed.
+
 ## v1.313.0, 2026-12-27
 
 ```

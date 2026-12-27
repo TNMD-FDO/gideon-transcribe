@@ -37,6 +37,12 @@ ASK_TIMEOUT = 30
 
 FAST = "fast"
 
+# The least priority a job of the app's own is given on the Fast lane (Phase
+# 13 chapter 17). An Endpoint call, sent for another program, asks the lowest
+# there is (0), and the service runs the highest first: so a call that is
+# waiting stands behind every job of the app's own, whatever that job asked.
+OWN_LEAST_ON_THE_LANE = 1
+
 
 def base_url(lane: str = "") -> str:
     return settings.WHISPERX_FAST_URL if lane == FAST else settings.WHISPERX_URL
@@ -235,16 +241,30 @@ def _multipart(audio: Path, request: dict[str, Any]) -> tuple[StreamedBody, str]
     return StreamedBody(head, audio, tail), f"multipart/form-data; boundary={boundary}"
 
 
-def submit(audio: Path, request: dict[str, Any], lane: str = "") -> Submitted:
+def submit(
+    audio: Path,
+    request: dict[str, Any],
+    lane: str = "",
+    own: bool = True,
+    timeout: int = SUBMIT_TIMEOUT,
+) -> Submitted:
     """Hand one Side to the service and take its place in the line.
 
     A submission whose reference the service already knows comes back as that
     job rather than a second one, which is what makes handing over safe to
     repeat after a restart.
+
+    `own` is false for an Endpoint call alone (Phase 13 chapter 17): every
+    other job is the app's own, and on the Fast lane is never given less
+    than OWN_LEAST_ON_THE_LANE, so it runs before any call that is waiting.
     """
+    if own and lane == FAST:
+        asked = request.get("priority") or 0
+        if asked < OWN_LEAST_ON_THE_LANE:
+            request = {**request, "priority": OWN_LEAST_ON_THE_LANE}
     body, content_type = _multipart(audio, request)
     status, answer = _request(
-        "POST", "/v1/jobs", body, content_type, timeout=SUBMIT_TIMEOUT, lane=lane
+        "POST", "/v1/jobs", body, content_type, timeout=timeout, lane=lane
     )
 
     if status in (200, 202) and answer:
@@ -331,7 +351,9 @@ def jobs(lane: str = "") -> list[dict[str, Any]]:
     raise ServiceError(f"the service answered {status}", "service_refused")
 
 
-def status_of(job_id: str, lane: str = "") -> dict[str, Any] | None:
+def status_of(
+    job_id: str, lane: str = "", timeout: int = ASK_TIMEOUT
+) -> dict[str, Any] | None:
     """One job's status body, or None when the service has no such job.
 
     Asked before a Run absent from the list is counted as missing
@@ -339,7 +361,7 @@ def status_of(job_id: str, lane: str = "") -> dict[str, Any] | None:
     one more question for the one Run costs nothing against failing a Job
     the service is still transcribing.
     """
-    status, answer = _request("GET", f"/v1/jobs/{job_id}", lane=lane)
+    status, answer = _request("GET", f"/v1/jobs/{job_id}", lane=lane, timeout=timeout)
     if status == 200 and isinstance(answer, dict) and answer.get("state"):
         return answer
     if status == 404:
@@ -351,10 +373,12 @@ def status_of(job_id: str, lane: str = "") -> dict[str, Any] | None:
     raise ServiceError(f"the service answered {status}", "service_refused")
 
 
-def result(job_id: str, lane: str = "") -> dict[str, Any]:
+def result(
+    job_id: str, lane: str = "", timeout: int = SUBMIT_TIMEOUT
+) -> dict[str, Any]:
     """The finished result, or why there is not one."""
     status, answer = _request(
-        "GET", f"/v1/jobs/{job_id}/result", timeout=SUBMIT_TIMEOUT, lane=lane
+        "GET", f"/v1/jobs/{job_id}/result", timeout=timeout, lane=lane
     )
     if status == 200 and answer is not None:
         return answer

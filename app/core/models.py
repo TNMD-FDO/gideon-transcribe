@@ -333,6 +333,12 @@ from core.dictation import (  # noqa: E402, F401
     RecordingFolder,
 )
 from core.documents import Document, DocumentPage  # noqa: E402, F401
+from core.endpoints import (  # noqa: E402, F401
+    EndpointCall,
+    EndpointLife,
+    Service,
+    ServiceKey,
+)
 from core.engine import EngineStatus  # noqa: E402, F401
 from core.incident_assistant import IncidentMemo  # noqa: E402, F401
 from core.incidents import Incident, IncidentCamera  # noqa: E402, F401

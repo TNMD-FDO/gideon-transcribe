@@ -1,0 +1,212 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block title %}Endpoints{% endblock %}
+
+{% block page_class %} workbench{% endblock %}
+
+{% block panel %}
+  {% comment %}
+    The Endpoints page (Phase 13 chapter 17, the drawing
+    phase-1-panel-endpoints.html). At the top the Endpoint itself: on or
+    off, the address, the two models, whose turn it is and the office's
+    limits. Then five figures, then the Services, a line each, with one
+    Service's details in the pane as the Users page shows a user's: in
+    front on the right on a laptop, beside the list from 1800 pixels. Every
+    call is the record of calls. Every press applies at once and writes its
+    own audit row; opening the page writes none. A key is shown once, on
+    the page that answers the press that made it, and is kept nowhere.
+  {% endcomment %}
+  <div class="row users-head">
+    <h1 class="grow m0">Endpoints</h1>
+    <a href="{% url 'panel-endpoints' %}?add=1" class="btn small" id="ep-add-open">Add a service</a>
+  </div>
+  <p class="lead">
+    Other programs in the office can send a short sound file here and get its
+    words back as text. This page says which programs may, and shows what each
+    has done. Nothing a service sends is kept: not the sound, and not the words.
+  </p>
+
+  <div class="card ep-door">
+    <div class="row gap8">
+      <h2 class="grow m0">Transcription <span class="pill {% if on %}ok{% else %}warn{% endif %}">{% if on %}On{% else %}Off{% endif %}</span></h2>
+      <form method="post" action="{% url 'panel-endpoint-switch' %}" class="m0">
+        {% csrf_token %}
+        {% if on %}
+          <input type="hidden" name="on" value="0">
+          <button type="submit" class="small ghost danger"
+                  data-confirm-title="Turn the endpoint off?" data-confirm="Every call is refused, and each service is told the endpoint is off. Keys and figures are kept." data-confirm-ok="Turn off" data-danger>Turn off</button>
+        {% else %}
+          <input type="hidden" name="on" value="1">
+          <button type="submit" class="small primary"{% if not lane.installed %} disabled title="The Fast lane is not installed on this server"{% endif %}>Turn on</button>
+        {% endif %}
+      </form>
+    </div>
+    {% if not lane.installed %}
+      <div class="notice warn ep-off-note">
+        <b>The Fast lane is not installed on this server,</b> so the endpoint cannot be turned on.
+        The Fast lane is the second copy of the transcription service, the one that answers at once.
+        To add it, run this on the server: <code>./transcribe add fast-lane</code>
+      </div>
+    {% elif not on %}
+      <div class="notice ep-off-note">
+        <b>Off.</b> Every call is refused, and each service is told the endpoint is off. Keys and figures are kept, and nothing changes for the people who use the app.
+      </div>
+    {% endif %}
+    <dl class="kv kv-long">
+      <dt>Address</dt>
+      <dd><code id="ep-address">{{ address }}</code>
+        <button type="button" class="tiny ghost" data-copy="ep-address">Copy</button>
+        <span class="muted small">Give this to whoever sets a service up, with the service's key.</span></dd>
+      <dt>Models</dt>
+      <dd>Whisper large-v3-turbo and large-v3, on the Fast lane
+        {% if lane.ready %}<span class="pill small ok">Ready</span>{% elif lane.installed %}<span class="pill small warn">Not answering</span>{% else %}<span class="pill small warn">Not installed</span>{% endif %}
+        <span class="muted small">A call is written by large-v3-turbo, the quicker, unless it asks for large-v3, the fuller. What your users upload and record is transcribed as before, by the models chosen under Transcription defaults.</span></dd>
+      <dt>Whose turn</dt>
+      <dd>Gideon Transcribe's own work always goes first. A service's call waits last in line, behind everything of yours.</dd>
+      <dt>Office limits</dt>
+      <dd>
+        <form method="post" action="{% url 'panel-endpoint-limits' %}" class="row small">
+          {% csrf_token %}
+          <label>Longest sound file <input type="number" name="endpoint_longest_minutes" min="{{ limit_ranges.endpoint_longest_minutes.least }}" max="{{ limit_ranges.endpoint_longest_minutes.most }}" value="{{ limits.endpoint_longest_minutes }}" aria-label="Longest sound file in minutes"> minutes</label>
+          <label>Largest file <input type="number" name="endpoint_largest_mb" min="{{ limit_ranges.endpoint_largest_mb.least }}" max="{{ limit_ranges.endpoint_largest_mb.most }}" value="{{ limits.endpoint_largest_mb }}" aria-label="Largest file in MB"> MB</label>
+          <label>Give up after <input type="number" name="endpoint_give_up_seconds" min="{{ limit_ranges.endpoint_give_up_seconds.least }}" max="{{ limit_ranges.endpoint_give_up_seconds.most }}" value="{{ limits.endpoint_give_up_seconds }}" aria-label="Seconds before a call is given up"> seconds</label>
+          <button type="submit" class="small ghost">Set limits</button>
+        </form>
+        <span class="muted small">A call over a limit is refused with the reason. A call not answered in time is told to try again, and its sound is dropped.</span>
+      </dd>
+    </dl>
+  </div>
+
+  <div class="usage-tiles ep-tiles">
+    {% for one in figures %}
+      <div class="usage-tile">
+        <div class="usage-figure">{{ one.figure }}</div>
+        <div class="usage-words">{{ one.words }}</div>
+        {% if one.last %}
+          <div class="usage-more warn">last: {{ one.last.at|date:"j M" }}{% if one.last.machine %}, from {{ one.last.machine }}{% endif %}</div>
+        {% elif one.more %}
+          <div class="usage-more">{{ one.more }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="panes users">
+    <div class="pane-list">
+      {% if calls %}
+        <div class="row gap8 ep-calls-head">
+          <h2 class="grow m0">Every call</h2>
+          <a href="{% url 'panel-endpoints' %}?calls=1" class="btn small{% if not calls.refused %} on{% endif %}">Every call</a>
+          <a href="{% url 'panel-endpoints' %}?calls=refused" class="btn small{% if calls.refused %} on{% endif %}">Refused only</a>
+          <a href="{% url 'panel-endpoints' %}" class="btn small ghost">Back to the services</a>
+        </div>
+        <p class="muted small m0 mb8">The last {{ record_days }} days, newest first. When, which service, from which machine, which model, how long the sound was, how long it took and how it ended. Never the sound, and never the words.</p>
+        <div class="card users-card">
+          {% if calls.lines %}
+            <table class="tbl ep-calls" id="ep-calls">
+              <thead><tr><th>When</th><th>Service</th><th>From</th><th>Model</th><th class="num">Sound</th><th class="num">Took</th><th>How it ended</th></tr></thead>
+              <tbody>
+                {% for call in calls.lines %}
+                  <tr>
+                    <td>{{ call.at|date:"j M, g:i a" }}</td>
+                    <td>{% if call.service %}{{ call.service }}{% else %}<span class="muted">No service</span>{% endif %}</td>
+                    <td class="mono">{{ call.machine }}</td>
+                    <td>{{ call.model }}</td>
+                    <td class="num">{{ call.sound }}</td>
+                    <td class="num">{{ call.took }}</td>
+                    <td>{% if call.refused %}<span class="pill small warn">Refused</span> {{ call.ended }}{% if call.number > 1 %} <span class="muted small">{{ call.number }} calls in that minute</span>{% endif %}{% else %}Answered{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="empty in-section"><h2>{% if calls.refused %}No call has been refused{% else %}No call yet{% endif %}</h2><p>{% if calls.refused %}Nothing was turned away in the last {{ record_days }} days.{% else %}When a service first calls, its line shows here.{% endif %}</p></div>
+          {% endif %}
+        </div>
+        {% if calls.pages > 1 %}
+          <div class="row gap8 wraps mt6">
+            {% if calls.later %}<a href="{% url 'panel-endpoints' %}?calls={{ calls.query }}&amp;page={{ calls.later }}" class="btn small">Later calls</a>{% endif %}
+            <span class="muted small">Page {{ calls.page }} of {{ calls.pages }}</span>
+            {% if calls.earlier %}<a href="{% url 'panel-endpoints' %}?calls={{ calls.query }}&amp;page={{ calls.earlier }}" class="btn small">Earlier calls</a>{% endif %}
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="muted small m0 mb8">{% if lines %}{{ lines|length }} service{{ lines|length|pluralize }}. Press one to see its details and to act on it. Every action applies at once.{% else %}No service yet.{% endif %}</p>
+        <div class="card users-card">
+          {% if lines %}
+            <table class="tbl ep-list" id="ep-list">
+              <thead><tr><th>Service</th><th>State</th><th>Last call</th><th class="num">Today</th><th class="num">30 days</th><th class="num">Refused</th></tr></thead>
+              <tbody>
+                {% for line in lines %}
+                  <tr data-service="{{ line.service.pk }}" data-details="{% url 'panel-endpoint-service-details' line.service.pk %}"{% if d and d.service.pk == line.service.pk %} class="on"{% endif %}>
+                    <td><a class="who" href="{% url 'panel-endpoints' %}?service={{ line.service.pk }}"><b>{{ line.service.name }}</b></a>{% if line.service.purpose %}<span class="muted small for">{{ line.service.purpose }}</span>{% endif %}</td>
+                    <td>{% if line.service.paused %}<span class="pill warn">Paused</span>{% else %}<span class="pill ok">On</span>{% endif %}</td>
+                    <td>{% if line.service.last_call %}{{ line.service.last_call|date:"j M Y, g:i a" }}{% else %}<span class="muted">Never called</span>{% endif %}</td>
+                    <td class="num">{{ line.today }}</td>
+                    <td class="num">{{ line.month }}</td>
+                    <td class="num">{{ line.refused }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="empty in-section"><h2>No service has been added</h2><p>A service is another program in the office that may send sound here. Press Add a service to make the first, with a key of its own.</p></div>
+          {% endif %}
+        </div>
+        <div class="row gap8 wraps mt6">
+          <a href="{% url 'panel-endpoints' %}?calls=1" class="btn small">Every call</a>
+          <a href="{% url 'panel-usage' %}#usage-endpoints" class="btn small">Month by month</a>
+          <a href="{% url 'panel-audit' %}?event=Endpoint" class="btn small">Changes to this page</a>
+        </div>
+        <p class="muted small m0 mt6">Every call is the record of calls, a line each, kept for {{ record_days }} days. Month by month opens the Usage page, where the counts are kept for good. Changes to this page opens the Audit log: who added, paused or removed a service, replaced a key or moved a limit.</p>
+      {% endif %}
+    </div>
+
+    <aside class="pane-detail user-pane{% if d or adding or key %} open{% endif %}" id="ep-side" aria-label="The service's details">
+      <p class="muted small m0" id="ep-hint"{% if d or adding or key %} hidden{% endif %}>Press a service in the list to see its details here.</p>
+
+      {% if key %}
+        {% comment %}The key, once. Nothing else is in the pane, so it cannot be missed.{% endcomment %}
+        <div class="ep-pane" id="ep-key">
+          <div class="pane-head">
+            <div class="grow"><h2 class="m0" tabindex="-1">{% if key_is_new_service %}The key for {{ d.service.name }}{% else %}The new key for {{ d.service.name }}{% endif %}</h2>
+              <div class="muted small">{% if key_is_new_service %}Added just now &middot; On{% else %}Made just now &middot; the old key is still working{% endif %}</div></div>
+            <a href="{% url 'panel-endpoints' %}?service={{ d.service.pk }}" class="btn small ghost">Done</a>
+          </div>
+          <div class="ep-key">
+            <b>This is the only time this key is shown.</b>
+            <code id="ep-key-words">{{ key }}</code>
+            <button type="button" class="small" data-copy="ep-key-words">Copy the key</button>
+          </div>
+          <p class="small">Copy it now and hand it to whoever sets the service up, through the office password manager. Never by email or chat.</p>
+          {% if key_is_new_service %}
+            <p class="small">The service also needs the address at the top of this page.</p>
+          {% else %}
+            <p class="small">The old key goes on working until you press End the old key in the service's details, so nothing stops while the service is given this one.</p>
+          {% endif %}
+          <p class="muted small m0">If the key is lost, nothing is broken: press Replace the key on the service and hand over the new one.</p>
+        </div>
+      {% endif %}
+
+      <div id="ep-details"{% if not d or key %} hidden{% endif %}>{% if d and not key %}{% include "panel/endpoint-service.html" %}{% endif %}</div>
+
+      <div class="ep-pane" id="ep-add"{% if not adding %} hidden{% endif %}>
+        <div class="pane-head">
+          <div class="grow"><h2 class="m0" tabindex="-1">Add a service</h2></div>
+          <a href="{% url 'panel-endpoints' %}" class="btn small ghost" data-pane-close>Close</a>
+        </div>
+        <p class="muted small">A service is another program in the office that may send sound here. Each has a key of its own, so each can be paused or removed without touching the others.</p>
+        {% if adding.problem %}<p class="notice warn">{{ adding.problem }}</p>{% endif %}
+        <form method="post" action="{% url 'panel-endpoint-add' %}" class="form small">
+          {% csrf_token %}
+          <label>Name <input type="text" name="name" maxlength="60" value="{{ adding.name }}" aria-label="Name" autocomplete="off" required></label>
+          <label>What it is for <span class="muted small">(optional, for the next Admin)</span> <input type="text" name="purpose" maxlength="200" value="{{ adding.purpose }}" aria-label="What it is for" autocomplete="off"></label>
+          <label>Calls from <span class="muted small">(the address of the machine it runs on; empty for any machine in the office)</span> <input type="text" name="places" maxlength="400" value="{{ adding.places }}" aria-label="Calls from" autocomplete="off"></label>
+          <label>Calls a minute <input type="number" name="per_minute" min="1" max="600" value="{{ adding.per_minute|default:30 }}" aria-label="Calls a minute"></label>
+          <button type="submit" class="small primary">Add and show its key</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+  <script src="{% static 'panel-endpoints.js' %}"></script>
+{% endblock %}

@@ -248,6 +248,78 @@ def word(shown: dict, made_by: str) -> bytes:
                 italic=False,
             )
 
+    ep = shown.get("endpoints")
+    if ep:
+        # The Endpoint's part (Phase 13 chapter 17): the calls, the sound,
+        # the typical answer and the refusals; a line for each Service; and
+        # the calls month by month.
+        page.part("Endpoints", ACCENT, "other programs in the office, by service")
+        if ep["calls"]:
+            words = (
+                f"{ep['calls_words']} call{'' if ep['calls'] == 1 else 's'} from "
+                f"{ep['how_many']} service{'' if ep['how_many'] == 1 else 's'}, "
+                f"{ep['sound']} of sound in all."
+            )
+            if ep.get("typical"):
+                words += f" Typical time for an answer: {ep['typical']}."
+            words += f" Refused: {ep['refused']}"
+            if ep.get("refused_share"):
+                words += f" ({ep['refused_share']} of every call)"
+            if ep.get("reason"):
+                words += f", most often {ep['reason']}"
+            words += "."
+        else:
+            words = "No service called in this period."
+        if ep.get("keyless"):
+            words += (
+                " Calls with no key or a wrong key, which belong to no service: "
+                f"{ep['keyless']}."
+            )
+        sentence(words)
+        if ep["bars"]:
+            bars(
+                ("Service", "Calls", ""),
+                [
+                    (one["words"], one["figure"], one["width"], one["quiet"])
+                    for one in ep["bars"]
+                ],
+                more=True,
+            )
+            for at, one in enumerate(ep["services"]):
+                said = (
+                    f"{one['name']}: {one['answered']} answered, "
+                    f"{one['refused']} refused"
+                )
+                if one["why"]:
+                    said += f" (most often {one['why']})"
+                said += f"; {one['sound']} of sound"
+                if one["typical"]:
+                    said += f"; typical answer {one['typical']}"
+                if one["models"]:
+                    said += f"; {one['models']}"
+                page.small(said + ".", italic=False, keep=at < len(ep["services"]) - 1)
+        bars(
+            ("Month", "Calls", ""),
+            [
+                (
+                    one["title"] + (", so far" if one["now"] else ""),
+                    one["figure"] or "0",
+                    one["height"],
+                    one["now"],
+                    one.get("here"),
+                )
+                for one in ep["months"]
+            ],
+            more=True,
+        )
+        page.small(
+            f"The endpoint was first turned on on {usage.day_words(ep['first_on'])}. "
+            "A call is one sound file sent by a service and answered or refused. "
+            "A service is a program, not a person, so it is named; one that has "
+            "been removed keeps its count under its name.",
+            italic=False,
+        )
+
     page.part("Disk, and what went wrong", ACCENT)
     disk = shown.get("disk") or {}
     if disk:

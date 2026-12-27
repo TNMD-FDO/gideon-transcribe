@@ -19,7 +19,9 @@ log = logging.getLogger("transcribe.signin")
 
 # Paths that do not belong to a person, so they neither need a session nor
 # move anyone's idle clock.
-NOT_A_PERSON = ("/healthz",)
+# The Endpoint's call (Phase 13 chapter 17) is made by a program with a key:
+# it has no session, and a session that rides along with it is not looked at.
+NOT_A_PERSON = ("/healthz", "/v1/audio/transcriptions")
 
 # Paths a signed-in person's page asks about the session itself (Phase 8
 # chapter 7): they are checked like any other, so an idle session ends on
@@ -200,6 +202,9 @@ class LoginSessionMiddleware:
 # to learn that the site is back.
 OPEN_DURING_MAINTENANCE = (
     "/healthz",
+    # The Endpoint's call answers for itself during a window: a refusal in
+    # JSON with the code `maintenance`, never the Maintenance page.
+    "/v1/audio/transcriptions",
     "/upload-hook/",
     "/branding/logo",
     "/sign-in",

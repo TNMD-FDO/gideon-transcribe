@@ -308,6 +308,19 @@ Four rows and a template, specified in `docs/spec/SPEC-PHASE-3.md`. Live recordi
 | The Interpreter's settings (Features toggle `interpreter`; an Interpreter page with Languages offered, Turn-taking, Readback, Quick phrases, The notice; the four voice settings) | see Phase 3 chapter 3's table | see the chapter | 3 | **Withdrawn in v1.35.0** with the Interpreter (deferred by the maintainer); built in v1.33.0 to v1.34.0. A stored value under these keys is ignored. | Not in the app. |
 | Recording sent (Email page, a template beside the four; keys `dictation_subject`, `dictation_body`) | a Subject and a Body with `{name}`, `{by}`, `{case}`, `{title}`, `{link}` | the Phase 3 wording | 3 | The mail Send to sends. | The next message. |
 
+## Endpoints (Phase 13 chapter 17, v1.314.0)
+
+Not a Settings page: these four are set on the Admin panel's Endpoints page and nowhere else, in the Endpoint's own card, and each change applies at once with an audit row of its own ("Endpoint turned on", "Endpoint turned off", "Endpoint limit changed"). A Service's own figures (its calls a minute, and a longest sound file and largest file below the office's) are part of the Service, not settings.
+
+| Setting | Type | Default | Phase | What it does | When changed |
+|---|---|---|---|---|---|
+| Transcription endpoint | on/off | Off | 13 (chapter 17, v1.314.0) | Whether other programs in the office (Services) may send a short sound file and get its words back. Off refuses every call and keeps every key and figure. It can be turned on only where the Fast lane is installed; elsewhere the switch is greyed and the page gives the one command that adds the lane. | From the next call. |
+| Longest sound file | 1 to 30 minutes | 5 minutes | 13 (chapter 17, v1.314.0) | The longest sound a Service may send in one call. A longer one is refused with the reason, and is not transcribed. A Service can be given less on its own line, never more. | From the next call. |
+| Largest file | 1 to 50 MB | 25 MB | 13 (chapter 17, v1.314.0) | The largest file a Service may send in one call. A larger one is refused before it is read. A Service can be given less on its own line, never more. The front door carries no more than 64 MB to a page of the app, which is why the range stops at 50. | From the next call. |
+| Give up after | 5 to 120 seconds | 30 seconds | 13 (chapter 17, v1.314.0) | How long a call may wait for its words, counted from its arrival. A call waits last in line, behind all of the office's own work; one not answered in time is told to try again, and its sound is dropped. | From the next call. |
+
+Fixed in code, and not settings: the record of calls is kept 90 days; the app holds a quarter of the web tier's threads in calls at once (four as shipped); the two models are `large-v3-turbo` and `large-v3`.
+
 ## Rules that apply to every setting
 
 - **The tray.** A setting never applies as it is edited. Edits collect in a tray fixed at the bottom of the panel and kept across pages, listed as the setting's name with its old and new value, with one optional note for the audit log (a ticket number or the reason). Apply writes every change in one step; Cancel all drops them; leaving the panel with a tray that is not empty asks whether to apply or drop. No setting asks "are you sure"; the tray is the confirmation.
@@ -328,6 +341,7 @@ Admin settings catalogue and panel (its Answer; the facts it carries from the LD
 
 ## Amendments applied
 
+- **2026-12-27, v1.314.0, at the maintainer's word** (Phase 13 chapter 17, Endpoints; "Build it"). A section is added, Endpoints, with four rows: Transcription endpoint (Off as shipped), Longest sound file, Largest file and Give up after. They are set on the Endpoints page, not on a Settings page. No other row, range or default changes; the Whisper model for live recordings stays as it is.
 - **2026-12-18, v1.303.0, at the maintainer's word** (Phase 1 chapter 7, "Second reading"; "Yes, a switch", then "Yes, build it"). One row is added to Transcription defaults, Second reading, Off as shipped, under a heading of its own, "What can be changed: uploads only". Its help and its "When changed" line were shown to the maintainer before the build. No other row, range or default changes.
 - **2026-12-15, v1.280.0, at the maintainer's word** (the Admin Panel review of 2026-12-14, findings 11 and 13; the drawing `docs/spec/mockups/phase-1-panel-finding-your-way.html`; "Yes, build it"). No row is added, removed or renamed and no default changes. The AI assistant, Limits, Case settings, Documents and Email pages show their rows under headings, as each section above says; the AI assistant page folds eighteen of them under Rarely changed. Every row of the Email page is closed while mail is not configured, which the section had said since v1.21.0 and two rows had not done.
 - **2026-12-14, v1.273.0 (ADR 0033), at the maintainer's word** (the plan of 2026-12-14; "Yes, build it, be sure to update any related documents"). No setting changes. pyannote, the other value of the retired setting Diarizer, is taken out of the transcription service itself, with its gated model and the Hugging Face token; nothing in this catalogue reads any of them.
