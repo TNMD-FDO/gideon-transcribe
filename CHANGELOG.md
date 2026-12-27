@@ -17,6 +17,47 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.313.0, 2026-12-27
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+The Usage page of the Admin Panel can now show one finished month by
+itself, and can give you its figures as a Word document. Only Admins see
+this page.
+
+- **Download a report.** A new button on the Usage page, beside Copy the
+  figures. It downloads one Word document, the Usage report, for the
+  period the page is showing: the top figures, the hours month by month,
+  what was transcribed, which parts of the app are used, the AI assistant,
+  the disk and what went wrong. The bars are drawn in the document, so it
+  prints as the page reads.
+- **Counts only, and yours alone.** The report holds what the page holds
+  and nothing else: no recording's or case's name, no word that was said,
+  and nothing about who did what. It names the Admin who made it and when.
+  It downloads to your own computer. The app mails it to nobody and makes
+  none by the clock.
+- **No marking of privilege on this one document.** Every other Word
+  document of the app carries the office's marking at the top of each
+  page. The Usage report does not: it holds no client's material, and it
+  is made to be handed to somebody outside the case work.
+- **A month.** A fourth choice beside This month, Last 12 months and Since
+  the install. Press it, then pick a finished month from the list. The
+  page, Copy the figures and Download a report then give that month. This
+  is how a monthly report is made: pick the month, then download.
+- **What a single month shows.** The people and the cases are that
+  month's own counts, not a typical month's. The twelve bars run to the
+  end of the month chosen, with its own bar marked. The disk is always as
+  it stands today, and the page and the report say so, because the app
+  keeps the disk's level only for the month being lived in.
+- **File names.** `usage-2026-11.docx` for a month,
+  `usage-2026-12-so-far.docx` for this month, and the day in the name for
+  the last 12 months and since the install.
+- Making a report writes no audit row, as opening the page writes none.
+- Nothing changes for staff, and no setting is added.
+
 ## v1.312.0, 2026-12-27
 
 ```

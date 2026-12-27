@@ -450,7 +450,7 @@ def test_the_ledger_answers_the_directions_by_number():
     # After that release, with no release of its own: the answer to GIDEON's
     # request for a transcription endpoint (dictation in its chat box),
     # decided by the office's operator on 2026-12-27 and written as decided.
-    assert ours.lstrip().startswith("- **2026-12-27, after v1.312.0 (no release")
+    assert "- **2026-12-27, after v1.312.0 (no release" in ours
     assert "our answer to your request for a transcription endpoint" in ours
     assert "operator on 2026-12-27: we will offer it, in another shape" in ours
     # In another shape than GIDEON proposed: our app is the door, at its own
@@ -464,3 +464,9 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "A clip of 5 minutes at the most and a file of 25 MB at the most" in ours
     assert "Transcribe's own work always runs ahead of a clip" in ours
     assert "our ADR 0003 does not change" in ours
+    # v1.313.0: GIDEON's copy had not moved. A page only our Admins read and a
+    # Word document made on the CPU at a press: nothing shared moves.
+    assert ours.lstrip().startswith("- **2026-12-27, at v1.313.0 (one release")
+    assert "**What v1.313.0 changes for the shared server**: nothing." in ours
+    assert "It asks nothing of the engine and nothing of any graphics card." in ours
+    assert "This is not the transcription endpoint" in ours

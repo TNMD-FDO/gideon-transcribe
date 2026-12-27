@@ -22,10 +22,33 @@
       {% for one in periods %}
         <a href="{% url 'panel-usage' %}?period={{ one.key }}" class="btn small{% if one.here %} on{% endif %}">{{ one.words }}</a>
       {% endfor %}
+      {% if finished %}
+        <a href="{% url 'panel-usage' %}?period=a-month" class="btn small{% if month %} on{% endif %}">A month</a>
+        {% if month %}
+          <form method="get" action="{% url 'panel-usage' %}" class="row m0 gap8" id="usage-month-form">
+            <input type="hidden" name="period" value="a-month">
+            <select name="month" id="usage-month" aria-label="Which month">
+              {% for one in finished %}<option value="{{ one.key }}"{% if one.here %} selected{% endif %}>{{ one.words }}</option>{% endfor %}
+            </select>
+            <noscript><button type="submit" class="small">Show</button></noscript>
+          </form>
+        {% endif %}
+      {% endif %}
       <span class="grow"></span>
       <span class="muted small" id="usage-copied" role="status"></span>
+      <a href="{% url 'panel-usage-report' %}?{{ query }}" class="btn small">Download a report</a>
       <button type="button" class="small" id="usage-copy" data-words="{{ copy }}">Copy the figures</button>
     </div>
+
+    {% if month %}
+      <p class="notice">
+        <b>One month.</b> The page shows {{ month_words }}, and Copy the
+        figures and Download a report give that month: the report is headed
+        Usage: {{ month_words }}. People and cases are that month's own
+        counts. Disk is always as it stands today. The month so far is under
+        This month.
+      </p>
+    {% endif %}
 
     <div class="usage-tiles">
       {% for one in tiles %}
@@ -39,17 +62,17 @@
 
     <div class="usage-panes">
       <section class="card">
-        <h2>Hours transcribed, month by month <span class="muted small">the outlined bar is the month so far</span></h2>
-        <div class="usage-months" role="img" aria-label="Hours of recordings transcribed in each of the last twelve months">
+        <h2>Hours transcribed, month by month <span class="muted small">{% if month %}the twelve months to {{ month_words }}, its bar marked{% else %}the outlined bar is the month so far{% endif %}</span></h2>
+        <div class="usage-months" role="img" aria-label="Hours of recordings transcribed in each of the {% if month %}twelve months to {{ month_words }}{% else %}last twelve months{% endif %}">
           {% for one in months %}
-            <div class="usage-month{% if one.now %} now{% endif %}{% if one.late %} late{% endif %}" title="{{ one.title }}{% if one.figure %}: {{ one.figure }} h{% endif %}">
+            <div class="usage-month{% if one.now %} now{% endif %}{% if one.here %} here{% endif %}{% if one.late %} late{% endif %}" title="{{ one.title }}{% if one.figure %}: {{ one.figure }} h{% endif %}">
               <span class="usage-month-n">{{ one.figure }}</span>
               <i style="--h: {{ one.height }}%"></i>
             </div>
           {% endfor %}
         </div>
         <div class="usage-month-names">
-          {% for one in months %}<span>{{ one.label }}</span>{% endfor %}
+          {% for one in months %}<span{% if one.here %} class="here"{% endif %}>{{ one.label }}</span>{% endfor %}
         </div>
         {% if late %}
           <p class="muted small usage-note">
@@ -111,8 +134,8 @@
         <h2 class="usage-next">Disk</h2>
         {% if disk %}
           <p class="muted small m0">
-            Recordings hold {{ disk.held }}{% if disk.total %} of {{ disk.total }}{% endif %}{% if disk.free %}, with {{ disk.free }} free{% endif %}.
-            {% if disk.growth %}Growing about {{ disk.growth }} a month.
+            Recordings hold {{ disk.held }}{% if disk.total %} of {{ disk.total }}{% endif %}{% if disk.free %}, with {{ disk.free }} free{% endif %}{% if disk.today %}, as it stands today{% endif %}.
+            {% if disk.today %}{% elif disk.growth %}Growing about {{ disk.growth }} a month.
               {% if disk.room %}<span class="pill small {% if disk.tight %}warn{% else %}ok{% endif %}">{{ disk.room }} of room at this rate</span>{% endif %}
             {% elif disk.steps %}Not growing over the last months counted.
             {% else %}How fast it grows is shown once two months have been counted.{% endif %}
@@ -132,7 +155,7 @@
     <details class="usage-plain">
       <summary>The figures as plain words</summary>
       <pre id="usage-words">{{ copy }}</pre>
-      <p class="muted small m0">Copy the figures puts these words on the clipboard, to paste where you choose. The app sends them nowhere.</p>
+      <p class="muted small m0">Copy the figures puts these words on the clipboard, to paste where you choose. Download a report gives the whole page as a Word document on your own computer. The app sends neither anywhere.</p>
     </details>
 
     <p class="muted small">Last counted {{ last_count|date:"j M Y, H:i" }}. Today's work is added at tonight's count.</p>

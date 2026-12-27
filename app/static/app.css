@@ -5680,6 +5680,12 @@ body.gideon-open .passage-win { right: calc(var(--gideon, 420px) + 28px); }
 .usage-month i { display: block; height: calc(var(--h) * 0.88); background: var(--accent); border-radius: 3px 3px 0 0; }
 .usage-month.late i { opacity: 0.45; }
 .usage-month.now i { background: var(--accent-soft); border: 1px dashed var(--accent); border-bottom: 0; }
+/* A month chosen (Phase 13 chapter 16): its bar stands out from the eleven
+   before it, and its name under it is the dark one. */
+.usage-months:has(.here) .usage-month:not(.here) i { opacity: 0.45; }
+.usage-month.here .usage-month-n { color: var(--text); font-weight: 600; }
+.usage-month-names span.here { color: var(--text); font-weight: 600; }
+#usage-month-form select { padding: 3px 8px; font-size: var(--t-small); }
 .usage-month-names { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; border-top: 1px solid var(--line); padding-top: 3px; font-size: var(--t-label); color: var(--muted); text-align: center; }
 .usage-bars { display: grid; gap: 6px; font-size: var(--t-small); }
 .usage-bars > div { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) 5.5rem; gap: 8px; align-items: center; }

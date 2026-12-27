@@ -45,6 +45,9 @@ PERIODS = (
     (TWELVE, "Last 12 months"),
     (ALL, "Since the install"),
 )
+# A fourth period (Phase 13 chapter 16, v1.313.0): one finished month, chosen
+# from the months counted. It is not in PERIODS because it needs a month.
+A_MONTH = "a-month"
 
 
 class UsageMonth(models.Model):
@@ -224,6 +227,18 @@ def span(month: date) -> tuple[datetime, datetime]:
 
 def this_month() -> date:
     return month_of(timezone.localdate())
+
+
+def month_from(words: str) -> date | None:
+    """The month a page's address names, as `2026-11`, or none."""
+    try:
+        return datetime.strptime((words or "").strip(), "%Y-%m").date()
+    except ValueError:
+        return None
+
+
+def day_words(day: date) -> str:
+    return f"{day.day} {day:%B %Y}"
 
 
 # The marks ---------------------------------------------------------------------
@@ -593,14 +608,24 @@ def _language_name(code: str) -> str:
     return exports.language_name(code)
 
 
-def page(period: str = TWELVE) -> dict:
-    """Everything the Usage page is drawn with, for one period."""
+def page(period: str = TWELVE, month: str = "") -> dict:
+    """Everything the Usage page is drawn with, for one period. With the
+    period A month, `month` names which, as `2026-11`; a month that was not
+    counted, or the month being lived in, becomes the newest finished one."""
     from core import reports, settings_store
 
-    if period not in dict(PERIODS):
-        period = TWELVE
     every = list(UsageMonth.objects.all())
     current = this_month()
+    by_month = {row.month: row for row in every}
+    # The months to choose from: every one counted that has ended, newest first.
+    finished = sorted((one for one in by_month if one < current), reverse=True)
+    chosen = None
+    if period == A_MONTH and finished:
+        chosen = month_from(month)
+        if chosen not in finished:
+            chosen = finished[0]
+    elif period not in dict(PERIODS):
+        period = TWELVE
     shown = {
         "period": period,
         "periods": [
@@ -608,18 +633,28 @@ def page(period: str = TWELVE) -> dict:
             for key, words in PERIODS
         ],
         "any": bool(every),
+        "finished": [
+            {"key": f"{one:%Y-%m}", "words": f"{one:%B %Y}", "here": one == chosen}
+            for one in finished
+        ],
+        "month": f"{chosen:%Y-%m}" if chosen else "",
+        "month_words": f"{chosen:%B %Y}" if chosen else "",
+        # What a link to this same period carries.
+        "query": f"period={period}" + (f"&month={chosen:%Y-%m}" if chosen else ""),
     }
     if not every:
         return shown
 
     first_count = min(row.first_counted for row in every)
     last_count = max(row.counted_at for row in every)
-    # The year's months, oldest first, with an empty month where none was counted.
-    by_month = {row.month: row for row in every}
-    year = [current]
+    # The year's months, oldest first, with an empty month where none was
+    # counted: the twelve to today, or to the end of the month chosen.
+    year = [chosen or current]
     while len(year) < YEAR:
         year.insert(0, before(year[0]))
-    if period == MONTH:
+    if chosen:
+        rows = [by_month[chosen]]
+    elif period == MONTH:
         rows = [by_month[current]] if current in by_month else []
     elif period == TWELVE:
         rows = [by_month[month] for month in year if month in by_month]
@@ -644,7 +679,7 @@ def page(period: str = TWELVE) -> dict:
         values = [row.counts.get(key) or 0 for row in basis]
         return round(median(values)) if values else 0
 
-    one = period == MONTH
+    one = period == MONTH or bool(chosen)
     seconds = total("seconds")
     recordings = total("recordings")
     newest = by_month.get(current) or every[-1]
@@ -695,7 +730,8 @@ def page(period: str = TWELVE) -> dict:
         },
     ]
 
-    # Twelve bars, always the last twelve months, whatever the period.
+    # Twelve bars, always the last twelve months, whatever the period; with a
+    # month chosen, the twelve to its end, and its own bar marked.
     month_seconds = [
         (
             month,
@@ -711,6 +747,7 @@ def page(period: str = TWELVE) -> dict:
             "figure": _number(value / 3600) if value else "",
             "height": max(2, round(100 * value / tallest)) if tallest and value else 0,
             "now": month == current,
+            "here": month == chosen,
             "late": month in by_month
             and span(month)[1] <= by_month[month].first_counted,
         }
@@ -834,6 +871,11 @@ def page(period: str = TWELVE) -> dict:
                         else "about a month or less"
                     )
                     disk["tight"] = months_left < 6
+    if disk and chosen:
+        # A past month has no level of its own: the disk is today's, said
+        # so, and how fast it grows is no figure of one month.
+        disk = {key: disk[key] for key in ("held", "total", "free")}
+        disk["today"] = True
     shown["disk"] = disk
 
     uploads, refused = total("uploads"), total("refused")
@@ -844,7 +886,7 @@ def page(period: str = TWELVE) -> dict:
     }
 
     # The figures as plain words, for the Admin to copy where they choose.
-    period_words = dict(PERIODS)[period].lower()
+    period_words = shown["month_words"] or dict(PERIODS)[period].lower()
     lines = [
         f"Gideon Transcribe, usage, {period_words} (counts only)",
         f"Recordings transcribed: {_number(recordings)} ({hours(seconds)})",
@@ -871,7 +913,32 @@ def page(period: str = TWELVE) -> dict:
                 if disk.get("growth")
                 else ""
             )
+            + (" (as it stands today)" if disk.get("today") else "")
         )
     lines.append(f"Release: {reports.release()}")
     shown["copy"] = "\n".join(lines)
+
+    # The Usage report's own facts: its title, its days and its file's name.
+    today = timezone.localdate()
+    if chosen:
+        first_day, last_day = chosen, after(chosen) - timedelta(days=1)
+        title = f"Usage: {chosen:%B %Y}"
+        name = f"usage-{chosen:%Y-%m}.docx"
+    elif period == MONTH:
+        first_day, last_day = current, today
+        title = f"Usage: {current:%B %Y} so far"
+        name = f"usage-{current:%Y-%m}-so-far.docx"
+    elif period == TWELVE:
+        first_day, last_day = year[0], today
+        title = "Usage: the last 12 months"
+        name = f"usage-12-months-to-{today:%Y-%m-%d}.docx"
+    else:
+        first_day, last_day = every[0].month, today
+        title = "Usage: since the install"
+        name = f"usage-since-install-{today:%Y-%m-%d}.docx"
+    shown["report"] = {
+        "title": title,
+        "file": name,
+        "days": f"{day_words(first_day)} to {day_words(last_day)}",
+    }
     return shown

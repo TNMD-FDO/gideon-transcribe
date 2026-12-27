@@ -74,9 +74,35 @@ def usage_page(request: HttpRequest) -> HttpResponse:
         "panel/usage.html",
         {
             **furniture(request, "panel-usage"),
-            **usage.page(request.GET.get("period", usage.TWELVE)),
+            **usage.page(
+                request.GET.get("period", usage.TWELVE), request.GET.get("month", "")
+            ),
         },
     )
+
+
+@admins_only
+def usage_report(request: HttpRequest) -> HttpResponse:
+    """Download a report (Phase 13 chapter 16): the Usage page for the period
+    it is showing, as one Word document. It is made from the page's own
+    figures and nothing else, so the two cannot disagree. Counts only, so,
+    as opening the page, it is no reading of anybody's work and writes no
+    audit row; the document names who made it."""
+    from core import exports, usage
+    from core import usage_report as report
+
+    shown = usage.page(
+        request.GET.get("period", usage.TWELVE), request.GET.get("month", "")
+    )
+    if not shown["any"]:
+        return redirect("panel-usage")
+    answer = exports.hand_over(
+        report.word(shown, made_by=request.user.shown_name),
+        shown["report"]["file"],
+        exports.WORD_TYPE,
+    )
+    answer["Cache-Control"] = "private, no-store"
+    return answer
 
 
 @admins_only

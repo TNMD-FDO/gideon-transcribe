@@ -1631,7 +1631,7 @@ Not seen there, and carried by the unit tests or by the server: a hand on a mous
 
 Sources: the maintainer's words of 2026-12-21 quoted above; the drawing `docs/spec/mockups/phase-13-incident-line-up.html`; chapter 10 (Sync by hand) and chapter 14 (the Multiview) above; Phase 6 chapters 1, 4 and 5 (Incidents, the Wall, Sync); Phase 8 chapter 9 (One sitting); Phase 12 chapter 9 (seven or more cameras).
 
-## 16. The Usage report, and a month by itself (specified 2026-12-27, not yet built)
+## 16. The Usage report, and a month by itself (v1.313.0)
 
 On 2026-12-27, while the Endpoints page of chapter 17 was being drawn, the maintainer asked for the use of the Endpoint on the Usage page ("I also want the usage from the use as a service on that page. When we generate reports we would want to show the metrics as well"), then "what about reports?". The app made no report of its own: the one way from Usage to a report was Copy the figures. A report as a Word document was drawn at "Yes, draw it" (a real Word file from a throwaway script, and its pages in `docs/spec/mockups/phase-1-panel-endpoints.html`, the views The Usage page and The report) and accepted: "it's right, this will allow for monthly reports as well?". It did not, since the page could not show a finished month; the month's choice was put to the maintainer with the question of mailing the report on the first of the month, and the answer was "By hand only". This chapter is that report and that choice. It needs nothing of chapter 17 and can be built before it; the Endpoint's part of the page and of the report is chapter 17's and arrives with it.
 
@@ -1665,8 +1665,8 @@ A new glossary word, **Usage report**. Chapter 3's Copy the figures stays as it 
 
 ### Left to the build
 
-- How the bars are made inside the Word file, and their length on the page.
-- The list's reach where an install has more months counted than fit a short list.
+- How the bars are made inside the Word file, and their length on the page. As built in v1.313.0: a bar is a shaded run of small no-break spaces in the third cell of its line of a table, 150 of them for the longest, in the accent colour, and in a lighter one for the month so far and for what the page draws grey; a table is kept whole on one page under its heading.
+- The list's reach where an install has more months counted than fit a short list. As built: a drop-down list of every finished month counted, which shows the month the moment it is picked; A month by itself opens the newest finished month, and is not offered until a month has ended.
 
 ### Carried
 
