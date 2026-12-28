@@ -43,8 +43,10 @@ v1.268.4 moves Django to the mended 6.1.4
 held files, on 2026-12-13, it raised 268 alerts against them: the diarizer's
 81 again, the same flaws in the two images it had not seen into, and 66 flaws
 never read before, all in nltk and filelock. Each was read against what its
-image does and none can be reached; the same note has the reading. The two
-that have stood longest are pinned on purpose.
+image does and none can be reached; the same note has the reading. Seven more
+came on 2026-12-22, two flaws in Pillow and transformers; neither can be
+reached (`docs/research/dependabot-2026-12-28.md`). The two that have stood
+longest are pinned on purpose.
 
 - **transformers 4.57.6.** It cannot move to 5.x: whisperx caps
   `huggingface-hub` below 1.0 and transformers 5 needs 1.5 or later, so the
