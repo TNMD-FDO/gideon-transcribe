@@ -490,7 +490,11 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "gideon-matters-switch.timer" in ledger
     # v1.315.0: GIDEON's copy had not moved. A tidy of our own Panel; the one
     # switch folded was On on this server, so no engine work moves.
-    assert ours.lstrip().startswith("- **2026-12-28, at v1.315.0 (one release")
+    assert "- **2026-12-28, at v1.315.0 (one release" in ours
     assert "**What v1.315.0 changes for the shared server**: nothing." in ours
     assert "On this server that switch was On, as it ships" in ours
     assert "which sends less to an engine, never more" in ours
+    # v1.316.0: GIDEON's copy had not moved. Four names on a page of our own.
+    assert ours.lstrip().startswith("- **2026-12-28, at v1.316.0 (one release")
+    assert "**What v1.316.0 changes for the shared server**: nothing." in ours
+    assert "our database takes no step" in ours

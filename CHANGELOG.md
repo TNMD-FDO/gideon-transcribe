@@ -17,6 +17,35 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.316.0, 2026-12-28
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Four settings on the Vision page of the Panel have new names, and so has
+the heading over them. Drawn first on the app's own page
+(`docs/spec/mockups/phase-1-panel-vision-renames.html`).
+
+| Was | Is now |
+|---|---|
+| The record (the heading) | How a video is divided |
+| Picture record: longest span | Longest stretch per description |
+| Picture record: shortest span | Shortest stretch per description |
+| Picture record: most descriptions | Most descriptions per video |
+| Picture record: frames per description | Frames per description |
+
+The help under each already said "description" and "stretch"; the names
+now use the same words. They were the last place the page said "Picture
+record", after the switch of that name left it in v1.315.0.
+
+Nothing else changes: the help, the values your office has set, the
+defaults and the ranges are as they were, and the app does the same with
+them. The new names also show in the "On this page" list and in the audit
+log for changes made from now on; an audit line already written keeps the
+name the setting had that day.
+
 ## v1.315.0, 2026-12-28
 
 ```

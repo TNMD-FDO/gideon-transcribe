@@ -2933,8 +2933,8 @@ def _rows() -> list[Definition]:
         Definition(
             key="moment_interval_seconds",
             page=VISION,
-            group="The record",
-            name="Picture record: longest span",
+            group="How a video is divided",
+            name="Longest stretch per description",
             kind=NUMBER,
             default=15,
             least=5,
@@ -2951,8 +2951,8 @@ def _rows() -> list[Definition]:
         Definition(
             key="picture_shortest_span",
             page=VISION,
-            group="The record",
-            name="Picture record: shortest span",
+            group="How a video is divided",
+            name="Shortest stretch per description",
             kind=NUMBER,
             default=3,
             least=1,
@@ -2967,8 +2967,8 @@ def _rows() -> list[Definition]:
         Definition(
             key="moment_interval_most",
             page=VISION,
-            group="The record",
-            name="Picture record: most descriptions",
+            group="How a video is divided",
+            name="Most descriptions per video",
             kind=NUMBER,
             default=600,
             least=5,
@@ -2983,8 +2983,8 @@ def _rows() -> list[Definition]:
         Definition(
             key="picture_frames_most",
             page=VISION,
-            group="The record",
-            name="Picture record: frames per description",
+            group="How a video is divided",
+            name="Frames per description",
             kind=NUMBER,
             default=16,
             least=4,

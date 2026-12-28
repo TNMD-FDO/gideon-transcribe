@@ -84,7 +84,7 @@ def test_the_vision_page_holds_the_picture_settings_under_their_groups():
         "Vision",
         "The descriptions",
         "The scan",
-        "The record",
+        "How a video is divided",
         "The digest",
         "The chat",
         "The camera stamp",

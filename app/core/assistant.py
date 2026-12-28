@@ -2014,7 +2014,7 @@ def describe_moment(moment_id, *, prepared: dict | None = None) -> None:
 
 def record_fps(length: float, fps: float, most: int | None = None) -> float:
     """The frames a second for a record span: the setting, thinned so a span never
-    costs more than Picture record: frames per description."""
+    costs more than the Frames per description setting."""
     if most is None:
         most = settings_store.picture_frames_most()
     most = max(1, int(most))

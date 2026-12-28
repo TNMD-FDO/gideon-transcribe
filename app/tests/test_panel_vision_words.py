@@ -60,10 +60,10 @@ NAMES = [
     "Picture change threshold",
     "Loudness rise",
     "Gap between change points",
-    "Picture record: longest span",
-    "Picture record: shortest span",
-    "Picture record: most descriptions",
-    "Picture record: frames per description",
+    "Longest stretch per description",
+    "Shortest stretch per description",
+    "Most descriptions per video",
+    "Frames per description",
     "Digests",
     "Digest window",
     "Digest part cap",
@@ -361,4 +361,92 @@ def test_the_documents_say_the_same():
     # says when the app came to do it.
     assert "are queued at once, oldest first, when the position moves" in four
     assert "v1.312.0" in four
+    assert (ROOT / drawing).exists()
+
+
+# v1.316.0: four names and the heading over them, in the help's own words. The
+# drawing is docs/spec/mockups/phase-1-panel-vision-renames.html.
+RENAMED = {
+    "moment_interval_seconds": "Longest stretch per description",
+    "picture_shortest_span": "Shortest stretch per description",
+    "moment_interval_most": "Most descriptions per video",
+    "picture_frames_most": "Frames per description",
+}
+
+
+def test_the_four_are_named_in_the_words_their_help_uses():
+    known = settings_store.DEFINITIONS
+    for key, name in RENAMED.items():
+        assert known[key].name == name, key
+        assert known[key].group == "How a video is divided", key
+        assert known[key].page == settings_store.VISION, key
+    # They follow one another on the page, in the order they had.
+    keys = [one.key for one in rows()]
+    first = keys.index("moment_interval_seconds")
+    assert keys[first : first + 4] == list(RENAMED)
+    # No name or heading on the page says the old words any more.
+    for one in rows():
+        said = f"{one.name} {one.group}"
+        assert "Picture record" not in said, one.key
+        assert "span" not in said, one.key
+        assert one.group != "The record", one.key
+    # Only the words changed: what each is, and what it may be set to.
+    assert (
+        known["moment_interval_seconds"].default,
+        known["moment_interval_seconds"].least,
+        known["moment_interval_seconds"].most,
+    ) == (15, 5, 600)
+    assert (
+        known["picture_shortest_span"].default,
+        known["picture_shortest_span"].least,
+        known["picture_shortest_span"].most,
+    ) == (3, 1, 30)
+    assert (
+        known["moment_interval_most"].default,
+        known["moment_interval_most"].least,
+        known["moment_interval_most"].most,
+    ) == (600, 5, 2000)
+    assert (
+        known["picture_frames_most"].default,
+        known["picture_frames_most"].least,
+        known["picture_frames_most"].most,
+    ) == (16, 4, 64)
+
+
+@pytest.mark.django_db
+def test_the_page_shows_the_new_names_and_heading(client):
+    who = User.objects.create_local_admin("it", PASSWORD)
+    who.is_local = True
+    who.admin_flag = True
+    who.save()
+    signed_in(client, who)
+    page = client.get(reverse("panel-settings", args=["vision"])).content.decode()
+    assert (
+        '<h2 class="settings-group" id="part-how-a-video-is-divided">'
+        "How a video is divided</h2>" in page
+    )
+    assert '<p class="jump-grp">How a video is divided</p>' in page
+    assert ">The record<" not in page
+    assert "Picture record:" not in page
+    for name in RENAMED.values():
+        assert name in page, name
+
+
+def test_the_documents_name_the_four_as_the_page_does():
+    spec = (ROOT / "docs/spec/SPEC-PHASE-1.md").read_text(encoding="utf-8")
+    four = (ROOT / "docs/spec/SPEC-PHASE-4.md").read_text(encoding="utf-8")
+    catalogue = (ROOT / "docs/spec/ADMIN-SETTINGS-CATALOGUE.md").read_text(
+        encoding="utf-8"
+    )
+    log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    drawing = "docs/spec/mockups/phase-1-panel-vision-renames.html"
+    assert drawing in spec and drawing in four and drawing in catalogue
+    assert "- **2026-12-28, v1.316.0, at the maintainer's word**" in spec
+    assert "## v1.316.0, 2026-12-28" in log
+    section = log.split("## v1.316.0, 2026-12-28", 1)[1].split("\n## v", 1)[0]
+    assert "Models: unchanged" in section and "Database: unchanged" in section
+    for name in RENAMED.values():
+        assert f"| {name} |" in catalogue, name
+        assert f"**{name}**" in four, name
+        assert name in section, name
     assert (ROOT / drawing).exists()

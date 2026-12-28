@@ -1190,10 +1190,10 @@ def test_the_record_and_digest_settings_start_as_the_chapter_says():
     )
     text = CATALOGUE.read_text(encoding="utf-8")
     for name in (
-        "Picture record: longest span",
-        "Picture record: shortest span",
-        "Picture record: most descriptions",
-        "Picture record: frames per description",
+        "Longest stretch per description",
+        "Shortest stretch per description",
+        "Most descriptions per video",
+        "Frames per description",
         "Digests",
         "Digest window",
         "Digest part cap",
