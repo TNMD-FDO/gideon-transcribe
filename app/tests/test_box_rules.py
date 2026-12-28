@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-27.1" in ledger
+    assert "**Rules version:** 2026-12-28.1" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -473,8 +473,18 @@ def test_the_ledger_answers_the_directions_by_number():
     # v1.314.0: GIDEON's copy had not moved. The Endpoint is built and ships
     # Off; turning it on is announced under §8 first, and nothing shared
     # moves at the upgrade.
-    assert ours.lstrip().startswith("- **2026-12-27, at v1.314.0 (one release")
+    assert "- **2026-12-27, at v1.314.0 (one release" in ours
     assert "the transcription endpoint is built and ships Off" in ours
     assert "that is announced under §8 before it is done" in ours
     assert "Our app holds four calls at once and no more." in ours
     assert "inside our 30 GB reserve on GPU 1" in ours
+    # 2026-12-28: GIDEON's copy had moved to 2026-12-28.1 (a timer of its own
+    # in §7), taken whole. The Endpoint was turned on the day v1.314.0 was
+    # installed, before the announcement our entry had promised; this entry
+    # is that announcement, and says so. No Service yet, so nothing is used.
+    assert ours.lstrip().startswith("- **2026-12-28, after v1.314.0 (no release")
+    assert "found GIDEON's copy at rules version 2026-12-28.1, above ours" in ours
+    assert "**The Endpoint is on.**" in ours
+    assert "this entry is that announcement, and it is a day late" in ours
+    assert "No Service has been added, so there is no key" in ours
+    assert "gideon-matters-switch.timer" in ledger
