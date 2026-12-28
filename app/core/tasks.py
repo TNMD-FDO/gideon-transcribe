@@ -623,6 +623,13 @@ def keep_the_queue_moving(timestamp: int) -> None:
         log.warning("listen again for %s had no task; sent again", left.pk)
         listen_again.defer(transcript_id=str(left.pk))
 
+    # The Catch-up (v1.318.0): the next Recording in a Case the voice step
+    # has not listened to, while nothing else waits.
+    try:
+        voice_relearn.catch_up()
+    except Exception:  # noqa: BLE001 - the Catch-up never stops the minute's work
+        log.exception("the voices' catch-up failed this minute")
+
     # A speaker check left queued with no task behind it (v1.56.1).
     from core import speaker_check
 

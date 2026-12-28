@@ -116,12 +116,31 @@ def keep_prints(check, judge) -> None:
 
 
 def print_of(transcript, label: str) -> dict | None:
-    """The label's kept print from the newest run that has one, or None."""
+    """The label's kept print: from the newest run that has one, else the
+    one the voice step kept when it listened to the whole recording
+    (v1.318.0); None when neither holds it."""
     for check in transcript.speaker_checks.exclude(prints={}).order_by("-created"):
         found = (check.prints or {}).get(label)
         if found and found.get("vector"):
             return found
+    found = ((transcript.kept_voices or {}).get("prints") or {}).get(label)
+    if found and found.get("vector"):
+        return found
     return None
+
+
+def kept_prints(transcript) -> tuple[dict, object]:
+    """Every Speaker's kept print on this recording, and the run they are
+    matched under (None where no run keeps any): what the voice step kept
+    for the whole recording, with a run's own on top (v1.318.0)."""
+    from core import speaker_check
+
+    prints = dict((transcript.kept_voices or {}).get("prints") or {})
+    home = transcript.speaker_checks.exclude(prints={}).order_by("-created").first()
+    if home is not None and home.state == speaker_check.DONE:
+        prints.update(home.prints or {})
+        return prints, home
+    return prints, None
 
 
 # Learning -----------------------------------------------------------------------------
@@ -227,6 +246,21 @@ def learn_on_name(recording, label: str, name: str, *, by, how: str = HAND) -> b
     return learn(recording, label, person, by=by, how=how)
 
 
+def teach_on_name(recording, label: str, name: str, *, by, how: str = HAND) -> bool:
+    """Every name teaches a voice (v1.318.0): the name teaches from the
+    label's kept print at once where there is one, and where there is none
+    the voice step is asked to listen to the lines the Person holds here.
+    True when the print was taught at once."""
+    if learn_on_name(recording, label, name, by=by, how=how):
+        return True
+    transcript = getattr(recording, "transcript", None)
+    if transcript is not None and label != name:
+        from core import voice_relearn
+
+        voice_relearn.ask(transcript, [name], by=by)
+    return False
+
+
 def forget_recording(recording, name: str) -> bool:
     """Undo of a name: the print forgets this recording's part."""
     if recording.case_id is None:
@@ -308,20 +342,30 @@ def caution(kinds: list[str], recording) -> str:
     )
 
 
-def match(check) -> int:
+def match_kept(transcript) -> int:
+    """The matches of a recording from whatever keeps its Speakers' prints:
+    a run of the check, or the voice step's own listening to the whole
+    recording (v1.318.0), so Sounds like is proposed on every type."""
+    prints, home = kept_prints(transcript)
+    return match(home, transcript=transcript, prints=prints)
+
+
+def match(check, *, transcript=None, prints=None) -> int:
     """After a run inside a Case: every unnamed Speaker's print against every
     Person's; the matches, conflicts and the Side alarm as rows the card
     shows. Earlier pending rows of the transcript are replaced. Returns how
-    many rows were made."""
+    many rows were made. With no run (v1.318.0) the prints are the ones the
+    voice step kept for the whole recording."""
     from core import vocabulary
     from core.assistant import VoiceMatch
     from core.people import Person
 
-    transcript = check.transcript
+    transcript = transcript if transcript is not None else check.transcript
     recording = transcript.recording
     if not on() or recording.case_id is None:
         return 0
-    prints = check.prints or {}
+    if prints is None:
+        prints = (check.prints if check is not None else {}) or {}
     if not prints:
         return 0
     people = [
@@ -331,7 +375,11 @@ def match(check) -> int:
     ]
     if not people:
         return 0
-    midpoint = ((check.second_look or {}).get("calibration") or {}).get("midpoint")
+    midpoint = (
+        ((check.second_look or {}).get("calibration") or {}).get("midpoint")
+        if check is not None
+        else None
+    )
     medium_line = max(MEDIUM_COS, float(midpoint)) if midpoint else MEDIUM_COS
     rows: list[VoiceMatch] = []
     # A print taught on another kind of recording rates medium at most
@@ -922,6 +970,10 @@ def forget_everything(*, by=None) -> dict:
         from core.jobs import Transcript
 
         Transcript.objects.exclude(voices_again={}).update(voices_again={})
+        # Nor is any Speaker's vector kept, nor the stamp that a recording
+        # was listened to: turned on again, the Catch-up begins afresh.
+        Transcript.objects.exclude(kept_voices={}).update(kept_voices={})
+        Case.objects.exclude(voice_catch_up={}).update(voice_catch_up={})
         withdrawn = VoiceMatch.objects.filter(state=VoiceMatch.PENDING).update(
             state=VoiceMatch.WITHDRAWN, decided_at=now
         )

@@ -21,6 +21,24 @@ A quarter of a minute after the last change, so a run of corrections is
 heard once; one listening at a time for a recording; outside the Queue.
 The Transcript holds the names waiting and what the last listening did, as
 words and counts, never a vector. Nothing is logged but counts.
+
+Every name teaches a voice (v1.318.0; ADR 0021 noted 2026-12-28). The
+listening no longer looks at the Recording's type or at whether the Speaker
+check is on: it needs a Case and the switch, and nothing else. So a name
+given on a body camera recording teaches the Person's print as one given on
+a call always did. Two things are added on the same listening:
+
+- **The whole recording, once.** For each Recording in a Case the voice
+  step listens to every Speaker nobody's print is kept for: the Speakers
+  not yet named get one kept vector each (on the Transcript where no run of
+  the check keeps them), so the list that asks who a Speaker is can say who
+  sounds alike on every type, and a named Person holding lines there with
+  no share from it is taught. The Transcript is stamped when that is done.
+- **The Catch-up.** Every minute, while the Queue is empty and nobody's own
+  listening waits, the next Recording not yet stamped is listened to, one
+  at a time. That is all the Catch-up is: after the upgrade, and after the
+  switch is turned on, every Recording in a Case reads as not yet listened
+  to. The Case keeps the counts, and one audit row says when it is done.
 """
 
 from __future__ import annotations
@@ -50,18 +68,21 @@ LOST_SECONDS = 900
 TASK = "listen_again"
 
 
+# A whole listening the voice could not make is tried again this much later.
+WHOLE_AGAIN_HOURS = 6
+# How many Recordings the Catch-up stamps in one minute when they need no
+# listening at all (everything on them is already kept).
+STAMPS_A_MINUTE = 200
+
+
 def wanted(recording) -> bool:
-    """Whether a correction on this recording is listened to: in a Case,
-    the Admin's switch on, and the voice listening on the recording's type
-    (the Speaker check on, the type under Voices help the check)."""
-    from core import speaker_check, voice_prints, voices
+    """Whether the voice listens on this recording: in a Case, with the
+    Admin's switch on. Since v1.318.0 nothing else: not the Recording's
+    type, and not whether the Speaker check is on."""
+    from core import voice_prints
 
     return bool(
-        recording is not None
-        and recording.case_id is not None
-        and voice_prints.on()
-        and speaker_check.on()
-        and voices.on_for(recording)
+        recording is not None and recording.case_id is not None and voice_prints.on()
     )
 
 
@@ -199,27 +220,60 @@ def _prints_now(transcript, names: list[str]) -> tuple[dict, dict, dict]:
 
 
 def _home(transcript):
-    """The run that keeps the labels' prints: the newest that has any, else
-    the newest run; None on a recording that has had no run."""
-    return (
-        transcript.speaker_checks.exclude(prints={}).order_by("-created").first()
-        or transcript.speaker_checks.order_by("-created").first()
-    )
+    """The run that keeps the labels' prints: the newest that has any.
+    None where no run keeps any: the Transcript keeps them itself then
+    (v1.318.0), so they do not hang on a run that may be made again."""
+    return transcript.speaker_checks.exclude(prints={}).order_by("-created").first()
+
+
+def _kept_on_transcript(transcript, change) -> None:
+    """The Transcript's own kept prints, changed under its row's lock."""
+    from core.jobs import Transcript
+
+    row = Transcript.objects.select_for_update().get(pk=transcript.pk)
+    kept = dict(row.kept_voices or {})
+    prints = dict(kept.get("prints") or {})
+    if change(prints) is False:
+        return
+    kept["prints"] = prints
+    row.kept_voices = kept
+    row.save(update_fields=["kept_voices"])
+    transcript.kept_voices = kept
 
 
 def _drop_kept(transcript, name: str) -> None:
-    """A label's kept print is taken from every run that holds one."""
+    """A label's kept print is taken from every run that holds one, and
+    from the Transcript."""
     for check in transcript.speaker_checks.exclude(prints={}):
         prints = dict(check.prints or {})
         if name in prints:
             del prints[name]
             check.prints = prints
             check.save(update_fields=["prints"])
+    if name in ((transcript.kept_voices or {}).get("prints") or {}):
+        _kept_on_transcript(
+            transcript, lambda prints: prints.pop(name, None) is not None
+        )
+
+
+def _keep(transcript, home, name: str, fresh: dict) -> None:
+    """A Speaker's print on this recording is kept: on the run that keeps
+    the others, else on the Transcript."""
+    if home is not None:
+        home.refresh_from_db(fields=["prints"])
+        prints = dict(home.prints or {})
+        prints[name] = fresh
+        home.prints = prints
+        home.save(update_fields=["prints"])
+        return
+    _kept_on_transcript(transcript, lambda prints: prints.update({name: fresh}))
 
 
 def _land(transcript, names: list[str], made: dict, *, by: str) -> dict:
     """What a listening did, Speaker by Speaker: {"learnt", "kept", "later",
-    "too_little", "set_aside"}, each a list of names."""
+    "too_little", "set_aside"}, each a list of names; and {"first": {name:
+    recordings}} for a Person this recording taught for the first time, with
+    how many recordings their print comes from now."""
     from core import people, voice_prints
     from core.assistant import _is_a_label
 
@@ -230,6 +284,7 @@ def _land(transcript, names: list[str], made: dict, *, by: str) -> dict:
         "later": [],
         "too_little": [],
         "set_aside": [],
+        "first": {},
     }
     home = _home(transcript)
     for name in names:
@@ -238,22 +293,23 @@ def _land(transcript, names: list[str], made: dict, *, by: str) -> dict:
         ).exists()
         fresh = made.get(name)
         _drop_kept(transcript, name)
-        if fresh and home is not None:
-            home.refresh_from_db(fields=["prints"])
-            prints = dict(home.prints or {})
-            prints[name] = fresh
-            home.prints = prints
-            home.save(update_fields=["prints"])
+        if fresh:
+            _keep(transcript, home, name, fresh)
         person = None if _is_a_label(name) else people.find(recording.case, name)
         if person is None:
             if fresh:
-                told["kept" if home is not None else "later"].append(name)
+                told["kept"].append(name)
             elif holds:
                 told["too_little"].append(name)
             continue
         if fresh:
+            had = str(recording.pk) in ((person.voice_print or {}).get("parts") or {})
             voice_prints.learn_again(recording, person, fresh, by=by)
             told["learnt"].append(person.name)
+            if not had:
+                told["first"][person.name] = len(
+                    (person.voice_print or {}).get("parts") or {}
+                )
         elif voice_prints.forget_recording(recording, person.name):
             if holds:
                 told["set_aside"].append(person.name)
@@ -298,7 +354,7 @@ def _row(transcript, event: str, *, outcome=None, **details) -> None:
 
 def run(transcript_id) -> str:
     """One listening for one Transcript. Returns the state it left."""
-    from core import speaker_check, voice_prints, voices
+    from core import voice_prints, voices
     from core.jobs import Segment, Transcript
     from core.viewer import being_replaced
 
@@ -315,7 +371,8 @@ def run(transcript_id) -> str:
         if state.get("state") != WAITING:
             return state.get("state", "")
         waited = _since(state.get("asked", ""))
-        if waited < SETTLE_SECONDS and not state.get("tries"):
+        settles = not state.get("whole") or bool(state.get("by"))
+        if settles and waited < SETTLE_SECONDS and not state.get("tries"):
             # Asked again since this task was sent: wait out the quarter minute.
             _defer(row.pk, int(SETTLE_SECONDS - waited) + 1)
             return WAITING
@@ -343,12 +400,16 @@ def run(transcript_id) -> str:
         row = Transcript.objects.select_for_update().get(pk=transcript.pk)
         state = dict(row.voices_again or {})
         told = _land(transcript, names, made, by=state.get("by", ""))
+        # What the landing kept on the Transcript is read back before the
+        # row is saved, so the stamp below never writes over it.
+        row.refresh_from_db(fields=["kept_voices"])
         if fits:
             rows = list(transcript.segments.filter(pk__in=list(fits)))
             for seg in rows:
                 seg.voice_fit = fits.get(seg.pk)
             Segment.objects.bulk_update(rows, ["voice_fit"], batch_size=500)
         more = _clean(state.get("more"))
+        whole = bool(state.get("whole"))
         state = {
             "state": DONE,
             "names": names,
@@ -356,6 +417,14 @@ def run(transcript_id) -> str:
             "finished": _now(),
             "by": state.get("by", ""),
         }
+        if whole:
+            # The whole recording was listened to: stamped, so the Catch-up
+            # passes it by. Quiet on the page when nobody asked.
+            state["whole"] = True
+            kept = dict(row.kept_voices or {})
+            kept["heard"] = _now()
+            kept.pop("failed", None)
+            row.kept_voices = kept
         if more:
             # Lines moved while the voice was listening: once more, for those.
             state.update(
@@ -369,15 +438,15 @@ def run(transcript_id) -> str:
             )
             _defer(row.pk, SETTLE_SECONDS)
         row.voices_again = state
-        row.save(update_fields=["voices_again"])
+        row.save(update_fields=["voices_again", "kept_voices"])
     # The voices waiting are matched again against the Case's prints as they
-    # stand now, as after a name (v1.144.1).
-    home = transcript.speaker_checks.exclude(prints={}).order_by("-created").first()
-    if home is not None and home.state == speaker_check.DONE:
-        try:
-            voice_prints.match(home)
-        except Exception:  # noqa: BLE001 - a match is a proposal, never the name
-            log.exception("listen again for %s: the matches failed", transcript.pk)
+    # stand now, as after a name (v1.144.1); since v1.318.0 from whatever
+    # keeps them, a run or the Transcript.
+    transcript.refresh_from_db(fields=["kept_voices"])
+    try:
+        voice_prints.match_kept(transcript)
+    except Exception:  # noqa: BLE001 - a match is a proposal, never the name
+        log.exception("listen again for %s: the matches failed", transcript.pk)
     voice_prints.settle(transcript)
     _row(
         transcript,
@@ -389,7 +458,15 @@ def run(transcript_id) -> str:
         set_aside=len(told["set_aside"]),
         seconds=round((timezone.now() - started).total_seconds(), 1),
         service_seconds=round(float(cost.get("seconds") or 0.0), 1),
+        **({"whole_recording": True} if whole else {}),
     )
+    if whole:
+        _counted(recording, learnt=len(told["learnt"]))
+        # The next Recording waiting follows at once, not a minute later.
+        try:
+            catch_up()
+        except Exception:  # noqa: BLE001 - the minute's sweep takes it up
+            log.exception("the voices' catch-up did not go on")
     return state["state"]
 
 
@@ -416,6 +493,7 @@ def _retry_or_give_up(transcript, names: list[str], why: str) -> str:
             return WAITING
         everyone = _clean(names + more)
         told = _give_up(transcript, everyone)
+        row.refresh_from_db(fields=["kept_voices"])
         row.voices_again = {
             "state": FAILED,
             "names": everyone,
@@ -423,7 +501,14 @@ def _retry_or_give_up(transcript, names: list[str], why: str) -> str:
             "finished": _now(),
             "by": state.get("by", ""),
         }
-        row.save(update_fields=["voices_again"])
+        if state.get("whole"):
+            # Nobody asked for this listening: the page says nothing unless
+            # something was set aside, and the Catch-up tries again later.
+            row.voices_again["whole"] = True
+            kept = dict(row.kept_voices or {})
+            kept["failed"] = _now()
+            row.kept_voices = kept
+        row.save(update_fields=["voices_again", "kept_voices"])
     _row(
         transcript,
         "Voices not listened to again",
@@ -499,13 +584,55 @@ def _and(names: list[str]) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def _first_time(transcript, names: list[str]) -> tuple[str, int] | None:
+    """The one named Person waiting whom this recording has not taught yet,
+    and how many lines they hold here; None when the listening is a
+    correction, or for more than one Speaker."""
+    from core import people
+    from core.assistant import _is_a_label
+
+    if len(names) != 1 or _is_a_label(names[0]):
+        return None
+    recording = transcript.recording
+    if recording.case_id is None:
+        return None
+    person = people.find(recording.case, names[0])
+    if person is None:
+        return None
+    if str(recording.pk) in ((person.voice_print or {}).get("parts") or {}):
+        return None
+    lines = transcript.segments.filter(
+        speaker=person.name, same_as_other_side=False
+    ).count()
+    return (person.name, lines) if lines else None
+
+
 def told(transcript) -> dict:
     """The line under the Undo line: {"state", "words", "again"} or nothing.
     While the voice listens, who for; for ten minutes after, what it did
     with each Speaker; a failure until it is tried again."""
     state = dict(getattr(transcript, "voices_again", None) or {})
     kind = state.get("state")
+    # The app's own listening to the whole recording, which nobody asked
+    # for: the page says nothing of it, unless it had to set something aside.
+    if (
+        state.get("whole")
+        and not state.get("by")
+        and (kind != FAILED or not (state.get("told") or {}).get("set_aside"))
+    ):
+        return {}
     if kind in (WAITING, LISTENING):
+        first = _first_time(transcript, state.get("names") or [])
+        if first:
+            name, lines = first
+            return {
+                "state": "listening",
+                "words": (
+                    f"The app is listening to {name}'s {lines} "
+                    f"line{'' if lines == 1 else 's'} here, to learn their voice."
+                ),
+                "again": False,
+            }
         return {
             "state": "listening",
             "words": (
@@ -535,6 +662,23 @@ def told(transcript) -> dict:
         }
     if _since(state.get("finished", "")) > SHOWN_MINUTES * 60:
         return {}
+    first = did.get("first") or {}
+    if (
+        len(first) == 1
+        and did.get("learnt") == list(first)
+        and not any(did.get(key) for key in ("kept", "later", "set_aside"))
+        and not did.get("too_little")
+    ):
+        # A name taught a voice here for the first time (v1.318.0).
+        name, parts = next(iter(first.items()))
+        return {
+            "state": "done",
+            "words": (
+                f"{name}'s voice print now comes from {parts} "
+                f"recording{'' if parts == 1 else 's'}."
+            ),
+            "again": False,
+        }
     said = []
     if did.get("learnt"):
         said.append(f"learnt {_and(did['learnt'])} afresh from this recording")
@@ -553,3 +697,250 @@ def told(transcript) -> dict:
     for name in did.get("too_little") or []:
         words += f" Too little of {name}'s voice here to learn it."
     return {"state": "done", "words": words, "again": False}
+
+
+# The whole recording, once, and the Catch-up (v1.318.0) ------------------------------
+
+
+def heard(transcript) -> bool:
+    """Whether the voice step has listened to the whole recording."""
+    return bool((getattr(transcript, "kept_voices", None) or {}).get("heard"))
+
+
+def _unheard_names(transcript) -> list[str]:
+    """The Speakers of this recording nothing is kept for: a label with no
+    kept print, and a named Person with no share from here. Left out: the
+    Call system, and a Person whose voice was unlearnt and who has not been
+    named since."""
+    from core import people, voice_prints
+    from core.assistant import _is_a_label
+
+    recording = transcript.recording
+    names = _clean(
+        transcript.segments.filter(same_as_other_side=False)
+        .exclude(speaker="")
+        .values_list("speaker", flat=True)
+        .distinct()
+    )
+    out = []
+    for name in names:
+        if _is_a_label(name):
+            if voice_prints.print_of(transcript, name) is None:
+                out.append(name)
+            continue
+        person = people.find(recording.case, name)
+        if person is None:
+            continue
+        if person.voice_unlearnt_at is not None and not person.voice_print:
+            continue
+        if str(recording.pk) in ((person.voice_print or {}).get("parts") or {}):
+            continue
+        out.append(name)
+    return out
+
+
+def _stamp(transcript, why: str = "") -> None:
+    from core.jobs import Transcript
+
+    with transaction.atomic():
+        row = Transcript.objects.select_for_update().get(pk=transcript.pk)
+        kept = dict(row.kept_voices or {})
+        kept["heard"] = _now()
+        kept.pop("failed", None)
+        if why:
+            kept["why"] = why
+        row.kept_voices = kept
+        row.save(update_fields=["kept_voices"])
+    transcript.kept_voices = kept
+
+
+def ask_whole(transcript) -> str:
+    """The voice step is to listen to the whole recording, once: every
+    Speaker nothing is kept for. Returns "asked" when a listening was sent,
+    "stamped" when there was nothing to listen to, "no_audio" when the
+    prepared audio is no longer on disk, and "" when it is not wanted now."""
+    from core.jobs import Transcript
+    from core.viewer import being_replaced
+
+    recording = transcript.recording
+    if not wanted(recording) or being_replaced(recording) or heard(transcript):
+        return ""
+    if (transcript.voices_again or {}).get("state") in (WAITING, LISTENING):
+        return ""
+    names = _unheard_names(transcript)
+    if not names:
+        _stamp(transcript)
+        _counted(recording)
+        return "stamped"
+    if any(not side.asr_path.exists() for side in recording.sides.all()):
+        _stamp(transcript, "no_audio")
+        _counted(recording, no_audio=1)
+        return "no_audio"
+    with transaction.atomic():
+        row = Transcript.objects.select_for_update().get(pk=transcript.pk)
+        if (row.voices_again or {}).get("state") in (WAITING, LISTENING):
+            return ""
+        row.voices_again = {
+            "state": WAITING,
+            "names": names,
+            "asked": _now(),
+            "by": "",
+            "tries": 0,
+            "whole": True,
+        }
+        row.save(update_fields=["voices_again"])
+        _defer(row.pk, 1)
+    transcript.voices_again = row.voices_again
+    return "asked"
+
+
+def _waiting_in(case) -> int:
+    """How many Recordings of the Case the voice step has not listened to."""
+    from core.jobs import Transcript
+
+    return Transcript.objects.filter(
+        recording__case=case, kept_voices__heard__isnull=True
+    ).count()
+
+
+def _counted(recording, *, learnt: int = 0, no_audio: int = 0) -> None:
+    """One Recording of a Case was dealt with: the Case's Catch-up counts
+    it, and when none is left says so once, in counts."""
+    from core.cases import Case
+
+    if recording.case_id is None:
+        return
+    with transaction.atomic():
+        case = Case.objects.select_for_update().get(pk=recording.case_id)
+        state = dict(case.voice_catch_up or {})
+        if not state.get("started") or state.get("finished"):
+            return
+        state["done"] = int(state.get("done") or 0) + 1
+        state["learnt"] = int(state.get("learnt") or 0) + learnt
+        state["no_audio"] = int(state.get("no_audio") or 0) + no_audio
+        left = _waiting_in(case)
+        if not left:
+            state["finished"] = _now()
+        case.voice_catch_up = state
+        case.save(update_fields=["voice_catch_up"])
+    if left:
+        return
+    audit.write(
+        audit.Category.CASES,
+        "Voices caught up",
+        system="voices",
+        object_type="case",
+        object_id=case.pk,
+        recordings=state["done"],
+        shares_learnt=state["learnt"],
+        no_audio=state["no_audio"],
+        seconds=round(_since(state["started"])),
+    )
+
+
+def _begin(case, waiting: int, landed_now: bool) -> None:
+    """A Case with Recordings not yet listened to: its Catch-up is opened,
+    unless the one waiting has only just landed, which is not a Catch-up."""
+    state = dict(case.voice_catch_up or {})
+    if state.get("started") and not state.get("finished"):
+        return
+    if waiting <= 1 and landed_now:
+        return
+    case.voice_catch_up = {
+        "started": _now(),
+        "done": 0,
+        "learnt": 0,
+        "no_audio": 0,
+    }
+    case.save(update_fields=["voice_catch_up"])
+
+
+def busy() -> bool:
+    """Whether the Catch-up waits: the Queue has work, or somebody's own
+    listening is waiting or going. The app's own work comes first."""
+    from core.jobs import Job, JobState, Transcript
+
+    if Job.objects.filter(state__in=JobState.LIVE).exists():
+        return True
+    return Transcript.objects.filter(
+        voices_again__state__in=[WAITING, LISTENING]
+    ).exists()
+
+
+def catch_up() -> str:
+    """The minute's step: the next Recording in a Case the voice step has
+    not listened to is listened to, one at a time, while nothing else
+    waits. Recordings that need no listening are stamped as it goes.
+    Returns what it did, for the log and the tests."""
+    from django.db.models import Count, Max
+
+    from core import voice_prints
+    from core.cases import Case
+    from core.jobs import Transcript
+
+    if not voice_prints.on() or busy():
+        return ""
+    again_after = timezone.now() - dt.timedelta(hours=WHOLE_AGAIN_HOURS)
+    waiting = (
+        Transcript.objects.filter(
+            recording__case__isnull=False,
+            recording__case__deleted_on__isnull=True,
+            kept_voices__heard__isnull=True,
+        )
+        .select_related("recording__case")
+        .order_by("created")
+    )
+    # Every Case with Recordings waiting has its Catch-up opened first, so
+    # its Speakers tab can say how far along it is before its turn comes.
+    hour_ago = timezone.now() - dt.timedelta(hours=1)
+    counts = {
+        one["recording__case"]: one
+        for one in Transcript.objects.filter(
+            recording__case__isnull=False,
+            recording__case__deleted_on__isnull=True,
+            kept_voices__heard__isnull=True,
+        )
+        .order_by()
+        .values("recording__case")
+        .annotate(n=Count("pk"), newest=Max("created"))
+    }
+    for case in Case.objects.filter(pk__in=list(counts)):
+        one = counts[case.pk]
+        _begin(case, one["n"], one["newest"] >= hour_ago)
+    stamped = 0
+    for transcript in waiting.iterator(chunk_size=50):
+        failed = (transcript.kept_voices or {}).get("failed") or ""
+        if failed:
+            try:
+                if dt.datetime.fromisoformat(failed) > again_after:
+                    continue
+            except ValueError:
+                pass
+        did = ask_whole(transcript)
+        if did == "asked":
+            return "asked"
+        if did in ("stamped", "no_audio"):
+            stamped += 1
+            if stamped >= STAMPS_A_MINUTE:
+                break
+    return "stamped" if stamped else ""
+
+
+def progress(case) -> dict:
+    """The Case's Catch-up for its Speakers tab: {"running", "done",
+    "total", "no_audio"}; running only between its start and its end."""
+    from core import voice_prints
+    from core.jobs import Transcript
+
+    state = dict(case.voice_catch_up or {})
+    if not voice_prints.on() or not state.get("started") or state.get("finished"):
+        return {"running": False}
+    rows = Transcript.objects.filter(recording__case=case)
+    total = rows.count()
+    left = rows.filter(kept_voices__heard__isnull=True).count()
+    return {
+        "running": bool(left),
+        "done": total - left,
+        "total": total,
+        "no_audio": int(state.get("no_audio") or 0),
+    }

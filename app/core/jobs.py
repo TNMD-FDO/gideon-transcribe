@@ -311,6 +311,15 @@ class Transcript(models.Model):
     # on the Person and on the run. {"state", "names", "asked", "by",
     # "tries", "more", "told", "finished"}; empty when nothing was asked.
     voices_again = models.JSONField(default=dict, blank=True)
+    # Every name teaches a voice (Phase 5 chapter 2, v1.318.0): for a
+    # Recording in a Case, one vector per Speaker label where no run of the
+    # Speaker check keeps them, and when the voice step listened to the
+    # whole recording. {"prints": {label: {"vector", "lines", "seconds"}},
+    # "heard": stamp, "why": "" or "no_audio", "failed": stamp}. Under
+    # ADR 0021's decision 5 as noted 2026-12-28: emptied when Remember
+    # voices across a case goes off, deleted with the Recording, never
+    # logged, never exported.
+    kept_voices = models.JSONField(default=dict, blank=True)
     # What people have said about the app's labels on this Transcript
     # (Phase 5 chapter 3, "Manage speakers, line by line", v1.286.0):
     # {"cant": [label, ...]} the Speakers somebody heard and could not place

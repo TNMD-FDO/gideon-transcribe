@@ -696,7 +696,7 @@ def decide(request: HttpRequest, suggestion_id, verdict: str) -> JsonResponse:
         )
         from core import voice_prints
 
-        voice_prints.learn_on_name(
+        voice_prints.teach_on_name(
             recording, suggestion.speaker, suggestion.name, by=request.user
         )
     else:

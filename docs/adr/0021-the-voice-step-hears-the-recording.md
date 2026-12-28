@@ -293,3 +293,5 @@ ledger records before the build. Drawn on the app's own pages in
 `docs/spec/mockups/phase-5-names-teach-voices.html` and accepted for writing
 down ("Write it down"); chapter 2's "Every name teaches a voice" has the
 rules, and this record is noted again when it is built.
+
+**Built in v1.318.0 (2026-12-28).** The note above is in force. Where the kept vector of a Speaker label lives when no run of the check keeps it: on the Transcript, under decision 5's rules as amended above (emptied when the switch goes off, deleted with the Recording, never logged, never exported). The Catch-up runs only while the Queue is empty and nobody's own listening waits. What else the build decided is at the foot of Phase 5 chapter 2's section "Every name teaches a voice".

@@ -249,11 +249,18 @@ def test_a_correction_teaches_the_voice(
     )
     assert named.status_code == 200
     assert state_of(recording)["state"] == voice_relearn.WAITING
+    # The first time a name teaches a voice here, the page says so in the
+    # words of v1.318.0.
     assert (
-        "listening again to Pat Doe"
-        in voice_relearn.told(recording.transcript)["words"]
+        voice_relearn.told(recording.transcript)["words"]
+        == "The app is listening to Pat Doe's 20 lines here, to learn their voice."
     )
     assert run(recording) == voice_relearn.DONE
+    state_of(recording)
+    assert (
+        voice_relearn.told(recording.transcript)["words"]
+        == "Pat Doe's voice print now comes from 1 recording."
+    )
     pat = Person.objects.get(case=a_case, name="Pat Doe")
     share = pat.voice_print["parts"][str(recording.pk)]
     # A share first made this way counts as named by hand.
@@ -281,9 +288,13 @@ def test_a_correction_teaches_the_voice(
     assert share["how"] == voice_prints.HAND
     assert share["again_by"] == owner.username and share["again_at"]
     # The new Speaker's voice is kept on the run for when they are named.
+    # Since v1.318.0 on the Transcript, where no run keeps any print.
     check.refresh_from_db()
-    assert cos(check.prints["Speaker 3"]["vector"], VOICE_B) > 0.9
-    assert check.prints["Speaker 3"]["lines"] == 4
+    assert check.prints == {}
+    recording.transcript.refresh_from_db()
+    kept = voice_prints.print_of(recording.transcript, "Speaker 3")
+    assert cos(kept["vector"], VOICE_B) > 0.9
+    assert kept["lines"] == 4
     told = state_of(recording)["told"]
     assert told["learnt"] == ["Pat Doe"] and told["kept"] == ["Speaker 3"]
     words = voice_relearn.told(recording.transcript)["words"]
@@ -425,16 +436,25 @@ def test_only_the_touched_speakers_are_read(
     assert sorted(asked) == sorted(str(pk) for pk in lines_of(recording, "Speaker 2"))
 
 
-def test_nothing_is_asked_where_the_voice_does_not_listen(
+def test_the_voice_listens_on_every_type_in_a_case(
     owner, a_case, listening, tmp_path, settings
 ):
-    # No type on the Admin's list: the voice does not listen here.
+    # Until v1.318.0 a Recording whose type was not under Voices help the
+    # check, or that had no type, was never listened to. Now it is: a Case
+    # and the switch are all the listening needs.
     recording, _ = a_case_call(owner, a_case, tmp_path, settings)
     recording.recording_type = ""
     recording.save(update_fields=["recording_type"])
-    assert voice_relearn.ask(recording.transcript, ["Speaker 1"], by=owner) is False
+    assert voice_relearn.ask(recording.transcript, ["Speaker 1"], by=owner) is True
+    recording.transcript.voices_again = {}
+    recording.transcript.save(update_fields=["voices_again"])
+    # Nor does it need the Speaker check to be on.
+    settings_store.set_to("speaker_check_available", False)
+    assert voice_relearn.ask(recording.transcript, ["Speaker 1"], by=owner) is True
+    recording.transcript.voices_again = {}
+    recording.transcript.save(update_fields=["voices_again"])
     assert state_of(recording) == {}
-    # Nor outside a Case, nor with the switch off.
+    # Never outside a Case, nor with the switch off.
     recording.recording_type = "Jail call"
     recording.case = None
     recording.save(update_fields=["recording_type", "case"])

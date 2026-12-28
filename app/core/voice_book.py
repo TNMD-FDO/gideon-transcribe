@@ -615,8 +615,8 @@ def can_check(recording, label: str) -> tuple[bool, str]:
     if found is None:
         return (
             False,
-            "The voice did not listen on this recording: its type is not under "
-            "Voices help the check.",
+            "The app has not listened to this speaker yet, or there is too "
+            "little of their voice here to compare.",
         )
     if float(found.get("seconds", 0)) < voice_prints.SURE_SECONDS:
         return (

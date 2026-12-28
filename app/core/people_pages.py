@@ -64,8 +64,12 @@ def tab_context(case, user=None) -> dict:
     voice = voice_prints.tab_rows(case, everyone)
     from core import voice_book
 
+    # Every name teaches a voice (v1.318.0): where each Person is still
+    # being listened to, in one query for the case.
+    toward = _toward_a_print(case, rows) if voice["remember"] else {}
     for row in rows:
         row["voice"] = voice["per_person"].get(row["person"].pk)
+        row["toward"] = toward.get(row["person"].pk) or {}
         # The unit's voice book (v1.146.0): kept, an offer, or a role not kept.
         row["book"] = voice_book.tab_line(row["person"], user) if user else None
         line = row["book"] or {}
@@ -135,11 +139,26 @@ def tab_context(case, user=None) -> dict:
         "alarms": len(voice["side_alarms"]),
     }
     line = _lead(len(rows), len(heard_in), len(unnamed))
-    if voice["remember"] and voice["any_voice"]:
+    # People with no print yet whom the app is listening to (v1.318.0).
+    listening_for = sum(
+        1
+        for row in rows
+        if row["toward"].get("listening") and not (row["voice"] or {}).get("has_print")
+    )
+    from core import voice_relearn
+
+    catch_up = voice_relearn.progress(case) if voice["remember"] else {}
+    if voice["remember"] and (voice["any_voice"] or listening_for):
         line += (
             f". Voices are remembered for this case: {voice['with_print']} "
             f"{'person has' if voice['with_print'] == 1 else 'people have'} a voice "
-            f"print, and {voice['waiting']} "
+            f"print, "
+            + (
+                f"the app is listening for {listening_for} more, "
+                if listening_for
+                else ""
+            )
+            + f"and {voice['waiting']} "
             f"voice{'' if voice['waiting'] == 1 else 's'} "
             f"wait{'s' if voice['waiting'] == 1 else ''} to be decided on "
             f"{'its call' if voice['waiting'] == 1 else 'their calls'}"
@@ -151,6 +170,7 @@ def tab_context(case, user=None) -> dict:
         "roles": people.roles(),
         "people_line": line,
         "voice": voice,
+        "catch_up": catch_up,
         "people_counts": counts,
         "needs": needs,
     }
@@ -344,3 +364,49 @@ def person_action(request: HttpRequest, person_id) -> HttpResponse:
         return _back(case)
     cases.note_activity(case, by=request.user)
     return _back(case)
+
+
+def _toward_a_print(case, rows) -> dict:
+    """Per Person, how they stand toward a Voice print (v1.318.0, Every name
+    teaches a voice): on how many Recordings they hold lines that have not
+    taught their print yet and are still to be listened to ("listening"),
+    and whether a Recording the voice step has listened to made no print of
+    their lines ("heard": too little clear voice). A Recording whose audio
+    is gone is neither. One query for the case."""
+    from core import voice_relearn
+    from core.jobs import Transcript
+
+    state = {}
+    for recording_id, heard, why, again in Transcript.objects.filter(
+        recording__case=case
+    ).values_list(
+        "recording_id", "kept_voices__heard", "kept_voices__why", "voices_again"
+    ):
+        going = (again or {}).get("state") in (
+            voice_relearn.WAITING,
+            voice_relearn.LISTENING,
+        )
+        names = set()
+        if going:
+            names = set((again or {}).get("names") or []) | set(
+                (again or {}).get("more") or []
+            )
+        state[recording_id] = (bool(heard), names, why == "no_audio")
+    out = {}
+    for row in rows:
+        person = row["person"]
+        parts = (person.voice_print or {}).get("parts") or {}
+        unlearnt = person.voice_unlearnt_at is not None and not person.voice_print
+        listening = 0
+        too_little = False
+        for recording, _start in row["recordings"]:
+            if str(recording.pk) in parts or recording.pk not in state:
+                continue
+            heard, names, no_audio = state[recording.pk]
+            if person.name in names or (not heard and not unlearnt):
+                listening += 1
+            elif heard and not no_audio:
+                # Listened to, and their lines there made no print.
+                too_little = True
+        out[person.pk] = {"listening": listening, "heard": too_little}
+    return out

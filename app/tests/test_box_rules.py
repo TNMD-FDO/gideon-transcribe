@@ -507,7 +507,11 @@ def test_the_ledger_answers_the_directions_by_number():
     # decision, announced before it is built: every name teaches a voice,
     # so our diarizer's voice request is made more often, inside our
     # reserve on GPU 1.
-    assert ours.lstrip().startswith("- **2026-12-28, after v1.317.0 (no release")
+    assert "- **2026-12-28, after v1.317.0 (no release" in ours
+    # v1.318.0: GIDEON's copy had not moved. The change announced is built:
+    # our own diarizer's voice request is made more often, on our own card.
+    assert ours.lstrip().startswith("- **2026-12-28, at v1.318.0 (one release")
+    assert "only while our own Queue has no job queued or running" in ours
     assert "found GIDEON's copy at rules version 2026-12-28.3, above ours" in ours
     assert "1. Taken: nothing for us to do. 2. Done here" in ours
     assert "by the office's operator on 2026-12-28, and not yet built" in ours

@@ -113,6 +113,11 @@ class Case(models.Model):
     # When the Admin's switch Remember voices went off (v1.144.0): the tab
     # says "voices were forgotten on <date>" until a print is learnt again.
     voices_forgotten_at = models.DateTimeField(null=True, blank=True)
+    # The Catch-up (Phase 5 chapter 2, v1.318.0): while the app listens to
+    # the recordings of this Case it had not listened to, when it began and
+    # what it has done, as counts: {"started", "done", "learnt",
+    # "no_audio", "finished"}. Empty when there was nothing to catch up.
+    voice_catch_up = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["name"]

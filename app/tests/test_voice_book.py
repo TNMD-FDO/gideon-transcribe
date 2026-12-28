@@ -390,8 +390,8 @@ def test_the_check_answers_a_match_a_conflict_and_no_match(owner, a_case, book_o
     )
     assert voice_book.can_check(call, "Speaker 1") == (
         False,
-        "The voice did not listen on this recording: its type is not under "
-        "Voices help the check.",
+        "The app has not listened to this speaker yet, or there is too "
+        "little of their voice here to compare.",
     )
     a_check(
         call,

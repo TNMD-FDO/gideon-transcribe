@@ -17,6 +17,56 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.318.0, 2026-12-28
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Every name teaches a voice. Where an office remembers voices across a case,
+naming a speaker now teaches that person's voice print on every type of
+recording, and the app catches up by itself with everyone already named.
+
+- **What was wrong.** One setting, **Voices help the check**, decided two
+  things: where the Speaker check uses the voice, and where a name may
+  teach a voice print. So on a body camera recording, an interview, or a
+  recording with no type, a named person read "no print yet" for good.
+- **What changed.** In a case, with **Remember voices across a case** on,
+  every line under a name a person gave or accepted teaches that person's
+  print, whatever the recording's type. **Voices help the check** now
+  decides only where the Speaker check uses the voice for its own
+  proposals, as before.
+- **The speakers nobody has named.** The app listens once to the whole of
+  each recording in a case, so the list that asks who a speaker is can put
+  the case's people in order of how alike they sound on every type, and
+  "Sounds like" can be offered on every type. Nothing is named by the
+  voice alone: it offers, and a person says yes or no.
+- **The catch-up.** After this upgrade, and whenever the switch is turned
+  on, the app listens to the people already named in every case, one
+  recording at a time and only while the queue is empty. Nobody presses
+  anything. A large office can expect it to take some hours of quiet time.
+- **On the case's Speakers tab** a card says where the person stands:
+  "no print yet · listening to their lines on 2 recordings", "listening on
+  1 more" beside a print still growing, or "no print yet · too little
+  clear voice so far". While the case is caught up, one line says how far
+  it has come: "2 of 5 recordings done. There is nothing for you to do."
+- **On a recording's page**, after a name: "The app is listening to Dana
+  Reyes's 14 lines here, to learn their voice.", then "Dana Reyes's voice
+  print now comes from 2 recordings."
+- **In the Panel**, Remember voices across a case no longer says it works
+  only on the listed types, and says what turning it on now starts. No
+  setting is added or removed.
+- **The audit log** gains "Voices caught up" for each case, counts only.
+  Voice prints are still never logged, never exported, and never leave
+  their case unless a person is kept for a unit.
+- **A wrong name teaches a wrong voice** until somebody corrects the
+  lines, when the voice is learnt again from the lines that remain. It
+  stays inside its case unless the person is kept for a unit.
+- The database gains two fields and moves nothing. The models are the
+  ones already on the server; the voice model is asked more often, on the
+  card and at the peak it already uses.
+
 ## v1.317.0, 2026-12-28
 
 ```

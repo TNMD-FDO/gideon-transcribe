@@ -2604,17 +2604,17 @@ def _rows() -> list[Definition]:
             needs="folder_management",
             what_it_does=(
                 "A case keeps a voice print for each person in it, learnt from "
-                "the names and matches users accept. A later recording in the "
-                'case can then say an unnamed speaker "sounds like" that person '
-                "on its Speakers page, with the person's voice to play beside "
-                "it. Nothing is named by the voice alone. Voice prints are "
-                "never logged, exported or used in another case. Works on the "
-                "Recording types listed under Voices help the check."
+                "every line under a name a user gave or accepted, on every type "
+                "of recording. A later recording in the case can then say an "
+                'unnamed speaker "sounds like" that person, with the person\'s '
+                "voice to play beside it. Nothing is named by the voice alone. "
+                "Voice prints are never logged, exported or used in another case."
             ),
             when_changed=(
                 "Off deletes every voice print the office holds, at once, and "
-                "each case says so; the names stay. On: prints are learnt from "
-                "the next names and matches users accept."
+                "each case says so; the names stay. On: the app listens to "
+                "everyone already named in every case, by itself and behind "
+                "its other work, and to every name given from then on."
             ),
         ),
         # The unit's voice book (Phase 5 chapter 2, the drawing

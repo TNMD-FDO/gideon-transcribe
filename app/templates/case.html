@@ -540,6 +540,8 @@
             at a time.
           {% endcomment %}
           <p class="lead people-lead">{{ people_line }}.</p>
+          {% comment %}The Catch-up (v1.318.0): one quiet line while the app listens to the recordings of this case it had not listened to.{% endcomment %}
+          {% if catch_up.running %}<p class="small muted" id="catch-up">The app is listening to the people already named in this case, to learn their voices: {{ catch_up.done }} of {{ catch_up.total }} recording{{ catch_up.total|pluralize }} done. There is nothing for you to do.{% if catch_up.no_audio %} {{ catch_up.no_audio }} recording{{ catch_up.no_audio|pluralize }} could not be listened to, because {{ catch_up.no_audio|pluralize:"its,their" }} audio is no longer kept.{% endif %}</p>{% endif %}
           {% if people_said %}<p class="notice warn">{{ people_said }}</p>{% endif %}
 
           <div class="needs" id="needs">
@@ -745,12 +747,20 @@
                         {% else %}
                           <span>print from {{ v.parts }} recording{{ v.parts|pluralize }}</span>
                         {% endif %}
+                        {% if row.toward.listening %}<span class="muted">· listening on {{ row.toward.listening }} more</span>{% endif %}
                         {% if v.medium_at_best %}<span class="pill small">matches rate medium at best</span>{% endif %}
                         {% if b and b.state == "kept" %}<span class="pill small acc" title="since {{ b.since }}{% if b.by %}, by {{ b.by }}{% endif %}{% if b.mine %}; this case teaches the book{% endif %}">Kept for the {{ b.units|join:" and " }} unit{{ b.units|length|pluralize }}</span>{% endif %}
                       {% elif v.unlearnt_at %}
                         <span class="muted">voice unlearnt {{ v.unlearnt_at|date:"j M" }}{% if v.unlearnt_by %} by {{ v.unlearnt_by }}{% endif %}</span>
                       {% else %}
-                        <span class="muted" title="A print is made when a line of theirs is named with the voice on">no print yet</span>
+                        {% comment %}Every name teaches a voice (v1.318.0, the drawing phase-5-names-teach-voices.html): where the Person stands toward a print, in place of a bare "no print yet".{% endcomment %}
+                        {% if row.toward.listening %}
+                          <span class="muted">no print yet · listening to their lines on {{ row.toward.listening }} recording{{ row.toward.listening|pluralize }}</span>
+                        {% elif row.toward.heard %}
+                          <span class="muted" title="A print needs a few lines of two seconds or more. Short answers such as 'yes' and 'copy' are not enough.">no print yet · too little clear voice so far</span>
+                        {% else %}
+                          <span class="muted">no print yet</span>
+                        {% endif %}
                       {% endif %}
                     </div>
                   {% endif %}
