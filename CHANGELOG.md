@@ -17,6 +17,29 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.317.0, 2026-12-28
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+An Admin can make and change a multiview in any case, not only in a case
+that is theirs or shared with them.
+
+- On a case's Clips tab, under Multiviews, an Admin now sees **New
+  multiview**, and on a multiview's own page every control the people on
+  the case have: adding and taking out videos, Earlier and Later, Clip and
+  Make an incident. Before, an Admin could only play one or delete it, and
+  the page did not say why.
+- Opening a multiview in somebody else's case now writes the "admin access"
+  line in the audit log, as opening the case does. It was missing.
+- An Admin's work in somebody else's case still does not restart that
+  case's retention clock.
+
+Nothing changes for anybody else. Compilations, sets, and changing a clip
+already made stay with the people on the case.
+
 ## v1.316.0, 2026-12-28
 
 ```

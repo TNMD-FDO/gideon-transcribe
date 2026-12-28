@@ -495,6 +495,9 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "On this server that switch was On, as it ships" in ours
     assert "which sends less to an engine, never more" in ours
     # v1.316.0: GIDEON's copy had not moved. Four names on a page of our own.
-    assert ours.lstrip().startswith("- **2026-12-28, at v1.316.0 (one release")
+    assert "- **2026-12-28, at v1.316.0 (one release" in ours
     assert "**What v1.316.0 changes for the shared server**: nothing." in ours
     assert "our database takes no step" in ours
+    # v1.317.0: GIDEON's copy had not moved. Who may use a page of our own.
+    assert ours.lstrip().startswith("- **2026-12-28, at v1.317.0 (one release")
+    assert "**What v1.317.0 changes for the shared server**: nothing." in ours

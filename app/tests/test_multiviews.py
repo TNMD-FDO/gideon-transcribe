@@ -10,9 +10,10 @@ changes; it holds as many videos as the office's Cameras on the wall says;
 a Clip cut from it is a several-camera Clip made by the maker Incident clips
 use, carrying its own copy of each camera's place; Make an incident makes
 an Incident of its videos with each camera where the Multiview has it; an
-Admin who is not a member plays and deletes and no more, and nobody else is
-told it is there; and every act that makes or removes something writes one
-audit row that carries no name.
+Admin who is not a member builds, changes and deletes as a member does
+(v1.317.0), each opening on the audit log, and nobody else is told it is
+there; and every act that makes or removes something writes one audit row that
+carries no name.
 """
 
 from __future__ import annotations
@@ -587,8 +588,8 @@ def test_when_an_incident_is_not_offered_or_not_ready(client, owner, a_case):
 # Who may -----------------------------------------------------------------------
 
 
-def test_an_admin_plays_and_deletes_and_a_stranger_is_told_nothing(
-    client, owner, admin, stranger, a_case
+def test_an_admin_builds_in_any_case_and_a_stranger_is_told_nothing(
+    client, owner, admin, stranger, a_case, deferred
 ):
     one = a_video(owner, a_case, "Officer 1", EVENING)
     two = a_video(owner, a_case, "Officer 2", EVENING + 52)
@@ -608,21 +609,47 @@ def test_an_admin_plays_and_deletes_and_a_stranger_is_told_nothing(
     page = client.get(reverse("multiview", args=[multiview.pk]))
     assert page.status_code == 200
     text = page.content.decode()
-    assert page.context["state"]["may_change"] is False
+    assert page.context["state"]["may_change"] is True
     for control in ("mv-traybtn", "mv-rename", "mv-clip", "mv-make-incident"):
-        assert f'id="{control}"' not in text
-    refused = act(client, a_case, do="move", video=str(two.pk), moved=5, id=key)
-    assert refused.status_code == 403
-    assert "Only the people this case is shared with" in refused.json()["error"]
-    assert a_clip_of(client, multiview, cameras=[]).status_code == 403
-    assert (
-        client.post(reverse("multiview-incident", args=[multiview.pk])).status_code
-        == 403
+        assert f'id="{control}"' in text
+    # Opening somebody else's is on the audit log, with whose it was.
+    looked = Row.objects.filter(event="admin access", affected_user_id=owner.pk)
+    assert looked.count() == 1
+
+    # The way in: the card on the Multiviews page, and the page behind it.
+    tab = client.get(
+        reverse("case", args=[a_case.pk]) + "?tab=clips&page=multiviews"
+    ).content.decode()
+    assert "Drag the videos in and watch them line up." in tab
+    before = looked.count()
+    assert client.get(reverse("multiview-new", args=[a_case.pk])).status_code == 200
+    assert looked.count() == before + 1
+
+    # An Admin's act is not use, so the Retention clock does not move.
+    clock = Case.objects.get(pk=a_case.pk).last_activity
+    theirs, state = built(client, a_case, one, two)
+    assert theirs.user_id == admin.pk
+    made = Row.objects.filter(event="Multiview created", actor_user_id=admin.pk).get()
+    assert made.affected_user_id == owner.pk
+    moved = act(client, a_case, do="move", video=str(two.pk), moved=5, id=key)
+    assert moved.status_code == 200
+    assert multiview.cameras.get(recording=two).moved == 5.0
+    start = start_of(state, two)["start"]
+    cut = a_clip_of(
+        client,
+        theirs,
+        **{"from": start + 10.0, "until": start + 20.0},
+        cameras=[str(one.pk), str(two.pk)],
+        sound=str(one.pk),
+        layout="grid",
     )
-    assert client.get(reverse("multiview-new", args=[a_case.pk])).status_code == 404
-    multiview.refresh_from_db()
-    assert multiview.name == "Multiview 1"
-    assert multiview.cameras.get(recording=two).moved == 0.0
+    assert cut.status_code == 200, cut.content
+    assert Clip.objects.get().user_id == admin.pk
+    assert (
+        client.post(reverse("multiview-incident", args=[theirs.pk])).status_code == 200
+    )
+    assert a_case.incidents.count() == 1
+    assert Case.objects.get(pk=a_case.pk).last_activity == clock
 
     assert (
         client.post(reverse("multiview-delete", args=[multiview.pk])).status_code == 200

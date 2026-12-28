@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from core import audit, cases, clip_pages, incidents, media, multiviews, settings_store
+from core.case_pages import _their_case
 from core.cases import Case
 from core.clips import SHORTEST_SECONDS, Clip
 from core.multiviews import Multiview
@@ -105,7 +106,9 @@ def new(request: HttpRequest, case_id) -> HttpResponse:
     """The page with nothing on it yet. Nothing is saved by opening it."""
     case = _the_case(request, case_id)
     if not multiviews.may_change(case, request.user):
-        raise Http404("only a member builds one")
+        raise Http404("only a member or an Admin builds one")
+    # The Admin access row (ADR 0004), when the Case is somebody else's.
+    _their_case(request, case.pk)
     return _page(request, case, None)
 
 
@@ -113,6 +116,8 @@ def new(request: HttpRequest, case_id) -> HttpResponse:
 @require_GET
 def page(request: HttpRequest, multiview_id) -> HttpResponse:
     multiview = _theirs(request, multiview_id)
+    # The Admin access row (ADR 0004), when the Case is somebody else's.
+    _their_case(request, multiview.case_id)
     return _page(request, multiview.case, multiview)
 
 

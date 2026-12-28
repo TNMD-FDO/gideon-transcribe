@@ -44,8 +44,8 @@ NO_CLOCK = "No clock known"
 MOVED = "Moved by hand"
 
 NOT_THEIRS = (
-    "Only the people this case is shared with can build or change a multiview. "
-    "You can play it and cut nothing from it."
+    "Only the people this case is shared with, and Admins, can build or change "
+    "a multiview."
 )
 TOO_MANY = "A multiview holds {most} videos at most."
 TOO_MANY_OF_A_CASE = (
@@ -145,14 +145,14 @@ def most() -> int:
 
 
 def may_change(case, asker) -> bool:
-    """Who may build, change, cut from or delete one: the members of the
-    Case, as with a Clip. An Admin who is not a member plays it and deletes
-    it (see may_delete) and no more."""
-    return bool(case.member(asker))
+    """Who may build, change, cut from, make an Incident of or delete one:
+    the members of the Case, and from v1.317.0 any Admin, who may already
+    save a Clip and make an Incident in any Case."""
+    return bool(case.role_of(asker))
 
 
 def may_delete(case, asker) -> bool:
-    return may_change(case, asker) or bool(getattr(asker, "is_admin", False))
+    return may_change(case, asker)
 
 
 # Where a video sits ------------------------------------------------------------
