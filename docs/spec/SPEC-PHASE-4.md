@@ -83,7 +83,7 @@ In the vision lane, one video after another, in this order; the whole of it is w
 - **The budget.** The app's estimate of the clip, `ceil(frames / 2)` times the frame's 28-pixel patches, is added to the text's estimate and the answer cap before the window check, so a description is refused before the call when it would not fit. The answer cap is **Description answer cap** (250 tokens); the time limit **Description time limit** (120 s), never doubled: a description never lets the model think, whatever Let the model think says, because the frames are billed against the same budget and a description is perception rather than deduction. Sampling is the assistant's usual. What comes back is stored whole as the Moment's text, with the model, the time and the seconds it took; an empty answer is `llm_bad_output`; an engine that refuses a picture is `llm_no_vision`.
 - **Never twice.** A span already described, or covered by a description's span, is skipped. Time order, one lane; a single failed description is left failed and the rest go on; the run stops when the engine goes away.
 - **What it costs** is proportional to change: an interview in a room is a handful of descriptions; a foot pursuit is one every longest span. On the office's engine a description has taken about two seconds.
-- The switch is **Picture record for summaries** (On shipped). Off, nothing is described, and a summary draws on whatever descriptions exist.
+- The switch was **Picture record for summaries** (On shipped; Off, nothing was described, and a summary drew on whatever descriptions existed). From v1.315.0 it is folded into the Vision switch: the record is made wherever Vision is on, and an office that wants nothing described without an Admin's word sets Vision runs to only when asked.
 
 ### The Digest
 
@@ -282,7 +282,7 @@ Today on the AI assistant page; on the Vision page under the names in the second
 | Picture change threshold | (unchanged) | percent, 10 to 90 | 40 |
 | Loudness rise | (unchanged) | dB, 3 to 30 | 12 |
 | Gap between scanned moments | (unchanged) | seconds, 1 to 120 | 3 |
-| Picture record for summaries | (unchanged) | On or Off | On |
+| Picture record for summaries | (unchanged; folded into the Vision switch in v1.315.0) | On or Off | On |
 | Picture record: longest span | (unchanged) | seconds, 5 to 600 | 15 |
 | Picture record: shortest span | (unchanged) | seconds, 1 to 60 | 3 |
 | Picture record: most descriptions | (unchanged) | 5 to 2,000 | 600 |
@@ -325,6 +325,7 @@ The maintainer's asks and decisions of 2026-09-11 (Moments), 2026-09-12 (the rec
 
 ## Amendments applied
 
+- **2026-12-28, v1.315.0, at the maintainer's word ("Build all five").** One master switch for Vision. Picture record for summaries (chapter 6) and the Vision switch (chapter 5) both had to be On for any video to be enriched, the first under a name from before Enrich with vision existed, so it is folded into the Vision switch and leaves the Vision page. Nothing else in chapters 5 and 6 changes: the record is made as it was, wherever Vision is on. An office that had the old switch Off is moved to Vision runs "asked" at the upgrade (migration 0138), under which nothing is enriched until an Admin allows it and the descriptions already made stay and still reach summaries and chats; its stored row is left alone and never read. Drawn first as `docs/spec/mockups/phase-1-panel-five-tidies.html`.
 - **2026-12-27, v1.312.0, at the maintainer's word ("Build with the mend").** Chapter 5's rule on switching the position is built as written; nothing in the chapter changes but a sentence saying from when. Phase 4 chapter 5 says, under "Switching the position", that videos marked tonight are queued at once, oldest first, when Vision runs moves from overnight to as each transcript lands. Nothing in the app did it: the minute's check did nothing unless the setting was overnight, so those videos went on reading Enriching tonight and nothing enriched them until an Admin pressed Enrich now on the case page. From v1.312.0 the same minute's check, under as each transcript lands, queues every video still marked tonight, oldest first, whatever the hour; under only when asked they wait for an Admin, as specified and as before. Found while the Vision page's help was checked against the app (Phase 1 chapter 14, the amendment of the same date); the help on that page says the rule again.
 - **2026-10-19, v1.138.0 (ADR 0021).** The sentence below is shipped in the narrative rules, the Jail call summary template (an unedited one follows the wording by itself) and the Case chat's rules.
 - **2026-10-19, not yet built (ADR 0021; the voice plan, stage two).** Chapter 4's narrative rules, the Jail call template and the Case chat's rules gain one sentence for the voice plan's first release: a line of the Call system is the system's recorded announcement and never a party's words, said as "the call system announced".

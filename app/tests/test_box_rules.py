@@ -482,9 +482,15 @@ def test_the_ledger_answers_the_directions_by_number():
     # in §7), taken whole. The Endpoint was turned on the day v1.314.0 was
     # installed, before the announcement our entry had promised; this entry
     # is that announcement, and says so. No Service yet, so nothing is used.
-    assert ours.lstrip().startswith("- **2026-12-28, after v1.314.0 (no release")
+    assert "- **2026-12-28, after v1.314.0 (no release" in ours
     assert "found GIDEON's copy at rules version 2026-12-28.1, above ours" in ours
     assert "**The Endpoint is on.**" in ours
     assert "this entry is that announcement, and it is a day late" in ours
     assert "No Service has been added, so there is no key" in ours
     assert "gideon-matters-switch.timer" in ledger
+    # v1.315.0: GIDEON's copy had not moved. A tidy of our own Panel; the one
+    # switch folded was On on this server, so no engine work moves.
+    assert ours.lstrip().startswith("- **2026-12-28, at v1.315.0 (one release")
+    assert "**What v1.315.0 changes for the shared server**: nothing." in ours
+    assert "On this server that switch was On, as it ships" in ours
+    assert "which sends less to an engine, never more" in ours

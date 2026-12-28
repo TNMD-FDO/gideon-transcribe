@@ -387,7 +387,7 @@ def _rows() -> list[Definition]:
                 "recordings of a whole case, an incident or one camera. Each "
                 "finding cites the report's paragraph and the moment on the "
                 "recording, and is marked Agrees, Differs, Officer says so, Not "
-                "found or Not in the report. Needs the AI assistant."
+                "found or Not in the report. Needs Chat, on the AI assistant page."
             ),
             when_changed=(
                 "Off hides Compare with the report; comparisons already made stay."
@@ -1456,26 +1456,11 @@ def _rows() -> list[Definition]:
         # is always written by Qwen3-ASR and its voices told apart by
         # Nemotron, and the page says so in a box that is not a setting. A
         # stored row for either old key is left alone and never read.
-        Definition(
-            key="diarize_by_default",
-            page=TRANSCRIPTION,
-            group="What can be changed: uploads and recordings made in the app",
-            name="Diarization ticked by default",
-            kind=TOGGLE,
-            default=True,
-            what_it_does='The Upload page\'s "Diarize" checkbox starts ticked.',
-            when_changed="The next Upload page opened.",
-        ),
-        Definition(
-            key="translate_by_default",
-            page=TRANSCRIPTION,
-            group="What can be changed: uploads and recordings made in the app",
-            name='"Translate to English" ticked by default',
-            kind=TOGGLE,
-            default=False,
-            what_it_does=("For an office whose Recordings are mostly not in English."),
-            when_changed="The next Upload page opened.",
-        ),
+        # Diarization ticked by default, "Translate to English" ticked by
+        # default and Preprocessing profile left the page in v1.315.0 the
+        # same way: nothing had ever read them (the Upload page's two ticks
+        # start unticked and every recording is given the Standard clean-up),
+        # and their stored rows are left alone.
         Definition(
             key="translate_mixed",
             page=TRANSCRIPTION,
@@ -1517,17 +1502,6 @@ def _rows() -> list[Definition]:
             when_changed=(
                 "The audit log records only that the list changed, not its words."
             ),
-        ),
-        Definition(
-            key="preprocessing",
-            page=TRANSCRIPTION,
-            group="What can be changed: uploads and recordings made in the app",
-            name="Preprocessing profile",
-            kind=CHOICE,
-            default="standard",
-            choices=("standard", "off"),
-            what_it_does="The audio clean-up before recognition.",
-            when_changed=("The next media job. It is recorded in every Provenance."),
         ),
         # Second reading (Phase 1 chapter 7, v1.303.0): off as shipped, and
         # the words under it are the maintainer's own yes of 2026-12-18.
@@ -1617,11 +1591,7 @@ def _rows() -> list[Definition]:
             kind=TEXT,
             default="",
             lines=5,
-            what_it_does=(
-                "Questions an empty Chat in the viewer offers as one-click chips, "
-                "one per line. Empty means none are offered."
-            ),
-            when_changed="The next Chat opened; applies at once, outside the tray.",
+            what_it_does="Offered when a Chat on a recording's page is empty.",
         ),
         Definition(
             key="case_chat_starters",
@@ -1630,13 +1600,7 @@ def _rows() -> list[Definition]:
             kind=TEXT,
             default="",
             lines=5,
-            what_it_does=(
-                "Questions an empty Case Chat offers as one-click chips, one per "
-                "line. Empty means none are offered."
-            ),
-            when_changed=(
-                "The next Case Chat opened; applies at once, outside the tray."
-            ),
+            what_it_does="Offered when a case chat is empty.",
         ),
         Definition(
             key="incident_chat_starters",
@@ -1649,11 +1613,7 @@ def _rows() -> list[Definition]:
             ),
             lines=5,
             what_it_does=(
-                "Questions an empty incident chat offers as one-click chips, one "
-                "per line. Empty means none are offered."
-            ),
-            when_changed=(
-                "The next incident chat opened; applies at once, outside the tray."
+                "Offered when an incident chat is empty. It ships with these two."
             ),
         ),
         Definition(
@@ -1717,24 +1677,6 @@ def _rows() -> list[Definition]:
                 "it on your own recordings and judge before leaving it on."
             ),
             when_changed=("Off hides Suggest names."),
-        ),
-        Definition(
-            key="suggestion_method",
-            page=ASSISTANT,
-            name="Speaker suggestion method",
-            kind=CHOICE,
-            default="evidence",
-            choices=("evidence",),
-            needs="suggestions_available",
-            what_it_does=(
-                'How Suggest names works out who is speaking. "evidence": the app '
-                "finds self-introductions and forms of address in the transcript "
-                "first, hands them to the model with the case's People and the "
-                "Speaker roles, and keeps a name only when the text backs it. New "
-                "methods join this list as they are built; the toggle above turns "
-                "the feature off whatever the method."
-            ),
-            when_changed="The next Suggest names.",
         ),
         Definition(
             key="assistant_thinks",
@@ -2989,27 +2931,6 @@ def _rows() -> list[Definition]:
             ),
         ),
         Definition(
-            key="picture_record_available",
-            page=VISION,
-            group="The record",
-            name="Picture record for summaries",
-            kind=TOGGLE,
-            default=True,
-            needs="moments_available",
-            what_it_does=(
-                "The descriptions that cover a video end to end: the video is "
-                "cut where the picture or the sound changes, and each stretch "
-                "is described once. Everything Enrich with vision does starts "
-                "here, so this switch stays On wherever vision is used."
-            ),
-            when_changed=(
-                "Off: no video is enriched. The upload page offers no Enrich "
-                "with vision tick and the case page offers no enriching. "
-                "Descriptions already made stay, and still reach summaries and "
-                "chats."
-            ),
-        ),
-        Definition(
             key="moment_interval_seconds",
             page=VISION,
             group="The record",
@@ -3567,7 +3488,6 @@ LAYOUTS = {
                 "summary_available",
                 "summaries_tonight_tick_default",
                 "suggestions_available",
-                "suggestion_method",
                 "assistant_thinks",
             ),
         ),
@@ -3977,10 +3897,10 @@ MAIL_NOT_SET_UP = (
 def greyed_because(known: Definition) -> str:
     """Why a setting's control is closed on the panel, or "" when it is open.
 
-    Under a toggle that is off, while mail is not configured, or, for the
-    engine's address and model name, while the office's own engine is on
-    (ADR 0031). The value is kept either way, and a closed control is never
-    read back as a change.
+    Under a toggle that is off or is itself greyed, while mail is not
+    configured, or, for the engine's address and model name, while the
+    office's own engine is on (ADR 0031). The value is kept either way, and
+    a closed control is never read back as a change.
     """
     if known.key in ("engine_address", "engine_model"):
         from core import local_engine
@@ -4004,6 +3924,23 @@ def greyed_because(known: Definition) -> str:
                 f"Greyed unless {definition(other).name} is {wanted}; "
                 "the value is kept."
             )
+    if known.key == "documents_compare":
+        # Compare with the report works only while Chat does
+        # (comparison.on()), and until v1.315.0 the row stood open and On
+        # with Chat off, as if it were working.
+        for other in ("assistant_available", "chat_available"):
+            if not get(other):
+                return (
+                    f"Greyed while {definition(other).name} is off; the value is kept."
+                )
+    # A row under a greyed switch is greyed with it, for the same reason
+    # (v1.315.0): until then, with Documents off, Compare with the report
+    # greyed and the five rows under it stayed open.
+    for above in (known.needs, known.needs_value[0] if known.needs_value else ""):
+        if above:
+            because = greyed_because(definition(above))
+            if because:
+                return because
     # Every setting on the Email page, marked or not (v1.280.0): two switches
     # of the Preservation copy's mail had stayed open with no mail to send.
     if known.needs_mail or known.page == EMAIL:

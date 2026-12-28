@@ -139,10 +139,10 @@ def test_the_preparation_is_queued_as_the_transcript_lands_and_waits_for_the_cop
     transcript.refresh_from_db()
     assert transcript.prepare_state == assistant.QUEUED
     assert deferred == [{"transcript_id": str(transcript.pk)}]
-    # Sound alone, or the record off: nothing queued.
-    settings_store.set_to("picture_record_available", False)
+    # Sound alone, or Vision off: nothing queued.
+    settings_store.set_to("moments_available", False)
     assert assistant.queue_preparation(ready) is False
-    settings_store.set_to("picture_record_available", True)
+    settings_store.set_to("moments_available", True)
 
     # The task waits a minute at a time for the Playback copy.
     ready.playback_ready = False

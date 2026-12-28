@@ -614,8 +614,8 @@ def test_suggest_names_tells_the_engine_the_people_the_roles_and_the_evidence(
     assert "Ruiz" in user_message and "Maria" in user_message
 
 
-def test_the_suggestion_method_setting_offers_evidence_and_needs_the_feature():
-    definition = settings_store.DEFINITIONS["suggestion_method"]
-    assert definition.default == "evidence"
-    assert definition.choices == ("evidence",)
-    assert definition.needs == "suggestions_available"
+def test_the_suggestion_method_setting_is_gone():
+    # A list with the one choice "evidence", read by nothing: it left the AI
+    # assistant page in v1.315.0. Speaker suggestions keeps its switch.
+    assert "suggestion_method" not in settings_store.DEFINITIONS
+    assert "suggestions_available" in settings_store.DEFINITIONS

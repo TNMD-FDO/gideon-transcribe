@@ -1095,8 +1095,14 @@ def _moments_on() -> bool:
 
 
 def record_on() -> bool:
-    """The picture record (chapter 6): made for a summary, when the office says so."""
-    return bool(_moments_on() and settings_store.get("picture_record_available"))
+    """The picture record (chapter 6): made wherever Vision is on.
+
+    Until v1.315.0 it had a switch of its own, Picture record for summaries,
+    which was in effect a second master switch for Vision under an older
+    name. The Vision switch decides alone now; an office that had the old
+    switch Off was moved to Vision runs "asked" by migration 0138.
+    """
+    return _moments_on()
 
 
 def digests_on() -> bool:

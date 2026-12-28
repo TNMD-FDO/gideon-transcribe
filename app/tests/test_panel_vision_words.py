@@ -10,6 +10,10 @@ is built; a "When changed" line only where it says more than "from the next
 time". Four things are put right, each as the app behaves, and one of them
 by mending the app (test_vision.py holds that test). No setting is added,
 removed or renamed, and no range or default changes.
+
+v1.315.0, at the maintainer's word: Picture record for summaries, in effect
+a second master switch for Vision, is folded into the Vision switch and
+leaves the page, which holds twenty-six settings and eight lines from then.
 """
 
 from __future__ import annotations
@@ -28,12 +32,11 @@ APP = Path(panel.__file__).resolve().parent.parent
 ROOT = APP.parent
 PASSWORD = "a-long-enough-password"
 
-# The eight switches whose line says what Off does.
+# The seven switches whose line says what Off does (eight until v1.315.0).
 SWITCHES = {
     "moments_available",
     "vision_tick_default",
     "moments_in_answers",
-    "picture_record_available",
     "digests_available",
     "stamp_available",
     "exports_camera_section",
@@ -57,7 +60,6 @@ NAMES = [
     "Picture change threshold",
     "Loudness rise",
     "Gap between change points",
-    "Picture record for summaries",
     "Picture record: longest span",
     "Picture record: shortest span",
     "Picture record: most descriptions",
@@ -87,7 +89,7 @@ def rows():
 
 def test_no_setting_is_added_removed_or_renamed():
     assert sorted(one.name for one in rows()) == sorted(NAMES)
-    assert len(rows()) == 27
+    assert len(rows()) == 26
 
 
 def test_the_help_uses_the_pages_words_and_says_nothing_of_the_build():
@@ -138,22 +140,59 @@ def test_the_words_stay_about_as_many():
 
 
 @pytest.mark.django_db
-def test_the_record_switch_off_stops_all_enriching():
-    """The help spoke of a tick in the summary dialog, long gone: Off stops
-    Enrich with vision altogether, and the help says so."""
-    known = settings_store.DEFINITIONS["picture_record_available"]
-    assert "Off: no video is enriched." in known.when_changed
-    assert "offers no Enrich with vision tick" in known.when_changed
-    assert "summary dialog" not in known.what_it_does + known.when_changed
+def test_the_vision_switch_alone_decides_whether_videos_are_enriched():
+    """Picture record for summaries was a second master switch under an older
+    name: Off stopped all enriching. From v1.315.0 the Vision switch decides
+    alone, and an old stored Off is never read."""
+    assert "picture_record_available" not in settings_store.DEFINITIONS
     settings_store.set_to("assistant_available", True)
     settings_store.set_to("moments_available", True)
     assert assistant.record_on() and vision.tick(None)["offered"]
-    settings_store.set_to("picture_record_available", False)
+    settings_store.Setting.objects.create(
+        key="picture_record_available", value=0, text=""
+    )
+    settings_store.forget("picture_record_available")
+    assert assistant.record_on() and vision.tick(None)["offered"]
+    settings_store.set_to("moments_available", False)
     assert not assistant.record_on()
     assert not vision.tick(None)["offered"]
     # Everything that enriches a video asks the one question.
     assert "assistant.record_on()" in inspect.getsource(vision.eligible)
     assert "record_on()" in inspect.getsource(assistant.queue_preparation)
+    assert "picture_record_available" not in inspect.getsource(assistant)
+    # And the Vision switch's own line already says what Off does.
+    line = settings_store.DEFINITIONS["moments_available"].when_changed
+    assert "enriches nothing" in line
+
+
+@pytest.mark.django_db
+def test_an_office_that_had_the_old_switch_off_is_moved_to_asked():
+    """So that nothing starts enriching by surprise at the upgrade."""
+    import importlib
+
+    from django.apps import apps
+
+    step = importlib.import_module("core.migrations.0138_one_vision_switch")
+    # Left On, as it ships, or never touched: nothing is stored or moved.
+    step.move_to_asked(apps, None)
+    assert not settings_store.Setting.objects.filter(key="vision_runs").exists()
+    settings_store.Setting.objects.create(
+        key="picture_record_available", value=1, text=""
+    )
+    step.move_to_asked(apps, None)
+    assert not settings_store.Setting.objects.filter(key="vision_runs").exists()
+    # Off: Vision runs becomes "asked", whatever it was.
+    settings_store.set_to("vision_runs", "overnight")
+    settings_store.Setting.objects.filter(key="picture_record_available").update(
+        value=0
+    )
+    step.move_to_asked(apps, None)
+    settings_store.forget("vision_runs")
+    assert settings_store.vision_runs() == "asked"
+    # The old row is left alone.
+    assert settings_store.Setting.objects.filter(
+        key="picture_record_available", value=0
+    ).exists()
 
 
 @pytest.mark.django_db
@@ -300,7 +339,7 @@ def test_the_page_prints_only_the_lines_it_keeps(admin, client):
         has = '<div class="effect">' in row
         assert has == bool(one.when_changed), one.key
         printed += has
-    assert printed == len(KEPT) == 9
+    assert printed == len(KEPT) == 8
     assert '<div class="effect"></div>' not in page
 
 

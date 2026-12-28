@@ -168,11 +168,12 @@ def test_the_other_pages_keep_every_line(admin, client):
         rows = settings_store.page_settings(page_key)
         assert all(one.when_changed for one in rows), page_key
     # Every settings page is reworded from v1.312.0: the Vision page, which
-    # printed a line under each of its settings until then, prints nine.
+    # printed a line under each of its settings until then, prints nine
+    # (eight from v1.315.0, when its second master switch was folded away).
     assert {key for key, _name in settings_store.PAGES} == done
     page = client.get(reverse("panel-settings", args=["vision"])).content.decode()
     rows = settings_store.page_settings(settings_store.VISION)
-    assert len(re.findall(r'<div class="effect">', page)) == 9 < len(rows)
+    assert len(re.findall(r'<div class="effect">', page)) == 8 < len(rows)
 
 
 def test_the_stylesheet_still_names_the_line():

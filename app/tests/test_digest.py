@@ -445,8 +445,8 @@ def test_the_chat_is_told_the_digest_and_the_descriptions_at_the_times_asked(
     ready, person, monkeypatch
 ):
     transcript = ready.transcript
-    # The record off: the chat reads the Digest as it stands, preparing nothing.
-    settings_store.set_to("picture_record_available", False)
+    # Only when asked: the chat reads the Digest as it stands, preparing nothing.
+    settings_store.set_to("vision_runs", "asked")
     described(transcript, 0.0, 300.0, "A doorway.")
     described(transcript, 300.0, 600.0, "A car.")
     described(transcript, 600.0, 900.0, "A bag on the seat.")

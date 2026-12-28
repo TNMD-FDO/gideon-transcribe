@@ -18,7 +18,7 @@ _Avoid_: normalised audio, wav (implementation terms)
 The version of a Recording the browser plays and scrubs. Every Recording gets one; the uploaded bytes are never served to the player.
 
 **Preprocessing profile**:
-The named set of audio clean-up steps applied when making the ASR audio. Chosen by an Admin as a default; Phase 1 ships Standard and Off.
+The named set of audio clean-up steps applied when making the ASR audio. Every recording is given Standard. (A setting was to let an Admin choose a default; nothing ever read it, and it left the Panel in v1.315.0.)
 
 **Two-channel call**:
 A Recording the app has detected as a phone call with one party per channel. Each channel is a Side, and the Sides are the Speakers unless the user asks for Diarization.

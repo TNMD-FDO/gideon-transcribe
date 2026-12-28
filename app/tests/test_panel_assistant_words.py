@@ -7,9 +7,10 @@ settings are reworded to the same rules: what the setting does for the
 users; no word about how the app is built; a "When changed" line only where
 it says more than "from the next time"; staff are "users". Five things are
 put right or said for the first time, each as the app behaves. One setting,
-Speaker suggestion method, is read by nothing in the app and its words are
-left as they were until the maintainer decides. No setting is added, removed
-or renamed, and no range or default changes.
+Speaker suggestion method, was read by nothing in the app and its words were
+left as they were; in v1.315.0, at the maintainer's word, it left the page.
+No other setting is added, removed or renamed, and no range or default
+changes.
 """
 
 from __future__ import annotations
@@ -53,7 +54,6 @@ NAMES = [
     "Summary",
     "Summaries tonight starts ticked",
     "Speaker suggestions",
-    "Speaker suggestion method",
     "Let the model think before answering",
     "Chat answer cap",
     "Summary answer cap, Short",
@@ -93,12 +93,13 @@ def rows():
 
 
 def reworded():
-    return [one for one in rows() if one.key != UNREAD]
+    return rows()
 
 
 def test_no_setting_is_added_removed_or_renamed():
     assert sorted(one.name for one in rows()) == sorted(NAMES)
-    assert len(rows()) == 29
+    # Twenty-nine until v1.315.0, when Speaker suggestion method left.
+    assert len(rows()) == 28
 
 
 def test_the_help_says_nothing_about_how_it_is_built():
@@ -124,16 +125,14 @@ def test_the_help_says_nothing_about_how_it_is_built():
         assert one.what_it_does.endswith((".", '."')), one.key
 
 
-def test_the_setting_nothing_reads_is_left_as_it_was():
-    known = settings_store.DEFINITIONS[UNREAD]
-    assert known.what_it_does.startswith("How Suggest names works out who")
-    assert known.when_changed == "The next Suggest names."
-    assert known.choices == ("evidence",)
-    # Nothing outside the settings file names it. When something does, this
-    # setting is read: reword it then, and take it out of UNREAD.
+def test_the_setting_nothing_read_is_gone():
+    assert UNREAD not in settings_store.DEFINITIONS
     for path in (APP / "core").glob("*.py"):
-        if path.name != "settings_store.py":
-            assert UNREAD not in path.read_text(encoding="utf-8"), path.name
+        assert UNREAD not in path.read_text(encoding="utf-8"), path.name
+    # Its switch stays, and so does everything Suggest names does.
+    assert settings_store.DEFINITIONS["suggestions_available"].page == (
+        settings_store.ASSISTANT
+    )
 
 
 def test_when_changed_is_kept_only_where_it_says_more():
@@ -289,7 +288,8 @@ def test_the_page_prints_only_the_lines_it_keeps(admin, client):
         has = '<div class="effect">' in row
         assert has == bool(one.when_changed), one.key
         printed += has
-    assert printed == len(KEPT) + 1
+    # One more until v1.315.0: the line of the setting nothing read.
+    assert printed == len(KEPT)
     assert '<div class="effect"></div>' not in page
 
 

@@ -309,14 +309,19 @@ HOW_TRANSCRIBED = [
 ]
 
 FIXED_RULES = [
-    "One unfinished Batch per person, Admins included.",
-    "One sign-in per person at a time; the newest wins.",
+    "One unfinished Batch per user, Admins included.",
+    "One sign-in per user at a time; the newest wins.",
     "The grace period after a session's last Job equals the idle timeout.",
     "No Queue priority and no Pause.",
     "The Discard runs within a minute, and the sweeper at 03:30.",
     # v1.275.0: the Upload page offers these three; "with Whisper's own
     # list" had stood here since the list was cut down.
     "Spoken language starts at Automatic; the other choices are English and Spanish.",
+    # v1.315.0: the three settings that claimed to decide these left the
+    # Transcription defaults page, since nothing had ever read them.
+    "On the Upload page, Tell the speakers apart and Translate to English "
+    "start unticked.",
+    "Every recording gets the Standard audio clean-up.",
     "The AI assistant's sampling, answer caps, and time limits.",
     "Pages ask again every five seconds and the worker every three.",
     "Three uploads at once per browser; leaving the Upload page abandons them.",
@@ -326,7 +331,7 @@ FIXED_RULES = [
     "voice activity, limits, timeouts, alignment languages, the model cache.",
     "The audit log's field set and the list of what is never logged.",
     "Five sign-in failures, then a fifteen-minute wait.",
-    "The storage warning past 80% of a person's space.",
+    "The storage warning past 80% of a user's space.",
     "No Workspace retention setting, because nothing in a Workspace survives "
     "the Login session; and no bulk-upload switch, because Files per Batch set "
     "to 1 does it.",

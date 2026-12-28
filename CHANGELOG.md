@@ -17,6 +17,54 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.315.0, 2026-12-28
+
+```
+Models: unchanged
+Database: migrates
+```
+
+Five small tidies to the Panel: the loose ends left by the Admin Panel
+review of 14 December. Each was drawn first on the app's own page
+(`docs/spec/mockups/phase-1-panel-five-tidies.html`).
+
+**Four settings that did nothing are gone from their pages.** On
+Transcription defaults: Diarization ticked by default, "Translate to
+English" ticked by default, and Preprocessing profile. On AI assistant:
+Speaker suggestion method, a list with one choice. The app never read any
+of them. Nothing works differently: on the Upload page the two ticks start
+unticked and every recording gets the Standard audio clean-up, as before.
+The Upload page now reads "Audio clean-up: Standard" where it read
+"Standard (set by IT)".
+
+**One master switch for Vision, not two.** Until now two switches both had
+to be On for any video to be enriched: Vision, and Picture record for
+summaries further down the page. The second is folded into the first and is
+gone. An office that had it Off is moved to Vision runs "asked" at the
+upgrade, so nothing starts enriching by surprise: nothing is enriched until
+an Admin allows it, and descriptions already made stay.
+
+**Starter questions: all three lists.** The Templates page now edits the
+incident chat's starter questions with the other two. Each list says in one
+line where it is offered, and the incident chat's has Reset to default,
+since it alone ships with questions.
+
+**Compare with the report is greyed while Chat is off.** It only works
+while Chat is on, yet the Documents page showed it open and On. It now
+reads "Greyed while Chat is off; the value is kept." And on every settings
+page a row under a greyed switch is greyed with it: with Documents off, the
+five rows under Compare with the report used to stay open.
+
+**"Fixed rules, not settings" says users.** Three of its lines said
+"person" where the rest of the Panel says "user". Two lines join it for the
+Upload page's ticks and the audio clean-up, so nobody looks for the
+settings that left.
+
+**The database** takes one small step (0138): it reads one stored setting
+and, only where Picture record for summaries had been turned Off, sets
+Vision runs to "asked". What was stored for the five settings that left is
+kept, untouched and unread.
+
 ## v1.314.0, 2026-12-27
 
 ```

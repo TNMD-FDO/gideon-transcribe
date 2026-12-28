@@ -10,9 +10,9 @@ than "from the next time"; staff are "users", and "a person" stays where it
 means someone in a case. No setting is added, removed or renamed, and no
 range or default changes.
 
-Three settings on Transcription defaults are left exactly as they were:
-the app does not read them, which was reported to the maintainer with the
-drawing, and what becomes of them is the maintainer's to decide.
+Three settings on Transcription defaults were left exactly as they were:
+the app did not read them, which was reported to the maintainer with the
+drawing. In v1.315.0, at the maintainer's word, they left the page.
 """
 
 from __future__ import annotations
@@ -32,18 +32,16 @@ PASSWORD = "a-long-enough-password"
 
 # How many "When changed" lines each of the three pages prints.
 LINES = {
-    # Seven from v1.303.0, which added Second reading and its line.
-    settings_store.TRANSCRIPTION: 7,
+    # Seven from v1.303.0, which added Second reading and its line; four
+    # from v1.315.0, when the three settings nothing read left with theirs.
+    settings_store.TRANSCRIPTION: 4,
     settings_store.SPEAKERS: 5,
     settings_store.NOTICES: 0,
 }
 NAMES = {
     settings_store.TRANSCRIPTION: [
-        "Diarization ticked by default",
-        '"Translate to English" ticked by default',
         "Translate mixed-language Recordings to English automatically",
         "Office Vocabulary",
-        "Preprocessing profile",
         "Second reading",
         "Whisper model for live recordings",
     ],
@@ -69,21 +67,8 @@ NAMES = {
         "Sign-in page notice",
     ],
 }
-# Left as they were: the app does not read these three.
-LEFT = {
-    "diarize_by_default": (
-        'The Upload page\'s "Diarize" checkbox starts ticked.',
-        "The next Upload page opened.",
-    ),
-    "translate_by_default": (
-        "For an office whose Recordings are mostly not in English.",
-        "The next Upload page opened.",
-    ),
-    "preprocessing": (
-        "The audio clean-up before recognition.",
-        "The next media job. It is recorded in every Provenance.",
-    ),
-}
+# Gone in v1.315.0: the app never read these three.
+GONE = ("diarize_by_default", "translate_by_default", "preprocessing")
 
 
 @pytest.fixture
@@ -96,12 +81,7 @@ def admin(db):
 
 
 def reworded():
-    return [
-        one
-        for page in LINES
-        for one in settings_store.page_settings(page)
-        if one.key not in LEFT
-    ]
+    return [one for page in LINES for one in settings_store.page_settings(page)]
 
 
 def test_no_setting_is_added_removed_or_renamed():
@@ -112,11 +92,21 @@ def test_no_setting_is_added_removed_or_renamed():
     assert len(reworded()) == 21
 
 
-def test_the_three_the_app_does_not_read_are_left_alone():
-    known = settings_store.DEFINITIONS
-    for key, (says, when) in LEFT.items():
-        assert known[key].what_it_does == says, key
-        assert known[key].when_changed == when, key
+def test_the_three_the_app_never_read_are_gone():
+    for key in GONE:
+        assert key not in settings_store.DEFINITIONS, key
+    # So that nobody looks for them, the Fixed rules fold says how it is.
+    rules = " ".join(panel.FIXED_RULES)
+    assert (
+        "On the Upload page, Tell the speakers apart and Translate to English "
+        "start unticked." in rules
+    )
+    assert "Every recording gets the Standard audio clean-up." in rules
+    # And the Upload page no longer says IT sets what IT cannot set.
+    upload = (APP / "templates/upload-settings.html").read_text(encoding="utf-8")
+    assert '<span class="muted small">Standard</span>' in upload
+    assert "set by IT" not in upload
+    assert '<input type="checkbox" id="diarize">' in upload
 
 
 def test_the_help_says_nothing_about_how_it_is_built():
@@ -253,7 +243,7 @@ def test_the_documents_say_the_same():
     assert drawing in spec
     assert "- **2026-12-17, v1.292.0, at the maintainer's word**" in spec
     assert "Transcription defaults, Speakers and Notices (v1.292.0" in catalogue
-    assert "the app does not read" in catalogue
+    assert "the app did not read" in catalogue
     # The heading gained v1.293.0 when two more pages were reworded.
     assert "(v1.289.0, v1.290.0, v1.292.0" in guide
     assert "## v1.292.0, 2026-12-17" in log

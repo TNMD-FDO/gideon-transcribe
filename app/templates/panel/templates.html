@@ -61,10 +61,16 @@
           </summary>
           <form method="post" action="{% url 'panel-starter-questions' item.known.key %}" class="tpl-body">
             {% csrf_token %}
+            {% comment %}Where the list is offered (v1.315.0): each setting's own help, which no page had printed.{% endcomment %}
+            <p class="muted small m0 mb8">{{ item.known.what_it_does }}</p>
             <textarea class="full m0 mb8" name="text" rows="{{ item.known.lines }}" aria-label="{{ item.known.name }}"
                       placeholder="One question per line">{{ item.text }}</textarea>
             <div class="row">
-              <button type="submit" class="primary small">Save</button>
+              <button type="submit" name="action" value="save" class="primary small">Save</button>
+              {% if item.resettable %}
+                <button type="submit" name="action" value="reset" class="ghost small"
+                        data-confirm-title="Put back the questions {{ item.known.name }} ships with?" data-confirm="The list as it stands is lost." data-confirm-ok="Reset">Reset to default</button>
+              {% endif %}
             </div>
           </form>
         </details>

@@ -130,7 +130,8 @@ def test_the_ai_assistant_page_has_three_headings_and_one_fold(admin, client):
     ):
         assert f'<h3 class="settings-sub" id="{anchor}">{heading}</h3>' in inside
     assert inside.count('class="arow') == 18
-    assert form.count('class="arow') == 31
+    # Thirty-one until v1.315.0, when Speaker suggestion method left the page.
+    assert form.count('class="arow') == 30
     # The list beside the page follows the same headings; a part of the fold
     # is one line with how many settings it holds.
     jump = page.split('class="pane-detail jumplist"', 1)[1].split("</aside>", 1)[0]

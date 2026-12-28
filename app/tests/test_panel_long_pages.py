@@ -149,7 +149,7 @@ def test_each_template_is_folded_to_one_line(admin, client):
     summaries = SummaryTemplate.objects.count()
     assert (
         page.count('<details class="msg-fold tpl-fold" id="tpl-')
-        == prompts_here + 2 + summaries
+        == prompts_here + 3 + summaries
     )
     # Folded: none stands open as the page arrives.
     assert not re.search(r'<details class="msg-fold tpl-fold" id="[^"]+" open', page)
@@ -158,6 +158,8 @@ def test_each_template_is_folded_to_one_line(admin, client):
         "<summary> <b>Ground rules</b>" in page
     )
     assert 'id="tpl-chat_starters"' in page and 'id="tpl-case_chat_starters"' in page
+    # The incident chat's list joined the other two in v1.315.0.
+    assert 'id="tpl-incident_chat_starters"' in page
     standard = SummaryTemplate.standard()
     line = page[page.index(f'id="tpl-{standard.pk}"') :]
     line = line[: line.index("</summary>")]
@@ -182,7 +184,7 @@ def test_on_this_page_lists_every_template_under_the_three_headings(admin, clien
         f'Prompt templates <span class="muted">({len(PromptTemplate.DEFAULTS)})</span>'
         in aside
     )
-    assert 'Starter questions <span class="muted">(2)</span>' in aside
+    assert 'Starter questions <span class="muted">(3)</span>' in aside
     assert (
         'Summary templates <span class="muted">'
         f"({SummaryTemplate.objects.count()})</span>" in aside

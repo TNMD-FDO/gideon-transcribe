@@ -400,7 +400,6 @@ def test_the_record_reads_the_lines_once_and_cuts_each_clip_a_span_ahead(
     person = User.objects.create_local_admin("asker", "a-long-enough-password")
     recording = a_recording(person, tmp_path, settings)
     transcript = recording.transcript
-    settings_store.set_to("picture_record_available", True)
     settings_store.set_to("digests_available", False)
     no_ffmpeg(monkeypatch)
     import tempfile

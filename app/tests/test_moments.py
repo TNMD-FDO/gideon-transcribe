@@ -641,9 +641,9 @@ def test_summary_and_chat_carry_the_camera_block_only_while_the_office_says_so(
 ):
     asked = reachable(monkeypatch, "Summary: at [00:00:12] a bag is shown.")
     # Without a Digest the block is sent as before (test_digest has the rest),
-    # and without the record nothing is prepared first.
+    # and under only when asked nothing is prepared first.
     settings_store.set_to("digests_available", False)
-    settings_store.set_to("picture_record_available", False)
+    settings_store.set_to("vision_runs", "asked")
     Moment.objects.create(
         transcript=ready.transcript,
         at=12.4,
@@ -1047,12 +1047,8 @@ def test_the_state_counts_what_describing_the_whole_recording_would_make(
         "estimated": False,
         "minutes": 2,
     }
-    # The record off: nothing to describe, and nothing to prepare.
-    settings_store.set_to("picture_record_available", False)
-    state = client.get(f"/recording/{ready.pk}/assistant").json()
-    assert state["cue_runs"]["intervals"]["count"] == 0
-    assert state["cue_runs"]["record"] is False
-    assert state["cue_runs"]["prepare"] is None
+    # The record is on wherever Vision is (v1.315.0 folded its own switch).
+    assert state["cue_runs"]["record"] is True
     # Nothing while Moments are off: the runs dict is empty.
     settings_store.set_to("moments_available", False)
     assert client.get(f"/recording/{ready.pk}/assistant").json()["cue_runs"] == {}
@@ -1165,7 +1161,6 @@ def test_a_summary_prepares_the_video_first_and_writes_one_account(
 
 def test_the_record_and_digest_settings_start_as_the_chapter_says():
     for key, default in (
-        ("picture_record_available", True),
         ("moment_interval_seconds", 15),
         ("picture_shortest_span", 3),
         ("moment_interval_most", 600),
@@ -1195,7 +1190,6 @@ def test_the_record_and_digest_settings_start_as_the_chapter_says():
     )
     text = CATALOGUE.read_text(encoding="utf-8")
     for name in (
-        "Picture record for summaries",
         "Picture record: longest span",
         "Picture record: shortest span",
         "Picture record: most descriptions",

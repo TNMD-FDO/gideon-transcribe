@@ -60,7 +60,9 @@ def _types_from(request) -> list[str]:
     return kept[:40]
 
 
-STARTERS = ("chat_starters", "case_chat_starters")
+# The three lists of starter questions. The incident chat's joined in
+# v1.315.0: it had shipped with two questions that no page could edit.
+STARTERS = ("chat_starters", "case_chat_starters", "incident_chat_starters")
 
 # "Offer on the New recording page for" (v1.295.0): the two ticks on every
 # Summary template, by what a person records there.
@@ -126,6 +128,8 @@ def templates(request: HttpRequest) -> HttpResponse:
             "anchor": f"tpl-{key}",
             "edited": not settings_store.is_at_default(key),
             "text": settings_store.get(key) or "",
+            # Reset to default only where a list ships with questions.
+            "resettable": bool(settings_store.definition(key).default),
         }
         for key in STARTERS
     ]
@@ -154,7 +158,7 @@ def templates(request: HttpRequest) -> HttpResponse:
             "offered_for_new": _offered(),
             "folder_management": cases.folder_management_on(),
             "standard_text": prompts.STANDARD_SUMMARY,
-            # The starter questions, two lists, edited here like the templates.
+            # The starter questions, three lists, edited here like the templates.
             "starters": starter_rows,
         },
     )
@@ -168,11 +172,15 @@ def starter_questions(request: HttpRequest, key: str) -> HttpResponse:
         return _back_to()
     known = settings_store.definition(key)
     was = settings_store.shown(key)
-    text = "\n".join(
-        line.strip()
-        for line in request.POST.get("text", "").splitlines()
-        if line.strip()
-    )
+    if request.POST.get("action") == "reset" and known.default:
+        # The list as it ships (v1.315.0), for the one that ships with any.
+        text = known.default
+    else:
+        text = "\n".join(
+            line.strip()
+            for line in request.POST.get("text", "").splitlines()
+            if line.strip()
+        )
     settings_store.set_to(key, text)
     audit.write(
         audit.Category.ADMIN,

@@ -61,7 +61,14 @@ def test_an_upload_is_always_qwens_and_the_whisper_model_is_for_live_recordings(
     assert not settings_store.get("live_recording")
     assert "Greyed while Live recording is off" in settings_store.greyed_because(model)
     settings_store.set_to("live_recording", True)
+    # A row under a greyed switch is greyed with it (v1.315.0): Live recording
+    # needs Folder management, and is itself greyed while that is off.
+    assert "Greyed while Folder management is off" in (
+        settings_store.greyed_because(model)
+    )
+    settings_store.set_to("folder_management", True)
     assert settings_store.greyed_because(model) == ""
+    settings_store.set_to("folder_management", False)
     settings_store.set_to("live_recording", False)
     # The mixed rule is for every recording, as before: its key and name
     # stand, in the first group.
@@ -170,11 +177,8 @@ def test_the_page_opens_with_what_is_fixed_and_offers_only_what_can_change(
         page.index(marker)
         for marker in (
             "What can be changed: uploads and recordings made in the app</h2>",
-            'id="row-diarize_by_default"',
-            'id="row-translate_by_default"',
             'id="row-translate_mixed"',
             'id="row-office_vocabulary"',
-            'id="row-preprocessing"',
             # Second reading (v1.303.0), under a heading of its own.
             "What can be changed: uploads only</h2>",
             'id="row-second_reading"',

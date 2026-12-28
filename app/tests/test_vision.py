@@ -642,7 +642,7 @@ def test_the_words_for_every_state(admin, tmp_path, settings):
     assert vision.words(transcript)[0].startswith("Not enriched: ")
     transcript.prepare_state = ""
     assert vision.words(transcript) == ("Not yet enriched with vision", "")
-    settings_store.set_to("picture_record_available", False)
+    settings_store.set_to("moments_available", False)
     assert vision.words(transcript) == ("", "")
 
 

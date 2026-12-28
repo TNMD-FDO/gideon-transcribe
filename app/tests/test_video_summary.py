@@ -141,12 +141,11 @@ def test_the_wording_is_clean_and_the_templates_say_seen_but_not_said():
 def test_the_settings_and_the_catalogue_agree():
     assert "summary_moments_enough" not in settings_store.DEFINITIONS
     assert "summary_describes_first" not in settings_store.DEFINITIONS
-    record = settings_store.DEFINITIONS["picture_record_available"]
-    assert record.page == settings_store.VISION and record.default is True
-    assert record.needs == "moments_available"
+    # Picture record for summaries was folded into the Vision switch (v1.315.0).
+    assert "picture_record_available" not in settings_store.DEFINITIONS
     text = CATALOGUE.read_text(encoding="utf-8")
-    for name in ("Picture record for summaries", "Digests"):
-        assert f"| {name} |" in text, f"the catalogue has no row for {name}"
+    assert "| Picture record for summaries |" not in text
+    assert "| Digests |" in text, "the catalogue has no row for Digests"
     assert "| Summaries describe the moments first |" not in text
     assert "Video summary" in text
 
@@ -278,10 +277,10 @@ def test_the_summary_is_told_the_rules_and_remembers_what_it_drew_on(
     ready, person, monkeypatch
 ):
     asked = reachable(monkeypatch, "Summary: the camera shows a bag [00:00:12].")
-    # The block's path, without a Digest and without the record (test_digest
-    # and test_prepare have those).
+    # The block's path, without a Digest and with nothing prepared first
+    # (test_digest and test_prepare have those).
     settings_store.set_to("digests_available", False)
-    settings_store.set_to("picture_record_available", False)
+    settings_store.set_to("vision_runs", "asked")
     transcript = ready.transcript
     described(transcript, 12.4, "A hand holds a small bag.")
     described(transcript, 30.0, "A clear bag.", edited=True)
@@ -332,7 +331,7 @@ def test_chat_is_told_the_rules_and_cites_the_camera(ready, person, monkeypatch)
     asked = reachable(
         monkeypatch, "The camera shows a dark object in his right hand [00:00:45]."
     )
-    settings_store.set_to("picture_record_available", False)
+    settings_store.set_to("vision_runs", "asked")
     described(ready.transcript, 45.0, "A dark object in the right hand.")
     chat = Chat.objects.create(recording=ready, asked_by=person)
     turn = ChatTurn.objects.create(
