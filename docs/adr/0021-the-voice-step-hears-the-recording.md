@@ -244,3 +244,52 @@ run of corrections, for the touched Speakers' lines only, a quarter of a
 minute after the last change, one at a time for a recording, outside the
 Queue. Chapter 2's "The voice listens again after a correction" has the
 rules.
+
+**Noted 2026-12-28 (every name teaches a voice; specified, not yet
+built).** The maintainer found that many named people in a case of body
+camera recordings read "no print yet", and said: "The intent is to have
+these named speakers use the titanet functionality to create the voice
+prints. This needs to apply to the whole app." The cause was this record's
+own consequence that the voice step ships on per Recording type: one list,
+Voices help the check, decided two things at once, where the check may use
+the voice for its own proposals and where a name may teach a print, so on
+every type not listed (and on a recording with no type) a name taught
+nothing and no unnamed Speaker had a voice to compare. The two are parted.
+**Voices help the check keeps the first alone**: the voice's word on the
+check's proposals, its own moves, the Hand-over, the voices-first run and
+the phone system's voice stay per type, on for the kinds the measurement
+passed, and the two measurements owed before a body camera's switch ships
+on are still owed for that use. **Learning and matching leave the list.**
+Decision 6 stands, a print is learnt only from what people accept, and is
+amended in where: in a Case, while Remember voices across a case is on,
+every line under a name a person gave or accepted teaches that Person's
+print, on a Recording of any type or none, by the listening decided on
+2026-12-15 (the lines the Person holds now, a quarter of a minute after
+the name). Decision 5 as amended on 2026-10-21 is amended in the same way:
+one vector per Speaker label is kept for every Recording in a Case while
+the switch is on, from one listening as its Transcript lands where no run
+of the check keeps it, so the list that asks who a Speaker is has a voice
+to compare and a Sounds like can be proposed on any type; the per-line
+vectors are still used and dropped in the one task. After the upgrade, and
+whenever the switch is turned on, the app catches up by itself on the
+names already given and the Speakers not yet named; a Person whose voice
+was unlearnt is left alone until somebody names them again. The
+maintainer's answers of the day: which lines teach, "Every line where the
+name was set by a user"; the catch-up "Runs by itself after the upgrade";
+and that a print learnt on one kind of recording should serve on another,
+since "it won't matter until someone chooses who the person is anyway".
+That last is why the unmeasured kinds are no bar here: nothing is named by
+the voice alone, every match is an offer a person accepts on its card, a
+print taught on another kind of recording still rates medium at most, and
+the ordering of a list names nobody. What it costs is recorded with it. A
+wrong name teaches a wrong voice until the lines are corrected, when the
+recording's share is made again; such a print misleads inside its own Case
+only, unless the Person is kept for a unit, in which case the book's share
+follows the Case's and is corrected with it. More voices are held, of
+officers and witnesses on camera among them, each a vector of 192 numbers,
+under chapter 2's rules as before. And the diarizer container's voices
+request is made more often, on the card it already uses, which the box
+ledger records before the build. Drawn on the app's own pages in
+`docs/spec/mockups/phase-5-names-teach-voices.html` and accepted for writing
+down ("Write it down"); chapter 2's "Every name teaches a voice" has the
+rules, and this record is noted again when it is built.

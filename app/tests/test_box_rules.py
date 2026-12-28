@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-28.1" in ledger
+    assert "**Rules version:** 2026-12-28.3" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -499,5 +499,17 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "**What v1.316.0 changes for the shared server**: nothing." in ours
     assert "our database takes no step" in ours
     # v1.317.0: GIDEON's copy had not moved. Who may use a page of our own.
-    assert ours.lstrip().startswith("- **2026-12-28, at v1.317.0 (one release")
+    assert "- **2026-12-28, at v1.317.0 (one release" in ours
     assert "**What v1.317.0 changes for the shared server**: nothing." in ours
+    # 2026-12-28, no release: GIDEON's copy had moved to 2026-12-28.3 (its
+    # hosted-toolchain image in §5, the protected pass of its drill in §6
+    # and §7), taken whole and its two lines answered by number. Our own
+    # decision, announced before it is built: every name teaches a voice,
+    # so our diarizer's voice request is made more often, inside our
+    # reserve on GPU 1.
+    assert ours.lstrip().startswith("- **2026-12-28, after v1.317.0 (no release")
+    assert "found GIDEON's copy at rules version 2026-12-28.3, above ours" in ours
+    assert "1. Taken: nothing for us to do. 2. Done here" in ours
+    assert "by the office's operator on 2026-12-28, and not yet built" in ours
+    assert "**What this entry changes for the shared server today**: nothing." in ours
+    assert "gideon-hosted-toolchain" in ledger
