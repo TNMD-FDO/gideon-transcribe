@@ -601,7 +601,9 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
     # Doubtful words (service 0.10.0): the catch counts the job's Repeats
     # and acts only on a job that is badly hit, before any word is spanned,
     # since a word with no length is what it reads Unclear audio from.
-    words, doubt = recognising.catch(words)
+    words, doubt = recognising.catch(
+        words, {i: (b - a) / SAMPLE_RATE for i, (a, b) in enumerate(pieces)}
+    )
 
     # The aligner ran inside each piece; the lines are built here.
     words, unlengthed = recognising.span_unlengthed(words)

@@ -243,3 +243,45 @@ the aligner's own times, so its figures will be close to these and not
 identical. From service 0.12.0 every Qwen3-ASR Run records
 `repeats_faster_than_speech`, so what the rule did can be read from the
 Provenance. Make the first table again before moving either figure.
+
+## The third line measured anew (2026-12-29, v1.319.1, service 0.12.1)
+
+**What happened.** v1.319.0 built the rule above with the pace taken as the
+count took it, from the first and last word times of each Repeat. The
+maintainer upgraded, pressed Process again on the reported recording, and it
+"looks the same". The Run's record said why in part: no Repeat taken out, the
+share unchanged.
+
+**Why.** Three looks on the office's server, by counts alone, the audit log
+unchanged each time:
+
+1. The server's own copy of the rule, run over the recording's stored words,
+   did fire (345 words). So the code was right for the times that are stored.
+2. The live Run works before those times exist, on what the aligner returns.
+3. Three pieces of the recording were read again in the service's container,
+   with the queue empty and nothing stored. The stuck piece held 49.5 seconds
+   of audio. The recogniser wrote 728 words for it, from 26 different words;
+   one run of five was written 137 times. The aligner gave 681 of the 728 no
+   length, and the times it gave them ran from the piece's start to 200
+   seconds later, two and a half minutes past its end. By those times the
+   Repeat ran at 3.4 words a second.
+
+So on exactly the pieces the rule is for, a word's time means nothing. The
+table of paces above was made from such times and cannot be relied on: the
+"slow" Repeats it shows (one written 94 times over 138 seconds) may be stuck
+pieces too, since no piece holds 138 seconds.
+
+**The measure now.** The pace is the piece's own: the words written for it
+over the seconds of audio it holds, which nothing can get wrong. At six words
+a second or more, on a piece of at least 20 seconds
+(`FASTER_LEAST_SECONDS`, there because a burst of quick words can pass six a
+second for a moment), every Repeat written ten times or more is kept once.
+The reported piece stands at 14.7. The maintainer's two figures did not move.
+
+**How far it reaches.** The count found 16 Repeats written ten times or more
+in the 135 Transcripts, 1,834 words of 346,042. The rule can act on those at
+most. Which of them sit in a piece written that fast cannot be told from a
+stored Transcript, which does not say which piece a word came from. From
+service 0.12.1 every Run records `repeats_ten_or_more` beside
+`repeats_faster_than_speech`, so the two can be set against each other from
+the Provenance once recordings are processed again.

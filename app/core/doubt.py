@@ -20,10 +20,12 @@ at the head of its Transcript:
 
 From v1.319.0 a Repeat in one stretch does too. A long Recording with one
 stuck stretch is far under the quarter, so the service (0.12.0) also keeps
-once, on any Run, a Repeat written ten times or more at six words a second
-or faster, which nobody speaks, and says how many in
-`repeats_faster_than_speech`. Such a Run is not badly hit and nothing else
-of it is touched; the banner carries the same sentence about the places.
+once, on any Run, a Repeat written ten times or more in a piece written at
+six words a second or faster, which nobody speaks, and says how many in
+`repeats_faster_than_speech` (the pace is the piece's own from service
+0.12.1; 0.12.0 took it from the aligner's times and acted on nothing).
+Such a Run is not badly hit and nothing else of it is touched; the banner
+carries the same sentence about the places.
 
 From v1.303.0 a third thing puts the same banner there, with the same
 words: a **Second reading** recovered a place. With the Panel's switch on,

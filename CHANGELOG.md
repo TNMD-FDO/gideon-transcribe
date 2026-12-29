@@ -17,6 +17,36 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.319.1, 2026-12-29
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A fault mended: v1.319.0's tidying of a stuck stretch did nothing.
+
+- **What was wrong.** v1.319.0 judged how fast a repeat was written from
+  the times on its words. On a stuck stretch those times mean nothing:
+  the recogniser cannot place the words, and spreads them minutes past
+  the stretch. So a phrase written 137 times in 49 seconds measured as
+  slow speech and was left alone. A recording processed again under
+  v1.319.0 came back the same.
+- **What changed.** The pace is now measured the one way that cannot be
+  wrong: the words written for a stretch of about 45 seconds, against
+  the seconds of sound in it. Where that is six words a second or more,
+  a repeat written ten times or more is kept once, with the mark and the
+  banner as before. The two figures have not moved.
+- **What is left alone.** A repeat in a stretch written at a speaking
+  pace, a repeat written fewer than ten times, and any stretch shorter
+  than 20 seconds.
+- **Transcripts already made do not change.** Press **Process again**,
+  including on a recording processed again under v1.319.0.
+- **Each run now records** how many long repeats it held, so a run where
+  nothing was tidied says whether there was anything to judge.
+- **The transcription service is 0.12.1.** The upgrade rebuilds its image
+  for its own code; no model is fetched.
+
 ## v1.319.0, 2026-12-29
 
 ```

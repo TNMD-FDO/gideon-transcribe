@@ -582,13 +582,17 @@ def test_a_stretch_on_one_side_is_summed_with_a_badly_hit_other():
 
 def test_the_documents_carry_the_second_rule():
     spec = (ROOT / "docs" / "spec" / "SPEC-PHASE-1.md").read_text(encoding="utf-8")
-    assert "**Repeats in one stretch (v1.319.0, service 0.12.0).**" in spec
-    assert "ten times or more, at six words a second or faster" in spec
+    assert "**Repeats in one stretch (v1.319.0, service 0.12.0;" in spec
+    assert "in a piece written at six words a second or faster" in spec
     contract = (ROOT / "docs" / "whisperx-api.md").read_text(encoding="utf-8")
     assert "repeats_faster_than_speech`" in contract
     assert "- 2026-12-29, **service 0.12.0** (v1.319.0" in contract
+    assert "- 2026-12-29, **service 0.12.1** (v1.319.1)" in contract
+    assert "repeats_ten_or_more`" in contract
     note = (ROOT / "docs" / "research" / "doubtful-words.md").read_text(
         encoding="utf-8"
     )
     assert "## The third line" in note
     assert "FASTER_LEAST_TIMES" in note and "FASTER_WORDS_A_SECOND" in note
+    assert "## The third line measured anew" in note
+    assert "FASTER_LEAST_SECONDS" in note

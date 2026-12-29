@@ -305,6 +305,7 @@ def test_a_job_under_the_line_comes_back_exactly_as_it_went_in():
         "repeats_caught": False,
         "repeats_shown_once": 0,
         "repeats_faster_than_speech": 0,
+        "repeats_ten_or_more": 1,
         "words_left_out": 0,
         "pieces_unclear": 0,
     }
@@ -364,6 +365,7 @@ def test_a_badly_hit_job_keeps_each_repeat_once_and_says_how_many():
         "repeats_caught": True,
         "repeats_shown_once": 3,
         "repeats_faster_than_speech": 0,
+        "repeats_ten_or_more": 1,
         "words_left_out": 165,
         "pieces_unclear": 0,
     }
@@ -440,129 +442,142 @@ def test_a_repeat_inside_unclear_audio_carries_both_marks():
     assert lines[0]["doubt"] == {"repeated": 60, "unclear": True, "piece": 0}
 
 
-# Repeats in one stretch (service 0.12.0) --------------------------------------
+# Repeats in one stretch (service 0.12.0, measured anew in 0.12.1) -------------
 
 
-def packed(text: str, piece: int = 0, at: float = 0.0, apart: float = 0.05):
-    """Words piled close together, as the aligner leaves a stuck stretch:
-    twenty a second unless told otherwise, each as long as the gap."""
+def junk_timed(text: str, piece: int, at: float, over: float = 200.0):
+    """Words as the aligner leaves a stuck piece: none with a length, their
+    times spread far past the end of the piece's audio."""
+    words = text.split()
+    step = over / max(1, len(words))
     return [
-        Word(one, round(at + i * apart, 3), round(at + (i + 1) * apart, 3), piece)
-        for i, one in enumerate(text.split())
+        Word(one, round(at + i * step, 3), round(at + i * step, 3), piece)
+        for i, one in enumerate(words)
     ]
 
 
 def long_talk(pieces: range) -> list[Word]:
-    """Ordinary talk, a hundred different words to a piece."""
+    """Ordinary talk, eighty different words to a piece of 45 seconds."""
     words: list[Word] = []
     for piece in pieces:
-        text = " ".join(f"p{piece}w{i}" for i in range(100))
+        text = " ".join(f"p{piece}w{i}" for i in range(80))
         words += said(text, piece=piece, at=piece * 45.0)
     return words
 
 
-def test_the_two_figures_are_the_ones_the_count_was_made_with():
+def each_45(count: int) -> dict[int, float]:
+    return dict.fromkeys(range(count), 45.0)
+
+
+def test_the_figures_are_the_ones_the_maintainer_chose():
     assert recognising.FASTER_LEAST_TIMES == 10
     assert recognising.FASTER_WORDS_A_SECOND == 6.0
+    assert recognising.FASTER_LEAST_SECONDS == 20.0
 
 
-def test_one_stuck_stretch_in_a_long_recording_is_shown_once():
-    # Sixty writings of three words in nine seconds, in the middle of ten
-    # pieces of ordinary talk: 177 words of repeats among 1,084, about a
-    # sixth, under the quarter. The Repeat goes all the same.
-    words = (
-        long_talk(range(0, 5))
-        + said("Go on", piece=5, at=231.0)
-        + packed("Mind the step " * 60, piece=5, at=233.0)
-        + said("and then", piece=5, at=245.0)
-        + long_talk(range(6, 10))
+def test_a_piece_is_judged_by_its_words_over_its_own_seconds():
+    assert recognising.faster_than_speech(270, 45.0)
+    assert not recognising.faster_than_speech(269, 45.0)
+    # A short piece is never judged, nor one whose length is not known.
+    assert not recognising.faster_than_speech(200, 19.9)
+    assert recognising.faster_than_speech(120, 20.0)
+    assert not recognising.faster_than_speech(500, None)
+
+
+def test_one_stuck_piece_in_a_long_recording_is_shown_once():
+    # The piece the office's server read on 2026-12-29, in its figures: 728
+    # words for 49.5 seconds of audio, one run of five words written 137
+    # times, and the aligner's times running 200 seconds, far past the
+    # piece. By those times the Repeat ran at 3.4 words a second, which is
+    # why 0.12.0 left it. By the piece's own seconds it is 14.7.
+    stuck = junk_timed(
+        "so then we went " + "mind the step going down " * 137 + "and after that " * 9,
+        piece=5,
+        at=225.0,
     )
-    out, counts = recognising.catch(words)
+    assert len(stuck) == 716
+    words = long_talk(range(0, 5)) + stuck + long_talk(range(6, 41))
+    lengths = {**each_45(41), 5: 49.5}
+    out, counts = recognising.catch(words, lengths)
     assert counts == {
-        "repeat_share": round(177 / 1084, 4),
+        "repeat_share": round((680 + 24) / 3916, 4),
         "repeats_caught": False,
         "repeats_shown_once": 1,
         "repeats_faster_than_speech": 1,
-        "words_left_out": 177,
+        "repeats_ten_or_more": 1,
+        "words_left_out": 680,
         "pieces_unclear": 0,
     }
-    assert len(out) == len(words) - 177
+    assert len(out) == len(words) - 680
     lines = recognising.lines_of(recognising.span_unlengthed(out)[0], {})
     marked = [one for one in lines if "doubt" in one]
     assert [(one["text"], one["doubt"]) for one in marked] == [
-        ("Mind the step", {"repeated": 60, "piece": 5})
+        ("mind the step going down", {"repeated": 137, "piece": 5})
     ]
-    # The one writing kept is the first, at its own times, and its
-    # neighbours are lines of their own.
-    assert marked[0]["start"] == 233.0
-    at = lines.index(marked[0])
-    assert lines[at - 1]["text"] == "Go on" and lines[at + 1]["text"] == "and then"
+    # A Repeat written fewer than ten times stays word for word, even in
+    # the stuck piece: the nine writings after it are all still there.
+    assert sum(1 for one in out if one.text == "after") == 9
 
 
-def test_a_repeat_at_a_speaking_pace_stays_word_for_word():
-    # Ninety-four writings of four words at two words a second, as one
-    # recording on the office's server holds: nobody can say from the
-    # figures that it was not said, so under the quarter it is left alone.
-    words = long_talk(range(0, 30)) + said("keep your hands up " * 94, piece=30)
+def test_without_the_pieces_lengths_nothing_is_judged():
+    stuck = junk_timed("mind the step going down " * 137, piece=5, at=225.0)
+    words = long_talk(range(0, 5)) + stuck + long_talk(range(6, 41))
     out, counts = recognising.catch(words)
+    assert out is words and counts["repeats_faster_than_speech"] == 0
+    assert counts["repeats_ten_or_more"] == 1
+
+
+def test_a_long_repeat_in_a_piece_at_a_speaking_pace_stays_word_for_word():
+    # Forty writings of four words in a piece of 45 seconds: 160 words,
+    # 3.6 a second. Somebody could have said it, so under the quarter it
+    # is left alone, and the count says there was such a Repeat.
+    chant = said("keep your hands up " * 40, piece=30, at=1350.0)
+    words = long_talk(range(0, 30)) + chant
+    out, counts = recognising.catch(words, each_45(31))
+    assert counts["repeats_caught"] is False and out is words
+    assert counts["repeats_ten_or_more"] == 1
+    assert counts["repeats_shown_once"] == 0
+
+
+def test_nine_writings_are_too_few_however_fast_the_piece():
+    filler = " ".join(f"x{i}" for i in range(280))
+    for times, taken in ((9, 0), (10, 1)):
+        stuck = junk_timed(filler + " mind the step" * times, piece=5, at=225.0)
+        words = long_talk(range(0, 5)) + stuck
+        out, counts = recognising.catch(words, each_45(6))
+        assert counts["repeats_faster_than_speech"] == taken
+        assert len(words) - len(out) == taken * 27
+
+
+def test_a_fast_piece_marks_no_piece_unclear_under_the_quarter():
+    # The stuck piece is half unplaced and more, and another piece beside
+    # it too: Unclear audio is marked only on a badly hit job.
+    stuck = junk_timed("mind the step going down " * 60, piece=5, at=225.0)
+    rough = said("a b c d e f g h i j k l", piece=6, at=270.0, lengthed=False)
+    words = long_talk(range(0, 5)) + stuck + rough + long_talk(range(7, 20))
+    out, counts = recognising.catch(words, each_45(20))
     assert counts["repeats_caught"] is False
-    assert counts["repeats_shown_once"] == 0 and out is words
-
-
-def test_nine_writings_are_too_few_however_fast():
-    words = long_talk(range(0, 5)) + packed("Mind the step " * 9, piece=5, at=225.0)
-    out, counts = recognising.catch(words)
-    assert counts["repeats_faster_than_speech"] == 0 and out is words
-    words = long_talk(range(0, 5)) + packed("Mind the step " * 10, piece=5, at=225.0)
-    out, counts = recognising.catch(words)
-    assert counts["repeats_faster_than_speech"] == 1
-    assert counts["words_left_out"] == 27
-
-
-def test_six_words_a_second_is_where_it_begins():
-    # Twenty writings of three words: sixty words. Over 10 seconds that is
-    # six a second, and the Repeat goes; over 10.2 seconds it is under, and
-    # it stays.
-    first = Word("a", 0.0, 0.1, 0)
-    assert recognising.faster_than_speech(first, Word("c", 9.9, 10.0, 0), 3, 20)
-    assert not recognising.faster_than_speech(first, Word("c", 10.1, 10.2, 0), 3, 20)
-    assert not recognising.faster_than_speech(first, Word("c", 0.2, 0.3, 0), 3, 9)
-
-
-def test_a_repeat_piled_onto_one_instant_is_faster_than_speech():
-    # Every word with no length at one time, as the aligner leaves words it
-    # cannot place: the Repeat took no time at all.
-    stuck = [Word(one, 300.0, 300.0, 6) for one in ("Mind the step " * 12).split()]
-    out, counts = recognising.catch(long_talk(range(0, 6)) + stuck)
-    assert counts["repeats_faster_than_speech"] == 1
-    assert [one.text for one in out[-2:]] == ["the", "step"]
-    assert out[-1].repeated == 12
-
-
-def test_only_the_fast_repeat_goes_and_no_piece_is_marked_unclear():
-    # Under the quarter: a slow Repeat beside the fast one keeps every
-    # word, and a piece half unplaced is not marked, since Unclear audio
-    # is marked only on a badly hit job.
-    words = (
-        long_talk(range(0, 5))
-        + said("no " * 8, piece=5, at=225.0)
-        + packed("Mind the step " * 30, piece=5, at=232.0)
-        + said("a b c d e f g h i j k l", piece=6, at=270.0, lengthed=False)
-    )
-    out, counts = recognising.catch(words)
     assert counts["repeats_shown_once"] == 1 and counts["pieces_unclear"] == 0
-    assert [one.text for one in out if one.piece == 5][:8] == ["no"] * 8
     assert not any(one.unclear for one in out)
-    assert sum(1 for one in out if one.repeat >= 0) == 3
 
 
 def test_a_badly_hit_job_counts_none_under_the_second_rule():
-    # Over the quarter every Repeat goes, fast or slow, under the first
-    # rule, and the second has nothing left to count.
-    out, counts = recognising.catch(packed(STUCK) + said("well then"))
+    # Over the quarter every Repeat goes under the first rule, and the
+    # second has nothing left to count.
+    words = junk_timed(STUCK, piece=0, at=0.0) + said("well then", piece=0, at=40.0)
+    out, counts = recognising.catch(words, {0: 45.0})
     assert counts["repeats_caught"] is True
     assert counts["repeats_shown_once"] == 1
     assert counts["repeats_faster_than_speech"] == 0
+
+
+def test_a_stuck_piece_shown_once_is_thin_for_the_second_reading():
+    # The Second reading counts a piece's words as the catch would leave
+    # them, and gives the catch the pieces' own lengths to judge by.
+    import inspect
+
+    source = inspect.getsource(recognising.second_reading)
+    assert "catch(words, {i: (b - a) / rate" in source
 
 
 def test_a_marked_line_split_at_a_speaker_keeps_its_mark_on_both_parts():
