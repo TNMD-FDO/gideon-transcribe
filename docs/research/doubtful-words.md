@@ -177,3 +177,69 @@ tables again before moving the line.
 any line (the maintainer's shape, after the marks were drawn). The marks of
 v1.279.0 for unclear pieces left the page and the exports at the same time;
 the Repeat's mark stayed.
+
+## The third line: repeats in one stretch of a long recording (2026-12-29, v1.319.0, service 0.12.0)
+
+**What was reported.** Staff showed a transcript of a noisy, crowded scene
+in which nine lines in a row, fourteen seconds of the recording, each held
+one short phrase about fifteen times. The recording was 65 minutes long and
+its share of repeats was 12.9%, under the quarter, so the catch had seen the
+repeats and touched nothing, as it was built to. The same weakness was noted
+on 2026-12-15 on a 72-minute recording at 3.4%: a long recording dilutes a
+bad stretch.
+
+**The count.** On 2026-12-29 every Qwen3-ASR Transcript on the office's
+server was read by counts alone, through the app's shell: no name, title or
+word was read out, and the audit log held the same number of rows before
+and after. 135 Transcripts, 346,042 words; 48 held at least one Repeat and 4
+had already been acted on. By recorded share: 126 under 1%, 4 at 1 to 5%,
+none at 5 to 10%, 1 at 10 to 25%, 4 over 25%.
+
+The Repeats written ten times or more, by their pace (the Repeat's words
+over the seconds from its first word to its last):
+
+| Words a second | Repeats | Words in them |
+|---|---|---|
+| under 4 | 4 | 595 |
+| 4 to 6 | 5 | 296 |
+| 6 to 10 | 0 | 0 |
+| 10 or over | 7 | 943 |
+
+There is an empty gap between 6 and 10. Speech runs at two to four words a
+second; the Repeats at 10 or over cannot have been said.
+
+**The rules tried.**
+
+| Rule | Transcripts touched | Words left out |
+|---|---|---|
+| Ten times or more, at 6 words a second or faster | 4 | 943 |
+| Six times or more, at 6 or faster | 7 | 1,153 |
+| Ten times or more, at 4 or faster | 4 | 1,239 |
+
+None of the 4 had been acted on before. They ran 31, 65, 31 and 249 minutes,
+and lose 414, 345, 116 and 68 words.
+
+**The line.** Ten times and six words a second, the maintainer's choice from
+the tables ("Use ten times and six words a second, draw it"). They are
+`FASTER_LEAST_TIMES` and `FASTER_WORDS_A_SECOND` in
+`whisperx-service/service/recognising.py`: fixed figures, not settings. The
+maintainer asked whether such figures should be settings in the Panel and
+kept them fixed: a lowered figure takes real words out of a Transcript with
+nothing on the page to show it, and an Admin has only this count to judge a
+figure by.
+
+**What it leaves, on purpose.** Four long Repeats at a speaking pace stay
+word for word: one written 94 times over 138 seconds, one 32 times over 46
+seconds, two written 12 times. Nobody can say from figures that they were
+not said; only listening can. And the stuck stretch is shortened, not always
+cleared: on the reported recording about half of its repeated words go,
+because the recogniser's near-copies (the same words begun at another place)
+are not a Repeat.
+
+**How the count differs from the service.** The count was made from the
+lines the app stores, over a whole Side at once, with the short spans the
+service gives a word it could not place. The service works piece by piece on
+the aligner's own times, so its figures will be close to these and not
+identical. From service 0.12.0 every Qwen3-ASR Run records
+`repeats_faster_than_speech`, so what the rule did can be read from the
+Provenance. Make the first table again before moving either figure.

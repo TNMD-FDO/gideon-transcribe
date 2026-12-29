@@ -524,3 +524,71 @@ def test_the_documents_carry_the_words():
     assert "## The second line" in note
     assert "NOT_CLEAR_SHARE" in note and doubt.NOT_CLEAR_SHARE == 0.5
     assert doubt.NOT_CLEAR_LEAST_WORDS == 100
+
+
+# Repeats in one stretch (v1.319.0, service 0.12.0) ---------------------------
+
+STRETCH = {
+    "repeat_share": 0.1291,
+    "repeats_caught": False,
+    "repeats_shown_once": 2,
+    "repeats_faster_than_speech": 2,
+    "words_left_out": 345,
+    "pieces_unclear": 0,
+    "words_unlengthed": 3,
+}
+
+
+def test_a_repeat_in_one_stretch_puts_the_banner_and_its_sentence_there():
+    class Long:
+        provenance = {"1": {"settings_used": {**STRETCH}}}
+
+    assert doubt.counts(Long()) == {
+        "repeats": 2,
+        "left_out": 345,
+        "unplaced": 0,
+        "words": 0,
+    }
+    assert doubt.notice(Long()) == (
+        "Audio not clear. Words in this transcript may be wrong or missing. "
+        "The recogniser also repeated itself in 2 places; each is shown once. "
+        "Listen to the recording before relying on any line. If a clearer copy "
+        "of the recording exists, upload that one."
+    )
+    assert doubt.details(Long()) == (
+        "2 repeats shown once (345 words left out); audio not clear"
+    )
+
+
+def test_a_run_with_no_fast_repeat_still_shows_nothing():
+    class Plain:
+        provenance = {
+            "1": {"settings_used": {**LEFT_ALONE, "repeats_faster_than_speech": 0}}
+        }
+
+    assert doubt.counts(Plain()) is None and doubt.banner(Plain()) is None
+
+
+def test_a_stretch_on_one_side_is_summed_with_a_badly_hit_other():
+    class Both:
+        provenance = {
+            "1": {"settings_used": {**CAUGHT}},
+            "2": {"settings_used": {**STRETCH}},
+        }
+
+    found = doubt.counts(Both())
+    assert found["repeats"] == 3 and found["left_out"] == 2025
+
+
+def test_the_documents_carry_the_second_rule():
+    spec = (ROOT / "docs" / "spec" / "SPEC-PHASE-1.md").read_text(encoding="utf-8")
+    assert "**Repeats in one stretch (v1.319.0, service 0.12.0).**" in spec
+    assert "ten times or more, at six words a second or faster" in spec
+    contract = (ROOT / "docs" / "whisperx-api.md").read_text(encoding="utf-8")
+    assert "repeats_faster_than_speech`" in contract
+    assert "- 2026-12-29, **service 0.12.0** (v1.319.0" in contract
+    note = (ROOT / "docs" / "research" / "doubtful-words.md").read_text(
+        encoding="utf-8"
+    )
+    assert "## The third line" in note
+    assert "FASTER_LEAST_TIMES" in note and "FASTER_WORDS_A_SECOND" in note

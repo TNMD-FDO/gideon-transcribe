@@ -96,8 +96,10 @@ LANGUAGE_CODES = {
 # Doubtful words (service 0.10.0; Phase 1 chapter 7, "Doubtful words"). Over
 # music or steady noise the recogniser writes a run of words again and again
 # with nothing between, and writes words the aligner then finds no place for
-# in the sound. The catch below looks at the whole job first and acts only
-# where it is badly hit; every other job leaves here exactly as before.
+# in the sound. The catch below looks at the whole job first and acts on the
+# whole of it only where it is badly hit; on every other job it takes out
+# nothing but a Repeat written faster than anybody speaks (service 0.12.0),
+# and a job with none leaves here exactly as before.
 #
 # A Repeat: the same run of words written back to back, a run of one word
 # six times or more, of two words four times or more, of three to twelve
@@ -118,6 +120,20 @@ BADLY_HIT_SHARE = 0.25
 # are real, and few. The smallest of the three recordings the line was drawn
 # on had 684.
 BADLY_HIT_LEAST_WORDS = 100
+# Faster than speech (service 0.12.0; "Repeats in one stretch"): a Repeat
+# written at least this many times, at this many words a second or more,
+# is kept once on any job, badly hit or not. One stuck stretch in a long
+# recording is far under a quarter of its words, so the share above never
+# sees it. The pace is the Repeat's words over the time from its first
+# word's start to its last word's end, as the aligner gave them; nobody
+# speaks six words a second for ten writings. Fixed figures and not
+# settings: over the 135 Transcripts the office's server held on
+# 2026-12-29, of the Repeats written ten times or more none sat between 6
+# and 10 words a second, 7 sat at 10 or over and 9 under 6
+# (docs/research/doubtful-words.md). They change in a Release, with that
+# table made again first.
+FASTER_LEAST_TIMES = 10
+FASTER_WORDS_A_SECOND = 6.0
 # Unclear audio: a piece of at least this many words where at least this
 # share got no length from the aligner. Nothing of it is left out.
 UNCLEAR_LEAST_WORDS = 10
@@ -344,16 +360,28 @@ def repeats(tokens: list[str]) -> list[tuple[int, int, int]]:
     return found
 
 
+def faster_than_speech(first: Word, last: Word, length: int, times: int) -> bool:
+    """Whether a Repeat was written too fast to have been said: at least
+    FASTER_LEAST_TIMES times, at FASTER_WORDS_A_SECOND or more from its
+    first word's start to its last word's end. A Repeat the aligner piled
+    onto one instant took no time at all and is faster than any speech."""
+    if times < FASTER_LEAST_TIMES:
+        return False
+    seconds = last.end - first.start
+    return seconds <= 0 or length * times / seconds >= FASTER_WORDS_A_SECOND
+
+
 def catch(words: list[Word]) -> tuple[list[Word], dict[str, Any]]:
     """The Doubtful words catch, over the words as the aligner gave them
     (before any is spanned). It counts first: the share of the job's words
-    that are a Repeat's second and later writings. At or under
-    BADLY_HIT_SHARE, or with fewer than BADLY_HIT_LEAST_WORDS such
-    writings, nothing is touched and the words come back as they were.
-    Otherwise each Repeat is kept once, its one writing marked with
-    how many there were, and every word left in a piece that is Unclear
-    audio is marked so. Returns the words and the counts `settings_used`
-    carries."""
+    that are a Repeat's second and later writings. Over BADLY_HIT_SHARE,
+    with at least BADLY_HIT_LEAST_WORDS such writings, the job is badly
+    hit: each Repeat is kept once, its one writing marked with how many
+    there were, and every word left in a piece that is Unclear audio is
+    marked so. On every other job only a Repeat written faster than speech
+    is kept once and marked (service 0.12.0), and where there is none the
+    words come back as they were. Returns the words and the counts
+    `settings_used` carries."""
     pieces: dict[int, list[int]] = {}
     for index, word in enumerate(words):
         pieces.setdefault(word.piece, []).append(index)
@@ -384,11 +412,11 @@ def catch(words: list[Word]) -> tuple[list[Word], dict[str, Any]]:
             share > BADLY_HIT_SHARE and written_again >= BADLY_HIT_LEAST_WORDS
         ),
         "repeats_shown_once": 0,
+        "repeats_faster_than_speech": 0,
         "words_left_out": 0,
         "pieces_unclear": 0,
     }
-    if not counts["repeats_caught"]:
-        return words, counts
+    badly_hit = counts["repeats_caught"]
 
     marks: dict[int, dict[str, Any]] = {}
     left_out: set[int] = set()
@@ -398,14 +426,22 @@ def catch(words: list[Word]) -> tuple[list[Word], dict[str, Any]]:
             first = spoken[at]
             kept_to = spoken[at + length - 1]
             last = spoken[at + length * times - 1]
+            if not badly_hit:
+                # Under the line a Repeat at a pace somebody could speak
+                # at stays word for word; only listening can say what it is.
+                if not faster_than_speech(words[first], words[last], length, times):
+                    continue
+                counts["repeats_faster_than_speech"] += 1
             for place in range(first, kept_to + 1):
                 marks.setdefault(place, {}).update(repeat=number, repeated=times)
             left_out.update(range(kept_to + 1, last + 1))
             number += 1
-        if unclear:
+        if unclear and badly_hit:
             counts["pieces_unclear"] += 1
             for place in places:
                 marks.setdefault(place, {})["unclear"] = True
+    if not number:
+        return words, counts
     counts["repeats_shown_once"] = number
     counts["words_left_out"] = len(left_out)
     kept = [

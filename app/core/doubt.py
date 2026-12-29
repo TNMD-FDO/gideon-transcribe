@@ -18,6 +18,13 @@ at the head of its Transcript:
   the app's own rule, on figures already recorded, so the service does not
   change and a Transcript made before the rule is judged like any other.
 
+From v1.319.0 a Repeat in one stretch does too. A long Recording with one
+stuck stretch is far under the quarter, so the service (0.12.0) also keeps
+once, on any Run, a Repeat written ten times or more at six words a second
+or faster, which nobody speaks, and says how many in
+`repeats_faster_than_speech`. Such a Run is not badly hit and nothing else
+of it is touched; the banner carries the same sentence about the places.
+
 From v1.303.0 a third thing puts the same banner there, with the same
 words: a **Second reading** recovered a place. With the Panel's switch on,
 the service reads again, in shorter cuts, each piece that holds plenty of
@@ -139,7 +146,8 @@ def _words_written(transcript) -> int:
 def counts(transcript) -> dict | None:
     """What makes this Transcript's audio not clear, or None when nothing
     does: the Repeats shown once and the words left out with them, summed
-    over the Runs the catch acted on; and the words that found no place in
+    over the Runs the catch acted on (a badly hit Run, or one with a Repeat
+    written faster than speech); and the words that found no place in
     the sound beside the words the lines hold (both 0 where the lines could
     not be counted)."""
     if transcript is None:
@@ -148,7 +156,12 @@ def counts(transcript) -> dict | None:
     caught = False
     for used in _runs(transcript):
         unplaced += _whole(used.get("words_unlengthed"))
-        if used.get("repeats_caught") is True:
+        # A Run acted on: badly hit as a whole, or (service 0.12.0) holding
+        # a Repeat written faster than speech. A Run that says neither has
+        # nothing shown once, whatever else it carries.
+        if used.get("repeats_caught") is True or _whole(
+            used.get("repeats_faster_than_speech")
+        ):
             caught = True
             repeats += _whole(used.get("repeats_shown_once"))
             left_out += _whole(used.get("words_left_out"))

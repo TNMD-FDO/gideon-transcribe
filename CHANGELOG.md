@@ -17,6 +17,41 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.319.0, 2026-12-29
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Repeats in one stretch. A long recording with one stuck stretch no longer
+keeps line after line of the same few words.
+
+- **What was wrong.** Over noise the recogniser can get stuck and write a
+  few words dozens of times. The app tidied that only where over a quarter
+  of the whole recording was repeats. A long recording with one bad
+  stretch is far under a quarter, so nothing was done: staff found nine
+  lines in a row, each holding one phrase about fifteen times.
+- **What changed.** On any uploaded recording, a run of words written ten
+  times or more, at six words a second or faster, is kept once. Nobody
+  speaks that fast for that long, so it is the recogniser stuck and not a
+  person talking. The line carries the mark the app already had,
+  "repeated 55 times, shown once", and the banner at the top of the
+  transcript says in how many places.
+- **What is left alone.** A repeat at a speaking pace stays word for word,
+  however many times it was written: only listening can say what it is.
+  A recording with no such fast repeat is exactly as before.
+- **It shortens the stretch and does not always clear it.** A line or two
+  of nearly the same words can stay beside the mark. Listen there.
+- **No new words on any page and no new setting.** The two figures are
+  fixed, like the quarter, so nobody lowers them by accident and takes
+  real words out of a transcript.
+- **Transcripts already made do not change.** Press **Process again** on a
+  recording to have it tidied. In the office that drew the line, 4 of 135
+  transcripts are affected.
+- **The transcription service is 0.12.0.** The upgrade rebuilds its image
+  for its own code; no model is fetched.
+
 ## v1.318.0, 2026-12-28
 
 ```
