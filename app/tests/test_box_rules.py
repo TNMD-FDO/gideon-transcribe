@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-28.3" in ledger
+    assert "**Rules version:** 2026-12-29.1" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -510,10 +510,24 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "- **2026-12-28, after v1.317.0 (no release" in ours
     # v1.318.0: GIDEON's copy had not moved. The change announced is built:
     # our own diarizer's voice request is made more often, on our own card.
-    assert ours.lstrip().startswith("- **2026-12-28, at v1.318.0 (one release")
+    assert "- **2026-12-28, at v1.318.0 (one release" in ours
     assert "only while our own Queue has no job queued or running" in ours
     assert "found GIDEON's copy at rules version 2026-12-28.3, above ours" in ours
     assert "1. Taken: nothing for us to do. 2. Done here" in ours
     assert "by the office's operator on 2026-12-28, and not yet built" in ours
     assert "**What this entry changes for the shared server today**: nothing." in ours
     assert "gideon-hosted-toolchain" in ledger
+    # 2026-12-30, no release: GIDEON's copy had moved to 2026-12-29.1 (its
+    # import home in §6), taken whole and its lines answered by number. A
+    # trial of ours on GPU 1 (Cohere Transcribe beside Qwen3-ASR) is said
+    # after it was run, and says so; the upstream image it left is kept at
+    # the operator's word and goes by its digest. Our decision that uploads
+    # will be written by Cohere Transcribe (ADR 0035) is announced before it
+    # is built, and the release's own entry changes the tables first.
+    assert ours.lstrip().startswith("- **2026-12-30, after v1.319.1 (no release")
+    assert "found GIDEON's copy at rules version 2026-12-29.1, above ours" in ours
+    assert "It should have been written here before the first run" in ours
+    assert "remove the image by its digest, never by a prune" in ours
+    assert "by the office's operator on 2026-12-30, and not yet built" in ours
+    assert "before the server takes any of it" in ours
+    assert "| `import` |" in ledger or "`/data/import`" in ledger
