@@ -119,6 +119,8 @@ jobs:
           docker compose -f whisperx-service/compose.yaml --profile transcription config --services | grep -qx diarizer
           # The recogniser (ADR 0025), under the same profile.
           docker compose -f whisperx-service/compose.yaml --profile transcription config --services | grep -qx recogniser
+          # Cohere Transcribe (ADR 0035), under the same profile.
+          docker compose -f whisperx-service/compose.yaml --profile transcription config --services | grep -qx cohere
           ! docker compose -f whisperx-service/compose.yaml --profile transcription config --services | grep -qx whisperx-fast
           # The fast lane, which is the service a second time under a profile.
           docker compose -f whisperx-service/compose.yaml --profile fast config --quiet
@@ -150,6 +152,7 @@ jobs:
           docker compose --profile transcription config --services | grep -qx whisperx
           docker compose --profile transcription config --services | grep -qx diarizer
           docker compose --profile transcription config --services | grep -qx recogniser
+          docker compose --profile transcription config --services | grep -qx cohere
           ! docker compose --profile transcription config --services | grep -qx whisperx-fast
           # The backup profile's service, and the drill's override project.
           docker compose --profile backup config --quiet

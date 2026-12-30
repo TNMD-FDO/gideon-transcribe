@@ -14,6 +14,7 @@ from typing import Any
 
 from service import errors
 from service.detection import TASKS, TRANSCRIBE, TRANSLATE, TRANSLATE_IF_NEEDED
+from service.recognising import COHERE_LANGUAGES
 
 # The caps the contract fixes.
 MAX_VOCABULARY_TERMS = 200
@@ -145,14 +146,19 @@ FIELDS = {
     "fit_words_over_whole",
     "recogniser",
     "second_reading",
+    "side_levels",
 }
 
 # Which model writes the words (Phase 1 chapter 7, ADR 0025; service 0.8.0):
-# Whisper in this image, or Qwen3-ASR in the service's own recogniser
-# container.
+# Whisper in this image, Qwen3-ASR in the service's own recogniser
+# container, or (ADR 0035, service 0.13.0) Cohere Transcribe in a container
+# of its own.
 WHISPER = "whisper"
 QWEN3_ASR = "qwen3-asr"
-RECOGNISERS = (WHISPER, QWEN3_ASR)
+COHERE_TRANSCRIBE = "cohere-transcribe"
+RECOGNISERS = (WHISPER, QWEN3_ASR, COHERE_TRANSCRIBE)
+# The two that write the speech in its own language and never English.
+AS_SPOKEN = (QWEN3_ASR, COHERE_TRANSCRIBE)
 
 # Which model tells voices apart: Nemotron 3 Diarization in the service's own
 # diarizer container (Phase 5 chapter 4). Until service 0.9.0 the pyannote
@@ -196,6 +202,9 @@ class Submission:
     # The thin pieces read again and checked (service 0.11.0), under
     # qwen3-asr only; off unless asked.
     second_reading: bool = False
+    # How loud the prepared audio is, step by step, reported with the result
+    # (service 0.13.0): for a Consumer that holds both Sides of a call.
+    side_levels: bool = False
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -216,6 +225,7 @@ class Submission:
             "fit_words_over_whole": self.fit_words_over_whole,
             "recogniser": self.recogniser,
             "second_reading": self.second_reading,
+            "side_levels": self.side_levels,
         }
 
 
@@ -321,27 +331,48 @@ def read(body: Any, models: tuple[str, ...]) -> Submission:
     if recogniser not in RECOGNISERS:
         raise errors.invalid(f"recogniser must be one of: {', '.join(RECOGNISERS)}")
     translate_if_mixed = _boolean(body, "translate_if_mixed", False)
-    if recogniser == QWEN3_ASR:
-        # Qwen3-ASR writes the speech in its own language and never English
-        # (ADR 0026 has the Consumer translate afterwards), and the fitting
-        # over the whole file is Whisper's path. A Consumer that asks for
-        # either with it has a bug, and is told so rather than humoured.
+    if recogniser in AS_SPOKEN:
+        # Qwen3-ASR and Cohere Transcribe write the speech in its own
+        # language and never English (ADR 0026 has the Consumer translate
+        # afterwards), and the fitting over the whole file is Whisper's
+        # path. A Consumer that asks for either with one of them has a bug,
+        # and is told so rather than humoured.
         if task in (TRANSLATE, TRANSLATE_IF_NEEDED):
-            raise errors.recogniser_cannot_translate(f"task {task}")
+            raise errors.recogniser_cannot_translate(f"task {task}", recogniser)
         if translate_if_mixed:
-            raise errors.recogniser_cannot_translate("translate_if_mixed")
+            raise errors.recogniser_cannot_translate("translate_if_mixed", recogniser)
         if fit_whole:
             raise errors.invalid(
-                "fit_words_over_whole was asked for with recogniser qwen3-asr, "
-                "whose aligner times every word; the fitting is the whisper "
+                f"fit_words_over_whole was asked for with recogniser {recogniser}, "
+                "which times every word itself; the fitting is the whisper "
                 "recogniser's"
             )
+    if (
+        recogniser == COHERE_TRANSCRIBE
+        and language is not None
+        and language not in COHERE_LANGUAGES
+    ):
+        # The model's card lists fourteen languages (ADR 0035). A Consumer
+        # that knows the language sends any other to Whisper itself; one
+        # that leaves the language out has the service decide.
+        raise errors.invalid(
+            f"{language!r} is not a language the cohere-transcribe recogniser "
+            f"knows ({', '.join(COHERE_LANGUAGES)}). Send it with the whisper "
+            "recogniser, or leave language out to have it detected"
+        )
     second_reading = _boolean(body, "second_reading", False)
     if second_reading and (recogniser != QWEN3_ASR or task == DIARIZE):
         raise errors.invalid(
             "second_reading was asked for without recogniser qwen3-asr. It "
             "reads again the pieces that recogniser wrote little of; the "
             "whisper recogniser and task diarize have none"
+        )
+    side_levels = _boolean(body, "side_levels", False)
+    if side_levels and (recogniser != COHERE_TRANSCRIBE or task == DIARIZE):
+        raise errors.invalid(
+            "side_levels was asked for without recogniser cohere-transcribe. "
+            "The levels are reported for a call's Side that recogniser wrote; "
+            "the other recognisers and task diarize report none"
         )
     reference = body.get("client_reference")
     if reference is not None and not isinstance(reference, str):
@@ -368,4 +399,5 @@ def read(body: Any, models: tuple[str, ...]) -> Submission:
         fit_words_over_whole=fit_whole,
         recogniser=recogniser,
         second_reading=second_reading,
+        side_levels=side_levels,
     )

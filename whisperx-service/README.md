@@ -21,9 +21,9 @@ can transcribe beside another on the same card.
   open. (Until service 0.9.0 a second diarizer, pyannote, could be fetched
   with a token from an account that had accepted its model's conditions. It
   was taken out; see "No HuggingFace token" in `docs/whisperx-api.md`.)
-- Somewhere for the models (about 12 GB: the Whisper models, the diarizer's
-  and, from service 0.8.0, the Qwen3-ASR recogniser's two) and somewhere for
-  the service's own state.
+- Somewhere for the models (about 16 GB: the Whisper models, the diarizer's,
+  from service 0.8.0 the Qwen3-ASR recogniser's two, and from service 0.13.0
+  Cohere Transcribe) and somewhere for the service's own state.
 - Video memory: see "GPU budget" below.
 
 ## Installing it
@@ -91,7 +91,7 @@ docker compose run --rm whisperx pull
 
 This is the only time the service reaches the network on purpose. It fetches
 the two transcription models, the Nemotron diarizer's weights, the voices model's one file (TitaNet-large, ADR 0021),
-the Qwen3-ASR recogniser's two models, and the alignment models for the languages in
+the Qwen3-ASR recogniser's two models, Cohere Transcribe's one, and the alignment models for the languages in
 `WHISPERX_ALIGN_LANGUAGES`, checks each against the revision it is pinned to
 in `models.yaml`, and finishes by loading the default model on the card once
 so that the driver's compiled kernels are cached and the first person to use
@@ -183,6 +183,17 @@ GB and about 7 to 8 GB while a piece is recognised (the trial of
 Under Qwen3-ASR the Whisper model is not loaded for the job, so the card's
 high point for such a job is lower than Whisper's, not higher; a service
 that runs both in turn holds both.
+
+**Cohere Transcribe beside them** (service 0.13.0, the app's ADR 0035) is a
+fourth container, `cohere`, holding Cohere Transcribe 2.0 for the Consumer
+that asks for `recogniser=cohere-transcribe`. It too loads its model on the
+first piece it is sent. In the trial of 2026-12-29 and 30 it held about 4.1
+GB once loaded and 4.4 GB at its most, with a 10 GB host-memory limit
+(`docs/research/cohere-transcribe-image.md`). The Whisper model is not
+loaded for such a job, with one exception: where the request names no
+language, Whisper is loaded first to find it and let go before the first
+piece is read. That step had not been measured on a server when 0.13.0 was
+released.
 
 ## Measuring it on your own recordings
 

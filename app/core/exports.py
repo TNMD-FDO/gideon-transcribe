@@ -385,6 +385,9 @@ def recogniser_words(used: dict) -> str:
     if used.get("recogniser") == "qwen3-asr":
         version = used.get("recogniser_version") or ""
         return "Qwen3-ASR 1.7B" + (f" ({version[:8]})" if version else "")
+    if used.get("recogniser") == "cohere-transcribe":
+        version = used.get("recogniser_version") or ""
+        return "Cohere Transcribe 2.0" + (f" ({version[:8]})" if version else "")
     return f"Whisper {used.get('model') or ''}".strip()
 
 
@@ -400,11 +403,20 @@ def engine_of(transcript: Transcript) -> str:
 
 def pieces_words(used: dict) -> str:
     """How Qwen3-ASR read the audio (ADR 0025), for Details: the pieces and
-    the words the aligner gave no length to; "" under Whisper."""
-    if used.get("recogniser") != "qwen3-asr":
-        return ""
+    the words the aligner gave no length to; "" under Whisper. Under Cohere
+    Transcribe (ADR 0035) the pieces, and how many were read again because
+    the first reading looped: the model times every word itself."""
     count = used.get("pieces") or 0
     seconds = used.get("piece_seconds") or 0
+    if used.get("recogniser") == "cohere-transcribe":
+        again = used.get("pieces_read_again") or 0
+        return (
+            f"{count} piece{'s' if count != 1 else ''} of about {seconds:.0f} s, "
+            f"the lines built from the model's own word times; {again} piece"
+            f"{'s' if again != 1 else ''} read again"
+        )
+    if used.get("recogniser") != "qwen3-asr":
+        return ""
     spanned = used.get("words_unlengthed") or 0
     return (
         f"{count} piece{'s' if count != 1 else ''} of about {seconds:.0f} s, "

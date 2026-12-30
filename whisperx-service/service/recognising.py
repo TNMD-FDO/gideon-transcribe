@@ -651,12 +651,15 @@ def lines_of(
     pause: float = PAUSE_SECONDS,
     longest_seconds: float = LONGEST_LINE_SECONDS,
     longest_words: int = LONGEST_LINE_WORDS,
+    sentence_least_words: int = 1,
 ) -> list[dict[str, Any]]:
     """The segments, built from the words: a new one at a pause, after a
     sentence end, where a piece in another language begins, or when the
     line would pass either cap. `languages` maps a piece's index to its
     code; each segment carries the language of the piece its words came
-    from."""
+    from. `sentence_least_words` is how many words a line must hold before
+    a sentence end starts a new one: 1 under Qwen3-ASR, which writes almost
+    no punctuation, and SENTENCE_LEAST_WORDS under Cohere Transcribe."""
     segments: list[dict[str, Any]] = []
     current: list[Word] = []
 
@@ -681,7 +684,10 @@ def lines_of(
             if not in_a_repeat and (
                 marked_apart
                 or word.start - last.end >= pause
-                or last.text[-1:] in SENTENCE_ENDS
+                or (
+                    last.text[-1:] in SENTENCE_ENDS
+                    and len(current) >= sentence_least_words
+                )
                 or languages.get(word.piece, "") != languages.get(last.piece, "")
                 or word.end - current[0].start > longest_seconds
                 or len(current) >= longest_words
@@ -841,3 +847,166 @@ def count_words(text: str) -> int:
     """The prompt rule's counter under this recogniser: the context is a
     system message with no token slot to fit, so words stand for tokens."""
     return len(text.split())
+
+
+# Cohere Transcribe ------------------------------------------------------------
+#
+# Cohere Transcribe's path through the service (Phase 1 chapter 7, "Cohere
+# Transcribe writes uploads", ADR 0035; service 0.13.0). The pieces, the
+# lines, the split at speakers and the result's shape are the ones above;
+# what follows is what differs. Every figure is the one the counts of
+# 2026-12-30 were made with (docs/research/cohere-as-the-writer-stage-0.md),
+# fixed and not a setting: a figure moves in a Release.
+
+# The languages the model's card lists. A job in any other is Whisper's.
+COHERE_LANGUAGES = (
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh",
+)
+# A piece shorter than this is not sent: the trial sent none.
+COHERE_SHORTEST_PIECE_SECONDS = 0.5
+# A sentence end starts a new line only once the line holds this many words:
+# the model writes eleven to fifteen sentence ends in every hundred words,
+# and a line of every short sentence was 1.72 times the lines of today.
+SENTENCE_LEAST_WORDS = 12
+# A piece whose Sureness is under this is one the model was unsure of.
+UNSURE_BELOW = -0.3
+# The levels a Run reports for a call's Side: one figure for each step.
+LEVEL_STEP_SECONDS = 0.1
+
+# The small words the line count knows a language by. The two lists are the
+# trial's own; a word in neither says nothing.
+_SPANISH_SMALL_WORDS = (
+    "de la que el en y los se del las un por con una su para es al lo como "
+    "más pero sus le ya este sí porque esta cuando muy sin sobre también "
+    "hasta hay donde quien desde todo nos uno les ni ese eso ellos esto "
+    "antes qué yo otro otra él esa estos mucho nada ella estar algo nosotros "
+    "mi mis tú te tu está estoy tengo tiene bueno entonces pues aquí allá "
+    "usted ustedes fue era son están"
+)
+_ENGLISH_SMALL_WORDS = (
+    "the be to of and in that have i it for not on with he as you do at this "
+    "but his by from they we say her she or an will my one all would there "
+    "their what so up out if about who get which go when make can like time "
+    "just him know take into your good some could them see other than then "
+    "now look only its over think also back after use two how our work first "
+    "well way even new want because any these give day most us is was are "
+    "were been has had did yeah okay"
+)
+SPANISH_SMALL_WORDS = frozenset(_SPANISH_SMALL_WORDS.split())
+ENGLISH_SMALL_WORDS = frozenset(_ENGLISH_SMALL_WORDS.split())
+
+
+def loops(texts: list[str]) -> int:
+    """How many Repeats of ten or more one piece's reading holds: a run of
+    one to twelve words written back to back FASTER_LEAST_TIMES times or
+    more. A piece with one is read again."""
+    tokens = [token for text in texts for token in spoken(text)]
+    return sum(1 for _, _, times in repeats(tokens) if times >= FASTER_LEAST_TIMES)
+
+
+def line_guess(tokens: list[str]) -> str:
+    """A line's language from its own small words, or "" where they do not
+    say: two or more of one language's and not a tie; or, on a line of four
+    words or fewer, one of one language's and none of the other's."""
+    spanish = sum(1 for token in tokens if token in SPANISH_SMALL_WORDS)
+    english = sum(1 for token in tokens if token in ENGLISH_SMALL_WORDS)
+    if max(spanish, english) >= 2 and spanish != english:
+        return "es" if spanish > english else "en"
+    if len(tokens) <= 4 and max(spanish, english) == 1 and min(spanish, english) == 0:
+        return "es" if spanish else "en"
+    return ""
+
+
+def line_languages(segments: list[dict[str, Any]], otherwise: str = "en") -> list[str]:
+    """Each line's language, Spanish or English, by the count of its small
+    words; a line that cannot say takes the language of the line before it,
+    and the first lines that of the line after. `otherwise` stands where no
+    line says anything at all."""
+    out: list[str] = []
+    last = ""
+    for segment in segments:
+        last = line_guess(spoken(segment.get("text") or "")) or last
+        out.append(last)
+    following = ""
+    for index in range(len(out) - 1, -1, -1):
+        following = out[index] or following
+        out[index] = out[index] or following or otherwise
+    return out
+
+
+def pieces_by_language(
+    pieces: list[tuple[int, int]],
+    segments: list[dict[str, Any]],
+    otherwise: str,
+    rate: int = SAMPLE_RATE,
+) -> list[dict[str, Any]]:
+    """The rows `language_part` reads, one for each piece, under a model
+    that does not say what it heard: a piece's language is the one most of
+    the seconds of the lines that begin in it carry, and `otherwise` for a
+    piece no line begins in."""
+    rows: list[dict[str, Any]] = []
+    at = 0
+    ordered = sorted(segments, key=lambda one: float(one.get("start") or 0.0))
+    for a, b in pieces:
+        start, end = a / rate, b / rate
+        seconds: dict[str, float] = {}
+        while at < len(ordered) and float(ordered[at].get("start") or 0.0) < end:
+            one = ordered[at]
+            code = one.get("language") or ""
+            if code:
+                length = float(one.get("end") or 0.0) - float(one.get("start") or 0.0)
+                seconds[code] = seconds.get(code, 0.0) + max(length, 0.0)
+            at += 1
+        heard = (
+            max(seconds, key=lambda code: (seconds[code], code))
+            if seconds
+            else otherwise
+        )
+        rows.append(
+            {
+                "offset_seconds": round(start, 3),
+                "seconds": round(end - start, 3),
+                "language": heard,
+            }
+        )
+    return rows
+
+
+def levels(
+    audio, rate: int = SAMPLE_RATE, step_seconds: float = LEVEL_STEP_SECONDS
+) -> dict[str, Any]:
+    """How loud the prepared audio is, step by step, for a Consumer that
+    holds both Sides of a call and must say which heard a line louder: the
+    mean square of each step in decibels, to one decimal place, with silence
+    at -120."""
+    import numpy as np
+
+    step = max(1, int(round(step_seconds * rate)))
+    count = len(audio) // step
+    out: list[float] = []
+    # A few thousand steps at a time, so a recording of many hours is never
+    # squared whole.
+    block_steps = 3000
+    for at in range(0, count, block_steps):
+        block = np.asarray(
+            audio[at * step : min(count, at + block_steps) * step], dtype="float32"
+        ).reshape(-1, step)
+        power = np.mean(block * block, axis=1)
+        out += [
+            round(float(value), 1)
+            for value in np.maximum(10 * np.log10(power + 1e-12), -120.0)
+        ]
+    return {"step_seconds": step / rate, "db": out}

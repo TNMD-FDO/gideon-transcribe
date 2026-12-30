@@ -98,16 +98,28 @@ def request_for(run: Run) -> dict:
             "priority": 90,
         }
 
-    # Which model writes the words (ADR 0032): Qwen3-ASR for an upload,
-    # always, and Whisper for a Live recording, as the Fast lane is.
+    # Which model writes the words: for an upload, the one the Panel's
+    # Recogniser for uploads row holds (ADR 0035; Cohere Transcribe as
+    # shipped, Qwen3-ASR set back), read as each Job is sent; Whisper for a
+    # Live recording, as the Fast lane is.
     recogniser = "whisper" if recording.is_live else settings_store.recogniser()
+    if (
+        recogniser == settings_store.COHERE_TRANSCRIBE
+        and recording.spoken_language
+        and recording.spoken_language not in settings_store.COHERE_LANGUAGES
+    ):
+        # A language chosen that is outside the model's fourteen is
+        # Whisper's, transcribed and translated as a recording made in the
+        # app is. Left on Automatic, the service finds the language and
+        # decides the same way, and says so in what it used.
+        recogniser = "whisper"
 
     # Translate ticked asks for English whatever is spoken; unticked asks for
     # the speech in its own language. The service decides the rest from the
-    # language field and its own detection. Qwen3-ASR never writes English:
-    # until the chat engine's translation is built (ADR 0026) a Recording
-    # under it is transcribed in the language spoken, and the Upload page
-    # greys the choice with that reason.
+    # language field and its own detection. Neither of an upload's two
+    # recognisers writes English: a Recording under either is transcribed in
+    # the language spoken and the chat engine writes the English from that
+    # (ADR 0026).
     task = (
         "translate_if_needed"
         if recording.translate and recogniser == "whisper"
@@ -157,7 +169,14 @@ def request_for(run: Run) -> dict:
             "translate_mixed"
         ) and settings_store.get("translation_available")
 
-    if recogniser == "qwen3-asr" and settings_store.get("second_reading"):
+    if recogniser == settings_store.COHERE_TRANSCRIBE and recording.is_two_channel_call:
+        # A call with two Sides (ADR 0035): Cohere Transcribe writes the
+        # other party's voice where it leaks across, and the app shows such
+        # a line on the louder Side. The service reports each Side's level
+        # with its Run so that the app need not read the audio again.
+        request["side_levels"] = True
+
+    if recogniser == settings_store.QWEN3_ASR and settings_store.get("second_reading"):
         # Second reading (Phase 1 chapter 7, v1.303.0): the service reads the
         # thin pieces again in shorter cuts and keeps the new words where
         # Whisper hears half of them too. Sent only when the Panel's switch
@@ -649,7 +668,7 @@ def _store(job: Job, results: dict) -> Transcript:
     The notes on the old Transcript's lines are remembered first and carried
     to the new lines at their moments (Phase 8 chapter 2).
     """
-    from core import doubt, notes
+    from core import doubt, louder_side, notes
 
     kept = notes.remember(job.recording)
     Transcript.objects.filter(recording=job.recording).delete()
@@ -735,10 +754,30 @@ def _store(job: Job, results: dict) -> Transcript:
             )
 
     segments.sort(key=lambda one: one.start)
+    # A call Cohere Transcribe wrote (ADR 0035): a line heard on both Sides
+    # is shown on the louder one, before the app's own rule for a stretch on
+    # both Sides, which then looks only at the lines still shown.
+    louder = (
+        None
+        if in_stretches
+        else louder_side.mark(
+            job.recording,
+            segments,
+            {runs[run_id].side_id: result for run_id, result in results.items()},
+        )
+    )
     shared = _the_stretch_on_both_sides(segments, job.recording)
+    changed = []
+    if louder is not None:
+        # Beside the Runs' entries, as the Call system's pass and the clock
+        # check keep theirs: a fact about the processing, never a word.
+        transcript.provenance = {**transcript.provenance, "louder_side": louder}
+        changed.append("provenance")
     if shared:
         transcript.shared_segments = shared
-        transcript.save(update_fields=["shared_segments"])
+        changed.append("shared_segments")
+    if changed:
+        transcript.save(update_fields=changed)
     Segment.objects.bulk_create(segments, batch_size=500)
     notes.carry(kept, transcript)
 
@@ -792,6 +831,9 @@ def _the_stretch_on_both_sides(segments: list, recording) -> int:
 
     by_side: dict = {}
     for one in segments:
+        if one.same_as_other_side:
+            # Already shown on the other Side alone (core.louder_side).
+            continue
         by_side.setdefault(one.side_id, []).append(one)
     if len(by_side) != 2:
         return 0

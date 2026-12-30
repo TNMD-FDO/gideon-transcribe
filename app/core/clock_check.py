@@ -267,17 +267,18 @@ def mark(transcript) -> dict:
         "marked": len(marks),
         "at": timezone.now().isoformat(timespec="seconds"),
     }
-    # A Transcript Qwen3-ASR wrote (ADR 0025) keeps its marks as the measure
-    # of that recogniser's timing and gets no re-read: its aligner timed
-    # every word already, and a re-read by Whisper would put one
-    # recogniser's words under another's lines.
+    # A Transcript Qwen3-ASR wrote (ADR 0025), or Cohere Transcribe (ADR
+    # 0035), keeps its marks as the measure of that recogniser's timing and
+    # gets no re-read: every word was timed already, and a re-read by
+    # Whisper would put one recogniser's words under another's lines.
     from core import exports
 
-    by_whisper = exports.recogniser_of(transcript) == "whisper"
+    which = exports.recogniser_of(transcript)
+    by_whisper = which == "whisper"
     if marks and not by_whisper:
         counts["reread"] = {
             "state": "not run",
-            "why": "the qwen3-asr recogniser timed every word",
+            "why": f"the {which} recogniser timed every word",
             "jobs": {},
             "retimed": 0,
             "unplaced": 0,

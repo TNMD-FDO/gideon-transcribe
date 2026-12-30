@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-29.1" in ledger
+    assert "**Rules version:** 2026-12-30.1" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -340,7 +340,10 @@ def test_the_ledger_answers_the_directions_by_number():
     # The reserve our speech containers hold, by the operator's decision of
     # 2026-12-18: held and not on loan, and not a request. The first wording
     # asked GIDEON for it and was withdrawn the same day.
-    assert "all inside a reserve of 30 GB for the three from v1.303.1" in ledger
+    assert (
+        "all inside a reserve of 30 GB for its speech containers (three from "
+        "v1.303.1, four from v1.320.0)" in ledger
+    )
     assert "| 7 | GPU 1 reserve for Transcribe's speech containers" in ledger
     assert "held by the decision of the office's operator on 2026-12-18" in ledger
     assert "we will use what we want, write the 30gb hold on the ledger" in ours
@@ -524,10 +527,29 @@ def test_the_ledger_answers_the_directions_by_number():
     # the operator's word and goes by its digest. Our decision that uploads
     # will be written by Cohere Transcribe (ADR 0035) is announced before it
     # is built, and the release's own entry changes the tables first.
-    assert ours.lstrip().startswith("- **2026-12-30, after v1.319.1 (no release")
+    assert "- **2026-12-30, after v1.319.1 (no release" in ours
     assert "found GIDEON's copy at rules version 2026-12-29.1, above ours" in ours
     assert "It should have been written here before the first run" in ours
     assert "remove the image by its digest, never by a prune" in ours
     assert "by the office's operator on 2026-12-30, and not yet built" in ours
     assert "before the server takes any of it" in ours
     assert "| `import` |" in ledger or "`/data/import`" in ledger
+    # v1.320.0: GIDEON's copy had not moved its rules (one entry of its own
+    # reworded, taken whole). The change announced is built: Cohere
+    # Transcribe in a fifth image and a fourth speech container of ours on
+    # GPU 1 (ADR 0035). Four cells of our own column change before the
+    # server takes any of it, and the rules version moves; what the entry
+    # before it promised and was not done (a reading on the server before
+    # the release) is said plainly.
+    assert ours.lstrip().startswith("- **2026-12-30, at v1.320.0 (one release")
+    assert "rules version 2026-12-30.1" in ours
+    assert "**What our entry below promised and we did not do**" in ours
+    assert "our host-RAM row moves from 57 to 67 GB at this entry" in ours
+    # The row is the operator's decision ("the other side need only
+    # acknowledge"): written as decided, never as a request.
+    assert "1. Acknowledge our host-RAM row at 67 GB, decided by the office's" in ours
+    assert "Agree or correct our host-RAM row" not in ours
+    assert "| Transcribe | 67 GB from v1.320.0 (57 GB from v1.160.0: 47 GB," in ledger
+    assert "cohere (from v1.320.0, at its upgrade)" in ledger
+    assert "`ghcr.io/tnmd-fdo/gideon-transcribe-cohere`, built on the server" in ledger
+    assert "its Cohere Transcribe container (`cohere`) beside them" in ledger

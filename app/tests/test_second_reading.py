@@ -120,6 +120,9 @@ def test_the_switch_ships_off_and_only_an_upload_ever_asks(person):
     run = Run.objects.create(
         job=Job.objects.create(recording=recording, batch=recording.batch), side=side
     )
+    # A Second reading is Qwen3-ASR's alone (ADR 0035, v1.320.0): this is an
+    # office that set the Panel's Recogniser for uploads back to it.
+    settings_store.set_to("upload_recogniser", "Qwen3-ASR")
     # Off: the request is the one it always was, with no new key at all.
     asked = queue.request_for(run)
     assert asked["recogniser"] == "qwen3-asr" and "second_reading" not in asked

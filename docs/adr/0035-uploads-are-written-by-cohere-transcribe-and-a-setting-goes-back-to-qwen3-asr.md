@@ -2,7 +2,7 @@
 
 Date: 2026-12-30. Status: accepted by the maintainer ("we are going with
 cohere transcribe. We will have a toggle to switch back to qwen3-asr if
-needed", 2026-12-30). **Not yet built.** It changes ADR 0032, which fixed
+needed", 2026-12-30). **Built in v1.320.0** ("Build it", the same day). It changes ADR 0032, which fixed
 Qwen3-ASR as the writer of every upload, and ADR 0025, which gave the
 recogniser a container of its own. Specified in Phase 1 chapter 7, "Cohere
 Transcribe writes uploads".
@@ -147,7 +147,7 @@ record, shown to the maintainer in a table before it was written.
 - **The clock re-read** (ADR 0023) stays Whisper's and runs on no Transcript
   Cohere wrote.
 
-## Found in the writing, and left to the build
+## Found in the writing, and what the build did
 
 - **Under Automatic, nothing says which language was spoken.** Qwen3-ASR
   reported each piece's language. Cohere reports none, and two rules above
@@ -156,7 +156,20 @@ record, shown to the maintainer in a table before it was written.
   is Automatic, the candidate is the service's own three-window detection,
   which is Whisper's and already runs for a recording made in the app. It
   was not measured in the trial; the build proves it or says what it used
-  instead, before the Release.
+  instead, before the Release. **The build used it** (v1.320.0): the
+  service loads Whisper, reads the three windows, lets Whisper go and then
+  reads the pieces. **It did not prove it before the Release:** the image's
+  first build is the upgrade itself, so the time and the card use of that
+  step are read in the gate by hand afterwards, and the box ledger says so.
+  A language found outside the fourteen is written by Whisper in the
+  language spoken.
+- **Where a Side's level is measured:** by the service, which reports one
+  figure for every tenth of a second with each Run when the app asks
+  (`side_levels`); the app applies the rule when it holds both Sides.
+- **The image** is `gideon-transcribe-cohere`, the Compose service
+  `cohere`; its base and pins are `docs/research/cohere-transcribe-image.md`.
+- **The pieces stay at about 45 seconds** for this Release, at the
+  maintainer's question: every count was made on them.
 - **The small-words count tells Spanish from English and nothing else.**
   Those are the two languages the office's uploads hold. An upload in
   another of the fourteen carries its one language on every line. An upload

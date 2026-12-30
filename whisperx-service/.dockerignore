@@ -7,5 +7,6 @@ secrets/
 README.md
 tests/
 diarizer/
+cohere/
 requirements-dev.txt
 **/__pycache__/

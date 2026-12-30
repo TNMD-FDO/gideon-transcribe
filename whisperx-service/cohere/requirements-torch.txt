@@ -1,0 +1,14 @@
+# torch for the Cohere Transcribe image: the wheel the trial of 2026-12-29
+# and the eight checks of 2026-12-30 ran on (torch 2.11.0, CUDA 12.8), and
+# torchaudio beside it as it was then
+# (docs/research/cohere-transcribe-image.md). It is a newer torch than the
+# other three GPU images hold (2.8.0): Transformers 5.27.1, which the model
+# needs, was measured on this one and no other. The CUDA runtime is the same
+# 12.8 as theirs, so the driver the image asks for does not rise. Do not
+# move to a CUDA 13 torch.
+#
+# torch's own packages alone, as in the other images: this file points pip
+# at the PyTorch index and nothing else.
+--index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0+cu128
+torchaudio==2.11.0+cu128

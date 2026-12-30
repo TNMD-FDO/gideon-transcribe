@@ -17,6 +17,72 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.320.0, 2026-12-30
+
+```
+Models: changed
+Database: unchanged
+```
+
+From this version every upload is written by a different model, Cohere
+Transcribe. The upgrade fetches it first (4.1 GB) and stops with nothing
+changed if it cannot. To go back, set Recogniser for uploads to Qwen3-ASR
+in the Panel, on Transcription defaults. Names from a Vocabulary are not
+used for uploads while Cohere Transcribe writes them.
+
+- **Why.** On the office's own recordings, Cohere Transcribe 2.0 was judged
+  closer to the sound than Qwen3-ASR in 62 of 65 places listened to: clear
+  recordings, poor ones, music, calls with two sides, and Spanish. It
+  wrote about a fifth more words, and it times every word itself.
+- **The upgrade is the switch.** An office that upgrades and touches
+  nothing has its next upload written by Cohere Transcribe. Nothing already
+  transcribed changes; Process again uses the model chosen now. Recordings
+  made in the app are still Whisper's.
+- **The way back.** Transcription defaults has a new row, Recogniser for
+  uploads: Cohere Transcribe or Qwen3-ASR. It takes hold from the next
+  upload, with no restart. Qwen3-ASR stays installed until the office has
+  watched real uploads and says it can go.
+- **Vocabulary.** The model takes no list of names. The Vocabulary boxes
+  stay and say so; what people type is kept and is used again if the row
+  is set back. The Office Vocabulary still helps recordings made in the
+  app.
+- **Nothing is tidied.** The Repeats that Doubtful words caught were
+  Qwen3-ASR's. A transcript Cohere Transcribe wrote has no line kept once,
+  left out or marked. A stretch that does loop is read once more with a
+  setting that stops the loop, and that reading stands.
+- **Audio not clear.** The same banner, with one ground: a twentieth or
+  more of the words, on at least a hundred, sit in stretches the model was
+  unsure of. Details says how many. The two figures are fixed and were set
+  from counts alone, so the banner will stand on somewhat different
+  recordings than before.
+- **Second reading** is used only under Qwen3-ASR. Its switch is greyed,
+  with the reason, while Cohere Transcribe writes uploads; its value is
+  kept.
+- **Calls with two sides.** The model also writes the other party's voice
+  where it leaks across. Where a line was written on both sides and one
+  side was louder by 3 dB or more, the line is shown on that side only.
+  Both copies are kept, and the head of the transcript says how many. An
+  export does not say how many yet.
+- **Languages.** The model knows fourteen. A recording in any other is
+  written by Whisper, and its Details say so. Under Automatic the service
+  finds the language with Whisper's detection first, then lets Whisper go.
+- **Translation** works as before: the transcript lands in the language
+  spoken and the AI assistant's engine writes the English line by line.
+- **The radio.** The model does not tell a radio from a person. A car
+  camera with the radio on gains the radio's words, written as heard.
+- **For the Operator.** A fifth image is built (`cohere`), which takes some
+  minutes the first time. The upgrade now fetches models before it
+  replaces anything, so a server that cannot reach huggingface.co is left
+  running as it was. If the Status page says the Uploads model is not
+  answering: `./transcribe logs cohere`.
+- **Not proved before this Release.** The new image was first built by the
+  upgrade itself, and the time Whisper's detection adds to an upload left
+  on Automatic was not measured. Both are checked by hand on the office's
+  server after the upgrade.
+
+The transcription service is 0.13.0. Phase 1 chapter 7, "Cohere Transcribe
+writes uploads"; ADR 0035.
+
 ## v1.319.1, 2026-12-29
 
 ```

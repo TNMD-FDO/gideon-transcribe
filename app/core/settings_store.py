@@ -27,6 +27,22 @@ TOGGLE = "toggle"
 CHOICE = "choice"
 TEXT = "text"
 
+# The two models that write an upload (ADR 0035, v1.320.0), as the service's
+# request names each and as a page does. Both write the speech in its own
+# language, so the English of either is the chat engine's (ADR 0026).
+COHERE_TRANSCRIBE = "cohere-transcribe"
+QWEN3_ASR = "qwen3-asr"
+COHERE_TRANSCRIBE_NAME = "Cohere Transcribe"
+QWEN3_ASR_NAME = "Qwen3-ASR"
+AS_SPOKEN = (COHERE_TRANSCRIBE, QWEN3_ASR)
+# The fourteen languages Cohere Transcribe knows, from the model's card; an
+# upload whose Spoken language is chosen and is any other goes to Whisper.
+# The service carries the same list (its recognising.COHERE_LANGUAGES) and
+# decides for an upload left on Automatic.
+COHERE_LANGUAGES = frozenset(
+    {"ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"}
+)
+
 # The panel's Settings pages, in the order the rail lists them.
 FEATURES = "features"
 LIMITS = "limits"
@@ -1501,6 +1517,33 @@ def _rows() -> list[Definition]:
             ),
             when_changed=(
                 "The audit log records only that the list changed, not its words."
+            ),
+        ),
+        # Recogniser for uploads (Phase 1 chapter 7, "Cohere Transcribe
+        # writes uploads", ADR 0035, v1.320.0): which model writes an upload,
+        # there while both are installed. A new key: the old one,
+        # `recogniser`, may still hold "whisper" in an office's database and
+        # stays unread. The words are the drawing's
+        # (phase-1-cohere-as-the-writer.html).
+        Definition(
+            key="upload_recogniser",
+            page=TRANSCRIPTION,
+            group="What can be changed: uploads only",
+            name="Recogniser for uploads",
+            kind=CHOICE,
+            default=COHERE_TRANSCRIBE_NAME,
+            choices=(COHERE_TRANSCRIBE_NAME, QWEN3_ASR_NAME),
+            what_it_does=(
+                "The model that writes the words of an uploaded recording. "
+                "Cohere Transcribe is the one to use. Qwen3-ASR is the model "
+                "this app used before, kept for now so that you can go back if "
+                "something is wrong. Recordings made in the app are not "
+                "affected: Whisper writes those."
+            ),
+            when_changed=(
+                "Applies to recordings transcribed from now on. A recording "
+                "already transcribed keeps its transcript; Process again uses "
+                "the model chosen here."
             ),
         ),
         # Second reading (Phase 1 chapter 7, v1.303.0): off as shipped, and
@@ -3910,6 +3953,11 @@ def greyed_because(known: Definition) -> str:
                 "Greyed while the Local engine is on. Changing engines is "
                 "./transcribe engine on the server, which also stops this model."
             )
+    if known.key == "second_reading" and recogniser() != QWEN3_ASR:
+        # Made for Qwen3-ASR stopping part way through a piece (ADR 0035):
+        # closed, with the drawing's words, while another model writes
+        # uploads. The value is kept and nothing asks for it.
+        return f"Used only while {definition('upload_recogniser').name} is Qwen3-ASR"
     if known.needs and not get(known.needs):
         return f"Greyed while {definition(known.needs).name} is off; the value is kept."
     if known.needs_value:
@@ -4127,16 +4175,33 @@ def engine_window_tokens() -> int:
     return get("engine_window_tokens")
 
 
-# What writes the words of an upload and what tells voices apart (ADR 0032,
-# v1.270.0): fixed, where each was a Panel choice (ADR 0025; Phase 5 chapter
-# 4). A recording made in the app is Whisper's, which the queue decides.
-UPLOAD_RECOGNISER = "qwen3-asr"
+# What tells voices apart (ADR 0032, v1.270.0): fixed, where it was a Panel
+# choice (Phase 5 chapter 4). What writes the words of an upload was fixed
+# with it and is a choice again while two recognisers are installed (ADR
+# 0035, v1.320.0): the Panel's Recogniser for uploads row. A recording made
+# in the app is Whisper's, which the queue decides.
 DIARIZER = "nemotron"
 
 
 def recogniser() -> str:
-    """Which model writes the words of an upload: Qwen3-ASR, always."""
-    return UPLOAD_RECOGNISER
+    """Which model writes the words of an upload, as the service's request
+    names it: `cohere-transcribe` unless the Panel's row was set back to
+    Qwen3-ASR. Anything else stored there reads as the default."""
+    if get("upload_recogniser") == QWEN3_ASR_NAME:
+        return QWEN3_ASR
+    return COHERE_TRANSCRIBE
+
+
+def recogniser_name() -> str:
+    """The same, as a page names it."""
+    return QWEN3_ASR_NAME if recogniser() == QWEN3_ASR else COHERE_TRANSCRIBE_NAME
+
+
+def keeps_the_words_as_spoken(which: str) -> bool:
+    """Whether a recogniser writes the speech in its own language and
+    leaves the English to the chat engine (ADR 0026): both of an upload's
+    do, and Whisper does not."""
+    return which in AS_SPOKEN
 
 
 def diarizer() -> str:

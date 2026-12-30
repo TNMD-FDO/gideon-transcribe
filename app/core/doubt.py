@@ -38,6 +38,22 @@ is told as for the other two; no line is marked, and the banner gains no
 sentence (the maintainer, 2026-12-18: "I only want the banner at the top,
 which signifies to users the audio isn't clear enough").
 
+From v1.320.0 a Run **Cohere Transcribe** wrote is judged by one ground of
+its own, which takes the place of the first two (neither can happen under
+it: the service's catch does not run on such a Run, and the model times
+every word itself). The model gives each word-part it writes a likelihood,
+and a piece's Sureness is the mean of their logarithms; a piece under -0.3
+is one the model was unsure of, and the Run says how many of its words sit
+in such pieces (`words_unsure`, of `words_written`; service 0.13.0). The
+audio is not clear when **a twentieth or more of the words sit in such
+pieces, on at least a hundred words**, summed over the Runs. Both figures
+are fixed; they were set from the counts alone
+(`docs/research/cohere-as-the-writer-stage-0.md`), and nobody has judged
+whether the Recordings they mark are the right ones. The banner's words do
+not change, no line is marked, and the sentence about Repeats is never
+added, since none are shown once. A Run Qwen3-ASR wrote is judged exactly
+as before.
+
 On every other Recording nothing here shows: no banner, no mark, no row.
 
 The only mark a line carries is a Repeat's, `Segment.doubt`:
@@ -66,6 +82,10 @@ from __future__ import annotations
 # before either moves.
 NOT_CLEAR_SHARE = 0.5
 NOT_CLEAR_LEAST_WORDS = 100
+# The line for a Run Cohere Transcribe wrote (v1.320.0): a twentieth of its
+# words in pieces the model was unsure of, on the same hundred words.
+UNSURE_SHARE = 0.05
+COHERE_TRANSCRIBE = "cohere-transcribe"
 
 # The banner. Its first two words are the bold ones on the page; the app
 # never says "music", which it cannot know.
@@ -151,12 +171,20 @@ def counts(transcript) -> dict | None:
     over the Runs the catch acted on (a badly hit Run, or one with a Repeat
     written faster than speech); and the words that found no place in
     the sound beside the words the lines hold (both 0 where the lines could
-    not be counted)."""
+    not be counted). For the Runs Cohere Transcribe wrote, the words in
+    pieces the model was unsure of and the words they were counted over
+    (`unsure`, `unsure_of`), there only where that ground holds."""
     if transcript is None:
         return None
-    repeats = left_out = unplaced = 0
+    repeats = left_out = unplaced = unsure = unsure_of = 0
     caught = False
     for used in _runs(transcript):
+        if used.get("recogniser") == COHERE_TRANSCRIBE:
+            # Its own ground, from the Run's own figures: no catch ran on
+            # it and no word of it is without a length.
+            unsure += _whole(used.get("words_unsure"))
+            unsure_of += _whole(used.get("words_written"))
+            continue
         unplaced += _whole(used.get("words_unlengthed"))
         # A Run acted on: badly hit as a whole, or (service 0.12.0) holding
         # a Repeat written faster than speech. A Run that says neither has
@@ -176,14 +204,19 @@ def counts(transcript) -> dict | None:
     hard_to_hear = (
         words >= NOT_CLEAR_LEAST_WORDS and unplaced / words >= NOT_CLEAR_SHARE
     )
-    if not caught and not hard_to_hear:
+    not_sure = unsure_of >= NOT_CLEAR_LEAST_WORDS and unsure / unsure_of >= UNSURE_SHARE
+    if not caught and not hard_to_hear and not not_sure:
         return None
-    return {
+    found = {
         "repeats": repeats,
         "left_out": left_out,
         "unplaced": min(unplaced, words),
         "words": words,
     }
+    if not_sure:
+        found["unsure"] = min(unsure, unsure_of)
+        found["unsure_of"] = unsure_of
+    return found
 
 
 def recovered(transcript) -> dict | None:
@@ -250,7 +283,12 @@ def details(transcript) -> str:
             f"{found['repeats']:,} repeat{'' if one else 's'} shown once "
             f"({words:,} word{'' if words == 1 else 's'} left out)"
         )
-    if found["words"]:
+    if found.get("unsure_of"):
+        said.append(
+            f"audio not clear: the recogniser was unsure of {found['unsure']:,} "
+            f"of {found['unsure_of']:,} words"
+        )
+    elif found["words"]:
         said.append(
             f"audio not clear: {found['unplaced']:,} of {found['words']:,} "
             "words could not be matched to the sound"

@@ -1,7 +1,10 @@
 """Phase 1 chapter 7, The recogniser (ADR 0025, as ADR 0032 changed it).
 
-The rules checked here: an upload is always written by Qwen3-ASR and there
-is no Recogniser setting; the Whisper model is a setting for recordings made
+The rules checked here: an upload is written by the model the Panel's
+Recogniser for uploads row holds (ADR 0035, v1.320.0: Cohere Transcribe as
+shipped, Qwen3-ASR set back; tests/test_cohere_transcribe.py has that row's
+own rules) and the old Recogniser setting stays gone; the Whisper model is
+a setting for recordings made
 in the app, greyed while Live recording is off; a Live recording and the
 clock re-read stay on Whisper, and nothing that asks for English goes to
 Qwen3-ASR; the Transcription defaults page opens with what is fixed; the
@@ -46,9 +49,13 @@ def a_run(person, **fields) -> Run:
 
 
 @pytest.mark.django_db
-def test_an_upload_is_always_qwens_and_the_whisper_model_is_for_live_recordings():
+def test_an_upload_is_never_whispers_and_the_whisper_model_is_for_live_recordings():
+    assert settings_store.recogniser() == "cohere-transcribe"
+    settings_store.set_to("upload_recogniser", "Qwen3-ASR")
     assert settings_store.recogniser() == "qwen3-asr"
-    # Recogniser is no longer a setting (ADR 0032).
+    # The old Recogniser key is no longer a setting (ADR 0032), and the new
+    # row offers no Whisper.
+    assert "Whisper" not in settings_store.definition("upload_recogniser").choices
     with pytest.raises(KeyError):
         settings_store.definition("recogniser")
     model = settings_store.definition("model")
@@ -79,6 +86,9 @@ def test_an_upload_is_always_qwens_and_the_whisper_model_is_for_live_recordings(
 
 @pytest.mark.django_db
 def test_an_upload_goes_to_qwen_and_a_live_recording_to_whisper(person):
+    # With the Panel's row set back to Qwen3-ASR (ADR 0035), as every upload
+    # was from v1.270.0 to v1.319.1.
+    settings_store.set_to("upload_recogniser", "Qwen3-ASR")
     asked = queue.request_for(a_run(person, translate=True))
     assert asked["recogniser"] == "qwen3-asr"
     # Qwen3-ASR never writes English: the recording is transcribed in the
@@ -165,7 +175,7 @@ def test_the_page_opens_with_what_is_fixed_and_offers_only_what_can_change(
     assert "How recordings are transcribed here" in page
     assert "Nothing in this box can be changed." in page
     for what, who in (
-        ("Uploads", "Qwen3-ASR"),
+        ("Uploads", "Cohere Transcribe"),
         ("Recordings made in the app", "Whisper"),
         ("Speakers", "Nemotron"),
         ("Translation to English", "The AI assistant&#x27;s engine"),
@@ -236,12 +246,12 @@ def test_the_catalogue_and_the_guides_carry_the_recogniser():
         "| Whisper model for live recordings | large-v3-turbo or large-v3 "
         "| large-v3-turbo |" in catalogue
     )
-    assert "an upload is always written by Qwen3-ASR" in catalogue
+    assert "until then an upload was always written by Qwen3-ASR" in catalogue
     compose = (ROOT / "whisperx-service" / "compose.yaml").read_text(encoding="utf-8")
     assert "gideon-transcribe-recogniser:${RELEASE_TAG:-dev}" in compose
     assert 'RECOGNISER_URL: ""' in compose
     rules = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    assert "Four images are built here" in rules
+    assert "Five images are built here" in rules
 
 
 SAMPLE_CHANGELOG = """# Changelog

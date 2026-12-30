@@ -307,6 +307,16 @@ def _run_one(engine: Engine, job: dict[str, Any], outbox) -> None:
     if request.get("recogniser") == "qwen3-asr":
         _run_qwen(engine, job, outbox, stage)
         return
+    # Cohere Transcribe's path (ADR 0035), unless the language it found is
+    # one the model does not know: then Whisper writes the job, below, and
+    # the result says who was asked and why.
+    passed_on = False
+    if request.get("recogniser") == "cohere-transcribe":
+        if _run_cohere(engine, job, outbox, stage):
+            return
+        passed_on = True
+        request = {**request, "recogniser": "whisper"}
+        job = {**job, "request": request}
 
     started = time.monotonic()
     stage("loading model")
@@ -438,6 +448,11 @@ def _run_one(engine: Engine, job: dict[str, Any], outbox) -> None:
         "timings_seconds": timings,
         "gpu": _card(),
     }
+    if passed_on:
+        # Asked of Cohere Transcribe and written by Whisper (ADR 0035): the
+        # language found is not one of the model's fourteen.
+        result["settings_used"]["recogniser_asked"] = "cohere-transcribe"
+        result["settings_used"]["recogniser_reason"] = "language_not_known"
 
     path = Path(job["result_path"])
     path.write_text(json.dumps(result), encoding="utf-8")
@@ -692,6 +707,318 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
         )
     )
     del duration
+
+
+def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
+    """Cohere Transcribe's path (Phase 1 chapter 7, "Cohere Transcribe
+    writes uploads", ADR 0035; service 0.13.0). Returns False, having
+    written nothing, where the language found is one the model does not
+    know and Whisper is to write the job instead.
+
+    The prepared audio is cut into the same pieces as under Qwen3-ASR. Each
+    goes to the Cohere Transcribe container and comes back as words with the
+    model's own times and the piece's Sureness; a piece whose plain reading
+    holds a Repeat of ten or more is read once more with the setting that
+    forbids a run of word-parts from being written twice, and that reading
+    stands. Nothing is caught, kept once or left out, and no Second reading
+    is made. The lines are built as under Qwen3-ASR, a sentence end starting
+    a new one only once the line holds twelve words, and the diarizer runs
+    over the whole file.
+
+    The model does not say which language it heard. Where the job names one
+    it is told it. Where it does not, Whisper's three windows say (the
+    service's own detection, as on the Whisper path), Whisper is let go
+    again before the first piece is read, and the model is told the winner,
+    or nothing where the windows found the file mixed. Where the file is
+    Spanish or English each line's language is the count of its small words.
+    """
+    import whisperx
+
+    from service import cohere_client, recognising
+
+    job_id = job["job_id"]
+    request = job["request"]
+    timings: dict[str, float] = {}
+    started = time.monotonic()
+    revision = engine.settings.get("cohere_revision")
+
+    stage("loading model")
+    health = cohere_client.health()
+    if health is None:
+        raise RecogniserDown("the cohere container is not answering")
+    audio = whisperx.load_audio(job["audio_path"])
+    duration = len(audio) / SAMPLE_RATE
+    peak_used, _ = _vram()
+
+    # The language -----------------------------------------------------------
+
+    requested = request.get("language") or ""
+    detection = None
+    detect_seconds = None
+    if not requested:
+        at = time.monotonic()
+        engine.pipeline_for(request["model"])
+        windows = engine.detect(audio, duration)
+        detection = combine(windows)
+        detect_seconds = round(time.monotonic() - at, 3)
+        peak_used = max(peak_used, _vram()[0])
+        outbox.put(
+            _message(
+                "detected",
+                job_id=job_id,
+                seconds=detect_seconds,
+                windows=len(windows),
+                language=detection.detected,
+                mixed=detection.mixed,
+            )
+        )
+        if detection.detected not in recognising.COHERE_LANGUAGES:
+            # Whisper's, with its model still loaded for it.
+            return False
+        # Never held across the reading: the two would share the card.
+        engine.unload_whisper()
+    outbox.put(_message("loaded", model="cohere-transcribe", revision=revision))
+    timings["load"] = round(time.monotonic() - started, 3)
+
+    told = requested or (
+        None if detection is None or detection.mixed else detection.detected
+    )
+    # The count of small words tells Spanish from English and no other pair:
+    # it is used where nothing but those two was found.
+    heard = {requested} if requested else {detection.detected}
+    if detection is not None:
+        from service.detection import MIXED_PROBABILITY
+
+        heard |= {
+            window.language
+            for window in detection.windows
+            if window.probability >= MIXED_PROBABILITY
+        }
+    counted = not requested and heard <= {"en", "es"}
+    winner = requested or detection.detected
+
+    # Recognise, piece by piece ----------------------------------------------
+
+    stage("transcribing", 0.0)
+    at = time.monotonic()
+    pieces = recognising.cut_points(audio)
+    words: list[recognising.Word] = []
+    read_again = 0
+    repeats_kept = 0
+    untimed_pieces = 0
+    unsure: set[int] = set()
+    sureness: list[float | None] = []
+
+    def read(samples, again: bool) -> dict[str, Any]:
+        return cohere_client.recognise(
+            recognising.wav_bytes(samples),
+            timeout=_recogniser_timeout(len(samples) / SAMPLE_RATE),
+            language=told,
+            again=again,
+        )
+
+    for index, (a, b) in enumerate(pieces):
+        samples = audio[a:b]
+        answer: dict[str, Any] = {"words": [], "sureness": None}
+        if len(samples) >= recognising.COHERE_SHORTEST_PIECE_SECONDS * SAMPLE_RATE:
+            try:
+                answer = read(samples, False)
+                looped = recognising.loops(
+                    [str(item.get("text") or "") for item in answer.get("words") or []]
+                )
+                if looped:
+                    # Read once more, and that reading stands whatever it
+                    # holds: what is left of a loop stays as written.
+                    answer = read(samples, True)
+                    read_again += 1
+                    repeats_kept += recognising.loops(
+                        [
+                            str(item.get("text") or "")
+                            for item in answer.get("words") or []
+                        ]
+                    )
+            except (OSError, ValueError) as exc:
+                raise RecogniserDown("the cohere container failed on a piece") from exc
+        words += recognising.words_of(answer.get("words") or [], a / SAMPLE_RATE, index)
+        mean = answer.get("sureness")
+        sureness.append(mean)
+        if mean is not None and float(mean) < recognising.UNSURE_BELOW:
+            unsure.add(index)
+        if answer.get("untimed"):
+            untimed_pieces += 1
+        stage("transcribing", round((index + 1) / len(pieces) * 100.0, 1))
+    timings["transcribe"] = round(time.monotonic() - at, 3)
+    peak_used = max(peak_used, _vram()[0])
+
+    # The words counted before anything else touches them.
+    written = len(words)
+    words_unsure = sum(1 for word in words if word.piece in unsure)
+    by_piece: dict[int, list[str]] = {}
+    for word in words:
+        by_piece.setdefault(word.piece, []).append(recognising.token(word.text))
+    repeated = 0
+    for tokens in by_piece.values():
+        tokens = [one for one in tokens if one]
+        for _, length, times in recognising.repeats(tokens):
+            repeated += length * (times - 1)
+
+    # The model's own times stand. A word it gave none (a piece it could not
+    # time, never met in the trial) is spanned as an aligner's would be.
+    words, untimed = recognising.span_unlengthed(words)
+    transcribed: dict[str, Any] = {
+        "segments": recognising.lines_of(
+            words, {}, sentence_least_words=recognising.SENTENCE_LEAST_WORDS
+        )
+    }
+    timings["align"] = 0.0
+
+    # Diarize -----------------------------------------------------------------
+
+    transcribed, speakers, diarizer_used, timings["diarize"] = _diarize(
+        engine, job, audio, transcribed, stage
+    )
+    speakers_filled = 0
+    if request.get("diarize"):
+        transcribed["segments"] = recognising.split_at_speakers(transcribed["segments"])
+        transcribed["segments"], speakers_filled = recognising.fill_speakers(
+            transcribed["segments"]
+        )
+    peak_used = max(peak_used, _vram()[0])
+
+    # Each line's language ----------------------------------------------------
+
+    segments = transcribed["segments"]
+    if counted:
+        codes = recognising.line_languages(segments, otherwise=winner)
+    else:
+        codes = [winner] * len(segments)
+    segments = [
+        {**segment, "language": code}
+        for segment, code in zip(segments, codes, strict=True)
+    ]
+    transcribed["segments"] = segments
+    # The shares and the mixed finding from the lines' own seconds: a piece
+    # holds both languages of a conversation that moves between them, and a
+    # count by whole pieces would lose the lesser one. The pieces are still
+    # listed, each under the language most of it carries.
+    language = recognising.language_part(
+        [
+            {
+                "seconds": max(0.0, float(one["end"]) - float(one["start"])),
+                "language": one["language"],
+            }
+            for one in segments
+        ],
+        requested,
+    )
+    language["pieces"] = recognising.pieces_by_language(pieces, segments, winner)
+    if not language["detected"]:
+        # No line at all: the language named or found still stands.
+        language["detected"] = winner
+    if detection is not None:
+        language["windows"] = [
+            {
+                "offset_seconds": window.offset_seconds,
+                "language": window.language,
+                "probability": round(window.probability, 4),
+            }
+            for window in detection.windows
+        ]
+        if not counted:
+            language["mixed"] = bool(detection.mixed)
+
+    # The result --------------------------------------------------------------
+
+    stage("finishing")
+    timings["queued"] = job.get("queued_seconds", 0.0)
+    timings["total"] = round(time.monotonic() - started, 3)
+    used = diarizer_used or {}
+    known = [float(one) for one in sureness if one is not None]
+    settings_used = {
+        "task": request.get("task", "transcribe"),
+        "task_run": "transcribe",
+        "task_reason": "requested",
+        "language": language["detected"],
+        # What the model was told, and how it was found where the job named
+        # none: Whisper's three windows, in so many seconds.
+        "language_told": told or None,
+        "language_found_by": "request" if requested else "whisper_windows",
+        "language_detect_seconds": detect_seconds,
+        "line_languages": "small_words" if counted else "one",
+        # The model that wrote the words; the Whisper model the request named
+        # is validated and, where the language had to be found, used for
+        # that alone.
+        "model": "cohere-transcribe-2.0",
+        "model_revision": revision,
+        "model_note": (
+            f"the request named the whisper model {request.get('model', '')}, "
+            "which the cohere-transcribe recogniser uses only to find the "
+            "language where the request names none"
+        ),
+        "recogniser": "cohere-transcribe",
+        "recogniser_version": revision,
+        "piece_seconds": recognising.PIECE_SECONDS,
+        "pieces": len(pieces),
+        "sentence_least_words": recognising.SENTENCE_LEAST_WORDS,
+        # No aligner: the times are the model's own, and none is spanned
+        # unless a piece could not be timed at all.
+        "words_unlengthed": 0,
+        "words_untimed": untimed,
+        "pieces_untimed": untimed_pieces,
+        "speakers_filled": speakers_filled,
+        # What ADR 0035 has every such Run report. None acts on anything.
+        "pieces_read_again": read_again,
+        "repeats_ten_or_more": repeats_kept,
+        "words_written": written,
+        "words_unsure": words_unsure,
+        "pieces_unsure": len(unsure),
+        "unsure_below": recognising.UNSURE_BELOW,
+        "sureness_mean": round(sum(known) / len(known), 4) if known else None,
+        "repeat_share": round(repeated / written, 4) if written else 0.0,
+        "repeats_caught": False,
+        "second_reading": False,
+        "compute_type": health.get("dtype") or "bfloat16",
+        "diarize": bool(request.get("diarize")),
+        "diarizer": used.get("name") if used else None,
+        "diarizer_version": used.get("revision") if used else None,
+        "diarizer_nemo": used.get("nemo") or None,
+        "speakers": request.get("speakers"),
+        # The model takes no list of names and no context.
+        "vocabulary_terms_given": len(request.get("vocabulary") or []),
+        "vocabulary_terms_used": 0,
+        "context_given": bool(request.get("context")),
+        "prompt_tokens": 0,
+        "return_speaker_embeddings": bool(request.get("return_speaker_embeddings")),
+        "fit_words_over_whole": False,
+    }
+    service = _service()
+    service["cohere"] = health.get("versions") or {}
+    result = {
+        "audio": job["audio"],
+        "language": language,
+        "word_timestamps": {"present": True, "reason": None},
+        "segments": _segments(transcribed),
+        "speakers": speakers,
+        "settings_used": settings_used,
+        "service": service,
+        "timings_seconds": timings,
+        "gpu": _card(),
+    }
+    if request.get("side_levels"):
+        # For a Consumer that holds both Sides of a call (service 0.13.0).
+        result["levels"] = recognising.levels(audio)
+    path = Path(job["result_path"])
+    path.write_text(json.dumps(result), encoding="utf-8")
+    outbox.put(
+        _message(
+            "result",
+            job_id=job_id,
+            path=str(path),
+            wall_seconds=timings["total"],
+            peak_vram_gb=round(peak_used, 2),
+        )
+    )
+    return True
 
 
 # The model that checks a Second reading: the one the trial of 2026-12-18

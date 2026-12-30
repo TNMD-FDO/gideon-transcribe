@@ -34,8 +34,8 @@ services:
     build:
       context: .
     restart: unless-stopped
-    # The transcription piece (v1.83.0, ADR 0015): the service, the diarizer
-    # and the recogniser start only under the `transcription` profile, which
+    # The transcription piece (v1.83.0, ADR 0015): the service, the diarizer,
+    # the recogniser and Cohere Transcribe start only under the `transcription` profile, which
     # `./transcribe install` writes when the office names a card and
     # `./transcribe add transcription` writes later. An office with no card
     # yet runs the rest of the stack without them.
@@ -73,8 +73,9 @@ services:
                 - "nvidia.com/gpu=${WHISPERX_GPU_UUID:-unset}"
 
     volumes:
-      # The model folder: the ASR, diarizer, recogniser and alignment models, and the
-      # driver's compiled kernels. Re-pullable, so it is never backed up.
+      # The model folder: the ASR, diarizer, recogniser, Cohere Transcribe and
+      # alignment models, and the driver's compiled kernels. Re-pullable, so
+      # it is never backed up.
       - "${WHISPERX_MODELS_DIR:?set WHISPERX_MODELS_DIR in .env}:/models"
       # The state folder: the job database, audio in flight, and results
       # waiting to be collected. Nothing here outlives a job by more than the
@@ -110,6 +111,10 @@ services:
       # network; a job under the qwen3-asr recogniser goes to it piece by
       # piece.
       RECOGNISER_URL: "http://recogniser:8200"
+      # The Cohere Transcribe container (Phase 1 chapter 7, ADR 0035), on
+      # this network; a job under the cohere-transcribe recogniser goes to
+      # it piece by piece.
+      COHERE_URL: "http://cohere:8300"
       TZ: "${TZ:-UTC}"
 
     networks:
@@ -280,6 +285,68 @@ services:
     logging:
       driver: journald
 
+  # Cohere Transcribe (Phase 1 chapter 7, "Cohere Transcribe writes
+  # uploads", ADR 0035): Cohere Transcribe 2.0, which writes the words of an
+  # upload, in a container of its own because it needs Transformers 5.27.1
+  # where Qwen3-ASR's package pins 4.57.6. The WhisperX service calls it at
+  # http://cohere:8300 one piece of audio at a time, under the Panel's
+  # Recogniser for uploads row; nothing else calls it, and it has no token.
+  # It reads the model folder offline, on the same card as the service, and
+  # loads its model on the first piece, not at start: an office that set the
+  # row back to Qwen3-ASR pays nothing on the card for it. Once loaded it
+  # holds about 4.1 GB of the card and about 4.4 GB while a piece is read
+  # (docs/research/cohere-as-the-writer-stage-0.md).
+  cohere:
+    image: ghcr.io/tnmd-fdo/gideon-transcribe-cohere:${RELEASE_TAG:-dev}
+    build:
+      context: ./cohere
+    restart: unless-stopped
+    profiles: ["transcription"]
+    user: "${WHISPERX_UID:?set WHISPERX_UID in .env}:${WHISPERX_GID:?set WHISPERX_GID in .env}"
+    init: true
+    deploy:
+      resources:
+        limits:
+          # Host memory: the model passes through host memory as it loads
+          # (4.1 GB), torch and transformers are the rest; the trial's
+          # container peaked at 6.6 GB. Counted against Transcribe's line in
+          # the box ledger.
+          memory: 10G
+        reservations:
+          devices:
+            - driver: cdi
+              capabilities: ["gpu"]
+              device_ids:
+                - "nvidia.com/gpu=${WHISPERX_GPU_UUID:-unset}"
+    volumes:
+      - "${WHISPERX_MODELS_DIR:?set WHISPERX_MODELS_DIR in .env}:/models"
+    environment:
+      COHERE_MODEL: CohereLabs/cohere-transcribe-2.0
+      # The pinned revision, the same as models.yaml's, echoed into every
+      # result's settings_used.
+      COHERE_REVISION: e7a14c47621a0b2f905fe22e42f601ac0e218201
+      TZ: "${TZ:-UTC}"
+    networks:
+      - whisperx
+    expose:
+      - "8300"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import sys, urllib.request
+          sys.exit(0 if urllib.request.urlopen("http://127.0.0.1:8300/healthz", timeout=3).status == 200 else 1)
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # The process is up in seconds; the model loads on the first piece.
+      start_period: 120s
+    stop_grace_period: 20s
+    logging:
+      driver: journald
+
   # The fast lane: the same service a second time, for what must not wait
   # behind a long job (the app's Live recordings, and later the parts of one
   # being transcribed while it records, and the Interpreter's Turns). Off
@@ -344,6 +411,8 @@ services:
       # The lane runs Whisper alone (ADR 0025): with no recogniser named, a
       # job that asks for qwen3-asr here is refused, recogniser_unavailable.
       RECOGNISER_URL: ""
+      # Nor a Cohere Transcribe container (ADR 0035), refused the same way.
+      COHERE_URL: ""
       TZ: "${TZ:-UTC}"
     networks:
       - whisperx

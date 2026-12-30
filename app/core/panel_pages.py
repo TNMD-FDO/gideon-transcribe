@@ -227,6 +227,17 @@ def status_lines(request: HttpRequest) -> JsonResponse:
         # setting and not the service's to say, and the plain words for
         # the service's stages, as the Queue page reads them.
         "live_model": settings_store.get("model"),
+        # Which model writes uploads (ADR 0035), as the service's status
+        # names it, as the page does, and the container to look at.
+        "upload_recogniser": {
+            "key": settings_store.recogniser(),
+            "name": settings_store.recogniser_name(),
+            "container": (
+                "recogniser"
+                if settings_store.recogniser() == settings_store.QWEN3_ASR
+                else "cohere"
+            ),
+        },
         "steps": {
             stage: words[:1].lower() + words[1:] for stage, words in STEPS.items()
         },

@@ -31,6 +31,7 @@ class Models:
         diarizer: Model | None = None,
         voices: Model | None = None,
         recogniser: dict[str, Model] | None = None,
+        cohere: Model | None = None,
     ) -> None:
         self.models = models
         # Nemotron 3 Diarization, served by the diarizer container (Phase 5
@@ -41,6 +42,9 @@ class Models:
         # Qwen3-ASR and its forced aligner, served by the recogniser container
         # (ADR 0025): "asr" and "aligner"; empty for a file from before it.
         self.recogniser = recogniser or {}
+        # Cohere Transcribe 2.0, served by a container of its own (ADR
+        # 0035); None for a models file from before it.
+        self.cohere = cohere
 
     @classmethod
     def load(cls, path: Path = MODELS_FILE) -> Models:
@@ -83,7 +87,15 @@ class Models:
             )
             for name, model in (raw.get("recogniser") or {}).items()
         }
-        return cls(models, diarizer, voices, recogniser)
+        cohere = None
+        if raw.get("cohere"):
+            cohere = Model(
+                name="cohere",
+                repository=raw["cohere"]["repository"],
+                revision=raw["cohere"].get("revision"),
+                licence=raw["cohere"].get("licence", ""),
+            )
+        return cls(models, diarizer, voices, recogniser, cohere)
 
     @property
     def names(self) -> tuple[str, ...]:

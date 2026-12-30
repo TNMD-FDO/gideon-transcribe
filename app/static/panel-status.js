@@ -186,12 +186,16 @@
           : (loaded.model && loaded.model === state.live_model
             ? "loaded" : "loads at the first recording") + "; here while the Fast lane is off");
 
+      var uploads = state.upload_recogniser ||
+        { key: "qwen3-asr", name: "Qwen3-ASR", container: "recogniser" };
       marked("service", [
         // The recogniser's container (service 0.8.0): no row said whether it
         // answered until v1.274.0, though it writes every upload.
+        // Whichever the Panel's Recogniser for uploads row holds (ADR 0035,
+        // v1.320.0): Cohere Transcribe as shipped, Qwen3-ASR set back.
         ["Uploads", service.recognisers
-          ? model("Qwen3-ASR", service.recognisers["qwen3-asr"],
-            "Uploads wait for it, and fail after half an hour.", "recogniser")
+          ? model(uploads.name, service.recognisers[uploads.key],
+            "Uploads wait for it, and fail after half an hour.", uploads.container)
           : escape("not reported by this service version")],
         ["Recordings made in the app", whisper],
         // The one diarizer the app asks for (ADR 0032; v1.272.0). An older

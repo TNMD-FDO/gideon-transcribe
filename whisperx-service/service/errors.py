@@ -149,10 +149,12 @@ def diarizer_unavailable(message: str) -> ServiceError:
     return ServiceError(503, message, DIARIZER_UNAVAILABLE)
 
 
-def recogniser_cannot_translate(field: str) -> ServiceError:
+def recogniser_cannot_translate(
+    field: str, recogniser: str = "qwen3-asr"
+) -> ServiceError:
     return ServiceError(
         400,
-        f"{field} was asked for with recogniser qwen3-asr, which writes the "
+        f"{field} was asked for with recogniser {recogniser}, which writes the "
         "speech in its own language and never English; ask for transcribe and "
         "translate the words afterwards, or choose the whisper recogniser",
         RECOGNISER_CANNOT_TRANSLATE,

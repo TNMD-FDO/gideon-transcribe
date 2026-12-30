@@ -21,7 +21,14 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
-from service import diarizer_client, errors, fitting, pins, recogniser_client
+from service import (
+    cohere_client,
+    diarizer_client,
+    errors,
+    fitting,
+    pins,
+    recogniser_client,
+)
 from service.audio import Audio, probe
 from service.auth import Tokens, bearer
 from service.models_file import Models
@@ -114,6 +121,7 @@ def create_app(
         [Path, dict[str, Any], float], dict[str, Any]
     ] = diarizer_client.voices,
     recogniser_up: Callable[[], bool] = recogniser_client.is_up,
+    cohere_up: Callable[[], bool] = cohere_client.is_up,
 ) -> FastAPI:
     """Build the app.
 
@@ -173,6 +181,13 @@ def create_app(
             )
         # A job under Qwen3-ASR must find its recogniser container here too
         # (ADR 0025); the Fast lane has none and refuses every such job.
+        # And one under Cohere Transcribe its own container (ADR 0035).
+        if submission.recogniser == "cohere-transcribe" and not cohere_up():
+            raise errors.recogniser_unavailable(
+                "the cohere container is not answering, so Cohere Transcribe "
+                "cannot write the words. Check `docker compose ps cohere`, or "
+                "send the job with the qwen3-asr or the whisper recogniser"
+            )
         if submission.recogniser == "qwen3-asr" and not recogniser_up():
             raise errors.recogniser_unavailable(
                 "the recogniser container is not answering, so Qwen3-ASR cannot "
@@ -405,7 +420,11 @@ def create_app(
                 "voices": voices_up(),
             },
             # Which recognisers a job may ask for right now (ADR 0025).
-            "recognisers": {"whisper": True, "qwen3-asr": recogniser_up()},
+            "recognisers": {
+                "whisper": True,
+                "qwen3-asr": recogniser_up(),
+                "cohere-transcribe": cohere_up(),
+            },
             "uptime_seconds": round(time.monotonic() - started_at),
             "last_failure": (
                 {"reason_class": failure[0], "time": failure[1]} if failure else None

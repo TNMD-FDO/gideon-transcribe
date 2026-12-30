@@ -1,0 +1,22 @@
+# What the Cohere Transcribe container imports, each pinned to the version
+# the trial ran (docs/research/cohere-transcribe-image.md): Transformers
+# 5.27.1 carries the model's own classes, so no code is fetched from the
+# model's repository and none is trusted from it; accelerate places the
+# model on the card; soundfile and soxr are what Transformers' audio
+# front end asks for. What these pull in is held by requirements-held.txt,
+# the trial's own freeze, named here as well as on pip's command line in the
+# Dockerfile so that an install by hand from this file is held to the same
+# versions (GitHub's dependency scanner reads the held file by its name,
+# docs/research/dependabot-2026-12-13.md).
+-c requirements-held.txt
+
+transformers==5.27.1
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface_hub==2.8.0
+accelerate==1.16.0
+soundfile==0.14.0
+soxr==1.2.0
+numpy==2.4.3
+fastapi==0.141.1
+uvicorn[standard]==0.52.4

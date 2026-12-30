@@ -56,7 +56,8 @@
     diarizeBox.checked = !!values.diarize;
     showDiarizeWarning();
     var translate = by("translate");
-    // Greyed under the Qwen3-ASR recogniser (ADR 0025): never ticked then.
+    // Greyed under an upload's recogniser while there is no chat engine
+    // (ADR 0026, ADR 0035): never ticked then.
     translate.checked = !translate.disabled && !!values.translate;
     by("language").value = values.language || "";
     by("vocabulary").value = (values.vocabulary || []).join("\n");

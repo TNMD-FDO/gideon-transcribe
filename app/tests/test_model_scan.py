@@ -771,9 +771,22 @@ def test_every_download_the_tool_makes_is_followed_by_a_scan():
     # the models; the Local engine, which fetches its own, is expected.
     assert text.count("\n  model_scan_after_a_download\n") == 1
     assert text.count("\n    model_scan_after_a_download\n") == 2
-    upgrade = text.split("changes the models, so they are fetched now.")[1][:400]
-    assert "compose run --rm whisperx pull" in upgrade
-    assert "model_scan_after_a_download" in upgrade
+    # From v1.320.0 the upgrade fetches before it replaces anything, by the
+    # new release's image and without starting its neighbours, and stops
+    # there if it cannot; the scan follows once the stack is up, and only
+    # when something was fetched.
+    upgrade = text.split(
+        "changes the models, so they are fetched now, before anything is replaced."
+    )[1]
+    assert "if ! compose run --rm --no-deps whisperx pull; then" in upgrade[:200]
+    assert "The models could not be fetched, so the upgrade stops here." in upgrade
+    fetch = upgrade.index("fetched=yes")
+    assert fetch < upgrade.index("compose run --rm --no-deps app migrate --no-input")
+    assert fetch < upgrade.index("compose up -d --remove-orphans")
+    scan = upgrade.index(
+        'if [ "$fetched" = yes ]; then\n    model_scan_after_a_download'
+    )
+    assert upgrade.index("compose up -d --remove-orphans") < scan
     engine = text.split("Starting the engine (the first start downloads the model)")[1]
     assert "expect_the_engine_download" in engine[:200]
     helper = text.split("model_scan_after_a_download() {")[1].split("\n}\n")[0]

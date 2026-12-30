@@ -1,7 +1,7 @@
 # Third-party licences
 
 Gideon Transcribe's own work is public domain (see `LICENSE`). Everything
-shipped beside it, in the four images built from this repository and in the
+shipped beside it, in the five images built from this repository and in the
 upstream images the compose file pins, keeps its own licence. This file lists
 those components.
 
@@ -31,6 +31,9 @@ is ffmpeg, whose package versions each Release must record here (see note 1).
 | einops | MIT | what the FlashAttention wheel asks for (v1.160.1) |
 | nagisa (with DyNet) | MIT (DyNet Apache-2.0) | the aligner's Japanese word splitter, imported by the package at module level and never called on the office's languages; the package's Korean splitter, soynlp, is GPL-3.0 and is left out of the image, so a Korean recording under this recogniser fails at the aligner |
 | every other component pinned on the recogniser stack | as pinned | `docs/research/qwen3-asr.md` part 3 is the list |
+| CohereLabs/cohere-transcribe-2.0 (weights) | Apache-2.0 | Cohere Transcribe 2.0, which writes the words of an upload from v1.320.0 (ADR 0035); open weights, not gated; fetched by the model pull into the model folder, never shipped in an image; the licence is on the model's card |
+| Transformers, tokenizers, safetensors, huggingface_hub, accelerate (code) | Apache-2.0 | the Cohere Transcribe image's packages; Transformers carries the model's own classes, so no code comes from the model's repository |
+| every other component pinned on the Cohere Transcribe stack | as pinned | `docs/research/cohere-transcribe-image.md` is the list |
 | OpenAI Whisper (code and model weights) | MIT | the Hugging Face mirror `openai/whisper-large-v3` is tagged Apache-2.0 and is not gated |
 | PyTorch | BSD-3-Clause | |
 | every other component pinned on the WhisperX stack | as pinned | `docs/research/whisperx-pinned-stack.md` is the list |
@@ -69,7 +72,7 @@ is ffmpeg, whose package versions each Release must record here (see note 1).
 | Qwen3.8-27B weights (`Qwen/Qwen3.8-27B-FP8`) | Apache-2.0 | the Local engine's model from v1.269.0 (ADR 0031), not gated; downloaded by the Local engine itself on its first start, never shipped in an image; an office that names another model in `LLM_LOCAL_MODEL` takes on that model's licence |
 | Qwen3.5-4B weights (`Qwen/Qwen3.5-4B`) | Apache-2.0 | the Local engine's model until v1.269.0, still served when an office's `.env` names it; not gated, downloaded the same way |
 | restic | BSD-2-Clause | the Backup chapter's upstream image; not yet shipped |
-| `nvidia/cuda` base image | NVIDIA Deep Learning Container Licence (proprietary) | the WhisperX service's base, the diarizer's and the recogniser's; see note 2 |
+| `nvidia/cuda` base image | NVIDIA Deep Learning Container Licence (proprietary) | the WhisperX service's base, the diarizer's, the recogniser's and the Cohere Transcribe image's; see note 2 |
 | ffmpeg as Debian and Ubuntu build it, with its codec packages | GPL v2 or later | see note 1 |
 
 ## 1. ffmpeg and the GPL

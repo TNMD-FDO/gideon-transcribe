@@ -124,8 +124,8 @@ ledger's section 9 and changes there first, if it ever does.
   casually.
 - The app never phones home, checks for updates, or reaches any service
   outside the office at run time.
-- Four images are built here (`app`, `whisperx`, `diarizer`, `recogniser`); everything
-  else is an upstream image.
+- Five images are built here (`app`, `whisperx`, `diarizer`, `recogniser`,
+  `cohere`); everything else is an upstream image.
 
 ## Where the reasons live
 

@@ -111,7 +111,7 @@ def test_a_job_stored_with_the_old_diarizer_is_run_by_nemotron_all_the_same(
     source = (HERE / "service" / "model_process.py").read_text(encoding="utf-8")
     # Every result names the diarizer that ran, not the one that was asked.
     assert 'request.get("diarizer"' not in source
-    assert source.count('"diarizer": used.get("name") if used else None,') == 2
+    assert source.count('"diarizer": used.get("name") if used else None,') == 3
 
 
 class Table(list):
@@ -172,7 +172,7 @@ def test_the_whole_recording_pass_gives_the_turns_and_no_words(whole_pass):
     assert used["diarizer_nemo"] == "abc123"
     assert used["return_speaker_embeddings"] is False
     assert "embeddings" not in result["speakers"]
-    assert result["service"]["version"] == "0.12.1"
+    assert result["service"]["version"] == "0.13.0"
     assert message["type"] == "result" and message["job_id"] == "j1"
     assert message["path"].endswith("j1.json")
 

@@ -59,13 +59,18 @@ def test_the_card_is_named_for_what_the_program_does():
 def test_a_row_says_whether_each_model_answers():
     text = script()
     # The three rows of the box on Transcription defaults (ADR 0032).
-    assert [what for what, _, _ in panel.HOW_TRANSCRIBED[:3]] == [
-        "Uploads",
+    # The Uploads line names whichever model the Panel's row holds (ADR
+    # 0035, v1.320.0), so it is made as the page is drawn.
+    assert [what for what, _, _ in panel.HOW_TRANSCRIBED[:2]] == [
         "Recordings made in the app",
         "Speakers",
     ]
+    assert panel.UPLOADS_LINE.startswith("writes the words of every recording")
+    assert 'return [("Uploads", name, says), *HOW_TRANSCRIBED]' in (
+        Path(panel.__file__).read_text(encoding="utf-8")
+    )
     assert '["Uploads", service.recognisers' in text
-    assert 'model("Qwen3-ASR", service.recognisers["qwen3-asr"],' in text
+    assert "model(uploads.name, service.recognisers[uploads.key]," in text
     assert '["Recordings made in the app", whisper]' in text
     assert '["Speakers", service.diarizers' in text
     assert 'model("Nemotron", service.diarizers.nemotron,' in text
@@ -83,7 +88,10 @@ def test_a_model_that_does_not_answer_says_what_waits_and_how_to_look():
     ):
         assert "for half an hour" in jobs.Reason.MESSAGES[reason]
         assert reason in jobs.Reason.WAITING_WORDS
-    assert '"Uploads wait for it, and fail after half an hour.", "recogniser")' in text
+    assert (
+        '"Uploads wait for it, and fail after half an hour.", uploads.container)'
+        in text
+    )
     assert (
         '"Uploads that ask for speakers wait for it, and fail after half an hour.", '
         '"diarizer")' in text
@@ -93,6 +101,7 @@ def test_a_model_that_does_not_answer_says_what_waits_and_how_to_look():
     # The two names are the Compose services the command takes.
     compose = (ROOT / "whisperx-service" / "compose.yaml").read_text(encoding="utf-8")
     assert "\n  recogniser:" in compose and "\n  diarizer:" in compose
+    assert "\n  cohere:" in compose
 
 
 def test_the_plain_rows_and_the_fold():

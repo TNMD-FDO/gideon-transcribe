@@ -55,6 +55,10 @@ ALL_IS_WELL = "All is well"
 WORKING = "Every part that is set up is working."
 
 
+# The writer of uploads where the page was not told one (see `of`).
+UPLOADS_BEFORE = {"key": "qwen3-asr", "name": "Qwen3-ASR"}
+
+
 def _mark(word: str, tone: str = "") -> dict:
     """A card's mark: the word, and the pill's tone ("ok", "warn", "danger"
     or none for a part that is simply not there)."""
@@ -98,9 +102,15 @@ def of(told: dict) -> dict:
         fault("service", "it does not answer, so uploads wait")
     else:
         silent = []
+        # Whichever model the Panel's Recogniser for uploads row holds
+        # (ADR 0035, v1.320.0): the other one's silence holds nothing up.
+        # The page is told which (`upload_recogniser`), so nothing is read
+        # here; a caller that does not say meant Qwen3-ASR, the writer of
+        # every upload until then.
+        uploads = told.get("upload_recogniser") or UPLOADS_BEFORE
         recognisers = service.get("recognisers")
-        if recognisers is not None and not recognisers.get("qwen3-asr"):
-            silent.append("Qwen3-ASR is not answering, so uploads wait")
+        if recognisers is not None and not recognisers.get(uploads["key"]):
+            silent.append(f"{uploads['name']} is not answering, so uploads wait")
         diarizers = service.get("diarizers")
         if diarizers is not None and not diarizers.get("nemotron"):
             silent.append(

@@ -263,6 +263,12 @@ class Runner:
             "recogniser_revisions": {
                 name: model.revision for name, model in self.models.recogniser.items()
             },
+            # The Cohere Transcribe container (ADR 0035): where it answers,
+            # and the pinned revision of the model it serves.
+            "cohere_url": os.environ.get("COHERE_URL", "http://cohere:8300"),
+            "cohere_revision": (
+                self.models.cohere.revision if self.models.cohere else None
+            ),
         }
 
     def _model_folders(self) -> dict[str, str]:

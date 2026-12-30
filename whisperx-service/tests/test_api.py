@@ -114,6 +114,8 @@ def client(settings, store, runner):
         diarizer_up=lambda: getattr(runner, "diarizer_is_up", True),
         # So is the recogniser container (ADR 0025).
         recogniser_up=lambda: getattr(runner, "recogniser_is_up", True),
+        # And the Cohere Transcribe container (ADR 0035).
+        cohere_up=lambda: getattr(runner, "cohere_is_up", True),
     )
     return TestClient(app)
 
@@ -542,10 +544,18 @@ def test_a_qwen_job_needs_the_recogniser_container(client, runner):
     # A Whisper job does not need it.
     assert submit(client).status_code == 202
     told = client.get("/v1/status", headers=headers()).json()
-    assert told["recognisers"] == {"whisper": True, "qwen3-asr": False}
+    assert told["recognisers"] == {
+        "whisper": True,
+        "qwen3-asr": False,
+        "cohere-transcribe": True,
+    }
     runner.recogniser_is_up = True
     told = client.get("/v1/status", headers=headers()).json()
-    assert told["recognisers"] == {"whisper": True, "qwen3-asr": True}
+    assert told["recognisers"] == {
+        "whisper": True,
+        "qwen3-asr": True,
+        "cohere-transcribe": True,
+    }
 
 
 # Second reading (Phase 1 chapter 7; service 0.11.0) ---------------------------
@@ -569,3 +579,90 @@ def test_a_second_reading_is_asked_for_under_qwen_alone(client, store):
     answer = submit(client, recogniser="qwen3-asr", second_reading="yes")
     assert answer.status_code == 400
     assert "second_reading must be true or false" in answer.json()["error"]
+
+
+# Cohere Transcribe (Phase 1 chapter 7, ADR 0035; service 0.13.0) --------------
+
+
+def test_cohere_transcribe_is_a_third_recogniser(client, store):
+    answer = submit(client, client_reference="cohere", recogniser="cohere-transcribe")
+    assert answer.status_code == 202, answer.text
+    kept = store.job(answer.json()["id"]).request
+    assert kept["recogniser"] == "cohere-transcribe"
+    assert kept["side_levels"] is False and kept["second_reading"] is False
+
+
+def test_nothing_that_asks_for_english_goes_to_cohere_transcribe(client):
+    """It writes the speech in its own language, as Qwen3-ASR does, and
+    times every word itself."""
+    for asked in (
+        {"task": "translate"},
+        {"task": "translate_if_needed"},
+        {"translate_if_mixed": True},
+    ):
+        answer = submit(client, recogniser="cohere-transcribe", **asked)
+        assert answer.status_code == 400, asked
+        assert answer.json()["reason_class"] == "recogniser_cannot_translate"
+        assert "cohere-transcribe" in answer.json()["error"]
+    answer = submit(client, recogniser="cohere-transcribe", fit_words_over_whole=True)
+    assert answer.status_code == 400
+    assert "fit_words_over_whole" in answer.json()["error"]
+    # A Second reading is Qwen3-ASR's alone.
+    answer = submit(client, recogniser="cohere-transcribe", second_reading=True)
+    assert answer.status_code == 400
+    assert "second_reading" in answer.json()["error"]
+
+
+def test_a_language_outside_the_fourteen_is_refused_by_name(client):
+    """A Consumer that knows the language sends any other to Whisper; one
+    that leaves it out has the service decide."""
+    for known in ("en", "es", "vi", "ar"):
+        answer = submit(
+            client,
+            client_reference=f"known-{known}",
+            recogniser="cohere-transcribe",
+            language=known,
+        )
+        assert answer.status_code == 202, (known, answer.text)
+    answer = submit(client, recogniser="cohere-transcribe", language="ru")
+    assert answer.status_code == 400
+    assert "cohere-transcribe recogniser" in answer.json()["error"]
+    assert "whisper recogniser" in answer.json()["error"]
+    # The same language is fine under Whisper, and so is none at all.
+    assert submit(client, client_reference="ru", language="ru").status_code == 202
+    answer = submit(client, client_reference="auto", recogniser="cohere-transcribe")
+    assert answer.status_code == 202
+
+
+def test_a_cohere_job_needs_its_own_container(client, runner):
+    runner.cohere_is_up = False
+    answer = submit(client, recogniser="cohere-transcribe")
+    assert answer.status_code == 503
+    assert answer.json()["reason_class"] == "recogniser_unavailable"
+    assert "docker compose ps cohere" in answer.json()["error"]
+    # The other two do not need it.
+    assert submit(client, client_reference="w").status_code == 202
+    assert (
+        submit(client, client_reference="q", recogniser="qwen3-asr").status_code == 202
+    )
+    told = client.get("/v1/status", headers=headers()).json()
+    assert told["recognisers"]["cohere-transcribe"] is False
+    assert told["recognisers"]["qwen3-asr"] is True
+
+
+def test_the_levels_are_asked_for_under_cohere_transcribe_alone(client, store):
+    answer = submit(
+        client,
+        client_reference="levels",
+        recogniser="cohere-transcribe",
+        side_levels=True,
+    )
+    assert answer.status_code == 202, answer.text
+    assert store.job(answer.json()["id"]).request["side_levels"] is True
+    for asked in ({}, {"recogniser": "qwen3-asr"}, {"task": "diarize"}):
+        answer = submit(client, side_levels=True, **asked)
+        assert answer.status_code == 400, asked
+        assert "side_levels" in answer.json()["error"]
+    answer = submit(client, recogniser="cohere-transcribe", side_levels="yes")
+    assert answer.status_code == 400
+    assert "side_levels must be true or false" in answer.json()["error"]

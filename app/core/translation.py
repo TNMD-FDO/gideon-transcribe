@@ -131,13 +131,31 @@ def asked(transcript) -> bool:
     )
 
 
-def by_engine(transcript) -> bool:
-    """A Transcript whose English is the chat engine's from the words as
-    spoken: recognised by Qwen3-ASR, and English asked for. The exports, the
-    notices and the pills key on this; under Whisper nothing moves."""
+def as_spoken(transcript) -> bool:
+    """Whether the Transcript's words were kept as spoken, in whatever
+    language that was: written by Qwen3-ASR or by Cohere Transcribe (ADR
+    0035), or asked of Cohere Transcribe and passed to Whisper for a
+    language it does not know, which the service then asks Whisper to
+    write and not to translate."""
     from core import exports
 
-    if transcript is None or exports.recogniser_of(transcript) != "qwen3-asr":
+    if transcript is None:
+        return False
+    if settings_store.keeps_the_words_as_spoken(exports.recogniser_of(transcript)):
+        return True
+    return any(
+        (run.get("settings_used") or {}).get("recogniser_asked")
+        == settings_store.COHERE_TRANSCRIBE
+        for run in exports.runs_of(transcript)
+    )
+
+
+def by_engine(transcript) -> bool:
+    """A Transcript whose English is the chat engine's from the words as
+    spoken: the recogniser kept the words as spoken, and English was asked
+    for. The exports, the notices and the pills key on this; under Whisper
+    nothing moves."""
+    if not as_spoken(transcript):
         return False
     return asked(transcript)
 

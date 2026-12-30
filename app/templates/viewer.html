@@ -105,6 +105,11 @@
             <span class="pill" id="both-sides"
                   title="A phone system plays its recorded announcement to both parties, so both sides transcribe it. Those passages are shown once and named Side 1 and Side 2. Both copies are kept and both are in the record.">{{ transcript.shared_segments }} passage{{ transcript.shared_segments|pluralize }} on both sides</span>
           {% endif %}
+          {% if transcript.provenance.louder_side.lines %}
+            {% comment %}ADR 0035 (v1.320.0): on a call Cohere Transcribe wrote, a line heard on both Sides is shown on the louder one (core.louder_side). The app says how many; the words are the drawing's.{% endcomment %}
+            <span class="pill" id="louder-side"
+                  title="On a call each side's recording picks up some of the other party's voice, so the same words were written on both sides. Where one side was clearly louder, the line is shown on that side only. Both copies are kept and both are in the record.">{{ transcript.provenance.louder_side.lines }} line{{ transcript.provenance.louder_side.lines|pluralize }} shown on the louder side</span>
+          {% endif %}
       </div>
       <div class="head-acts">
           {% comment %}

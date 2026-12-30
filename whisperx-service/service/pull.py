@@ -277,6 +277,39 @@ def _pull_recogniser(models: dict[str, Any] | None) -> list[str]:
     return problems
 
 
+def _pull_cohere(model: dict[str, Any] | None) -> list[str]:
+    """Cohere Transcribe 2.0 for its container (ADR 0035): not gated, so no
+    token; pinned by revision like every other model. The repository's
+    pictures (`leave_out` in models.yaml) are not fetched: nothing reads
+    them."""
+    from huggingface_hub import snapshot_download
+
+    _say("The Cohere Transcribe model")
+    if not model:
+        _say("  none listed in models.yaml")
+        return []
+    repository = model["repository"]
+    pinned = model.get("revision")
+    try:
+        path = snapshot_download(
+            repository,
+            revision=pinned,
+            ignore_patterns=list(model.get("leave_out") or []) or None,
+        )
+    except Exception as exc:  # noqa: BLE001 - the message is the report
+        _say("  COULD NOT BE FETCHED")
+        _say(f"    {exc}")
+        return [
+            "the Cohere Transcribe model could not be fetched; is the server online?"
+        ]
+    got = _revision_of(path)
+    if pinned and got != pinned:
+        _say(f"  revision {got}, but models.yaml pins {pinned}")
+        return ["the Cohere Transcribe model is not at the revision it is pinned to"]
+    _say(f"  at its pinned revision {got}")
+    return []
+
+
 def pull() -> int:
     """Fetch and check every model. Returns 0 when everything is in place."""
     import yaml
@@ -299,6 +332,8 @@ def pull() -> int:
     problems += _pull_voices(models.get("voices"))
     _say()
     problems += _pull_recogniser(models.get("recogniser"))
+    _say()
+    problems += _pull_cohere(models.get("cohere"))
     _say()
     problems += _pull_alignment(models.get("alignment") or {}, languages)
     _say()

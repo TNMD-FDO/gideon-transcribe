@@ -280,12 +280,17 @@ def furniture(request, page: str = "") -> dict:
 # v1.270.0): what writes the words, tells voices apart and writes the
 # English. Fixed in the app and shown so that nobody looks for a setting:
 # (what, who, the rest of the sentence).
+# The Uploads line names whichever model the row Recogniser for uploads
+# holds (ADR 0035, v1.320.0; the words are the drawing's), so the list is
+# made as the page is drawn: how_transcribed() below.
+UPLOADS_LINE = (
+    "writes the words of every recording uploaded, in the language spoken. "
+    "Which model writes uploads is a setting below, for now."
+)
+UPLOADS_LINE_WHISPER = (
+    " A recording in a language Cohere Transcribe does not know is written by Whisper."
+)
 HOW_TRANSCRIBED = [
-    (
-        "Uploads",
-        "Qwen3-ASR",
-        "writes the words of every recording uploaded, in the language spoken.",
-    ),
     (
         "Recordings made in the app",
         "Whisper",
@@ -307,6 +312,17 @@ HOW_TRANSCRIBED = [
         "made in the app is translated by Whisper.",
     ),
 ]
+
+
+def how_transcribed() -> list:
+    """The box's lines, the Uploads line first and naming the model the
+    Panel's row holds."""
+    name = settings_store.recogniser_name()
+    says = UPLOADS_LINE
+    if settings_store.recogniser() == settings_store.COHERE_TRANSCRIBE:
+        says += UPLOADS_LINE_WHISPER
+    return [("Uploads", name, says), *HOW_TRANSCRIBED]
+
 
 FIXED_RULES = [
     "One unfinished Batch per user, Admins included.",
@@ -367,6 +383,26 @@ def logo(request: HttpRequest) -> HttpResponse:
     except branding.Refused as refused:
         request.session["appearance_said"] = str(refused)
     return redirect(back)
+
+
+# Added to the Office Vocabulary row's help while Cohere Transcribe writes
+# uploads (ADR 0035): the model takes no list of names. The drawing's words.
+OFFICE_VOCABULARY_UNUSED = (
+    " Cohere Transcribe does not use these names; they still help recordings "
+    "made in the app."
+)
+
+
+def _help(known) -> str:
+    """A row's help as the page prints it: the setting's own words, and for
+    the Office Vocabulary one sentence more while its names reach no
+    upload."""
+    if (
+        known.key == "office_vocabulary"
+        and settings_store.recogniser() == settings_store.COHERE_TRANSCRIBE
+    ):
+        return known.what_it_does + OFFICE_VOCABULARY_UNUSED
+    return known.what_it_does
 
 
 def _greyed_because(known) -> str:
@@ -502,7 +538,7 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
                 "name": known.name,
                 "group": known.group,
                 "kind": known.kind,
-                "help": known.what_it_does,
+                "help": _help(known),
                 "when_changed": known.when_changed,
                 "unit": known.unit,
                 "least": known.least,
@@ -600,7 +636,7 @@ def settings_page(request: HttpRequest, page: str) -> HttpResponse:
             # The Transcription defaults page opens with what is fixed
             # (ADR 0032): a box that is not a setting.
             "how_transcribed": (
-                HOW_TRANSCRIBED if page == settings_store.TRANSCRIPTION else None
+                how_transcribed() if page == settings_store.TRANSCRIPTION else None
             ),
             "directory": _directory_facts() if page == settings_store.SIGN_IN else None,
             # The Appearance page carries the logo, which is a file and not a

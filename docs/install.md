@@ -386,13 +386,13 @@ One command runs the whole of this step in order, stopping at the first thing th
 
 (`./transcribe bring-up --build` builds the images on the server instead of pulling them.) It pulls the images, proves the card and fetches the models when transcription is on, starts everything, makes the Local admin when there is none (it asks you for the password), and ends with `./transcribe check`. The install offers to run it for you at the end of its questions. The same steps by hand, for a reader who wants to see each one:
 
-**Get the images.** Compose pulls the app's four images from the registry (the app, the transcription service, and the diarizer and the recogniser beside it), and the upstream ones (the database, the web server, the upload sidecar):
+**Get the images.** Compose pulls the app's five images from the registry (the app, the transcription service, and the diarizer and the two recognisers beside it), and the upstream ones (the database, the web server, the upload sidecar):
 
 ```bash
 docker compose pull
 ```
 
-If the registry cannot be reached from your server, or nothing is published there yet, build the four images on the server instead. It takes twenty to forty minutes the first time and is mostly waiting:
+If the registry cannot be reached from your server, or nothing is published there yet, build the five images on the server instead. It takes twenty to forty minutes the first time and is mostly waiting:
 
 ```bash
 docker compose build
@@ -404,7 +404,7 @@ docker compose build
 docker compose run --rm whisperx selftest
 ```
 
-**Fetch the models** (with transcription). About 12 GB, once, into the App data folder (the Whisper models, the diarizer's, and from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, which write the words of every upload from v1.270.0). Every model is open, so the fetch needs no account and no token:
+**Fetch the models** (with transcription). About 16 GB, once, into the App data folder (the Whisper models, the diarizer's, from v1.160.0 the Qwen3-ASR recogniser's two, about 5.3 GB, and from v1.320.0 Cohere Transcribe, 4.1 GB, which writes the words of every upload unless the Panel's Recogniser for uploads is set back to Qwen3-ASR). Every model is open, so the fetch needs no account and no token:
 
 ```bash
 docker compose run --rm whisperx pull
@@ -646,7 +646,7 @@ The last line is either `Everything checked passed.` or a count of what did not.
 | `The AI assistant refused the connection. Ask IT.` (in the app) | The engine wants a different token from the one in `secrets/llm_api_token`, or the file is empty. | `./transcribe engine`, paste the engine's token, then `docker compose up -d`. |
 | The Status page says `AI assistant: unreachable since ...` | The engine is down, or `llm-worker` is not on its network. | Check the engine's own stack; `./transcribe check` proves the network membership; `./transcribe engine` fixes it. For the Local engine, `./transcribe logs vllm`: the first start downloads the model and takes minutes. |
 | `the engine token file is empty` in `./transcribe logs vllm` | The Local engine refuses to start without a token. | `./transcribe engine local on` writes one when the file is empty. |
-| `error from registry: denied` during a pull | The four images are not published, or the server is not signed in to the registry. | Nothing. Compose falls back to building them on the server, which is slower and otherwise the same. |
+| `error from registry: denied` during a pull | The five images are not published, or the server is not signed in to the registry. | Nothing. Compose falls back to building them on the server, which is slower and otherwise the same. |
 | `The registry had nothing to give, so the images are built here.` | As above, during an upgrade. Not an error. | Wait. Ten to twenty minutes the first time. |
 | `The build failed, so the upgrade stops here.` | Building an image on the server failed. The old containers are still running. | Read the message above it. Usually the server cannot reach one of the appendix's hosts. `./transcribe rollback <the tag you were on>` puts the checkout back. |
 | `There is no release called vX.Y.Z.` | The tag does not exist, or the server cannot reach GitHub. | Check the tag on the Releases page, and that `github.com` is reachable from the server. |
@@ -811,7 +811,7 @@ The directory objects from Section 2 and the certificate are yours to remove or 
 | `MEDIA_WORKER_CPUS` | The most processors the media worker may use, written by the install and the upgrade from the host's own count, forty at most (v1.137.0). |
 | `GUNICORN_WORKERS` | How many web processes answer pages (v1.181.0). Four as shipped answers about 100 busy people comfortably; the processes, not the server, set the ceiling. Raise the app's memory limit in `compose.yaml` with them. |
 | `GUNICORN_THREADS` | How many threads each web process runs (v1.181.0). Four as shipped. |
-| `BUILD_CACHE_GB` | How much build cache this project's own Docker builder keeps between upgrades, in gigabytes; the newest records up to this, so an upgrade that builds rebuilds only what changed. One build of the four images leaves about 50 GB; 60 as shipped. Lower it on a small Docker disk (v1.137.2). |
+| `BUILD_CACHE_GB` | How much build cache this project's own Docker builder keeps between upgrades, in gigabytes; the newest records up to this, so an upgrade that builds rebuilds only what changed. One build of the four images left about 50 GB (a fifth image from v1.320.0, not yet measured); 60 as shipped. Lower it on a small Docker disk (v1.137.2). |
 | `OLD_CACHE_PRUNED` | Written by the upgrade when the records this project's builds left in the daemon's shared build cache before v1.137.0 have been pruned: the round of the prune that ran (2 at v1.137.3). Leave it. |
 | `RELEASE_TAG` | The Release this server is running. Written by `./transcribe upgrade`, never by hand. Empty on a first install. |
 

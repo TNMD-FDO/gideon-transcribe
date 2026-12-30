@@ -248,6 +248,42 @@ def test_three_things_wrong_are_each_named_with_their_card():
     assert said["marks"]["fast"] == {"word": "on", "tone": "ok"}
 
 
+def test_the_model_that_writes_uploads_is_the_one_whose_silence_counts():
+    # ADR 0035 (v1.320.0): the page says which model the Panel's Recogniser
+    # for uploads row holds, and only that one's silence holds uploads up.
+    cohere = {"key": "cohere-transcribe", "name": "Cohere Transcribe"}
+
+    def service(qwen: bool, other: bool) -> dict:
+        return {
+            "up": True,
+            "recognisers": {
+                "whisper": True,
+                "qwen3-asr": qwen,
+                "cohere-transcribe": other,
+            },
+            "diarizers": {"nemotron": True},
+        }
+
+    well = status_summary.of(
+        office(service=service(False, True), upload_recogniser=cohere)
+    )
+    assert well["heading"] == "All is well" and not well["faults"]
+    silent = status_summary.of(
+        office(service=service(True, False), upload_recogniser=cohere)
+    )
+    assert [(one["card"], one["says"]) for one in silent["faults"]] == [
+        ("service", "Cohere Transcribe is not answering, so uploads wait"),
+    ]
+    # Set back to Qwen3-ASR, it is Qwen3-ASR's silence that counts again.
+    back = status_summary.of(
+        office(
+            service=service(False, True),
+            upload_recogniser={"key": "qwen3-asr", "name": "Qwen3-ASR"},
+        )
+    )
+    assert back["faults"][0]["says"] == "Qwen3-ASR is not answering, so uploads wait"
+
+
 def test_a_silent_service_is_counted_once():
     told = office(service={"up": False, "says": "timed out"})
     told["services"][1].update(state="unreachable", says="it did not answer in time")

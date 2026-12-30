@@ -396,6 +396,14 @@ def upload(request: HttpRequest) -> HttpResponse:
             # Translate to English is Whisper's until the chat engine's
             # translation is built (ADR 0025, ADR 0026).
             "recogniser": settings_store.recogniser(),
+            # Both of an upload's recognisers keep the words as spoken (ADR
+            # 0035), so the English of either is the chat engine's; the name
+            # is the one the page prints, and the Vocabulary's line says
+            # when its names reach no upload.
+            "recogniser_name": settings_store.recogniser_name(),
+            "vocabulary_unused": (
+                settings_store.recogniser() == settings_store.COHERE_TRANSCRIBE
+            ),
             "limits": {
                 "largest_file": uploads.as_gb(settings_store.largest_file_bytes()),
                 "longest_hours": settings_store.longest_recording_seconds() // 3600,

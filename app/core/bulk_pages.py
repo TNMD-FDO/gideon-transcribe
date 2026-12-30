@@ -72,6 +72,14 @@ def page(request: HttpRequest) -> HttpResponse:
             # Translate to English greys as the upload page greys it (ADR 0026).
             "translation_offered": translation.offered(),
             "recogniser": settings_store.recogniser(),
+            # Both of an upload's recognisers keep the words as spoken (ADR
+            # 0035), so the English of either is the chat engine's; the name
+            # is the one the page prints, and the Vocabulary's line says
+            # when its names reach no upload.
+            "recogniser_name": settings_store.recogniser_name(),
+            "vocabulary_unused": (
+                settings_store.recogniser() == settings_store.COHERE_TRANSCRIBE
+            ),
             # The settings card shared with the Upload page (v1.174.0): no
             # case, no recording type, no Summaries tonight, since a bulk
             # batch is this session's; the rest as there.
