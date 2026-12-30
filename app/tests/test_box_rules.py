@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-30.1" in ledger
+    assert "**Rules version:** 2026-12-30.2" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -541,7 +541,7 @@ def test_the_ledger_answers_the_directions_by_number():
     # server takes any of it, and the rules version moves; what the entry
     # before it promised and was not done (a reading on the server before
     # the release) is said plainly.
-    assert ours.lstrip().startswith("- **2026-12-30, at v1.320.0 (one release")
+    assert "- **2026-12-30, at v1.320.0 (one release" in ours
     assert "rules version 2026-12-30.1" in ours
     assert "**What our entry below promised and we did not do**" in ours
     assert "our host-RAM row moves from 57 to 67 GB at this entry" in ours
@@ -553,3 +553,17 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "cohere (from v1.320.0, at its upgrade)" in ledger
     assert "`ghcr.io/tnmd-fdo/gideon-transcribe-cohere`, built on the server" in ledger
     assert "its Cohere Transcribe container (`cohere`) beside them" in ledger
+    # 2026-12-30, after v1.320.0 (no release): what was read on the server
+    # once it had taken the release, as the entry before promised. Two
+    # figures of our own column are corrected upward (the card the new
+    # container holds, the image's size) and the rules version moves; the
+    # reserve and the host-RAM row do not. What was not read is said: the
+    # other order of the language step has not yet run there.
+    assert ours.lstrip().startswith("- **2026-12-30, after v1.320.0 (no release")
+    assert "rules version 2026-12-30.2" in ours
+    assert "5,526 MiB, about 5.5 GB, *observed* 2026-12-30" in ours
+    assert "16,860 MiB or about 16.9 GB on GPU 1 in our containers" in ours
+    assert "has not yet run on the server" in ours
+    assert "1. Acknowledge sections 1 to 11 at 2026-12-30.2" in ours
+    assert "then about 5.5 GB held (5,526 MiB *observed* 2026-12-30" in ledger
+    assert "about 11.9 GB per tag (*observed* 2026-12-30 at its first build" in ledger
