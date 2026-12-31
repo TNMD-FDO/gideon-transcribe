@@ -556,6 +556,8 @@ def segments(request: HttpRequest, recording_id) -> JsonResponse:
     # lines; empty for every other. Unclear audio marks no line from
     # v1.299.0, when the banner took its place.
     doubted = doubt.marks(shown)
+    # Whether a line labelled English waits for its English too (v1.320.4).
+    every = translation.every_line(transcript)
 
     return JsonResponse(
         {
@@ -589,7 +591,7 @@ def segments(request: HttpRequest, recording_id) -> JsonResponse:
                     # when the English is still to be written.
                     "language": segment.language,
                     "english": segment.english,
-                    "awaits": translation.awaits(segment),
+                    "awaits": translation.awaits(segment, every),
                     "speaker": segment.speaker,
                     # A Checked line (v1.284.0), shown since v1.286.0.
                     "checked": segment.checked,

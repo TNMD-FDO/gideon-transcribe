@@ -768,7 +768,8 @@ class Translation(models.Model):
     # on a run done with lines it could not write.
     reason_class = models.CharField(max_length=40, blank=True, default="")
     # "landed", "corrected" or "again": what queued it; "mended" for a run
-    # the upgrade to v1.320.3 queued (migration 0140).
+    # the upgrade to v1.320.3 queued (migration 0140), "every_line" for one
+    # the upgrade to v1.320.4 queued (migration 0141).
     how = models.CharField(max_length=12, blank=True, default="")
     lines = models.IntegerField(default=0)
     lines_written = models.IntegerField(default=0)

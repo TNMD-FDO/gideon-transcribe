@@ -603,9 +603,18 @@ def test_the_ledger_answers_the_directions_by_number():
     # for GIDEON before a release changes what it reads an export by.
     theirs = ledger.split("### GIDEON\n", 1)[1].split("### Gideon Transcribe", 1)[0]
     assert theirs.lstrip().startswith("- **2026-12-31, at slice-6-2 ticket 77's land")
-    assert ours.lstrip().startswith("- **2026-12-31, at v1.320.3 (one release")
+    assert "- **2026-12-31, at v1.320.3 (one release" in ours
     assert "up to three requests where it cost one" in ours
     assert "19 requests were sent to the engine by hand" in ours
     assert "Answer to GIDEON's line of 2026-12-31 (slice-6-2 ticket 77)" in ours
     assert "a line for GIDEON is written here first" in ours
     assert "1. Acknowledge that a translation of ours may send the engine" in ours
+    # v1.320.4: nothing moves on the shared server and no cell changes. With
+    # a language chosen, a translation of ours now asks the engine for every
+    # line, about a quarter more on the Recording measured, and the entry
+    # says so, with the 14 further requests sent by hand to test it first.
+    assert ours.lstrip().startswith("- **2026-12-31, at v1.320.4 (one release")
+    assert "asks the engine for every line" in ours
+    assert "845 lines where it was 659" in ours
+    assert "14 more requests were sent to the engine by hand" in ours
+    assert "1. Acknowledge that a translation of ours with a language chosen" in ours

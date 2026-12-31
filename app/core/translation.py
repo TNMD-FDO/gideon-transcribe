@@ -83,6 +83,9 @@ SAME_LEAST_WORDS = 3
 # whose English held lines handed back as spoken, taken as English by the
 # check as it was. Such a run opens those lines again before it asks.
 MENDED = "mended"
+# The same for a run the upgrade to v1.320.4 queues: the lines labelled
+# English of a Transcript whose every line is now sent (migration 0141).
+EVERY_LINE = "every_line"
 
 # Why a line was left out of an answer, as the run counts it; never a word.
 CUT = "cut"  # the answer ran out of room before reaching the line
@@ -114,10 +117,13 @@ def reading(segment) -> str:
     return getattr(segment, "english", "") or segment.text
 
 
-def awaits(segment) -> bool:
+def awaits(segment, every: bool = False) -> bool:
     """A line said in another language whose English is not written, or is
-    stale after a Correction."""
-    if is_english(segment) or not (segment.text or "").strip():
+    stale after a Correction. `every` is `every_line` of its Transcript: a
+    line labelled English waits for its English too."""
+    if not (segment.text or "").strip():
+        return False
+    if is_english(segment) and not every:
         return False
     english = getattr(segment, "english", "")
     return not english or getattr(segment, "english_of", "") != signature(segment.text)
@@ -139,15 +145,46 @@ def handed_back(spoken: str, english: str) -> bool:
     return same and word_count(spoken) >= SAME_LEAST_WORDS
 
 
+def every_line(transcript) -> bool:
+    """Whether every line is sent for English, the lines labelled English
+    with the rest (v1.320.4): Translate to English was ticked, a language
+    other than English was chosen in the box, and Cohere Transcribe wrote
+    the words.
+
+    Cohere Transcribe names no language, so under Spanish the service labels
+    each line Spanish or English by its small words, and until v1.320.4 a
+    line labelled English was not sent. A line that changes language part
+    way kept its Spanish for that. Every other language chosen in the box
+    already carries the one language on every line, so every line was sent;
+    this makes Spanish the same. Asked under the chosen language, the engine
+    gave back all 157 plainly English lines of one Recording as they were
+    and wrote English for the Spanish in mixed ones; asked under the label
+    English it gave all 186 back unchanged (2026-12-31, by counts alone).
+
+    Not so where nothing was chosen ("Not sure"): Qwen3-ASR writes those and
+    says each piece's language itself, and they go as they always did."""
+    from core import exports
+
+    if transcript is None:
+        return False
+    recording = transcript.recording
+    chosen = (recording.spoken_language or "").strip().lower()
+    if not recording.translate or not chosen or chosen.startswith(ENGLISH):
+        return False
+    return exports.recogniser_of(transcript) == settings_store.COHERE_TRANSCRIBE
+
+
 def to_do(transcript) -> list:
     """The lines a run has to write, in order."""
+    every = every_line(transcript)
     rows = transcript.segments.filter(same_as_other_side=False).order_by("start", "id")
-    return [one for one in rows if awaits(one)]
+    return [one for one in rows if awaits(one, every)]
 
 
 def awaits_any(transcript) -> bool:
+    every = every_line(transcript)
     rows = transcript.segments.filter(same_as_other_side=False)
-    return any(awaits(one) for one in rows)
+    return any(awaits(one, every) for one in rows)
 
 
 # Whether the English is the engine's --------------------------------------------------
@@ -415,7 +452,12 @@ def window_input(window: dict, language_of: dict) -> str:
 
 
 def sort_answer(
-    raw, window: dict, *, cut: bool = False, alone: bool = False
+    raw,
+    window: dict,
+    *,
+    cut: bool = False,
+    alone: bool = False,
+    plain: frozenset = frozenset(),
 ) -> tuple[dict, dict]:
     """The answer's lines that pass the checks, and why each other line asked
     for was left: ({segment_id: english}, {segment_id: reason}). A line
@@ -424,7 +466,9 @@ def sort_answer(
     handed back (v1.320.3). `cut` says the answer ran out of room, which is
     then why a line it never reached is missing. `alone` says the line was
     asked for by itself: an English the same as its words is then taken as
-    it comes, since a name or a line already in English reads so."""
+    it comes, since a name or a line already in English reads so. `plain`
+    holds the lines labelled English (v1.320.4, where every line is sent):
+    the same is true of them from the first answer."""
     by_number = {one.number: one for one in window["asked"]}
     kept: dict = {}
     left: dict = {}
@@ -444,7 +488,8 @@ def sort_answer(
         if len(english) > LONGEST_RATIO * len(source.text) + 40:
             left[source.segment_id] = TOO_LONG
             continue
-        if not alone and handed_back(source.text, english):
+        expected = alone or source.segment_id in plain
+        if not expected and handed_back(source.text, english):
             left[source.segment_id] = SAME
             continue
         kept[source.segment_id] = english.strip()
@@ -572,13 +617,18 @@ def run(translation_id, attempt: int = 1) -> None:
     handed = 0
     taken_alone = 0
     reopened = 0
+    # Whether every line is sent (v1.320.4), and how many of the lines sent
+    # were labelled English. For the audit row too.
+    every = False
+    sent_plain = 0
     # Why each line still to write was last left out; counts reach the row.
     why: dict = {}
     try:
         if not offered():
             raise engine.Problem(engine.ERROR, "the AI assistant is off")
-        if run_row.how == MENDED:
-            reopened = reopen(transcript)
+        if run_row.how in (MENDED, EVERY_LINE):
+            if run_row.how == MENDED:
+                reopened = reopen(transcript)
             # The row a run's queueing writes, which the upgrade could not.
             audit.write(
                 audit.Category.RECORDINGS,
@@ -587,9 +637,12 @@ def run(translation_id, attempt: int = 1) -> None:
                 object_type="recording",
                 object_id=recording.pk,
                 object_label=recording.original_filename,
-                how=MENDED,
-                lines=reopened,
+                how=run_row.how,
+                lines=reopened if run_row.how == MENDED else len(to_do(transcript)),
             )
+        # Every line is sent, under the language chosen in the box (v1.320.4).
+        every = every_line(transcript)
+        chosen = (recording.spoken_language or "").strip().lower()
         system = prompts.system_message(
             ground.text, template.text, prompts.TRANSLATION_FORMAT
         )
@@ -614,9 +667,18 @@ def run(translation_id, attempt: int = 1) -> None:
             passes += 1
             lines = numbered(transcript)
             language_of = {one.pk: one.language for one in todo}
+            # The lines labelled English: an English the same as their words
+            # is what is expected of them, so it is taken at the first answer.
+            plain = frozenset(one.pk for one in todo if is_english(one))
+            if every:
+                # Told a line is English, the engine gives it back whatever
+                # it holds; told the language chosen, it writes English for
+                # the part that is not and leaves the rest as it was.
+                language_of = {one.segment_id: chosen for one in lines}
             sources = {one.pk: one.text for one in todo}
             spans = windows(lines, set(sources), budget, most)
             if passes == 1:
+                sent_plain = len(plain)
                 run_row.windows = len(spans)
                 run_row.lines = len(todo)
                 run_row.save(update_fields=["windows", "lines"])
@@ -673,7 +735,9 @@ def run(translation_id, attempt: int = 1) -> None:
                     )
                     raw = []
                 alone = most == 1
-                kept, left = sort_answer(raw, window, cut=cut_here, alone=alone)
+                kept, left = sort_answer(
+                    raw, window, cut=cut_here, alone=alone, plain=plain
+                )
                 if unreadable:
                     left = {one: UNREADABLE for one in left}
                 handed += sum(1 for reason in left.values() if reason == SAME)
@@ -725,6 +789,8 @@ def run(translation_id, attempt: int = 1) -> None:
             handed_back=handed,
             taken_alone=taken_alone,
             reopened=reopened,
+            every_line=every,
+            labelled_english=sent_plain,
             how=run_row.how,
             **expectation.for_audit(run_row.expectation),
         )
@@ -757,6 +823,8 @@ def run(translation_id, attempt: int = 1) -> None:
             handed_back=handed,
             taken_alone=taken_alone,
             reopened=reopened,
+            every_line=every,
+            labelled_english=sent_plain,
             how=run_row.how,
         )
     finally:
@@ -938,7 +1006,8 @@ def left_out(transcript) -> dict:
         else:
             why = "They were left out of the language model's answers."
     rows = transcript.segments.filter(same_as_other_side=False)
-    written = sum(1 for row in rows if row.english and not awaits(row))
+    every = every_line(transcript)
+    written = sum(1 for row in rows if row.english and not awaits(row, every))
     if not written:
         others = ""
     elif written == 1:
@@ -974,6 +1043,8 @@ def state_json(transcript) -> dict:
         "done": run_row.windows_done if run_row else 0,
         "missing": run_row.lines_missing if run_row else 0,
         "pending": pending(transcript),
+        # Whether a line labelled English waits for its English too (v1.320.4).
+        "every": every_line(transcript),
         # The percentage and the count behind it (v1.256.0), while it works.
         "working": working,
         "percent": percent(run_row) if working else 0,

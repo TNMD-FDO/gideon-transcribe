@@ -2925,6 +2925,8 @@ def lines_of(
     rows = transcript.segments.filter(same_as_other_side=False)
     if without_system:
         rows = rows.exclude(speaker=call_system.NAME)
+    # Whether a line labelled English waits for its English too (v1.320.4).
+    every = not spoken and translation.every_line(transcript)
     lines = []
     for number, segment in enumerate(rows.order_by("start", "id"), start=1):
         text = segment.text if spoken else translation.reading(segment)
@@ -2938,7 +2940,7 @@ def lines_of(
                     + (" (corrected)" if segment.corrected else "")
                 ),
                 text=text,
-                spoken=not spoken and translation.awaits(segment),
+                spoken=not spoken and translation.awaits(segment, every),
             )
         )
     return lines

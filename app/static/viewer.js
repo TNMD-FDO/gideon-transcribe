@@ -1501,7 +1501,10 @@
         // line's English is stale and the engine writes it again.
         if (segment.english || segment.awaits) {
           segment.english = "";
-          segment.awaits = !!(segment.language && segment.language.indexOf("en") !== 0);
+          // Where every line is sent for English (v1.320.4), a line
+          // labelled English waits for its English like the rest.
+          segment.awaits = !!(translationState && translationState.every) ||
+            !!(segment.language && segment.language.indexOf("en") !== 0);
           if (translationState) { translationState.pending = true; watchTranslation(); }
         }
         editing = null;

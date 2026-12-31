@@ -224,11 +224,12 @@ def english_words(transcript: Transcript) -> str:
     as spoken (ADR 0026): how many lines have it, and where a run stands."""
     from core import translation
 
+    every = translation.every_line(transcript)
     total = transcript.segments.filter(same_as_other_side=False).count()
     english = transcript.segments.filter(same_as_other_side=False).count() - sum(
         1
         for one in transcript.segments.filter(same_as_other_side=False)
-        if translation.awaits(one)
+        if translation.awaits(one, every)
     )
     said = (
         "written by the chat engine from the words as spoken by "

@@ -17,6 +17,47 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.320.4, 2026-12-31
+
+```
+Models: unchanged
+Database: migrates
+```
+
+With Translate to English and a language chosen, every line is now sent to
+be put into English. Before, a line that switched language part way could
+keep its Spanish.
+
+- **What happened.** After v1.320.3 the same Recording still showed some
+  Spanish. Read by counts alone: 21 of its lines were labelled English but
+  held some Spanish. The app decides each line's label by counting small
+  words, and a line labelled English was never sent for English. So when a
+  speaker changed language inside one line, the Spanish part stayed.
+- **What changes.** When Translate to English is ticked and a language is
+  chosen in the box, every line is sent, each under the language chosen.
+  This is how every other language in the box already worked; Spanish was
+  the odd one out. A line already in English comes back as it was and is
+  kept at the first answer.
+- **How it was checked first.** A dry run on the office's server, writing
+  nothing: of 186 lines labelled English, all 157 that were plainly English
+  came back unchanged, and 8 mixed lines came back with their Spanish put
+  into English.
+- **Recordings translated before this Release.** As the database migrates,
+  one run is queued for every such Recording. Nobody has to press anything.
+  Its English lines read "English to follow" until the run has done them.
+- **What you will see.** No new words on any page. A translation takes
+  longer, about a quarter longer on the Recording measured, because more
+  lines are asked for.
+- **What does not change.** An upload sent with "Not sure" is written by
+  Qwen3-ASR, which hears each stretch's language itself, and goes as
+  before. A recording made in the app (Record now) is written and
+  translated by Whisper in one step and is not touched by this. Each
+  line's label on the page stays as it was.
+- **Not proven.** This rests on one Recording and one pair of languages,
+  and nobody has read the 8 changed lines to judge them. If the language
+  model ever reworded a line that was already in English, the page would
+  show its wording; the words as spoken are still kept under "As spoken".
+
 ## v1.320.3, 2026-12-31
 
 ```
