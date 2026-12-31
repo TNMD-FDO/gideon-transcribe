@@ -741,13 +741,36 @@ def or_failed(model, pk, *, state="state", reason="reason_class", states=None):
     """The last resort for a writer (v1.131.0): an error that is not the
     engine's used to leave the row "running" for ever, a chat refusing every
     question and one overnight summary stopping every night's. The row is
-    marked failed with the app's own reason, and the error goes to the log."""
+    marked failed with the app's own reason, and the error goes to the log.
+
+    A row that is gone is not a failure (v1.320.2): a Recording deleted
+    while its translation or its vision was at work takes the row with it,
+    and the writer's next save has nowhere to land. The task stops there,
+    with one plain line in the log and no error."""
     try:
         yield
-    except Exception:
+    except Exception as error:
+        if _gone(model, pk):
+            log.info(
+                "%s %s was deleted while its task was at work; the task stopped (%s)",
+                model.__name__,
+                pk,
+                type(error).__name__,
+            )
+            return
         _mark_failed(model, pk, state=state, reason=reason, states=states)
         log.exception("%s %s failed in the app's own code", model.__name__, pk)
         raise
+
+
+def _gone(model, pk) -> bool:
+    """Whether the row a writer was working for is no longer there. When
+    that cannot be read, the answer is no, so a real error is never hidden
+    on a guess."""
+    try:
+        return not model.objects.filter(pk=pk).exists()
+    except Exception:  # noqa: BLE001 - not knowing is not the row being gone
+        return False
 
 
 def _mark_failed(model, pk, *, state="state", reason="reason_class", states=None):

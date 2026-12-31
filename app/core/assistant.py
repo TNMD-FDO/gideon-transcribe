@@ -2533,6 +2533,23 @@ def _prepare_tick(transcript) -> None:
     transcript.refresh_from_db(fields=["prepare_done"])
 
 
+def _deleted(transcript) -> bool:
+    """Whether the transcript went while its video was being prepared
+    (v1.320.2): its Recording was deleted, and everything of it with it. The
+    preparation stops with one plain line in the log; there is no row left
+    to mark, no one to tell, and nothing failed. When that cannot be read,
+    the answer is no, so a real error is never hidden on a guess."""
+    try:
+        gone = not type(transcript).objects.filter(pk=transcript.pk).exists()
+    except Exception:  # noqa: BLE001 - not knowing is not the row being gone
+        return False
+    if gone:
+        log.info(
+            "the preparation of %s stopped: its Recording was deleted", transcript.pk
+        )
+    return gone
+
+
 def prepare(transcript, *, asked_by=None) -> bool:
     """The record, the stamp and the Digest, in this lane, with the count kept.
 
@@ -2614,12 +2631,16 @@ def prepare(transcript, *, asked_by=None) -> bool:
         # "Never raises" was true of the engine's problems only: any other
         # error left the video "running" for good, and one such video
         # stopped every night's enrichment for the whole office.
+        if _deleted(transcript):
+            return False
         log.exception(
             "the preparation of %s failed in the app's own code", transcript.pk
         )
         reason = engine.INTERNAL
         transcript.prepare_state = FAILED
         transcript.prepare_reason = reason
+    if _deleted(transcript):
+        return False
     transcript.save(update_fields=["prepare_state", "prepare_reason", "prepared_at"])
     audit.write(
         audit.Category.RECORDINGS,

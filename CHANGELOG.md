@@ -17,6 +17,36 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.320.2, 2026-12-30
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+A Recording deleted while the assistant was still at work on it left two
+errors in the log. Nothing was stuck and nothing was left behind; the work
+now simply stops.
+
+- **What happened.** On the office's server a Recording was deleted while
+  its video was being enriched with vision and its lines were being
+  translated. Both pieces of work then tried to save to a transcript that
+  had gone with the Recording. Each ended as a failed task, with error
+  traces in the assistant worker's log. No page showed it, because the
+  Recording was gone.
+- **What changes.** When the thing a piece of the assistant's work was
+  writing for has been deleted, the work stops with one plain line in the
+  log and no error. This holds for every writer that shares the same last
+  resort: summaries, chat answers, speaker checks, comparisons, the
+  translation and the vision.
+- **What does not change.** A piece of work that breaks while its Recording
+  is still there fails as loudly as before, and is marked failed on its
+  page. When the app cannot tell whether the row is still there, it takes
+  it that it is, so a real error is never hidden.
+- **Not covered.** A picture description asked for by itself from a
+  transcript's page (not as part of enriching a whole video) can still end
+  in an error if its Recording is deleted in the same moment.
+
 ## v1.320.1, 2026-12-30
 
 ```

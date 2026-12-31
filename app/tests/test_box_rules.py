@@ -574,7 +574,7 @@ def test_the_ledger_answers_the_directions_by_number():
     # Qwen3-ASR's. Qwen3-ASR stays, decided by the office's operator, so the
     # host-RAM row stays at 67 GB. Two cells of our own column change and the
     # rules version moves; GIDEON is asked only to acknowledge.
-    assert ours.lstrip().startswith("- **2026-12-30, at v1.320.1 (one release")
+    assert "- **2026-12-30, at v1.320.1 (one release" in ours
     assert "rules version 2026-12-30.3" in ours
     assert "**Whisper is no longer loaded to find an upload's language.**" in ours
     assert "**The `recogniser` container has work again.**" in ours
@@ -584,3 +584,13 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "v1.320.1 took that step out" in ledger
     assert "so the row stays at 67 GB), with its local engine's" in ledger
     assert "57 GB again when the recogniser container leaves" not in ledger
+    # v1.320.2: nothing moves on the shared server and no cell changes, so
+    # the rules version stays. The entry says what was read after v1.320.1
+    # and corrects a figure of ours: the recogniser holds about 7.6 GB on the
+    # card, not the 5.5 GB our two entries before it counted, so our worst
+    # case is about 24.5 GB, still inside the 30 GB reserve.
+    assert ours.lstrip().startswith("- **2026-12-30, at v1.320.2 (one release")
+    assert "rules version 2026-12-30.3 as before" in ours
+    assert "held 7,640 MiB, *observed* 2026-12-30" in ours
+    assert "is about 24.5 GB and not 22.4 GB" in ours
+    assert "1. Acknowledge the corrected worst case, about 24.5 GB" in ours
