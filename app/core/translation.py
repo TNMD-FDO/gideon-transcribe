@@ -14,6 +14,11 @@ the next run writes it again. Both texts are kept: `Segment.text` the words
 as spoken, `Segment.english` the engine's rendering. Every reader takes the
 English when there is one, else the words as spoken (`reading`).
 
+A line of three words or more that comes back the same as its words is the
+line handed back, not a translation (v1.320.3): it is asked for again in a
+smaller window and then alone, and only what comes back the same when asked
+for alone is taken as it comes.
+
 Nothing here is logged, exported or sent anywhere but the engine; the audit
 rows carry counts.
 """
@@ -65,8 +70,19 @@ WRAP_TOKENS = 40
 # is what moves the percentage on the pages (v1.256.0).
 PASSES = (30, 8, 1)
 # The last pass costs a call a line: it is for a few stubborn lines, and is
-# not run over more than this many.
+# not run over more than this many. The lines handed back as spoken are the
+# exception (v1.320.3): each is asked for alone however many there are,
+# because that ask is what settles them.
 ALONE_AT_MOST = 40
+# An English the same as the words as spoken is the line handed back, not a
+# translation, once the line holds this many words (v1.320.3). A shorter line
+# (a name, "ok", a figure) often reads the same in both languages and is
+# taken as it comes.
+SAME_LEAST_WORDS = 3
+# What queued a run by the upgrade to v1.320.3 (migration 0140): a Transcript
+# whose English held lines handed back as spoken, taken as English by the
+# check as it was. Such a run opens those lines again before it asks.
+MENDED = "mended"
 
 # Why a line was left out of an answer, as the run counts it; never a word.
 CUT = "cut"  # the answer ran out of room before reaching the line
@@ -74,6 +90,7 @@ UNREADABLE = "unreadable"  # the whole answer could not be read
 SKIPPED = "skipped"  # the answer left the line's number out
 EMPTY = "empty"  # the answer gave the line no English
 TOO_LONG = "too_long"  # the English was far longer than a translation
+SAME = "same"  # the answer gave the words as spoken back as the English
 NOT_REACHED = "not_reached"  # the run never asked for it
 
 
@@ -104,6 +121,22 @@ def awaits(segment) -> bool:
         return False
     english = getattr(segment, "english", "")
     return not english or getattr(segment, "english_of", "") != signature(segment.text)
+
+
+def word_count(text: str) -> int:
+    """How many words a line holds: its runs of letters, figures left out."""
+    return len("".join(ch if ch.isalpha() else " " for ch in (text or "")).split())
+
+
+def handed_back(spoken: str, english: str) -> bool:
+    """Whether an English is the words as spoken given back (v1.320.3): the
+    same text, capitals and outer spaces aside, on a line of three words or
+    more. On the office's server a whole window of 24 lines came back so, 23
+    of them unchanged, and was taken as English; asked for the same way again
+    it came back the same, and asked for eight lines at a time it was
+    written (2026-12-31, by counts alone)."""
+    same = (english or "").strip().casefold() == (spoken or "").strip().casefold()
+    return same and word_count(spoken) >= SAME_LEAST_WORDS
 
 
 def to_do(transcript) -> list:
@@ -381,12 +414,17 @@ def window_input(window: dict, language_of: dict) -> str:
     return "\n".join(out)
 
 
-def sort_answer(raw, window: dict, *, cut: bool = False) -> tuple[dict, dict]:
+def sort_answer(
+    raw, window: dict, *, cut: bool = False, alone: bool = False
+) -> tuple[dict, dict]:
     """The answer's lines that pass the checks, and why each other line asked
     for was left: ({segment_id: english}, {segment_id: reason}). A line
     passes with a number from this window's asked lines and an English that
-    is a non-empty string and not absurdly long. `cut` says the answer ran
-    out of room, which is then why a line it never reached is missing."""
+    is a non-empty string, not absurdly long, and not the words as spoken
+    handed back (v1.320.3). `cut` says the answer ran out of room, which is
+    then why a line it never reached is missing. `alone` says the line was
+    asked for by itself: an English the same as its words is then taken as
+    it comes, since a name or a line already in English reads so."""
     by_number = {one.number: one for one in window["asked"]}
     kept: dict = {}
     left: dict = {}
@@ -405,6 +443,9 @@ def sort_answer(raw, window: dict, *, cut: bool = False) -> tuple[dict, dict]:
             continue
         if len(english) > LONGEST_RATIO * len(source.text) + 40:
             left[source.segment_id] = TOO_LONG
+            continue
+        if not alone and handed_back(source.text, english):
+            left[source.segment_id] = SAME
             continue
         kept[source.segment_id] = english.strip()
         left.pop(source.segment_id, None)
@@ -433,6 +474,27 @@ def _write(transcript, kept: dict, sources: dict) -> int:
                 pk=segment_id, transcript=transcript, text=source
             ).update(english=english, english_of=signature(source))
     return written
+
+
+def reopen(transcript) -> int:
+    """The lines whose English is the words as spoken handed back, which the
+    check took as English before v1.320.3, set back to waiting under the
+    transcript's row lock: what a run queued by the upgrade does first, once
+    the engine is there to ask. They read the same meanwhile, the two texts
+    being one. How many."""
+    from core.jobs import Segment, Transcript
+
+    with transaction.atomic():
+        Transcript.objects.select_for_update().get(pk=transcript.pk)
+        rows = transcript.segments.filter(same_as_other_side=False).exclude(english="")
+        found = [
+            one.pk
+            for one in rows
+            if not is_english(one) and handed_back(one.text, one.english)
+        ]
+        if found:
+            Segment.objects.filter(pk__in=found).update(english="", english_of="")
+    return len(found)
 
 
 def _budget() -> int:
@@ -504,11 +566,30 @@ def run(translation_id, attempt: int = 1) -> None:
     lost = 0
     cut = 0
     passes = 0
+    # Lines handed back as spoken (v1.320.3): how many answers did so in a
+    # window, how many were taken as they came when asked for alone, and how
+    # many a run queued by the upgrade opened again. Counts for the audit row.
+    handed = 0
+    taken_alone = 0
+    reopened = 0
     # Why each line still to write was last left out; counts reach the row.
     why: dict = {}
     try:
         if not offered():
             raise engine.Problem(engine.ERROR, "the AI assistant is off")
+        if run_row.how == MENDED:
+            reopened = reopen(transcript)
+            # The row a run's queueing writes, which the upgrade could not.
+            audit.write(
+                audit.Category.RECORDINGS,
+                "Translation queued",
+                actor=None,
+                object_type="recording",
+                object_id=recording.pk,
+                object_label=recording.original_filename,
+                how=MENDED,
+                lines=reopened,
+            )
         system = prompts.system_message(
             ground.text, template.text, prompts.TRANSLATION_FORMAT
         )
@@ -516,14 +597,20 @@ def run(translation_id, attempt: int = 1) -> None:
         budget = _budget()
         # Three passes (v1.256.0; two of the same size before): every line,
         # then what the first pass left in small windows (an answer cut off,
-        # a missing number, a rejected English, a lost window), then what is
-        # still left a line at a time, when it is only a few.
+        # a missing number, a rejected English, a lost window, a line handed
+        # back as spoken), then what is still left a line at a time, when it
+        # is only a few.
         for most in PASSES:
             todo = to_do(transcript)
             if not todo:
                 break
             if most == 1 and len(todo) > ALONE_AT_MOST:
-                break
+                # With many left, only the lines handed back as spoken are
+                # asked for alone (v1.320.3): that ask settles each of them,
+                # as English or as a line that reads the same in English.
+                todo = [one for one in todo if why.get(one.pk) == SAME]
+                if not todo:
+                    break
             passes += 1
             lines = numbered(transcript)
             language_of = {one.pk: one.language for one in todo}
@@ -585,9 +672,17 @@ def run(translation_id, attempt: int = 1) -> None:
                         transcript.pk,
                     )
                     raw = []
-                kept, left = sort_answer(raw, window, cut=cut_here)
+                alone = most == 1
+                kept, left = sort_answer(raw, window, cut=cut_here, alone=alone)
                 if unreadable:
                     left = {one: UNREADABLE for one in left}
+                handed += sum(1 for reason in left.values() if reason == SAME)
+                if alone:
+                    taken_alone += sum(
+                        1
+                        for one, english in kept.items()
+                        if handed_back(sources.get(one, ""), english)
+                    )
                 written += _write(transcript, kept, sources)
                 why.update(left)
                 # Every window moves the count the pages show, in every pass.
@@ -627,6 +722,9 @@ def run(translation_id, attempt: int = 1) -> None:
             cut=cut,
             passes=passes,
             left_why=run_row.left_why,
+            handed_back=handed,
+            taken_alone=taken_alone,
+            reopened=reopened,
             how=run_row.how,
             **expectation.for_audit(run_row.expectation),
         )
@@ -656,6 +754,9 @@ def run(translation_id, attempt: int = 1) -> None:
             lost=lost,
             cut=cut,
             passes=passes,
+            handed_back=handed,
+            taken_alone=taken_alone,
+            reopened=reopened,
             how=run_row.how,
         )
     finally:

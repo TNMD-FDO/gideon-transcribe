@@ -17,6 +17,52 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.320.3, 2026-12-31
+
+```
+Models: unchanged
+Database: migrates
+```
+
+A translated Recording could keep lines in the language spoken while its
+page said every line was written. Such lines are now asked for again, and
+Recordings translated before this Release are put right by themselves.
+
+- **What happened.** On the office's server a long Recording was sent with
+  Translate to English. The language model handed one batch of 24 lines
+  back with 23 of them still in the language spoken. The app only checked
+  that an English was not empty and not far too long, so it took those
+  lines as English and said all of them were written. Asked the same way
+  again, the model did the same; asked for eight lines at a time, it wrote
+  them. All of this was read by counts alone.
+- **What changes.** An English that is the same as the words as spoken, on
+  a line of three words or more, counts as the line handed back and not as
+  a translation. The run asks for it again with the lines left over, eight
+  at a time, and then by itself. Both smaller asks were already part of
+  every run. Only a line that comes back the same when asked for by itself
+  is taken as it comes: that is what a line of names, or a line already in
+  English, does.
+- **Recordings translated before this Release.** As the database migrates,
+  one run is queued for every Recording whose English holds lines handed
+  back. Nobody has to press anything: such a Recording reads "English to
+  follow", then its percentage, then "English ready", as on any run. If the
+  language model is away, the run waits for it as any run does.
+- **What you will see.** No new words on any page. While a run works, a
+  line handed back does not count as written, so the percentage holds a
+  little lower and moves again as the smaller asks land.
+- **What does not change.** The first ask is still thirty lines at a time.
+  A line of one or two words (a name, "ok", a figure) is taken as it comes.
+  Lines said in English are not sent. The limit of 40 on lines asked for
+  one at a time still holds for lines left for any other reason.
+- **The cost.** A line handed back is asked for up to three times. On a
+  Recording where many lines are already in English but carry another
+  language's label, the run takes longer than before.
+- **For the audit log.** A translation's row now also counts the answers
+  handed back, the lines taken as they came when asked for alone, and the
+  lines a run queued by this upgrade opened again. Counts only, as before.
+- **Not known.** Why the language model hands a batch back. This Release
+  catches it and asks again; it does not stop it happening.
+
 ## v1.320.2, 2026-12-30
 
 ```

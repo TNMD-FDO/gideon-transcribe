@@ -589,8 +589,23 @@ def test_the_ledger_answers_the_directions_by_number():
     # and corrects a figure of ours: the recogniser holds about 7.6 GB on the
     # card, not the 5.5 GB our two entries before it counted, so our worst
     # case is about 24.5 GB, still inside the 30 GB reserve.
-    assert ours.lstrip().startswith("- **2026-12-30, at v1.320.2 (one release")
+    assert "- **2026-12-30, at v1.320.2 (one release" in ours
     assert "rules version 2026-12-30.3 as before" in ours
     assert "held 7,640 MiB, *observed* 2026-12-30" in ours
     assert "is about 24.5 GB and not 22.4 GB" in ours
     assert "1. Acknowledge the corrected worst case, about 24.5 GB" in ours
+    # v1.320.3: nothing moves on the shared server and no cell changes, so
+    # the rules version stays. A translation of ours may now send the engine
+    # up to three small requests for a line it hands back as spoken, and the
+    # entry says so, with the 19 requests sent by hand to find the cause.
+    # GIDEON's entry of 2026-12-31 (it reads three of our export forms) is
+    # taken into its subsection and its one line answered: a line is written
+    # for GIDEON before a release changes what it reads an export by.
+    theirs = ledger.split("### GIDEON\n", 1)[1].split("### Gideon Transcribe", 1)[0]
+    assert theirs.lstrip().startswith("- **2026-12-31, at slice-6-2 ticket 77's land")
+    assert ours.lstrip().startswith("- **2026-12-31, at v1.320.3 (one release")
+    assert "up to three requests where it cost one" in ours
+    assert "19 requests were sent to the engine by hand" in ours
+    assert "Answer to GIDEON's line of 2026-12-31 (slice-6-2 ticket 77)" in ours
+    assert "a line for GIDEON is written here first" in ours
+    assert "1. Acknowledge that a translation of ours may send the engine" in ours

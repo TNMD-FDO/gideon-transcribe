@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translation: a line handed back as spoken is asked for again</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #e9edf1; --line: #d3d9e0;
+  --text: #171b21; --muted: #5b6673;
+  --accent: #0f5e86; --accent-soft: #e3eef5;
+  --ok: #27683f; --ok-soft: #e4f2e9; --warn: #9a5b06; --warn-soft: #fbefd9;
+  --danger: #b3261e; --danger-soft: #f9e4e2;
+  --new: #fff3b8;
+  --radius: 6px; --radius-lg: 8px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --t-title: 22px; --t-heading: 17px; --t-body: 15px; --t-small: 13px; --t-label: 11px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--sans); font-size: var(--t-body); line-height: 1.45; color: var(--text); background: var(--bg); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: var(--t-small); } .mono { font-family: var(--mono); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 120px; }
+.intro h1 { font-size: var(--t-title); margin: 0 0 8px; }
+.intro p, .intro li { color: var(--muted); max-width: 110ch; }
+.intro p { margin: 6px 0; } .intro ol { margin: 6px 0; padding-left: 22px; } .intro b { color: var(--text); }
+h2.fig { font-size: var(--t-heading); margin: 34px 0 4px; }
+.frame { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); font-size: var(--t-small); color: var(--muted); max-width: 120ch; }
+.note b { color: var(--text); }
+.top { display: flex; align-items: center; gap: 18px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--t-small); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.top .brand { font-weight: 600; font-size: var(--t-body); }
+.top .nav { display: flex; gap: 14px; color: var(--muted); } .top .nav b { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.top .who { margin-left: auto; color: var(--muted); }
+.pp { padding: 14px 18px 18px; }
+.eyebrow { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.titlerow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 10px; }
+.titlerow h3 { font-size: var(--t-heading); margin: 0 6px 0 0; }
+.btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); font-weight: 500; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.tiny { height: 24px; padding: 0 8px; }
+.btn:hover { border-color: var(--accent); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 1px 9px; font-size: var(--t-small); font-weight: 500; background: var(--surface-2); color: var(--text); white-space: nowrap; line-height: 1.5; }
+.pill.ok, .pill.warn, .pill.danger { padding-left: 8px; }
+.pill.ok::before, .pill.warn::before, .pill.danger::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.danger { color: var(--danger); background: var(--danger-soft); }
+.pill.translate { color: var(--warn); background: var(--warn-soft); }
+.pill.tiny { font-size: var(--t-label); padding: 0 7px; }
+.english-bar { display: inline-block; vertical-align: middle; width: 84px; height: 6px; margin: 0 8px 0 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.english-bar i { display: block; height: 100%; width: 0; background: var(--warn); transition: width .5s ease; }
+.tnum { font-variant-numeric: tabular-nums; }
+.lines { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.ln { display: grid; grid-template-columns: 76px 96px 1fr auto; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.ln:last-child { border-bottom: 0; }
+.ln .t { font-family: var(--mono); font-size: var(--t-small); color: var(--muted); }
+.ln .who { font-weight: 600; font-size: var(--t-small); }
+.ln.spoken .words { font-style: italic; }
+.ln.lit { background: var(--danger-soft); }
+.switch { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--t-small); }
+.switch b, .switch span { padding: 3px 10px; } .switch b { background: var(--accent-soft); color: var(--accent); }
+.headline { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: var(--t-small); color: var(--muted); }
+/* The app's own strip, as it is today. */
+.left-out { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; padding: 9px 12px; border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: var(--t-small); }
+.left-out p { margin: 0; flex: 1; } .left-out b { color: var(--text); }
+mark { background: var(--new); color: inherit; padding: 0 2px; border-radius: 2px; }
+table.says { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: var(--t-small); margin-top: 10px; }
+table.says td, table.says th { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.says th { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+table.says tr.new td { background: var(--new); }
+.controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: var(--t-small); color: var(--muted); }
+.choice { margin-top: 14px; }
+.choice h4 { margin: 0 0 6px; font-size: var(--t-body); }
+.choice .pick { font-size: var(--t-label); text-transform: uppercase; letter-spacing: .06em; color: var(--ok); margin-left: 8px; }
+.key { display: inline-block; margin-top: 6px; font-size: var(--t-small); color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Translation: a line handed back as spoken is asked for again</h1>
+    <p>A drawing of v1.320.3 as built, in the app's look. <b>Everything in the figures is made up</b>: the case, the names, the lines and the counts. <b>No word on any page is new</b>; what changes is what the run does and what the page therefore shows.</p>
+    <p><b>What was found, by counts alone, on one real Recording on 2026-12-31:</b> the language model handed one batch of 24 lines back with 23 of them still in Spanish. The app only checked that an English was not empty and not far too long, so it took them as English and said every line was written. Asked the same way again, the model did the same. Asked for eight lines at a time, it wrote English for 17 of the 21 longer lines; the 4 left read as names or as lines already in English.</p>
+    <ol>
+      <li><b>A line of three words or more that comes back the same as the words as spoken is not taken as English.</b> It is asked for again with the lines left over, eight at a time, and then by itself. Those two smaller asks were already part of every run; they never saw these lines.</li>
+      <li><b>Nothing new appears while a run works</b> (figure 1). The percentage does not count a handed-back line as written, so it holds a little lower and moves again as the second ask lands.</li>
+      <li><b>A Recording translated before this Release is put right by itself</b> (figure 2). The upgrade queues one run for each; nobody presses anything.</li>
+      <li><b>A line that comes back the same even when asked for by itself is taken as it is</b> (figure 3), with no mark, as the maintainer chose.</li>
+    </ol>
+  </div>
+
+  <h2 class="fig">1. While the English is written</h2>
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Workspace</span><span>Search</span></span><span class="who">pat</span></div>
+    <div class="pp">
+      <div class="eyebrow">Marsh Lane interview</div>
+      <div class="titlerow">
+        <h3>Interview, part two</h3>
+        <span class="pill translate">Translated to English from Spanish</span>
+        <span class="pill warn tnum" id="head-pill">English, 0% · usually about 9 minutes</span>
+        <span class="english-bar" id="head-bar"><i></i></span>
+      </div>
+      <div class="headline"><span class="switch"><b>English</b><span>As spoken</span></span><span>Translated by the office's language model from the words as spoken · 612 lines</span></div>
+      <div class="lines" id="run-lines">
+        <div class="ln" data-at="40" data-english="Where did you leave the car last night?"><span class="t">[00:41:06]</span><span class="who">Speaker 1</span><span class="words">¿Dónde dejaste el carro anoche?</span><span class="tag"></span></div>
+        <div class="ln" data-at="99" data-english="At my sister's house, on Marsh Lane."><span class="t">[00:41:10]</span><span class="who">Speaker 2</span><span class="words">En la casa de mi hermana, en Marsh Lane.</span><span class="tag"></span></div>
+        <div class="ln" data-at="99" data-english="And do you have the licence with you?"><span class="t">[00:41:16]</span><span class="who">Speaker 1</span><span class="words">¿Y la licencia la tienes contigo?</span><span class="tag"></span></div>
+        <div class="ln" data-at="99" data-english="Yes, it is here in the blue folder."><span class="t">[00:41:21]</span><span class="who">Speaker 2</span><span class="words">Sí, está aquí en la carpeta azul.</span><span class="tag"></span></div>
+        <div class="ln" data-at="80" data-english="Then we will see each other on Thursday."><span class="t">[00:41:27]</span><span class="who">Speaker 1</span><span class="words">Entonces nos vemos el jueves.</span><span class="tag"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="controls"><button class="btn tiny" id="again-1" type="button">Run the drawing again</button><span id="stage">The first ask: thirty lines at a time.</span></div>
+  <p class="note"><b>What to watch:</b> the three middle lines come back as spoken from the first ask. Before this Release they counted as written and the page said "English ready" with Spanish still on it. Now they keep "English to follow", the pill holds at 96%, and the second ask writes them. <b>The line under the frame is this drawing's own</b>; the app's page shows nothing more than it did.</p>
+
+  <h2 class="fig">2. A Recording translated before this Release</h2>
+  <div class="frame">
+    <div class="top"><span class="brand">Gideon Transcribe</span><span class="nav"><span>Home</span><b>Cases</b><span>Workspace</span><span>Search</span></span><span class="who">pat</span></div>
+    <div class="pp">
+      <div class="eyebrow">Marsh Lane interview</div>
+      <div class="titlerow">
+        <h3>Lobby, afternoon</h3>
+        <span class="pill translate">Translated to English from Spanish</span>
+        <span class="pill warn tnum" id="left-pill">English to follow</span>
+        <span class="english-bar" id="left-bar" hidden><i></i></span>
+      </div>
+      <div class="headline"><span class="switch"><b>English</b><span>As spoken</span></span><span>Translated by the office's language model from the words as spoken · 430 lines</span></div>
+      <div class="lines" id="left-lines">
+        <div class="ln"><span class="t">[00:12:40]</span><span class="who">Speaker 1</span><span class="words">I left the keys at the desk before lunch.</span><span class="tag"></span></div>
+        <div class="ln tried" data-english="The grey car was parked in front of the house."><span class="t">[00:12:44]</span><span class="who">Speaker 2</span><span class="words">El carro gris estaba estacionado frente a la casa.</span><span class="tag"></span></div>
+        <div class="ln tried" data-english="Nobody signed for them, I think."><span class="t">[00:12:49]</span><span class="who">Speaker 1</span><span class="words">Nadie firmó por ellas, creo.</span><span class="tag"></span></div>
+        <div class="ln tried"><span class="t">[00:12:53]</span><span class="who">Speaker 2</span><span class="words">Rosa Delgado, Martín Peña, Lucía Ortega.</span><span class="tag"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="controls"><button class="btn tiny" id="again-2" type="button">Run the drawing again</button><span id="stage-2">After the upgrade: the run is queued and waits its turn.</span></div>
+  <p class="note"><b>What happens, with nobody pressing anything:</b> as the database migrates, one run is queued for every Recording whose English holds lines handed back. The Recording reads "English to follow" until the run starts (within a minute or two; longer if the language model is away, as for any run), then its percentage, then "English ready". Only the lines handed back are sent. <b>The line of three names</b> comes back the same however it is asked, and is taken as it is.</p>
+
+  <h2 class="fig">3. A line that comes back the same even when asked for by itself</h2>
+  <p class="muted small" style="max-width:110ch;margin:4px 0 0">On the real Recording four lines did this. By counts they are three to ten words long, most of their words start with a capital, and none carries an accent or more than one small Spanish word: names, or lines already in English.</p>
+  <div class="choice">
+    <h4>Taken as it is <span class="pick">as decided</span></h4>
+    <div class="lines">
+      <div class="ln"><span class="t">[00:12:53]</span><span class="who">Speaker 2</span><span class="words">Rosa Delgado, Martín Peña, Lucía Ortega.</span><span class="tag"></span></div>
+    </div>
+    <p class="note">The line counts as written and carries no mark, as a line of one or two words always has. No strip, nothing to press. <b>Known and accepted:</b> if the model ever refuses a real Spanish line even by itself, that line sits unmarked. A grey "Same as spoken" tag was drawn as the other choice and not taken.</p>
+  </div>
+
+  <h2 class="fig">4. What stays as it was</h2>
+  <p class="note"><b>The strip over a Transcript with lines left</b> says what it said, in the same words, for the same reasons (a line left out of an answer, given nothing, given far too much, an answer cut short or unreadable, a run stopped part-way). A line handed back is never one of them: each is asked for by itself, however many there are, and is then either written or taken as it is.</p>
+  <p class="note"><b>Also unchanged:</b> the first ask is thirty lines at a time; a line of one or two words (a name, "ok", a figure) is taken as it comes; lines the count labels English are not sent; the limit of 40 on lines asked for one at a time, for lines left for any other reason; the Batch mail, exports and their notices; "English ready" for an hour after a run. Nothing here is a setting.</p>
+</div>
+
+<script>
+(function () {
+  // Figure 1: a run in which three lines come back as spoken from the first ask.
+  var steps = [0, 20, 40, 60, 80, 96, 96, 96, 99, 100];
+  var pill = document.getElementById("head-pill");
+  var bar = document.querySelector("#head-bar i");
+  var stage = document.getElementById("stage");
+  var lines = document.querySelectorAll("#run-lines .ln[data-at]");
+  var timer = null;
+  function show(at) {
+    var percent = steps[at];
+    var done = percent >= 100;
+    var second = at >= 6 && !done;
+    pill.className = "pill tnum " + (done ? "ok" : "warn");
+    pill.textContent = done ? "English ready" : "English, " + percent + "% · usually about 9 minutes";
+    bar.style.width = percent + "%";
+    bar.parentNode.hidden = done;
+    stage.textContent = done
+      ? "Done: every line is in English."
+      : second
+        ? "The second ask: only the lines that came back as spoken, eight at a time."
+        : "The first ask: thirty lines at a time.";
+    Array.prototype.forEach.call(lines, function (line) {
+      var landed = percent >= Number(line.dataset.at);
+      if (!line.dataset.spoken) { line.dataset.spoken = line.querySelector(".words").textContent; }
+      line.classList.toggle("spoken", !landed);
+      line.querySelector(".words").textContent = landed ? line.dataset.english : line.dataset.spoken;
+      line.querySelector(".tag").innerHTML = landed ? "" : '<span class="pill tiny">English to follow</span>';
+    });
+  }
+  function run() {
+    var at = 0;
+    window.clearInterval(timer);
+    show(0);
+    timer = window.setInterval(function () {
+      at += 1;
+      show(at);
+      if (at >= steps.length - 1) { window.clearInterval(timer); }
+    }, 1800);
+  }
+  document.getElementById("again-1").addEventListener("click", run);
+  run();
+
+  // Figure 2: an earlier Recording, put right by the run the upgrade queued.
+  var leftPill = document.getElementById("left-pill");
+  var leftBar = document.querySelector("#left-bar i");
+  var stage2 = document.getElementById("stage-2");
+  var tried = document.querySelectorAll("#left-lines .ln.tried");
+  var marks = [-1, -1, 0, 33, 75, 100];
+  var timer2 = null;
+  function show2(at) {
+    var percent = marks[at];
+    var waiting = percent < 0;
+    var done = percent >= 100;
+    leftPill.className = "pill tnum " + (done ? "ok" : "warn");
+    leftPill.textContent = waiting ? "English to follow" : done ? "English ready" : "English, " + percent + "%";
+    leftBar.style.width = Math.max(0, percent) + "%";
+    leftBar.parentNode.hidden = waiting || done;
+    stage2.textContent = waiting
+      ? "After the upgrade: the run is queued and waits its turn."
+      : done
+        ? "Done. The line of names was asked for by itself, came back the same, and is taken as it is."
+        : "The run: the lines handed back, eight at a time, then by themselves.";
+    Array.prototype.forEach.call(tried, function (line) {
+      if (!line.dataset.spoken) { line.dataset.spoken = line.querySelector(".words").textContent; }
+      var written = done && line.dataset.english;
+      // Until the run opens them the lines count as written, so nothing marks them.
+      var asking = !waiting && !done;
+      line.classList.toggle("spoken", asking);
+      line.querySelector(".words").textContent = written ? line.dataset.english : line.dataset.spoken;
+      line.querySelector(".tag").innerHTML = asking ? '<span class="pill tiny">English to follow</span>' : "";
+    });
+  }
+  function run2() {
+    var at = 0;
+    window.clearInterval(timer2);
+    show2(0);
+    timer2 = window.setInterval(function () {
+      at += 1;
+      show2(at);
+      if (at >= marks.length - 1) { window.clearInterval(timer2); }
+    }, 1800);
+  }
+  document.getElementById("again-2").addEventListener("click", run2);
+  run2();
+}());
+</script>
+</html>
