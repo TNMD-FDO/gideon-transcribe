@@ -17,6 +17,52 @@ This project follows [Semantic Versioning](https://semver.org): a tag is
 `vMAJOR.MINOR.PATCH`, and a Release is the only thing an installer ever
 installs or upgrades to.
 
+## v1.320.1, 2026-12-30
+
+```
+Models: unchanged
+Database: unchanged
+```
+
+Translate to English now asks what language the recording is in, and a
+fault of v1.320.0 is mended: an upload could be written by the wrong model
+in the wrong language.
+
+- **The fault.** In v1.320.0 an upload that named no language was listened
+  to by Whisper first, to find one, before Cohere Transcribe wrote it. On a
+  noisy recording Whisper found a language the recording was not in and
+  wrote the transcript itself. That step is gone: nothing listens to an
+  upload before the model that writes it.
+- **A plain transcript asks nothing about language.** The Spoken language
+  list has left More options on the Upload page and Bulk transcription.
+- **Ticking Translate to English opens a box**: "What language is the
+  recording in?" with "Choosing the language gives the best results."
+  Spanish is chosen already. The other choices are Another language (Arabic,
+  Chinese, Dutch, French, German, Greek, Italian, Japanese, Korean, Polish,
+  Portuguese or Vietnamese) and Not sure. The box says that a conversation
+  partly in English will read in English throughout. A line under the tick
+  then says what was chosen, with Change.
+- **Who writes it.** Spanish, or a language of the list, is written by
+  Cohere Transcribe, told that language. Not sure is written by Qwen3-ASR,
+  exactly as every upload was before v1.320.0, because it can say which
+  language it heard. This is so whichever model the Panel's Recogniser for
+  uploads holds.
+- **Qwen3-ASR stays.** v1.320.0 said it would leave after a watch. It now
+  has work of its own, so it stays, and so do the row Recogniser for
+  uploads and Second reading, which is open again in the Panel and applies
+  to the uploads Qwen3-ASR writes.
+- **The Status page** has one more row while the Panel's row holds Cohere
+  Transcribe, "Uploads, language not chosen", saying whether Qwen3-ASR
+  answers.
+- **Known limit.** A recording in a language that is neither English nor
+  one of the list, uploaded without the tick, may be written badly. Tick
+  Translate to English and choose Not sure for such a recording.
+- **Not measured.** What Cohere Transcribe writes when told Spanish for a
+  recording that also holds English. English lines are still told apart
+  and left as spoken.
+- The transcription service is 0.13.1. Nothing already transcribed changes;
+  Process again uses a recording's own tick and language.
+
 ## v1.320.0, 2026-12-30
 
 ```

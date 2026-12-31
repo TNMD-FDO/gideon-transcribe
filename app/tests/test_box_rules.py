@@ -216,7 +216,7 @@ def test_the_local_admin_takes_its_password_from_a_pipe(monkeypatch):
 def test_the_ledger_answers_the_directions_by_number():
     ledger = (HERE / "docs" / "box-ledger.md").read_text(encoding="utf-8")
     # The rules version moves at every merge; the entries below are ours.
-    assert "**Rules version:** 2026-12-30.2" in ledger
+    assert "**Rules version:** 2026-12-30.3" in ledger
     ours = ledger.split("### Gideon Transcribe", 1)[1]
     assert "at v1.249.0 (one release since the v1.248.0 entry" in ours
     assert "taken on 2026-11-30 at this release, at 2026-11-29.2" in ours
@@ -559,7 +559,7 @@ def test_the_ledger_answers_the_directions_by_number():
     # container holds, the image's size) and the rules version moves; the
     # reserve and the host-RAM row do not. What was not read is said: the
     # other order of the language step has not yet run there.
-    assert ours.lstrip().startswith("- **2026-12-30, after v1.320.0 (no release")
+    assert "- **2026-12-30, after v1.320.0 (no release" in ours
     assert "rules version 2026-12-30.2" in ours
     assert "5,526 MiB, about 5.5 GB, *observed* 2026-12-30" in ours
     assert "16,860 MiB or about 16.9 GB on GPU 1 in our containers" in ours
@@ -567,3 +567,20 @@ def test_the_ledger_answers_the_directions_by_number():
     assert "1. Acknowledge sections 1 to 11 at 2026-12-30.2" in ours
     assert "then about 5.5 GB held (5,526 MiB *observed* 2026-12-30" in ledger
     assert "about 11.9 GB per tag (*observed* 2026-12-30 at its first build" in ledger
+    # v1.320.1: nothing is added to the shared server. Whisper is no longer
+    # loaded to find an upload's language (the step that went wrong on the
+    # first such upload), and the `recogniser` container has work again: an
+    # upload sent with Translate to English and no language chosen is
+    # Qwen3-ASR's. Qwen3-ASR stays, decided by the office's operator, so the
+    # host-RAM row stays at 67 GB. Two cells of our own column change and the
+    # rules version moves; GIDEON is asked only to acknowledge.
+    assert ours.lstrip().startswith("- **2026-12-30, at v1.320.1 (one release")
+    assert "rules version 2026-12-30.3" in ours
+    assert "**Whisper is no longer loaded to find an upload's language.**" in ours
+    assert "**The `recogniser` container has work again.**" in ours
+    assert "**Decided by the office's operator on 2026-12-30**: Qwen3-ASR stays" in ours
+    assert "1. Acknowledge sections 1 to 11 at 2026-12-30.3" in ours
+    assert "2. Acknowledge that our recogniser container and its image stay" in ours
+    assert "v1.320.1 took that step out" in ledger
+    assert "so the row stays at 67 GB), with its local engine's" in ledger
+    assert "57 GB again when the recogniser container leaves" not in ledger

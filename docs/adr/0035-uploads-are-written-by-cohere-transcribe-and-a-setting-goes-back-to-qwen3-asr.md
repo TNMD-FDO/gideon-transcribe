@@ -175,6 +175,59 @@ record, shown to the maintainer in a table before it was written.
   another of the fourteen carries its one language on every line. An upload
   that mixes two languages other than those is not told apart line by line.
 
+## Amended 2026-12-30 (v1.320.1)
+
+The first upload left on Automatic after v1.320.0 was written by Whisper in
+a language it was not in. The cause was this record's own choice under
+"Found in the writing": Whisper's three-window check, run before Cohere
+wrote, took a noisy recording for another language. Four things change, at
+the maintainer's word, and Phase 1 chapter 7 carries them in full.
+
+- **Nothing listens to an upload before the model that writes it.** The
+  three-window check is gone for an upload, and with it the hand-over to
+  Whisper for a language found outside the fourteen.
+- **The language is asked when Translate to English is ticked, and only
+  then.** A box in front of the page: Spanish, Another language (the twelve
+  others Cohere knows), or Not sure. It opens on Spanish. A plain transcript
+  asks nothing; the Spoken language list leaves the Upload page.
+- **Not sure is Qwen3-ASR's**, whatever the row holds, exactly as every
+  upload was before v1.320.0: it says which language each piece is in, which
+  is what the English is written from.
+- **Qwen3-ASR stays.** The plan for it to leave after a four-week watch is
+  withdrawn, and so the row Recogniser for uploads, the Doubtful words catch
+  and the Second reading stay too. Second reading is open again in the Panel
+  and applies to the uploads Qwen3-ASR writes.
+
+Why this and not the alternatives talked through the same day:
+
+- **Every upload with the tick to Qwen3-ASR** (the maintainer's first
+  rule). It gives up Cohere's better words on the Spanish recordings that
+  are most of what the office translates.
+- **Cohere's own choice of language, with none told.** It writes well with
+  none told, but it does not say what it chose, so no line can be marked as
+  needing English.
+- **A language detector of our own before Cohere.** That is what failed.
+- **Asking the language of every upload.** Most uploads are English and
+  need no question.
+
+What it costs: one more model on the card for good; a recording in a
+language outside the fourteen, uploaded without the tick, is written badly
+with nothing saying why (the guides say to tick Translate to English and
+choose Not sure); and one thing is not measured, what Cohere writes when
+told Spanish for a recording that also holds English. The box tells staff
+such a conversation reads in English throughout, which rests on it. The
+build keeps the small-words count under Spanish so that English lines stay
+marked English.
+
+The maintainer's words, in order: "go with the automatic detection or for
+better results choose the language to translate from. Since most will be
+spanish to english, we could make that it's own option as well which would
+use cohere"; "when translate is ticked, let's make it a clean and intuitive,
+pop up selector. And give a disclaimer that selecting the language gves the
+best results"; "they need to know that mixed language conversations will be
+in all english"; "Build as drawn". The drawing is
+`docs/spec/mockups/phase-1-translate-from.html`.
+
 ## Considered and not chosen
 
 - **Leave Qwen3-ASR as the writer and mend it further.** Two mends are built

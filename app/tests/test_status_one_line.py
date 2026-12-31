@@ -282,6 +282,32 @@ def test_the_model_that_writes_uploads_is_the_one_whose_silence_counts():
         )
     )
     assert back["faults"][0]["says"] == "Qwen3-ASR is not answering, so uploads wait"
+    # v1.320.1: while the row holds Cohere Transcribe, Qwen3-ASR still writes
+    # an upload sent with Translate to English and no language chosen, so
+    # its silence holds those up and is said, in its own words.
+    also = {"key": "qwen3-asr", "name": "Qwen3-ASR", "container": "recogniser"}
+    partly = status_summary.of(
+        office(
+            service=service(False, True),
+            upload_recogniser=cohere,
+            translate_recogniser=also,
+        )
+    )
+    assert [(one["card"], one["says"]) for one in partly["faults"]] == [
+        (
+            "service",
+            "Qwen3-ASR is not answering, so uploads sent with Translate to "
+            "English and no language chosen wait",
+        ),
+    ]
+    both = status_summary.of(
+        office(
+            service=service(True, True),
+            upload_recogniser=cohere,
+            translate_recogniser=also,
+        )
+    )
+    assert both["heading"] == "All is well" and not both["faults"]
 
 
 def test_a_silent_service_is_counted_once():

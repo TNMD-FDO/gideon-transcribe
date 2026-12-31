@@ -84,7 +84,7 @@ The step that separates a Recording into Speakers. Always a user choice per Reco
 _Avoid_: separate speakers (in a label), speaker identification (that is naming)
 
 **Spoken language**:
-The language of the speech in a Recording, chosen by the user at upload or detected by the WhisperX service. A Transcript is in the Spoken language unless Translation applies. Under the Qwen3-ASR Recogniser (ADR 0025), and under Cohere Transcribe from v1.320.0 (ADR 0035), each Segment carries its own language and the Transcript's is the most spoken.
+The language of the speech in a Recording, chosen by the user or detected by the WhisperX service. From v1.320.1 the Upload page asks it only when Translate to English is ticked, in a box (Spanish, another language, or Not sure), and keeps none for a plain transcript; the New recording page still has its list. A Transcript is in the Spoken language unless Translation applies. Under the Qwen3-ASR Recogniser (ADR 0025), and under Cohere Transcribe from v1.320.0 (ADR 0035), each Segment carries its own language and the Transcript's is the most spoken.
 _Avoid_: source language, detected language (detection is one way the Spoken language becomes known)
 
 **Recogniser**:

@@ -8,6 +8,12 @@
   no case or recording type, no Summaries tonight, the More options as
   plain fields), to_a_case, vision, summaries, batch_mail, diarizer,
   recogniser and translation_offered, as the Upload page always has.
+
+  The language is asked in a box when Translate to English is ticked
+  (v1.320.1, translate-from-box.html, the drawing
+  phase-1-translate-from.html). The card keeps what was chosen in the
+  hidden field `language`, which upload-settings.js reads and writes as it
+  did the Spoken language list that stood under More options until then.
 {% endcomment %}
 <div class="row">
   <h3 class="small grow" id="rail-heading">Batch settings</h3>
@@ -101,6 +107,11 @@
           recording in more than one language is translated whether or
           not this is ticked.
         </p>
+        {% comment %}What was chosen in the box, and the way back to it (v1.320.1). Shown by upload-settings.js while the tick is on.{% endcomment %}
+        <p class="muted small from-line" id="from-line" hidden>
+          <span id="from-chosen"></span>
+          <button type="button" class="link" id="from-change">Change</button>
+        </p>
       {% else %}
         <p class="muted small cap">The transcript in English, from any language.</p>
         <p class="muted small help">
@@ -170,31 +181,21 @@
   {% comment %}The speaker-count hint stood here until v1.271.0: it was pyannote's alone, and the app tells voices apart with Nemotron, always (ADR 0032; the drawing phase-1-upload-page-without-the-speaker-hint.html).{% endcomment %}
 
 {% comment %}The More options: a fold on the Upload page, plain fields on Bulk transcription, where the whole card is one fold already.{% endcomment %}
-  {% if for_bulk %}<div id="more" class="more-plain">{% else %}<details class="mt10" id="more"><summary>More options: language, vocabulary, context, audio clean-up</summary>{% endif %}
+  {% if for_bulk %}<div id="more" class="more-plain">{% else %}<details class="mt10" id="more"><summary>More options: vocabulary, context, audio clean-up</summary>{% endif %}
+
+    {% comment %}The language chosen in the box (v1.320.1): empty for a plain transcript and for "Not sure".{% endcomment %}
+    <input type="hidden" id="language" value="">
 
     <div class="field mt10">
-      <label for="language">Spoken language</label>
-      <select id="language">
-        <option value="">Automatic</option>
-        <option value="en">English</option>
-        <option value="es">Spanish</option>
-      </select>
-    </div>
-    <p class="muted small">
-      Choosing a language switches detection off for that
-      recording.
-    </p>
-
-    <div class="field">
       <label for="vocabulary">Vocabulary</label>
       <textarea id="vocabulary" rows="4"
                 placeholder="One name or term per line"></textarea>
     </div>
     {% if vocabulary_unused %}
-      {% comment %}ADR 0035: Cohere Transcribe takes no list of names. The box stays, so that what a person types is kept with the Batch and used if the Panel's row is set back; the words are the drawing's.{% endcomment %}
+      {% comment %}ADR 0035: Cohere Transcribe takes no list of names. The box stays, so that what a person types is kept with the Batch and used if the Panel's row is set back. From v1.320.1 an upload sent with Translate to English and "Not sure" is written by Qwen3-ASR, which does take them: hence "most".{% endcomment %}
       <p class="muted small" id="vocabulary-unused">
-        Not used for uploads at present: the model that writes them does not
-        take a list of names. What you type is kept with the recording.
+        Not used for most uploads: the model that writes them does not take
+        a list of names. What you type is kept with the recording.
       </p>
     {% else %}
       <p class="muted small">

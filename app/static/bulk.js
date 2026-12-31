@@ -135,8 +135,8 @@
     var values = settings();
     var parts = [
       speakersInWords(values),
-      values.translate ? "to English" : "not translated",
-      values.language ? "language " + values.language : "language detected"
+      // The language is asked with the tick from v1.320.1.
+      values.translate ? window.UploadSettings.toEnglish(values) : "not translated"
     ];
     if (values.vocabulary && values.vocabulary.join("").trim()) { parts.push("vocabulary"); }
     if (values.context && values.context.trim()) { parts.push("context"); }

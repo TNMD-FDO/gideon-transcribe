@@ -77,6 +77,9 @@ def page(request: HttpRequest) -> HttpResponse:
             # is the one the page prints, and the Vocabulary's line says
             # when its names reach no upload.
             "recogniser_name": settings_store.recogniser_name(),
+            # The box that asks the language when Translate to English is
+            # ticked (v1.320.1): the languages under "Another language".
+            "other_languages": settings_store.OTHER_LANGUAGES,
             "vocabulary_unused": (
                 settings_store.recogniser() == settings_store.COHERE_TRANSCRIBE
             ),

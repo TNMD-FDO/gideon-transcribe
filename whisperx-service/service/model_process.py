@@ -307,16 +307,13 @@ def _run_one(engine: Engine, job: dict[str, Any], outbox) -> None:
     if request.get("recogniser") == "qwen3-asr":
         _run_qwen(engine, job, outbox, stage)
         return
-    # Cohere Transcribe's path (ADR 0035), unless the language it found is
-    # one the model does not know: then Whisper writes the job, below, and
-    # the result says who was asked and why.
-    passed_on = False
+    # Cohere Transcribe's path (ADR 0035). Until service 0.13.1 a job that
+    # named no language could come back from it for Whisper to write, where
+    # Whisper's own windows had found a language the model does not know;
+    # nothing is found that way any more, so every such job is written there.
     if request.get("recogniser") == "cohere-transcribe":
-        if _run_cohere(engine, job, outbox, stage):
-            return
-        passed_on = True
-        request = {**request, "recogniser": "whisper"}
-        job = {**job, "request": request}
+        _run_cohere(engine, job, outbox, stage)
+        return
 
     started = time.monotonic()
     stage("loading model")
@@ -448,11 +445,6 @@ def _run_one(engine: Engine, job: dict[str, Any], outbox) -> None:
         "timings_seconds": timings,
         "gpu": _card(),
     }
-    if passed_on:
-        # Asked of Cohere Transcribe and written by Whisper (ADR 0035): the
-        # language found is not one of the model's fourteen.
-        result["settings_used"]["recogniser_asked"] = "cohere-transcribe"
-        result["settings_used"]["recogniser_reason"] = "language_not_known"
 
     path = Path(job["result_path"])
     path.write_text(json.dumps(result), encoding="utf-8")
@@ -709,11 +701,18 @@ def _run_qwen(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
     del duration
 
 
-def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
+# A line that cannot say its language, in a job that named none and holds
+# no line that can, is taken for English: the office's uploads are English
+# before anything else, and the count knows Spanish and English alone.
+COUNTED_OTHERWISE = "en"
+# The jobs whose lines are counted: one that names no language, and one that
+# names either of the two languages the count knows.
+COUNTED_LANGUAGES = ("", "en", "es")
+
+
+def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> None:
     """Cohere Transcribe's path (Phase 1 chapter 7, "Cohere Transcribe
-    writes uploads", ADR 0035; service 0.13.0). Returns False, having
-    written nothing, where the language found is one the model does not
-    know and Whisper is to write the job instead.
+    writes uploads", ADR 0035; service 0.13.0, the language from 0.13.1).
 
     The prepared audio is cut into the same pieces as under Qwen3-ASR. Each
     goes to the Cohere Transcribe container and comes back as words with the
@@ -725,12 +724,17 @@ def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
     a new one only once the line holds twelve words, and the diarizer runs
     over the whole file.
 
-    The model does not say which language it heard. Where the job names one
-    it is told it. Where it does not, Whisper's three windows say (the
-    service's own detection, as on the Whisper path), Whisper is let go
-    again before the first piece is read, and the model is told the winner,
-    or nothing where the windows found the file mixed. Where the file is
-    Spanish or English each line's language is the count of its small words.
+    The model does not say which language it heard, and writes the language
+    spoken whether it is told one or not. Where the job names a language the
+    model is told it; every line carries it, except that under Spanish or
+    English the count below still tells the other's lines apart. Where the
+    job names none the model is told nothing, no Whisper model is loaded,
+    and each line's language is the count of its small words, Spanish or
+    English; the file's language is the one most of its lines' seconds
+    carry, or the one named. Until 0.13.1
+    Whisper's three windows were asked first, and on the first upload so
+    sent on a server they took a recording for one the model does not know,
+    so Whisper wrote it in that language (ADR 0035, amended 2026-12-30).
     """
     import whisperx
 
@@ -747,55 +751,26 @@ def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
     if health is None:
         raise RecogniserDown("the cohere container is not answering")
     audio = whisperx.load_audio(job["audio_path"])
-    duration = len(audio) / SAMPLE_RATE
     peak_used, _ = _vram()
 
     # The language -----------------------------------------------------------
 
     requested = request.get("language") or ""
-    detection = None
-    detect_seconds = None
-    if not requested:
-        at = time.monotonic()
-        engine.pipeline_for(request["model"])
-        windows = engine.detect(audio, duration)
-        detection = combine(windows)
-        detect_seconds = round(time.monotonic() - at, 3)
-        peak_used = max(peak_used, _vram()[0])
-        outbox.put(
-            _message(
-                "detected",
-                job_id=job_id,
-                seconds=detect_seconds,
-                windows=len(windows),
-                language=detection.detected,
-                mixed=detection.mixed,
-            )
-        )
-        if detection.detected not in recognising.COHERE_LANGUAGES:
-            # Whisper's, with its model still loaded for it.
-            return False
-        # Never held across the reading: the two would share the card.
-        engine.unload_whisper()
+    # No Whisper model is held across the reading, as under Qwen3-ASR: one
+    # left by the job before would share the card with this model.
+    engine.unload_whisper()
     outbox.put(_message("loaded", model="cohere-transcribe", revision=revision))
     timings["load"] = round(time.monotonic() - started, 3)
 
-    told = requested or (
-        None if detection is None or detection.mixed else detection.detected
-    )
-    # The count of small words tells Spanish from English and no other pair:
-    # it is used where nothing but those two was found.
-    heard = {requested} if requested else {detection.detected}
-    if detection is not None:
-        from service.detection import MIXED_PROBABILITY
-
-        heard |= {
-            window.language
-            for window in detection.windows
-            if window.probability >= MIXED_PROBABILITY
-        }
-    counted = not requested and heard <= {"en", "es"}
-    winner = requested or detection.detected
+    # Told the language the job names, and nothing where it names none.
+    told = requested or None
+    # The count of small words tells Spanish from English and no other pair.
+    # It is the only thing that says a language where the job names none.
+    # Where the job names one of the two, the count still tells the other's
+    # lines apart: a conversation in Spanish and English sent as Spanish
+    # keeps its English lines as English, so nothing writes English under
+    # them. A line that cannot say takes the language named.
+    counted = requested in COUNTED_LANGUAGES
 
     # Recognise, piece by piece ----------------------------------------------
 
@@ -889,9 +864,11 @@ def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
 
     segments = transcribed["segments"]
     if counted:
-        codes = recognising.line_languages(segments, otherwise=winner)
+        codes = recognising.line_languages(
+            segments, otherwise=requested or COUNTED_OTHERWISE
+        )
     else:
-        codes = [winner] * len(segments)
+        codes = [requested] * len(segments)
     segments = [
         {**segment, "language": code}
         for segment, code in zip(segments, codes, strict=True)
@@ -911,21 +888,10 @@ def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
         ],
         requested,
     )
+    # No line at all: the language named stands, or English where none was.
+    winner = requested or language["detected"] or COUNTED_OTHERWISE
     language["pieces"] = recognising.pieces_by_language(pieces, segments, winner)
-    if not language["detected"]:
-        # No line at all: the language named or found still stands.
-        language["detected"] = winner
-    if detection is not None:
-        language["windows"] = [
-            {
-                "offset_seconds": window.offset_seconds,
-                "language": window.language,
-                "probability": round(window.probability, 4),
-            }
-            for window in detection.windows
-        ]
-        if not counted:
-            language["mixed"] = bool(detection.mixed)
+    language["detected"] = winner
 
     # The result --------------------------------------------------------------
 
@@ -939,21 +905,18 @@ def _run_cohere(engine: Engine, job: dict[str, Any], outbox, stage) -> bool:
         "task_run": "transcribe",
         "task_reason": "requested",
         "language": language["detected"],
-        # What the model was told, and how it was found where the job named
-        # none: Whisper's three windows, in so many seconds.
-        "language_told": told or None,
-        "language_found_by": "request" if requested else "whisper_windows",
-        "language_detect_seconds": detect_seconds,
+        # What the model was told, and what says the language: the job, or
+        # the count of each line's small words where the job named none.
+        "language_told": told,
+        "language_found_by": "request" if requested else "small_words",
         "line_languages": "small_words" if counted else "one",
         # The model that wrote the words; the Whisper model the request named
-        # is validated and, where the language had to be found, used for
-        # that alone.
+        # is validated and not used.
         "model": "cohere-transcribe-2.0",
         "model_revision": revision,
         "model_note": (
             f"the request named the whisper model {request.get('model', '')}, "
-            "which the cohere-transcribe recogniser uses only to find the "
-            "language where the request names none"
+            "which the cohere-transcribe recogniser does not use"
         ),
         "recogniser": "cohere-transcribe",
         "recogniser_version": revision,

@@ -190,10 +190,9 @@ that asks for `recogniser=cohere-transcribe`. It too loads its model on the
 first piece it is sent. In the trial of 2026-12-29 and 30 it held about 4.1
 GB once loaded and 4.4 GB at its most, with a 10 GB host-memory limit
 (`docs/research/cohere-transcribe-image.md`). The Whisper model is not
-loaded for such a job, with one exception: where the request names no
-language, Whisper is loaded first to find it and let go before the first
-piece is read. That step had not been measured on a server when 0.13.0 was
-released.
+loaded for such a job. (Service 0.13.0 loaded it first where the request
+named no language, to find one; on a noisy recording it found the wrong
+one, and 0.13.1 took the step out.)
 
 ## Measuring it on your own recordings
 

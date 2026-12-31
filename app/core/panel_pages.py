@@ -238,6 +238,18 @@ def status_lines(request: HttpRequest) -> JsonResponse:
                 else "cohere"
             ),
         },
+        # The model that writes an upload sent with Translate to English
+        # and no language chosen (v1.320.1), where it is not the one above:
+        # its silence holds those uploads up and no others.
+        "translate_recogniser": (
+            None
+            if settings_store.recogniser() == settings_store.QWEN3_ASR
+            else {
+                "key": settings_store.QWEN3_ASR,
+                "name": settings_store.QWEN3_ASR_NAME,
+                "container": "recogniser",
+            }
+        ),
         "steps": {
             stage: words[:1].lower() + words[1:] for stage, words in STEPS.items()
         },

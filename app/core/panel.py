@@ -284,11 +284,16 @@ def furniture(request, page: str = "") -> dict:
 # holds (ADR 0035, v1.320.0; the words are the drawing's), so the list is
 # made as the page is drawn: how_transcribed() below.
 UPLOADS_LINE = (
-    "writes the words of every recording uploaded, in the language spoken. "
-    "Which model writes uploads is a setting below, for now."
+    "writes the words of a recording uploaded, in the language spoken. "
+    "Which model writes uploads is a setting below."
 )
-UPLOADS_LINE_WHISPER = (
-    " A recording in a language Cohere Transcribe does not know is written by Whisper."
+# While the row holds Cohere Transcribe: the one kind of upload it does not
+# write (v1.320.1, the drawing phase-1-translate-from.html). The sentence
+# about Whisper that stood here in v1.320.0 went with the Spoken language
+# list: the Upload page's box offers no language the model does not know.
+UPLOADS_LINE_NOT_SURE = (
+    " Qwen3-ASR writes an upload sent with Translate to English and "
+    '"Not sure", because it can say which language it heard.'
 )
 HOW_TRANSCRIBED = [
     (
@@ -320,7 +325,7 @@ def how_transcribed() -> list:
     name = settings_store.recogniser_name()
     says = UPLOADS_LINE
     if settings_store.recogniser() == settings_store.COHERE_TRANSCRIBE:
-        says += UPLOADS_LINE_WHISPER
+        says += UPLOADS_LINE_NOT_SURE
     return [("Uploads", name, says), *HOW_TRANSCRIBED]
 
 
@@ -389,7 +394,7 @@ def logo(request: HttpRequest) -> HttpResponse:
 # uploads (ADR 0035): the model takes no list of names. The drawing's words.
 OFFICE_VOCABULARY_UNUSED = (
     " Cohere Transcribe does not use these names; they still help recordings "
-    "made in the app."
+    "made in the app and the uploads Qwen3-ASR writes."
 )
 
 

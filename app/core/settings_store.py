@@ -36,9 +36,9 @@ COHERE_TRANSCRIBE_NAME = "Cohere Transcribe"
 QWEN3_ASR_NAME = "Qwen3-ASR"
 AS_SPOKEN = (COHERE_TRANSCRIBE, QWEN3_ASR)
 # The fourteen languages Cohere Transcribe knows, from the model's card; an
-# upload whose Spoken language is chosen and is any other goes to Whisper.
-# The service carries the same list (its recognising.COHERE_LANGUAGES) and
-# decides for an upload left on Automatic.
+# upload that names any other goes to Whisper (none can be chosen on the
+# Upload page from v1.320.1, whose box offers these alone). The service
+# carries the same list (its recognising.COHERE_LANGUAGES).
 COHERE_LANGUAGES = frozenset(
     {"ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"}
 )
@@ -1536,9 +1536,10 @@ def _rows() -> list[Definition]:
             what_it_does=(
                 "The model that writes the words of an uploaded recording. "
                 "Cohere Transcribe is the one to use. Qwen3-ASR is the model "
-                "this app used before, kept for now so that you can go back if "
-                "something is wrong. Recordings made in the app are not "
-                "affected: Whisper writes those."
+                "this app used before; choose it to go back if something is "
+                "wrong. Whichever is chosen, Qwen3-ASR writes an upload sent "
+                'with Translate to English and "Not sure". Recordings made in '
+                "the app are not affected: Whisper writes those."
             ),
             when_changed=(
                 "Applies to recordings transcribed from now on. A recording "
@@ -1561,7 +1562,8 @@ def _rows() -> list[Definition]:
                 "new words are kept only where a second model, Whisper, hears "
                 "at least half of them too, and the transcript shows the Audio "
                 "not clear banner. This adds a few seconds to most uploads and "
-                "several minutes to a recording of many hours."
+                "several minutes to a recording of many hours. It applies to "
+                "the uploads Qwen3-ASR writes."
             ),
             when_changed=(
                 "Applies to recordings transcribed from now on. A recording "
@@ -3953,11 +3955,10 @@ def greyed_because(known: Definition) -> str:
                 "Greyed while the Local engine is on. Changing engines is "
                 "./transcribe engine on the server, which also stops this model."
             )
-    if known.key == "second_reading" and recogniser() != QWEN3_ASR:
-        # Made for Qwen3-ASR stopping part way through a piece (ADR 0035):
-        # closed, with the drawing's words, while another model writes
-        # uploads. The value is kept and nothing asks for it.
-        return f"Used only while {definition('upload_recogniser').name} is Qwen3-ASR"
+    # Second reading was closed here in v1.320.0, while Cohere Transcribe
+    # wrote every upload. From v1.320.1 Qwen3-ASR writes an upload sent with
+    # Translate to English and no language chosen, whatever the row holds,
+    # and the reading is made for those, so the switch is open again.
     if known.needs and not get(known.needs):
         return f"Greyed while {definition(known.needs).name} is off; the value is kept."
     if known.needs_value:
@@ -4195,6 +4196,38 @@ def recogniser() -> str:
 def recogniser_name() -> str:
     """The same, as a page names it."""
     return QWEN3_ASR_NAME if recogniser() == QWEN3_ASR else COHERE_TRANSCRIBE_NAME
+
+
+def recogniser_for(translate: bool, language: str) -> str:
+    """Which model writes one upload (v1.320.1, ADR 0035 as amended): the
+    one the Panel's row holds, with one exception. An upload sent with
+    Translate to English and no language chosen ("Not sure" in the page's
+    box) is written by Qwen3-ASR whatever the row holds, as every upload was
+    before v1.320.0: it says what language each piece is in, which is what
+    the English is written from, and Cohere Transcribe says none."""
+    if translate and not language:
+        return QWEN3_ASR
+    return recogniser()
+
+
+# The languages the Upload page's box offers under "Another language", in
+# the order shown: the fourteen Cohere Transcribe knows less English, which
+# needs no English written, and Spanish, which has a choice of its own. The
+# names are the app's own (exports.LANGUAGE_NAMES holds the same).
+OTHER_LANGUAGES = (
+    ("ar", "Arabic"),
+    ("zh", "Chinese"),
+    ("nl", "Dutch"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("el", "Greek"),
+    ("it", "Italian"),
+    ("ja", "Japanese"),
+    ("ko", "Korean"),
+    ("pl", "Polish"),
+    ("pt", "Portuguese"),
+    ("vi", "Vietnamese"),
+)
 
 
 def keeps_the_words_as_spoken(which: str) -> bool:

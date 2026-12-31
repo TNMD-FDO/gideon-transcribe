@@ -111,6 +111,20 @@ def of(told: dict) -> dict:
         recognisers = service.get("recognisers")
         if recognisers is not None and not recognisers.get(uploads["key"]):
             silent.append(f"{uploads['name']} is not answering, so uploads wait")
+        # The model that writes an upload sent with Translate to English
+        # and no language chosen, where the page names one (v1.320.1): only
+        # those uploads wait.
+        also = told.get("translate_recogniser")
+        if (
+            also
+            and recognisers is not None
+            and also["key"] != uploads["key"]
+            and not recognisers.get(also["key"])
+        ):
+            silent.append(
+                f"{also['name']} is not answering, so uploads sent with "
+                "Translate to English and no language chosen wait"
+            )
         diarizers = service.get("diarizers")
         if diarizers is not None and not diarizers.get("nemotron"):
             silent.append(

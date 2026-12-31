@@ -65,7 +65,7 @@ def test_a_row_says_whether_each_model_answers():
         "Recordings made in the app",
         "Speakers",
     ]
-    assert panel.UPLOADS_LINE.startswith("writes the words of every recording")
+    assert panel.UPLOADS_LINE.startswith("writes the words of a recording uploaded")
     assert 'return [("Uploads", name, says), *HOW_TRANSCRIBED]' in (
         Path(panel.__file__).read_text(encoding="utf-8")
     )

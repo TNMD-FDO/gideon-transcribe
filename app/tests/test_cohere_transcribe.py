@@ -97,8 +97,10 @@ def test_the_row_is_cohere_transcribe_as_shipped_and_goes_back_to_qwen():
     assert known.what_it_does == (
         "The model that writes the words of an uploaded recording. Cohere "
         "Transcribe is the one to use. Qwen3-ASR is the model this app used "
-        "before, kept for now so that you can go back if something is wrong. "
-        "Recordings made in the app are not affected: Whisper writes those."
+        "before; choose it to go back if something is wrong. Whichever is "
+        "chosen, Qwen3-ASR writes an upload sent with Translate to English "
+        'and "Not sure". Recordings made in the app are not affected: '
+        "Whisper writes those."
     )
     assert known.when_changed == (
         "Applies to recordings transcribed from now on. A recording already "
@@ -137,11 +139,11 @@ def test_the_app_carries_the_fourteen_languages_the_service_does():
 
 @pytest.mark.django_db
 def test_an_upload_goes_to_the_model_the_row_holds(person):
-    asked = queue.request_for(a_run(person, translate=True))
+    asked = queue.request_for(a_run(person, translate=True, spoken_language="es"))
     # Neither of an upload's two writes English: the recording is transcribed
     # in the language spoken, and the mixed rule is not sent.
     assert asked["recogniser"] == COHERE and asked["task"] == "transcribe"
-    assert "translate_if_mixed" not in asked
+    assert asked["language"] == "es" and "translate_if_mixed" not in asked
     # The Vocabulary is sent as before; the service says it used none.
     settings_store.set_to("office_vocabulary", "Whitfield")
     assert queue.request_for(a_run(person))["vocabulary"] == ["Whitfield"]
@@ -170,7 +172,8 @@ def test_a_language_chosen_outside_the_fourteen_goes_to_whisper(person):
     assert asked["recogniser"] == "whisper"
     assert asked["task"] == "translate_if_needed" and asked["language"] == "ru"
     assert "side_levels" not in asked and "second_reading" not in asked
-    # Left on Automatic the service decides, so the app sends it on.
+    # With no language named and no English asked, Cohere Transcribe
+    # writes it, told nothing.
     assert queue.request_for(a_run(person))["recogniser"] == COHERE
     # Qwen3-ASR is sent whatever was chosen, as before.
     set_back()
@@ -184,11 +187,12 @@ def test_a_second_reading_is_asked_for_under_qwen_alone(person):
     asked = queue.request_for(a_run(person))
     assert asked["recogniser"] == COHERE and "second_reading" not in asked
     known = settings_store.definition("second_reading")
-    assert settings_store.greyed_because(known) == (
-        "Used only while Recogniser for uploads is Qwen3-ASR"
-    )
-    # The value is kept, and is used again when the row is set back.
-    assert settings_store.get("second_reading") is True
+    # Open again from v1.320.1 (greyed in v1.320.0): Qwen3-ASR writes an
+    # upload sent with Translate to English and no language chosen whatever
+    # the row holds, and the reading is made for those.
+    assert settings_store.greyed_because(known) == ""
+    asked = queue.request_for(a_run(person, translate=True))
+    assert asked["recogniser"] == QWEN and asked["second_reading"] is True
     set_back()
     assert settings_store.greyed_because(known) == ""
     assert queue.request_for(a_run(person))["second_reading"] is True
@@ -209,16 +213,21 @@ def test_the_levels_are_asked_for_on_a_call_with_two_sides(person):
 
 
 @pytest.mark.django_db
-def test_the_panel_names_the_model_and_greys_the_second_reading(client, person):
+def test_the_panel_names_the_model_and_says_what_qwen_still_writes(client, person):
     sign_in(client, person)
     url = reverse("panel-settings", args=[settings_store.TRANSCRIPTION])
     page = flat(client.get(url).content.decode())
     assert (
         "<dt>Uploads</dt> <dd><b>Cohere Transcribe</b> "
-        '<span class="muted small">writes the words of every recording '
+        '<span class="muted small">writes the words of a recording '
         "uploaded, in the language spoken. Which model writes uploads is a "
-        "setting below, for now. A recording in a language Cohere Transcribe "
-        "does not know is written by Whisper.</span></dd>" in page
+        "setting below. Qwen3-ASR writes an upload sent with Translate to "
+        "English and &quot;Not sure&quot;, because it can say which language "
+        "it heard.</span></dd>" in page
+    )
+    assert (
+        "Whichever is chosen, Qwen3-ASR writes an upload sent with Translate "
+        "to English and &quot;Not sure&quot;." in page
     )
     assert 'id="row-upload_recogniser"' in page
     assert "<b>Recogniser for uploads</b>" in page
@@ -237,22 +246,24 @@ def test_the_panel_names_the_model_and_greys_the_second_reading(client, person):
         )
     ]
     assert order == sorted(order)
-    # Second reading: closed, with the drawing's reason, and its value kept.
-    assert "Used only while Recogniser for uploads is Qwen3-ASR" in page
-    assert 'id="second_reading" name="second_reading" disabled' in page
+    # Second reading: open again (v1.320.1), and says whose uploads it is for.
+    assert "Used only while Recogniser for uploads" not in page
+    assert 'id="second_reading" name="second_reading" disabled' not in page
+    assert "It applies to the uploads Qwen3-ASR writes." in page
     # The Office Vocabulary says where its names are not used.
     assert (
         "the office&#x27;s list gives way first. Cohere Transcribe does not "
-        "use these names; they still help recordings made in the app." in page
+        "use these names; they still help recordings made in the app and the "
+        "uploads Qwen3-ASR writes." in page
     )
 
     set_back()
     page = flat(client.get(url).content.decode())
     assert (
         "<dt>Uploads</dt> <dd><b>Qwen3-ASR</b> "
-        '<span class="muted small">writes the words of every recording '
+        '<span class="muted small">writes the words of a recording '
         "uploaded, in the language spoken. Which model writes uploads is a "
-        "setting below, for now.</span></dd>" in page
+        "setting below.</span></dd>" in page
     )
     assert '<option value="Qwen3-ASR" selected>Qwen3-ASR</option>' in page
     assert "Used only while Recogniser for uploads" not in page
@@ -274,8 +285,8 @@ def test_the_upload_pages_say_the_vocabulary_is_not_used(client, person, monkeyp
     monkeypatch.setattr(engine, "configured", lambda: False)
     sign_in(client, person)
     unused = (
-        "Not used for uploads at present: the model that writes them does not "
-        "take a list of names. What you type is kept with the recording."
+        "Not used for most uploads: the model that writes them does not take "
+        "a list of names. What you type is kept with the recording."
     )
     for name in ("upload", "bulk"):
         page = flat(client.get(reverse(name)).content.decode())
@@ -504,6 +515,13 @@ def test_the_status_page_is_told_which_model_writes_uploads(
         "name": "Cohere Transcribe",
         "container": "cohere",
     }
+    # The model for an upload sent with Translate to English and no language
+    # chosen (v1.320.1), where it is not the one above.
+    assert told["translate_recogniser"] == {
+        "key": QWEN,
+        "name": "Qwen3-ASR",
+        "container": "recogniser",
+    }
     set_back()
     told = client.get(reverse("panel-status-lines")).json()
     assert told["upload_recogniser"] == {
@@ -511,6 +529,7 @@ def test_the_status_page_is_told_which_model_writes_uploads(
         "name": "Qwen3-ASR",
         "container": "recogniser",
     }
+    assert told["translate_recogniser"] is None
 
 
 # Translation ------------------------------------------------------------------

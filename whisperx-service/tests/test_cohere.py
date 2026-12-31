@@ -262,15 +262,13 @@ def run(monkeypatch, tmp_path):
         def stage(name, percent=None):
             stages.append((name, percent))
 
-        done = model_process._run_cohere(engine, job, outbox, stage)
+        model_process._run_cohere(engine, job, outbox, stage)
         path = tmp_path / "j1.json"
         result = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         messages = []
         while not outbox.empty():
             messages.append(outbox.get())
-        return types.SimpleNamespace(
-            done=done, result=result, stages=stages, messages=messages
-        )
+        return types.SimpleNamespace(result=result, stages=stages, messages=messages)
 
     return types.SimpleNamespace(
         go=go, loads=loads, sent=sent, state=state, engine=engine
@@ -284,7 +282,7 @@ def texts_of(result) -> list[str]:
 def test_a_job_that_names_its_language_loads_no_whisper_and_is_read_once(run):
     told = run.go(language="en")
     used = told.result["settings_used"]
-    assert told.done is True and run.loads == []
+    assert run.loads == []
     assert len(run.sent) == used["pieces"] == 3
     assert {one["language"] for one in run.sent} == {"en"}
     assert not any(one["again"] for one in run.sent)
@@ -293,7 +291,8 @@ def test_a_job_that_names_its_language_loads_no_whisper_and_is_read_once(run):
     assert used["model"] == "cohere-transcribe-2.0"
     assert used["model_revision"] == used["recogniser_version"] == "cohere-pin"
     assert used["language_told"] == "en" and used["language_found_by"] == "request"
-    assert used["line_languages"] == "one"
+    # English or Spanish named: the lines are still counted (see below).
+    assert used["line_languages"] == "small_words"
     assert {line["language"] for line in told.result["segments"]} == {"en"}
     assert told.result["language"]["detected"] == "en"
     assert told.result["language"]["requested"] == "en"
@@ -312,25 +311,40 @@ def test_a_job_that_names_its_language_loads_no_whisper_and_is_read_once(run):
     assert told.stages[-1] == ("finishing", None)
 
 
-def test_under_automatic_whispers_windows_find_the_language_and_whisper_is_let_go(run):
+def test_a_job_that_names_no_language_is_told_nothing_and_loads_no_whisper(run):
+    # Service 0.13.1: Whisper's windows are not asked. They had taken the
+    # first such upload on a server for a language the model does not know.
+    run.state["hears"] = [("nn", 0.86)]
     told = run.go()
     used = told.result["settings_used"]
-    assert run.loads == [("/models/turbo", "cuda", "float16")]
-    assert run.state["whisper"].asked == 3
-    # Let go before the first piece is read: the two never share the card.
-    assert run.engine.pipeline is None and run.engine.model_name is None
-    assert {one["language"] for one in run.sent} == {"en"}
-    assert used["language_told"] == "en"
-    assert used["language_found_by"] == "whisper_windows"
-    assert used["language_detect_seconds"] >= 0.0
+    assert run.loads == [] and run.state["whisper"] is None
+    assert len(run.sent) == used["pieces"] == 3
+    assert {one["language"] for one in run.sent} == {None}
+    assert used["recogniser"] == "cohere-transcribe"
+    assert used["language_told"] is None
+    assert used["language_found_by"] == "small_words"
+    assert "language_detect_seconds" not in used
     assert used["line_languages"] == "small_words"
-    assert len(told.result["language"]["windows"]) == 3
-    kinds = [message["type"] for message in told.messages]
-    assert kinds.index("detected") < kinds.index("loaded")
+    assert "does not use" in used["model_note"]
+    assert {line["language"] for line in told.result["segments"]} == {"en"}
+    assert told.result["language"]["detected"] == "en"
+    assert told.result["language"]["requested"] == ""
+    assert told.result["language"]["windows"] == []
+    assert told.result["language"]["mixed"] is False
+    assert "detected" not in [message["type"] for message in told.messages]
+    assert texts_of(told.result) == SAID.split() * 3
 
 
-def test_a_file_found_mixed_is_read_with_no_language_told_and_counted_line_by_line(run):
-    run.state["hears"] = [("en", 0.9), ("es", 0.9), ("en", 0.9)]
+def test_a_whisper_model_left_by_the_job_before_is_let_go_first(run):
+    # As under Qwen3-ASR: the two never share the card across a reading.
+    run.engine.pipeline = Whisper([("en", 0.9)])
+    run.engine.model_name = "large-v3-turbo"
+    run.go()
+    assert run.engine.pipeline is None and run.engine.model_name is None
+    assert run.loads == []
+
+
+def test_a_file_in_two_languages_is_counted_line_by_line(run):
     run.state["said"] = (
         "Yo estaba en la casa con mi hermano y mi tío esa noche entonces. "
         "I was at the house with my brother and my uncle that night."
@@ -343,27 +357,66 @@ def test_a_file_found_mixed_is_read_with_no_language_told_and_counted_line_by_li
     assert heard == {"en", "es"}
     assert told.result["language"]["mixed"] is True
     assert set(told.result["language"]["combined"]) == {"en", "es"}
+    assert told.result["language"]["detected"] in {"en", "es"}
 
 
-def test_a_language_outside_spanish_and_english_stands_on_every_line(run):
-    run.state["hears"] = [("fr", 0.97)]
+def test_a_spanish_file_that_names_no_language_is_found_spanish_by_its_words(run):
+    run.state["said"] = (
+        "Yo estaba en la casa con mi hermano y mi tío esa noche entonces. "
+        "Pero ella no estaba porque ya era muy tarde para nosotros."
+    )
     told = run.go()
-    used = told.result["settings_used"]
-    assert {one["language"] for one in run.sent} == {"fr"}
-    assert used["line_languages"] == "one"
-    assert {line["language"] for line in told.result["segments"]} == {"fr"}
-    assert told.result["language"]["detected"] == "fr"
+    assert {line["language"] for line in told.result["segments"]} == {"es"}
+    assert told.result["language"]["detected"] == "es"
     assert told.result["language"]["mixed"] is False
 
 
-def test_a_language_the_model_does_not_know_is_left_to_whisper(run):
-    run.state["hears"] = [("ru", 0.97)]
+def test_a_file_whose_words_say_no_language_is_taken_for_english(run):
+    # The count knows Spanish and English alone. Another language sent
+    # without being named is written as spoken and its lines are labelled
+    # English: the page says to choose the language for such a recording.
+    run.state["said"] = "Privet mir zdravstvuyte spasibo pozhaluysta."
     told = run.go()
-    # Nothing written, nothing sent to the container, and Whisper still
-    # loaded for the path that takes the job.
-    assert told.done is False and told.result is None
-    assert run.sent == []
-    assert run.engine.pipeline is run.state["whisper"]
+    assert {line["language"] for line in told.result["segments"]} == {"en"}
+    assert told.result["language"]["detected"] == "en"
+    assert model_process.COUNTED_OTHERWISE == "en"
+
+
+def test_a_conversation_sent_as_spanish_keeps_its_english_lines_as_english(run):
+    # Service 0.13.1: the Upload page's box says a conversation partly in
+    # English reads wholly in English. The English lines are told apart by
+    # the count, so nothing writes English under them; Spanish stands as the
+    # file's language because the person said so.
+    run.state["said"] = (
+        "Yo estaba en la casa con mi hermano y mi tío esa noche entonces. "
+        "I was at the house with my brother and my uncle that night."
+    )
+    told = run.go(language="es")
+    used = told.result["settings_used"]
+    assert {one["language"] for one in run.sent} == {"es"}
+    assert used["language_told"] == "es" and used["language_found_by"] == "request"
+    assert used["line_languages"] == "small_words"
+    assert {line["language"] for line in told.result["segments"]} == {"en", "es"}
+    assert told.result["language"]["detected"] == "es"
+    assert told.result["language"]["requested"] == "es"
+    assert model_process.COUNTED_LANGUAGES == ("", "en", "es")
+
+
+def test_a_line_that_cannot_say_takes_the_language_named(run):
+    run.state["said"] = "Privet mir zdravstvuyte spasibo pozhaluysta."
+    told = run.go(language="es")
+    assert {line["language"] for line in told.result["segments"]} == {"es"}
+    assert told.result["language"]["detected"] == "es"
+
+
+def test_a_language_named_outside_spanish_and_english_stands_on_every_line(run):
+    told = run.go(language="fr")
+    used = told.result["settings_used"]
+    assert {one["language"] for one in run.sent} == {"fr"}
+    assert used["line_languages"] == "one" and used["language_found_by"] == "request"
+    assert {line["language"] for line in told.result["segments"]} == {"fr"}
+    assert told.result["language"]["detected"] == "fr"
+    assert told.result["language"]["mixed"] is False
 
 
 def test_a_piece_that_looped_is_read_once_more_and_that_reading_stands(run):
@@ -494,22 +547,17 @@ def test_the_client_sends_the_language_and_whether_to_read_again(monkeypatch):
     assert cohere_client.configured() is False and cohere_client.is_up() is False
 
 
-def test_a_job_left_to_whisper_is_written_by_it_and_says_who_was_asked(
+def test_a_job_that_names_no_language_is_never_handed_to_whisper(
     run, monkeypatch, tmp_path
 ):
-    """Through the model process's own door: asked of Cohere Transcribe, a
-    language it does not know found, Whisper writes it."""
+    """Through the model process's own door: asked of Cohere Transcribe with
+    no language named, Cohere Transcribe writes it, whatever Whisper would
+    have heard (service 0.13.1)."""
     run.state["hears"] = [("ru", 0.97)]
-    whisperx = sys.modules["whisperx"]
-
-    def no_aligner(language_code, device):
-        raise RuntimeError("not pulled")
-
-    monkeypatch.setattr(whisperx, "load_align_model", no_aligner, raising=False)
     job = {
-        "job_id": "j2",
-        "audio_path": str(tmp_path / "j2.wav"),
-        "result_path": str(tmp_path / "j2.json"),
+        "job_id": "j1",
+        "audio_path": str(tmp_path / "j1.wav"),
+        "result_path": str(tmp_path / "j1.json"),
         "audio": {"duration_seconds": 120.0},
         "request": {
             "task": "transcribe",
@@ -522,11 +570,9 @@ def test_a_job_left_to_whisper_is_written_by_it_and_says_who_was_asked(
         },
     }
     model_process._run_one(run.engine, job, queue.Queue())
-    result = json.loads((tmp_path / "j2.json").read_text(encoding="utf-8"))
+    result = json.loads((tmp_path / "j1.json").read_text(encoding="utf-8"))
     used = result["settings_used"]
-    assert run.sent == []
-    assert used["recogniser"] == "whisper" and used["model"] == "large-v3-turbo"
-    assert used["recogniser_asked"] == "cohere-transcribe"
-    assert used["recogniser_reason"] == "language_not_known"
-    assert result["language"]["detected"] == "ru"
-    assert [line["text"] for line in result["segments"]] == ["privet"]
+    assert run.loads == [] and len(run.sent) == 3
+    assert used["recogniser"] == "cohere-transcribe"
+    assert "recogniser_asked" not in used and "recogniser_reason" not in used
+    assert result["language"]["detected"] == "en"

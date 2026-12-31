@@ -100,18 +100,29 @@ def request_for(run: Run) -> dict:
 
     # Which model writes the words: for an upload, the one the Panel's
     # Recogniser for uploads row holds (ADR 0035; Cohere Transcribe as
-    # shipped, Qwen3-ASR set back), read as each Job is sent; Whisper for a
-    # Live recording, as the Fast lane is.
-    recogniser = "whisper" if recording.is_live else settings_store.recogniser()
+    # shipped, Qwen3-ASR set back), read as each Job is sent, and Qwen3-ASR
+    # whatever the row holds where Translate to English was asked with no
+    # language chosen (v1.320.1); Whisper for a Live recording, as the Fast
+    # lane is.
+    recogniser = (
+        "whisper"
+        if recording.is_live
+        else settings_store.recogniser_for(
+            bool(recording.translate), recording.spoken_language or ""
+        )
+    )
     if (
         recogniser == settings_store.COHERE_TRANSCRIBE
         and recording.spoken_language
         and recording.spoken_language not in settings_store.COHERE_LANGUAGES
     ):
-        # A language chosen that is outside the model's fourteen is
-        # Whisper's, transcribed and translated as a recording made in the
-        # app is. Left on Automatic, the service finds the language and
-        # decides the same way, and says so in what it used.
+        # A language named that is outside the model's fourteen is
+        # Whisper's, transcribed as a recording made in the app is. The
+        # Upload page's box offers none (v1.320.1), so this is a Recording
+        # from before it or from another door. With no language named and
+        # no English asked, Cohere Transcribe writes it, told nothing:
+        # Whisper is not asked first (v1.320.1), and each line's language is
+        # the count of its small words, Spanish or English.
         recogniser = "whisper"
 
     # Translate ticked asks for English whatever is spoken; unticked asks for

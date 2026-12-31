@@ -1,0 +1,37 @@
+{% comment %}
+  Translate to English asks the language (v1.320.1, ADR 0035 as amended; the
+  drawing phase-1-translate-from.html, at the maintainer's word): a box in
+  front of the page, opened by upload-settings.js when the tick is turned on
+  and by Change under the tick. One box for the Upload page and Bulk
+  transcription, so the two cannot differ.
+
+  Spanish or one of the list is written by Cohere Transcribe, told that
+  language. "Not sure" sends no language, and such an upload is written by
+  Qwen3-ASR, which says what it heard, as every upload was before v1.320.0.
+  The page that includes it passes other_languages
+  (settings_store.OTHER_LANGUAGES). The words are the drawing's.
+{% endcomment %}
+<dialog class="ui-dialog translate-from" id="translate-from" aria-labelledby="translate-from-title">
+  <form class="ui-dialog-form" method="dialog">
+    <h2 class="ui-dialog-title" id="translate-from-title">What language is the recording in?</h2>
+    <p class="ui-dialog-body">Choosing the language gives the best results.</p>
+    <div class="ui-dialog-choices">
+      <label class="choice"><input type="radio" name="translate-from" value="es"> Spanish</label>
+      <label class="choice"><input type="radio" name="translate-from" value="other"> Another language
+        <select id="translate-from-language" aria-label="Which language">
+          <option value="">Choose</option>
+          {% for code, name in other_languages %}
+            <option value="{{ code }}">{{ name }}</option>
+          {% endfor %}
+        </select></label>
+      <label class="choice"><input type="radio" name="translate-from" value="auto"> Not sure
+        <span class="why">the app works it out</span></label>
+    </div>
+    <p class="ui-dialog-body from-mixed">A conversation partly in English? Choose the other language.
+      The whole transcript will read in English.</p>
+    <div class="ui-dialog-buttons">
+      <button type="button" class="ghost" id="translate-from-cancel">Cancel</button>
+      <button type="submit" class="primary ui-ok" id="translate-from-ok" value="ok">OK</button>
+    </div>
+  </form>
+</dialog>

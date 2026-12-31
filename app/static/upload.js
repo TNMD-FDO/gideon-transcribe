@@ -373,8 +373,10 @@
         "<td class='muted'>" +
         escape(values.case_name || "this session only") + "</td>" +
         "<td class='muted'>" + escape(speakersInWords(values)) + "</td>" +
-        "<td class='muted'>" + (values.translate ? "yes" : "no") + "</td>" +
-        "<td class='muted'>" + escape(values.language || "automatic") + "</td>" +
+        // One cell from v1.320.1: the language is asked with the tick.
+        "<td class='muted'>" + escape(!values.translate ? "no"
+          : values.language ? "from " + window.UploadSettings.languageName(values.language)
+          : "yes, language not chosen") + "</td>" +
         "<td><button type='button' class='pill chip-for" +
         (railFor === index ? " on" : "") +
         "'>" + (one.own ? "Custom" : "Same as batch") + "</button></td>";
@@ -409,8 +411,7 @@
       if (values.case_name) { marks.push("into " + values.case_name); }
       if (values.recording_type) { marks.push(values.recording_type); }
       if (values.diarize) { marks.push("diarize"); }
-      if (values.translate) { marks.push("to English"); }
-      if (values.language) { marks.push(values.language); }
+      if (values.translate) { marks.push(window.UploadSettings.toEnglish(values)); }
       if (values.vocabulary && values.vocabulary.join("").trim()) {
         marks.push("vocabulary");
       }

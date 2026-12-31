@@ -46,7 +46,9 @@ def test_the_step_list_is_opened_once_and_the_page_reads_as_drawn(person, client
     assert page.count("Nothing leaves this building") == 1
     assert 'id="which-files"' in page and 'id="formats" hidden' in page
     assert 'class="dialog start-row"' in page and 'id="start-words"' in page
-    assert "More options: language, vocabulary, context, audio clean-up" in page
+    # The language left More options in v1.320.1: it is asked in a box when
+    # Translate to English is ticked.
+    assert "More options: vocabulary, context, audio clean-up" in page
     # The ticks: two across, each with its caption and its help (the email
     # and the summaries ticks show only when the office offers them).
     ticks = page.split('<div class="ticks">')[1].split('id="diarize-warning"')[0]

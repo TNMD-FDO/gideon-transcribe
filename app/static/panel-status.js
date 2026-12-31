@@ -188,6 +188,10 @@
 
       var uploads = state.upload_recogniser ||
         { key: "qwen3-asr", name: "Qwen3-ASR", container: "recogniser" };
+      // The model that writes an upload sent with Translate to English and
+      // no language chosen, where it is not the one above (v1.320.1): a row
+      // of its own.
+      var also = state.translate_recogniser;
       marked("service", [
         // The recogniser's container (service 0.8.0): no row said whether it
         // answered until v1.274.0, though it writes every upload.
@@ -196,7 +200,12 @@
         ["Uploads", service.recognisers
           ? model(uploads.name, service.recognisers[uploads.key],
             "Uploads wait for it, and fail after half an hour.", uploads.container)
-          : escape("not reported by this service version")],
+          : escape("not reported by this service version")]
+      ].concat(also && service.recognisers ? [
+        ["Uploads, language not chosen", model(also.name, service.recognisers[also.key],
+          "Uploads sent with Translate to English and no language chosen wait for it, and fail after half an hour.",
+          also.container)]
+      ] : [], [
         ["Recordings made in the app", whisper],
         // The one diarizer the app asks for (ADR 0032; v1.272.0). An older
         // service (before 0.9.0, ADR 0033) also reports pyannote; the page

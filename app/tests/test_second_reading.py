@@ -151,7 +151,7 @@ def test_the_words_under_the_switch_are_the_ones_agreed():
         "only where a second model, Whisper, hears at least half of them too, "
         "and the transcript shows the Audio not clear banner. This adds a few "
         "seconds to most uploads and several minutes to a recording of many "
-        "hours."
+        "hours. It applies to the uploads Qwen3-ASR writes."
     )
     assert known.when_changed == (
         "Applies to recordings transcribed from now on. A recording already "
